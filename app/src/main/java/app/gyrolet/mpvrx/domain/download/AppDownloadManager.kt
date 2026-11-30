@@ -496,7 +496,13 @@ class AppDownloadManager(
           Log.d(TAG, "Saved subtitle sidecar: ${target.name}")
         }.onFailure { error ->
           if (error is CancellationException) throw error
-          Log.w(TAG, "Subtitle sidecar failed for ${track.url}: ${error.message}")
+          // Subtitle URLs may carry Jellyfin api_key/token query parameters. Never log them.
+          val safeMessage =
+            error.message?.replace(
+              Regex("""(?i)(api_key|token|access_token)=[^&\s]+"""),
+              { match -> "${match.groupValues[1]}=[redacted]" },
+            )
+          Log.w(TAG, "Subtitle sidecar failed for ${track.url.substringBefore('?')}: $safeMessage")
         }
       }
     }

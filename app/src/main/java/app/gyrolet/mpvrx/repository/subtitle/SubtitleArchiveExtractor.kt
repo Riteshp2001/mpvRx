@@ -51,16 +51,20 @@ object SubtitleArchiveExtractor {
   ): ExtractedSubtitle? {
     val preferredFileName = preferredName.normalizedFileName()
     val candidates = mutableListOf<Candidate>()
+    var retainedBytes = 0L
 
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
       while (true) {
         val entry = zip.nextEntry ?: break
         try {
+          if (candidates.size >= MAX_CANDIDATE_ENTRIES) break
           if (entry.isDirectory || entry.name.isJunkArchiveEntry()) continue
           val extension = extensionFromName(entry.name)?.takeIf { it in subtitleExtensions } ?: continue
           val fileName = entry.name.archiveFileName()
           val payload = zip.readBytesBounded(MAX_SUBTITLE_BYTES) ?: continue
           if (payload.isEmpty()) continue
+          if (retainedBytes + payload.size > MAX_TOTAL_CANDIDATE_BYTES) continue
+          retainedBytes += payload.size
 
           candidates +=
             Candidate(
@@ -366,7 +370,11 @@ object SubtitleArchiveExtractor {
   }
 
   private const val MAX_SUBTITLE_BYTES = 32 * 1024 * 1024
-  private const val MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+  const val MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+  // A bounded archive can still inflate into many retained 32 MiB entries. Bound both the
+  // number of candidates and their aggregate footprint until selectBest picks one.
+  private const val MAX_CANDIDATE_ENTRIES = 32
+  private const val MAX_TOTAL_CANDIDATE_BYTES = 96 * 1024 * 1024
   private const val ARCHIVE_READ_BUFFER_BYTES = 16 * 1024
   private val RAR_14_SIGNATURE = byteArrayOf(0x52, 0x45, 0x7E, 0x5E)
   private val RAR_4_SIGNATURE = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00)

@@ -22,6 +22,7 @@ import app.gyrolet.mpvrx.ui.browser.NavigationBarState
 import app.gyrolet.mpvrx.ui.player.ContainerGeometryProbe
 import app.gyrolet.mpvrx.ui.player.MediaPlaybackService
 import app.gyrolet.mpvrx.ui.player.PlaybackIdentity
+import app.gyrolet.mpvrx.ui.player.PlaybackIntentAuth
 import app.gyrolet.mpvrx.ui.player.PlaybackItem
 import app.gyrolet.mpvrx.ui.player.PlaybackPerformanceTrace
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
@@ -181,6 +182,7 @@ object MediaUtils {
         putExtra("is_audio", selected.isAudio)
         putExtra("title", selected.displayName)
         localPlaybackPath(selected)?.let { putExtra("local_media_path", it) }
+        PlaybackIntentAuth.tag(this)
         putExtra(PlayerActivity.EXTRA_VIDEO_WIDTH, selected.width)
         putExtra(PlayerActivity.EXTRA_VIDEO_HEIGHT, selected.height)
         putExtra(PlayerActivity.EXTRA_VIDEO_ROTATION, selected.rotation)
@@ -386,6 +388,7 @@ object MediaUtils {
     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     intent.putExtra("internal_launch", true)
     localPath?.let { intent.putExtra("local_media_path", it) }
+    PlaybackIntentAuth.tag(intent)
     if (videoSource != null) {
       intent.putExtra("is_audio", videoSource.isAudio)
       intent.putExtra(PlayerActivity.EXTRA_VIDEO_WIDTH, videoSource.width)

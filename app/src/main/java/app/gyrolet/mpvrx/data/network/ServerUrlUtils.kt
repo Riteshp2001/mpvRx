@@ -15,6 +15,28 @@ object ServerUrlUtils {
   private val IPV4_REGEX = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""")
 
   /**
+   * Server responses may contain absolute URLs. Only accept one as a destination for a
+   * request that carries this server's credentials when its origin matches the server's.
+   */
+  fun isSameOrigin(
+    candidateUrl: String,
+    serverUrl: String,
+  ): Boolean {
+    fun origin(url: String): Triple<String, String, Int>? =
+      runCatching {
+        val parsed = URI.create(url)
+        val scheme = parsed.scheme?.lowercase() ?: return null
+        if (scheme != "http" && scheme != "https") return null
+        val host = parsed.host?.lowercase() ?: return null
+        val port = if (parsed.port >= 0) parsed.port else if (scheme == "https") 443 else 80
+        Triple(scheme, host, port)
+      }.getOrNull()
+    val candidate = origin(candidateUrl) ?: return false
+    val server = origin(serverUrl) ?: return false
+    return candidate == server
+  }
+
+  /**
    * Determines if a host is a local network address, private IP range, Tailscale/CGNAT,
    * loopback, or single-label LAN hostname.
    */

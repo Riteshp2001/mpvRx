@@ -98,6 +98,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.ContainerGeometryProbe
 import app.gyrolet.mpvrx.ui.player.PlaybackIdentity
+import app.gyrolet.mpvrx.ui.player.PlaybackIntentAuth
 import app.gyrolet.mpvrx.ui.player.PlaybackItem
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PreparedPlaybackLaunchStore
@@ -392,6 +393,7 @@ fun MediaLibraryContent(forceAudio: Boolean = false) {
         putExtra("is_audio", video.isAudio)
         putExtra("title", video.displayName)
         putExtra("local_media_path", video.path)
+        PlaybackIntentAuth.tag(this)
         putExtra(PlayerActivity.EXTRA_VIDEO_WIDTH, video.width)
         putExtra(PlayerActivity.EXTRA_VIDEO_HEIGHT, video.height)
         putExtra(PlayerActivity.EXTRA_VIDEO_ROTATION, video.rotation)

@@ -4584,7 +4584,20 @@ class PlayerActivity :
   private fun parsePathFromIntent(intent: Intent): String? =
     intent
       .getStringExtra("local_media_path")
-      ?.takeIf { path -> File(path).canRead() }
+      ?.takeIf { path ->
+        val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return@takeIf false
+        // App-private files (Secure Folder lives in filesDir/secure_media) are readable by this
+        // UID but must only be selected by an intent this app created, never by a caller.
+        val privateRoots =
+          listOf(filesDir, cacheDir).mapNotNull { root ->
+            runCatching { root.canonicalFile }.getOrNull()
+          }
+        val insidePrivate =
+          privateRoots.any { root ->
+            file.path == root.path || file.path.startsWith(root.path + File.separator)
+          }
+        file.canRead() && (!insidePrivate || PlaybackIntentAuth.isInternal(intent))
+      }
       ?: when (intent.action) {
         // A value returned here is retained in PlaybackItem. Never detach an fd at this stage:
         // fd:// handles are consumed by their first mpv load and cannot survive replay/reopen.
@@ -4621,6 +4634,11 @@ class PlayerActivity :
       .getStringExtra(Intent.EXTRA_TEXT)
       ?.let(SharedUrlExtractor::normalizeInput)
       ?.takeIf(String::isNotBlank)
+      // Sideload builds have an exported SEND alias with no host filter; bind its text to the
+      // extractor hosts that the VIEW filters already allow.
+      ?.takeIf { url ->
+        !app.gyrolet.mpvrx.BuildConfig.ENABLE_YTDLP || SharedUrlExtractor.isAllowedExtractorUrl(url)
+      }
       ?.toUri()
       ?.takeIf { uri -> uri.isHierarchical && !uri.isRelative }
 

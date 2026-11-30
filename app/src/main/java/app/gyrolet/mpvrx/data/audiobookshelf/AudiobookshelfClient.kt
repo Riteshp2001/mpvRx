@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.data.audiobookshelf
 
 import android.net.Uri
+import app.gyrolet.mpvrx.data.network.ServerUrlUtils
 import app.gyrolet.mpvrx.domain.audiobookshelf.AudiobookshelfBook
 import app.gyrolet.mpvrx.domain.audiobookshelf.AudiobookshelfChapter
 import app.gyrolet.mpvrx.domain.audiobookshelf.AudiobookshelfLibrary
@@ -411,7 +412,8 @@ class AudiobookshelfClient(
   ): String {
     val cleanUrl = server.serverUrl.trimEnd('/')
     return when {
-      track.contentUrl.startsWith("http://") || track.contentUrl.startsWith("https://") -> {
+      (track.contentUrl.startsWith("http://") || track.contentUrl.startsWith("https://")) &&
+        ServerUrlUtils.isSameOrigin(track.contentUrl, server.serverUrl) -> {
         if (!track.contentUrl.contains("token=")) {
           val sep = if (track.contentUrl.contains("?")) "&" else "?"
           "${track.contentUrl}${sep}token=${server.token}"

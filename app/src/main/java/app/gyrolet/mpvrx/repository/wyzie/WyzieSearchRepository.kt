@@ -18,6 +18,7 @@ import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitle
 import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitleFileStore
 import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitleProvider
 import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitleSearchRequest
+import app.gyrolet.mpvrx.repository.subtitle.SubtitleArchiveExtractor
 import app.gyrolet.mpvrx.repository.subtitle.SubtitleProvider
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.resolveSubtitleStorageDirectory
@@ -678,7 +679,13 @@ class WyzieSearchRepository(
               Exception("Download failed: ${response.code}"),
             )
           }
-          Result.success(fileStore.save(response.body.bytes(), subtitle.toOnlineSubtitle(), mediaTitle))
+          // Bound the transfer before materialising it; the extractor's 64 MiB check runs too late.
+          val source = response.body.source()
+          source.request(SubtitleArchiveExtractor.MAX_ARCHIVE_BYTES + 1L)
+          if (source.buffer.size > SubtitleArchiveExtractor.MAX_ARCHIVE_BYTES) {
+            return@withContext Result.failure(IOException("Subtitle archive is too large"))
+          }
+          Result.success(fileStore.save(source.buffer.readByteArray(), subtitle.toOnlineSubtitle(), mediaTitle))
         }
       } catch (cancellation: CancellationException) {
         throw cancellation

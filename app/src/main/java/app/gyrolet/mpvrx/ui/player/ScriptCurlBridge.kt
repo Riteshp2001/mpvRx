@@ -28,6 +28,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.net.InetAddress
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -57,6 +58,21 @@ class ScriptCurlBridge(
       name.isNotEmpty() && name.all { it.code in 33..126 && it != ':' }
 
     private fun containsCrlf(value: String): Boolean = value.any { it == '\r' || it == '\n' }
+
+    /**
+     * Scripts must not turn the app into a client of services bound to the device itself or of
+     * link-local metadata endpoints. Private LAN addresses remain reachable because media
+     * servers are commonly local; an explicit allow-list is a future hardening step.
+     */
+    private fun isForbiddenDestination(host: String): Boolean {
+      val lower = host.lowercase().trimEnd('.')
+      if (lower == "localhost" || lower.endsWith(".localhost")) return true
+      val address =
+        runCatching { InetAddress.getByName(lower) }.getOrNull() ?: return true
+      return address.isLoopbackAddress ||
+        address.isLinkLocalAddress ||
+        address.isAnyLocalAddress
+    }
   }
 
   private val json =
@@ -90,7 +106,10 @@ class ScriptCurlBridge(
   )
 
   fun handleRequest(rawJson: String) {
-    Log.d(TAG, "Received curl_request: $rawJson")
+    // Never log the raw request: scripts may place bearer tokens, cookies, URL userinfo or
+    // secrets in the body here, and this app copies every log line into its in-app log and
+    // crash reports. Log only a non-sensitive size hint.
+    Log.d(TAG, "Received curl_request (${rawJson.length} chars)")
 
     val request =
       try {
@@ -100,7 +119,7 @@ class ScriptCurlBridge(
 
         writeErrorResponse(
           id = "unknown",
-          error = "Invalid request JSON: ${e.message}",
+          error = "Invalid request JSON",
         )
         return
       }
@@ -295,6 +314,7 @@ class ScriptCurlBridge(
 
     // Restricting the scheme keeps scripts off file://, ftp:// and other local-reach protocols.
     val url = request.url.toHttpUrlOrNull() ?: return fail("Invalid or non-HTTP(S) URL")
+    if (isForbiddenDestination(url.host)) return fail("Destination host is not allowed")
 
     if (request.headers.size > MAX_HEADER_COUNT) return fail("Too many headers")
     if (containsCrlf(request.content_type)) return fail("Invalid content type")
@@ -305,10 +325,11 @@ class ScriptCurlBridge(
     val body =
       when {
         method !in METHODS_WITH_BODY -> null
-        else ->
-          (request.body ?: "")
-            .toByteArray()
-            .toRequestBody(request.content_type.ifBlank { null }?.toMediaTypeOrNull())
+        else -> {
+          val bodyBytes = (request.body ?: "").toByteArray()
+          if (bodyBytes.size > MAX_BODY_BYTES) return fail("Request body too large")
+          bodyBytes.toRequestBody(request.content_type.ifBlank { null }?.toMediaTypeOrNull())
+        }
       }
 
     val httpRequest =

@@ -77,6 +77,16 @@ class SettingsManager(
     private const val LAST_BACKUP_SIGNATURE = "last_signature"
     private const val LAST_BACKUP_TIME = "last_time"
     private const val AUTO_BACKUP_RETENTION = 7
+
+    /**
+     * Gate credentials and provider secrets must never travel through a settings backup.
+     * A backup file can be copied, checked into version control or supplied by another app,
+     * so both export and import treat these keys as non-transferable.
+     */
+    private fun isNonTransferableKey(key: String): Boolean =
+      key.startsWith("secure_folder_") ||
+        key == "seerr_api_key" ||
+        (key.startsWith("ai_") && key.contains("api_key"))
     private val AUTO_BACKUP_FILE_REGEX = Regex("""mpvrx_settings_[0-9]{8}_[0-9]{6}(?: \([0-9]+\))?\.xml""")
     private val BACKUP_TIMESTAMP_REGEX = Regex("""mpvrx_settings_([0-9]{8}_[0-9]{6})""", RegexOption.IGNORE_CASE)
     private const val MAX_BACKUP_BYTES = 64L * 1024 * 1024
@@ -279,6 +289,7 @@ class SettingsManager(
         key != AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY &&
         key != AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY &&
         key != LEGACY_MEASURE_ENABLED_KEY &&
+        !isNonTransferableKey(key) &&
         value != null
       ) {
         writePreference(serializer, key, value)
@@ -448,7 +459,8 @@ class SettingsManager(
                   key != BrowserPreferences.ONBOARDING_COMPLETED_KEY &&
                   key != AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY &&
                   key != AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY &&
-                  key != LEGACY_MEASURE_ENABLED_KEY
+                  key != LEGACY_MEASURE_ENABLED_KEY &&
+                  !isNonTransferableKey(key)
                 ) {
                   try {
                     val (validKey, value) = readPreference(parser)

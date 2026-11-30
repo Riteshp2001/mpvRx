@@ -10,11 +10,13 @@ package app.gyrolet.mpvrx.data.artwork
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -163,22 +165,31 @@ internal class SpotifyToken(
         WebView(appContext).apply {
           settings.javaScriptEnabled = true
           settings.domStorageEnabled = true
+          settings.allowFileAccess = false
+          settings.allowContentAccess = false
           settings.userAgentString = WEB_USER_AGENT
           cookieManager.setAcceptThirdPartyCookies(this, true)
-          addJavascriptInterface(TokenBridge(deferred), BRIDGE_NAME)
+          addJavascriptInterface(TokenBridge(deferred) { this@apply.url }, BRIDGE_NAME)
           webChromeClient =
             object : WebChromeClient() {
               override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean = true
             }
           webViewClient =
             object : WebViewClient() {
+              // The bridge is only meaningful on the Spotify player; do not let a remote page
+              // navigate away and still call it.
+              override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest,
+              ): Boolean = !isAllowedSpotifyUrl(request.url?.toString())
+
               override fun onPageStarted(
                 view: WebView,
                 url: String?,
                 favicon: Bitmap?,
               ) {
                 super.onPageStarted(view, url, favicon)
-                view.evaluateJavascript(HOOK_SCRIPT, null)
+                if (isAllowedSpotifyUrl(url)) view.evaluateJavascript(HOOK_SCRIPT, null)
               }
 
               override fun onPageFinished(
@@ -187,7 +198,7 @@ internal class SpotifyToken(
               ) {
                 super.onPageFinished(view, url)
                 // Re-assert in case the player navigated client-side after the first injection.
-                view.evaluateJavascript(HOOK_SCRIPT, null)
+                if (isAllowedSpotifyUrl(url)) view.evaluateJavascript(HOOK_SCRIPT, null)
               }
             }
           loadUrl("https://open.spotify.com/")
@@ -211,10 +222,12 @@ internal class SpotifyToken(
   /** Receives raw `/api/token` response bodies from the hooked page. */
   private inner class TokenBridge(
     private val deferred: CompletableDeferred<HarvestedToken?>,
+    private val currentUrl: () -> String?,
   ) {
     @JavascriptInterface
     fun onTokenPayload(payload: String?) {
       if (payload.isNullOrBlank() || deferred.isCompleted) return
+      if (!isAllowedSpotifyUrl(currentUrl())) return
       runCatching {
         val root = json.parseToJsonElement(payload) as? JsonObject ?: return
         val token = root.text("accessToken")
@@ -322,6 +335,17 @@ internal class SpotifyToken(
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
     private val SP_T_COOKIE = Regex("""sp_t=([^;]+)""")
     private val APP_SERVER_CONFIG = Regex("""<script id="appServerConfig" type="text/plain">([^<]+)</script>""")
+
+    /** The token bridge is only ever valid on the Spotify web player origin. */
+    private fun isAllowedSpotifyUrl(value: String?): Boolean {
+      if (value.isNullOrBlank()) return false
+      val parsed = runCatching { Uri.parse(value) }.getOrNull() ?: return false
+      if (!parsed.scheme.equals("https", ignoreCase = true)) return false
+      val host = parsed.host?.lowercase() ?: return false
+      return host == "open.spotify.com" ||
+        host == "accounts.spotify.com" ||
+        host.endsWith(".spotify.com")
+    }
 
     private val HOOK_SCRIPT =
       """

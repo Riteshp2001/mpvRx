@@ -34,6 +34,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -172,6 +173,22 @@ class JellyfinClient(
       val tagParam = if (!imageTag.isNullOrBlank()) "&tag=$imageTag" else ""
       val tokenParam = if (!token.isNullOrBlank()) "&api_key=$token" else ""
       return "$base/Items/$itemId/Images/Logo?format=png&maxWidth=$maxWidth$tagParam$tokenParam"
+    }
+
+    /**
+     * A server-supplied absolute media URL must resolve to the configured server before a
+     * long-lived access token is attached. Without this check a response field can redirect
+     * the credential to an arbitrary origin.
+     */
+    fun isSameOrigin(
+      candidateUrl: String,
+      baseUrl: String,
+    ): Boolean {
+      val candidate = candidateUrl.toHttpUrlOrNull() ?: return false
+      val base = baseUrl.toHttpUrlOrNull() ?: return false
+      return candidate.scheme == base.scheme &&
+        candidate.host.equals(base.host, ignoreCase = true) &&
+        candidate.port == base.port
     }
   }
 
@@ -930,7 +947,13 @@ class JellyfinClient(
 
             val subUrl =
               if (!deliveryUrl.isNullOrBlank()) {
-                if (deliveryUrl.startsWith("http")) deliveryUrl else "$base$deliveryUrl"
+                if (deliveryUrl.startsWith("http", ignoreCase = true)) {
+                  // Never attach the stored token to a host chosen by the response.
+                  if (!isSameOrigin(deliveryUrl, base)) return@mapNotNull null
+                  deliveryUrl
+                } else {
+                  "$base$deliveryUrl"
+                }
               } else {
                 "$base/Videos/$itemId/$mediaSourceId/Subtitles/$index/Stream.$codec"
               }

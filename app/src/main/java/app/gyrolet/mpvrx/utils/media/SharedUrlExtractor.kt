@@ -9,8 +9,33 @@
 
 package app.gyrolet.mpvrx.utils.media
 
+import android.net.Uri
+
 object SharedUrlExtractor {
   private val webUrlPattern = Regex("""(?i)\bhttps?://[^\s<>\"'‘’“”]+""")
+
+  /** Hosts accepted by the sideload extractor-site VIEW filters. */
+  private val EXTRACTOR_HOSTS =
+    setOf(
+      "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "studio.youtube.com", "youtu.be",
+      "vimeo.com", "www.vimeo.com", "twitch.tv", "www.twitch.tv", "m.twitch.tv", "clips.twitch.tv",
+      "odysee.com", "www.odysee.com", "bilibili.com", "www.bilibili.com", "m.bilibili.com", "b23.tv",
+    )
+
+  /**
+   * The SEND text/plain filter on the sideload alias has no host policy of its own. Apply the
+   * same host restriction the VIEW filters enforce before a URL can reach yt-dlp.
+   */
+  fun isAllowedExtractorUrl(url: String): Boolean {
+    val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+    if (!parsed.scheme.equals("http", ignoreCase = true) &&
+      !parsed.scheme.equals("https", ignoreCase = true)
+    ) {
+      return false
+    }
+    val host = parsed.host?.lowercase() ?: return false
+    return host in EXTRACTOR_HOSTS || host.endsWith(".bilibili.com")
+  }
   private val simpleTrailingPunctuation =
     charArrayOf('.', ',', ';', ':', '!', '?', '…', '。', '，', '；', '：', '！', '？', '、')
 

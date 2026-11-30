@@ -15,6 +15,7 @@ import app.gyrolet.mpvrx.domain.navidrome.NavidromeArtist
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeAuthMode
 import app.gyrolet.mpvrx.domain.navidrome.NavidromePlaylist
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeServer
+import app.gyrolet.mpvrx.data.network.ServerUrlUtils
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeSong
 import app.gyrolet.mpvrx.utils.logging.Log
 import kotlinx.coroutines.CancellationException
@@ -133,7 +134,8 @@ class NavidromeClient(
   ): String? {
     if (coverArtId.isNullOrBlank()) return null
     if (coverArtId.startsWith("http://", ignoreCase = true) || coverArtId.startsWith("https://", ignoreCase = true)) {
-      return coverArtId
+      // A remote response must not route this app to an arbitrary fetch destination.
+      return coverArtId.takeIf { ServerUrlUtils.isSameOrigin(it, server.serverUrl) }
     }
     if (coverArtId.startsWith("/")) {
       return "${server.serverUrl.trimEnd('/')}$coverArtId"

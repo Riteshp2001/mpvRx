@@ -179,6 +179,19 @@ object AudiobookCoverFetcher {
       }
     }
 
+  private val MAX_COVER_BYTES = 16 * 1024 * 1024
+
+  /** Cover URLs come from provider responses; only the two known image CDNs are accepted. */
+  private fun isAllowedCoverUrl(url: String): Boolean {
+    val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+    if (!parsed.scheme.equals("https", ignoreCase = true)) return false
+    val host = parsed.host?.lowercase() ?: return false
+    return host == "is.mzstatic.com" ||
+      host.endsWith(".mzstatic.com") ||
+      host == "covers.openlibrary.org" ||
+      host.endsWith(".covers.openlibrary.org")
+  }
+
   suspend fun downloadAndSaveCover(
     context: Context,
     coverUrl: String,
@@ -187,6 +200,7 @@ object AudiobookCoverFetcher {
   ): String? =
     withContext(Dispatchers.IO) {
       try {
+        if (!isAllowedCoverUrl(coverUrl)) return@withContext null
         val request =
           Request
             .Builder()
@@ -197,8 +211,12 @@ object AudiobookCoverFetcher {
         val response = client.newCall(request).awaitResponse()
         if (!response.isSuccessful) return@withContext null
 
-        val bytes = response.body.bytes()
-        if (bytes.isEmpty() || bytes.size > 16 * 1024 * 1024) return@withContext null
+        // Bound the read itself; a post-transfer length check cannot stop a large allocation.
+        val source = response.body.source()
+        source.request(MAX_COVER_BYTES.toLong() + 1L)
+        if (source.buffer.size > MAX_COVER_BYTES) return@withContext null
+        val bytes = source.buffer.readByteArray()
+        if (bytes.isEmpty()) return@withContext null
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
