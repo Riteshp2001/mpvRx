@@ -86,6 +86,7 @@ class SettingsManager(
     private fun isNonTransferableKey(key: String): Boolean =
       key.startsWith("secure_folder_") ||
         key == "seerr_api_key" ||
+        key.endsWith("_api_key") ||
         (key.startsWith("ai_") && key.contains("api_key"))
     private val AUTO_BACKUP_FILE_REGEX = Regex("""mpvrx_settings_[0-9]{8}_[0-9]{6}(?: \([0-9]+\))?\.xml""")
     private val BACKUP_TIMESTAMP_REGEX = Regex("""mpvrx_settings_([0-9]{8}_[0-9]{6})""", RegexOption.IGNORE_CASE)
