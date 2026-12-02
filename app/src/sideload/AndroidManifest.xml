@@ -8,7 +8,7 @@
             android:foregroundServiceType="dataSync" />
         <activity-alias
             android:name=".ui.player.WebStreamLinksActivityAlias"
-            android:targetActivity=".ui.player.PlayerActivity"
+            android:targetActivity=".ui.player.ExternalPlayerActivity"
             android:exported="true"
             android:enabled="true">
             <intent-filter>
@@ -119,9 +119,12 @@
         </activity-alias>
         <activity
             android:name=".ui.torrent.TorrentSelectionActivity"
-            android:exported="true"
-            android:grantUriPermissions="true"
-            android:theme="@style/Theme.mpvrx">
+            android:exported="false"
+            android:theme="@style/Theme.mpvrx" />
+        <activity-alias
+            android:name=".ui.torrent.ExternalTorrentActivityAlias"
+            android:targetActivity=".ui.player.ExternalPlayerActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -138,7 +141,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="content" />
-                <data android:scheme="file" />
                 <data android:scheme="http" />
                 <data android:scheme="https" />
                 <data android:mimeType="application/x-bittorrent" />
@@ -171,7 +173,7 @@
                 <data android:mimeType="application/x-torrent" />
                 <data android:mimeType="application/torrent" />
             </intent-filter>
-        </activity>
+        </activity-alias>
         <receiver android:name=".domain.update.UpdateInstallReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

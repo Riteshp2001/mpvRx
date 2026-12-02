@@ -36,6 +36,7 @@ A connection can include a display name, host, port, base path, username, and pa
 ## Connection safety
 
 - Prefer SFTP or HTTPS WebDAV over unencrypted FTP on untrusted networks.
+- For SFTP, select **Test host key** in the connection editor to view the server's fingerprint without sending your password. Compare it with a trusted source, such as the server administrator, before approving and saving it. You can paste a known `SHA256:` fingerprint instead, but typing it is not required. The approval is saved on this device. If the key changes, verify the new fingerprint before updating the connection.
 - Do not expose SMB or FTP directly to the public internet.
 - Use a dedicated, least-privilege media account where the server supports it.
 - Never include credentials or private server addresses in public issue reports.

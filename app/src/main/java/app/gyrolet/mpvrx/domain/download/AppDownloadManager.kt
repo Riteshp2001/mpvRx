@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.data.network.restrictRedirectsToOrigin
 import app.gyrolet.mpvrx.database.dao.DownloadItemDao
 import app.gyrolet.mpvrx.database.entities.DownloadItemEntity
 import app.gyrolet.mpvrx.domain.torrent.TorrentStreamingEngine
@@ -91,6 +92,7 @@ class AppDownloadManager(
       connectTimeout(30, TimeUnit.SECONDS)
       readTimeout(60, TimeUnit.SECONDS)
     }
+  private val mediaServerHttpClient = httpClient.restrictRedirectsToOrigin()
 
   private val cancelledIds: MutableSet<Long> = Collections.synchronizedSet(mutableSetOf<Long>())
   private val torrentEnqueueMutex = Mutex()
@@ -300,7 +302,8 @@ class AppDownloadManager(
         decodeHeaders(entity.stagingPath).forEach { (key, value) -> requestBuilder.header(key, value) }
         if (resumeFrom > 0) requestBuilder.header("Range", "bytes=$resumeFrom-")
 
-        httpClient.newCall(requestBuilder.build()).awaitResponse().use { response ->
+        val client = if (entity.source == DownloadSources.JELLYFIN) mediaServerHttpClient else httpClient
+        client.newCall(requestBuilder.build()).awaitResponse().use { response ->
           if (resumeFrom > 0 && response.code != 206) {
             // Server ignored the range; start over.
             partFile.delete()
@@ -473,7 +476,7 @@ class AppDownloadManager(
               .url(track.url)
               .get()
               .build()
-          httpClient.newCall(request).awaitResponse().use { response ->
+          mediaServerHttpClient.newCall(request).awaitResponse().use { response ->
             check(response.isSuccessful) { "HTTP ${response.code}" }
             val body = response.body.bytes()
             check(body.isNotEmpty()) { "Empty subtitle body" }
@@ -496,7 +499,7 @@ class AppDownloadManager(
           Log.d(TAG, "Saved subtitle sidecar: ${target.name}")
         }.onFailure { error ->
           if (error is CancellationException) throw error
-          Log.w(TAG, "Subtitle sidecar failed for ${track.url}: ${error.message}")
+          Log.w(TAG, "Subtitle sidecar failed for download $downloadId (${error.javaClass.simpleName})")
         }
       }
     }

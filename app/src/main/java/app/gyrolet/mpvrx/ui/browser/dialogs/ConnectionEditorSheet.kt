@@ -31,12 +31,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +58,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.data.network.ServerSuggestion
+import app.gyrolet.mpvrx.data.network.credentials.SftpEndpoint
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyCheckException
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyMismatchException
+import app.gyrolet.mpvrx.data.network.credentials.canonicalSftpHostKeyFingerprint
+import app.gyrolet.mpvrx.data.network.credentials.sftpEndpoint
 import app.gyrolet.mpvrx.domain.network.NetworkAddress
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
 import app.gyrolet.mpvrx.domain.network.NetworkPath
@@ -65,6 +73,8 @@ import app.gyrolet.mpvrx.presentation.components.AppComboBox
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -74,9 +84,11 @@ internal fun ConnectionEditorSheet(
   initialConnection: NetworkConnection,
   isEditing: Boolean,
   onDismiss: () -> Unit,
-  onSave: (NetworkConnection, clearPassword: Boolean) -> Unit,
+  onTestHostKey: suspend (SftpEndpoint) -> String,
+  onSave: suspend (NetworkConnection, clearPassword: Boolean, approvedSftpFingerprint: String?) -> Unit,
   modifier: Modifier = Modifier,
   savedConnections: List<NetworkConnection> = emptyList(),
+  savedSftpFingerprint: String? = null,
 ) {
   var name by remember(initialConnection) { mutableStateOf(initialConnection.name) }
   var protocol by remember(initialConnection) { mutableStateOf(initialConnection.protocol) }
@@ -93,6 +105,7 @@ internal fun ConnectionEditorSheet(
   val focusManager = LocalFocusManager.current
   val hostFocusRequester = remember { FocusRequester() }
   val portFocusRequester = remember { FocusRequester() }
+  val fingerprintFocusRequester = remember { FocusRequester() }
   val pathFocusRequester = remember { FocusRequester() }
   val usernameFocusRequester = remember { FocusRequester() }
   val passwordFocusRequester = remember { FocusRequester() }
@@ -124,8 +137,8 @@ internal fun ConnectionEditorSheet(
     normalizedPath != null &&
       (effectiveProtocol != NetworkProtocol.SMB || runCatching { SmbSharePath(normalizedPath) }.isSuccess)
   val dlna = effectiveProtocol == NetworkProtocol.DLNA
+  val sftp = effectiveProtocol == NetworkProtocol.SFTP
   val anonymous = isAnonymous || dlna
-  val canSave = address != null && isPortValid && isPathValid && (anonymous || username.isNotBlank())
   val resolvedConnection =
     remember(host, port, protocol, path, useHttps, initialConnection) {
       runCatching {
@@ -146,16 +159,52 @@ internal fun ConnectionEditorSheet(
       resolvedConnection?.protocol != originalAddress?.protocol ||
       resolvedConnection?.port != originalAddress?.port ||
       resolvedConnection?.useHttps != originalAddress?.useHttps
+  val endpoint = remember(resolvedConnection) { resolvedConnection?.sftpEndpoint() }
+  val originalEndpoint = remember(originalAddress) { originalAddress?.sftpEndpoint() }
+  val fingerprintForEndpoint = savedSftpFingerprint.takeIf { endpoint != null && endpoint == originalEndpoint }
+  var fingerprint by remember(initialConnection, endpoint, fingerprintForEndpoint) {
+    mutableStateOf(fingerprintForEndpoint.orEmpty())
+  }
+  val canonicalFingerprint = remember(fingerprint) { canonicalSftpHostKeyFingerprint(fingerprint) }
+  val needsApproval = canonicalFingerprint != fingerprintForEndpoint
+  var fingerprintApproved by remember(initialConnection, endpoint, fingerprint) { mutableStateOf(false) }
+  var checking by remember(initialConnection, endpoint) { mutableStateOf(false) }
+  var presentedFingerprint by remember(initialConnection, endpoint) { mutableStateOf<String?>(null) }
+  var testFailed by remember(initialConnection, endpoint) { mutableStateOf(false) }
+  var saveError by remember(initialConnection, endpoint, fingerprint) { mutableStateOf<Int?>(null) }
+  var saving by remember(initialConnection) { mutableStateOf(false) }
+  val scope = rememberCoroutineScope()
+  val canSave =
+    !checking && !saving && address != null && isPortValid && isPathValid && (anonymous || username.isNotBlank()) &&
+      (!sftp || (endpoint != null && canonicalFingerprint != null && (!needsApproval || fingerprintApproved)))
+
+  LaunchedEffect(initialConnection, endpoint, checking) {
+    if (!checking || endpoint == null) return@LaunchedEffect
+    try {
+      val presented = onTestHostKey(endpoint)
+      presentedFingerprint = presented
+      fingerprint = presented
+      fingerprintApproved = false
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: SftpHostKeyCheckException) {
+      testFailed = true
+    } finally {
+      checking = false
+    }
+  }
 
   val dismiss = {
-    focusManager.clearFocus()
-    onDismiss()
+    if (!saving) {
+      focusManager.clearFocus()
+      onDismiss()
+    }
   }
-  val save = {
-    if (canSave) {
+  val save: () -> Unit = {
+    if (canSave && !saving && !checking) {
       val resolvedAddress = requireNotNull(resolvedConnection)
       focusManager.clearFocus()
-      onSave(
+      val updated =
         initialConnection.copy(
           name = name.trim().ifBlank { "${effectiveProtocol.displayName} - ${resolvedAddress.host}" },
           protocol = effectiveProtocol,
@@ -166,19 +215,49 @@ internal fun ConnectionEditorSheet(
           path = requireNotNull(normalizedPath),
           isAnonymous = anonymous,
           useHttps = resolvedAddress.useHttps,
-        ),
-        anonymous || clearPassword || (destinationChanged && password.isEmpty()),
-      )
+        )
+      val clearStoredPassword = anonymous || clearPassword || (destinationChanged && password.isEmpty())
+      val approval = canonicalFingerprint.takeIf { sftp && needsApproval }
+      saveError = null
+      saving = true
+      scope.launch {
+        try {
+          onSave(updated, clearStoredPassword, approval)
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (error: Exception) {
+          if (!sftp) throw error
+          saveError =
+            when (error) {
+              is SftpHostKeyMismatchException -> {
+                fingerprintApproved = false
+                R.string.network_sftp_fingerprint_recheck_failed
+              }
+              is SftpHostKeyCheckException -> R.string.network_sftp_fingerprint_test_failed
+              else -> R.string.network_sftp_fingerprint_save_failed
+            }
+        } finally {
+          saving = false
+        }
+      }
     }
   }
 
   ResponsiveBottomSheet(
     onDismissRequest = dismiss,
+    dismissEnabled = !saving,
     modifier = modifier,
     title = title,
     leadingIcon = Icons.RoundedFilled.BringYourOwnIp,
     containerColor = MaterialTheme.colorScheme.surfaceContainer,
   ) {
+    if (saving) {
+      Text(
+        text = stringResource(R.string.network_sftp_fingerprint_checking),
+        modifier = Modifier.padding(16.dp),
+      )
+      return@ResponsiveBottomSheet
+    }
     Column(
       modifier =
         Modifier
@@ -188,6 +267,9 @@ internal fun ConnectionEditorSheet(
           .padding(horizontal = 16.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      saveError?.let {
+        Text(text = stringResource(it), color = MaterialTheme.colorScheme.error)
+      }
       OutlinedTextField(
         value = name,
         onValueChange = { name = it },
@@ -264,8 +346,62 @@ internal fun ConnectionEditorSheet(
             null
           },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-        keyboardActions = KeyboardActions(onNext = { pathFocusRequester.requestFocus() }),
+        keyboardActions =
+          KeyboardActions(onNext = { (if (sftp) fingerprintFocusRequester else pathFocusRequester).requestFocus() }),
       )
+
+      if (sftp) {
+        val invalidFingerprint = fingerprint.isNotBlank() && canonicalFingerprint == null
+        val displayedFromTest = presentedFingerprint != null && fingerprint == presentedFingerprint
+        val helperText =
+          when {
+            invalidFingerprint -> R.string.network_sftp_fingerprint_invalid
+            displayedFromTest && fingerprintForEndpoint != null && needsApproval ->
+              R.string.network_sftp_fingerprint_changed
+            displayedFromTest -> R.string.network_sftp_fingerprint_presented
+            else -> R.string.network_sftp_fingerprint_hint
+          }
+        OutlinedTextField(
+          value = fingerprint,
+          onValueChange = { fingerprint = it },
+          label = { FieldLabel(R.string.network_sftp_fingerprint) },
+          modifier = Modifier.fillMaxWidth().focusRequester(fingerprintFocusRequester),
+          enabled = !checking,
+          maxLines = 3,
+          isError = invalidFingerprint,
+          supportingText = { Text(stringResource(helperText)) },
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false, imeAction = ImeAction.Next),
+          keyboardActions = KeyboardActions(onNext = { pathFocusRequester.requestFocus() }),
+        )
+        OutlinedButton(
+          onClick = {
+            focusManager.clearFocus()
+            testFailed = false
+            saveError = null
+            checking = true
+          },
+          enabled = endpoint != null && isPortValid && !checking,
+        ) {
+          val testLabel =
+            if (checking) R.string.network_sftp_fingerprint_checking else R.string.network_sftp_test_host_key
+          Text(stringResource(testLabel))
+        }
+        if (testFailed) {
+          Text(
+            text = stringResource(R.string.network_sftp_fingerprint_test_failed),
+            color = MaterialTheme.colorScheme.error,
+          )
+        }
+        if (canonicalFingerprint != null && needsApproval) {
+          ConnectionToggle(
+            checked = fingerprintApproved,
+            onCheckedChange = { fingerprintApproved = it },
+            label = stringResource(R.string.network_sftp_fingerprint_confirm),
+            enabled = !checking,
+          )
+        }
+      }
 
       OutlinedTextField(
         value = path,

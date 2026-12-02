@@ -10,6 +10,9 @@
 package app.gyrolet.mpvrx.data.audiobookshelf
 
 import android.net.Uri
+import app.gyrolet.mpvrx.data.network.hasSameOrigin
+import app.gyrolet.mpvrx.data.network.resolveServerResource
+import app.gyrolet.mpvrx.data.network.restrictRedirectsToOrigin
 import app.gyrolet.mpvrx.domain.audiobookshelf.AudiobookshelfBook
 import app.gyrolet.mpvrx.domain.audiobookshelf.AudiobookshelfChapter
 import app.gyrolet.mpvrx.domain.audiobookshelf.AudiobookshelfLibrary
@@ -35,15 +38,18 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 class AudiobookshelfClient(
-  private val httpClient: OkHttpClient,
+  httpClient: OkHttpClient,
   private val json: Json,
 ) {
+  private val httpClient = httpClient.restrictRedirectsToOrigin()
+
   companion object {
     private const val TAG = "AudiobookshelfClient"
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
@@ -409,21 +415,23 @@ class AudiobookshelfClient(
     track: AudiobookshelfTrack,
     bookId: String,
   ): String {
-    val cleanUrl = server.serverUrl.trimEnd('/')
-    return when {
-      track.contentUrl.startsWith("http://") || track.contentUrl.startsWith("https://") -> {
-        if (!track.contentUrl.contains("token=")) {
-          val sep = if (track.contentUrl.contains("?")) "&" else "?"
-          "${track.contentUrl}${sep}token=${server.token}"
-        } else {
-          track.contentUrl
-        }
-      }
-      track.contentUrl.startsWith("/") -> "$cleanUrl${track.contentUrl}?token=${server.token}"
-      track.ino.isNotBlank() -> "$cleanUrl/api/items/$bookId/file/${track.ino}?token=${server.token}"
-      track.id.isNotBlank() -> "$cleanUrl/api/items/$bookId/file/${track.id}?token=${server.token}"
-      else -> "$cleanUrl/api/items/$bookId/file?token=${server.token}"
+    val origin = server.serverUrl.toHttpUrl()
+    val reference = track.contentUrl.takeIf(String::isNotBlank)
+    val supplied = reference?.let(origin::resolveServerResource)
+    if (reference != null && supplied == null) Log.w(TAG, "Ignoring unsupported audiobook track URL")
+    val url =
+      supplied ?: origin
+        .newBuilder()
+        .encodedPath("${origin.encodedPath.trimEnd('/')}/")
+        .addPathSegments("api/items")
+        .addPathSegment(bookId)
+        .addPathSegment("file")
+        .apply { track.ino.ifBlank { track.id }.takeIf(String::isNotBlank)?.let(::addPathSegment) }
+        .build()
+    if (!url.hasSameOrigin(origin) || "token" in url.queryParameterNames) {
+      return url.toString()
     }
+    return url.newBuilder().addQueryParameter("token", server.token).build().toString()
   }
 
   private fun parseBookItem(

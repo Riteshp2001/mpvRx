@@ -14,7 +14,7 @@
 
     <application tools:remove="android:requestLegacyExternalStorage">
         <!-- Direct media URLs can still be shared to the player without extractor-site handlers. -->
-        <activity android:name=".ui.player.PlayerActivity">
+        <activity android:name=".ui.player.ExternalPlayerActivity">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

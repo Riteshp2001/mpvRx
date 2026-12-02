@@ -49,6 +49,8 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.MpvConfigCache
 import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
 import app.gyrolet.mpvrx.ui.tv.startForResultOrToast
+import app.gyrolet.mpvrx.utils.storage.hasExternalDocumentGrant
+import app.gyrolet.mpvrx.utils.storage.rejectExternalDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,8 +90,8 @@ class ExternalTextEditorActivity : AppCompatActivity() {
       finish()
       return
     }
-    if (source.scheme != "content" && source.scheme != "file") {
-      finish()
+    if (!hasExternalDocumentGrant(sourceIntent, source)) {
+      rejectExternalDocument()
       return
     }
     val fileName = resolveFileName(this, source)
@@ -98,9 +100,7 @@ class ExternalTextEditorActivity : AppCompatActivity() {
       finish()
       return
     }
-    val canWrite =
-      (sourceIntent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0 ||
-        source.scheme == "file"
+    val canWrite = hasExternalDocumentGrant(sourceIntent, source, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     setContent {
       MpvrxTheme {
         ExternalTextEditorScreen(

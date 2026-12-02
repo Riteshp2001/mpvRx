@@ -134,6 +134,7 @@
   <string name="player_video_quality">Video Quality</string>
   <string name="player_video_quality_button">Video quality</string>
   <string name="toast_playback_load_failed">Could not load this link</string>
+  <string name="external_document_access_required">Open a supported link or share the file from a file manager that grants access.</string>
   <string name="toast_press_back_again_to_exit">Press Back again to exit</string>
   <string name="video_label_new">NEW</string>
   <string name="video_label_watched">Watched</string>
@@ -2863,6 +2864,17 @@
   <string name="network_dlna_description_hint">Find a nearby DLNA server, or enter its device description URL and path.</string>
   <string name="network_smb_share_hint">Leave blank or use / for all shares, or enter a path such as /Media/Movies.</string>
   <string name="network_smb_username_hint">Use your username or DOMAIN\\username for a domain account.</string>
+  <string name="network_sftp_fingerprint">SSH host key fingerprint</string>
+  <string name="network_sftp_fingerprint_hint">Test the host key to fill this in, or enter a SHA-256 fingerprint from a trusted source.</string>
+  <string name="network_sftp_fingerprint_invalid">Enter an OpenSSH fingerprint starting with SHA256:.</string>
+  <string name="network_sftp_fingerprint_presented">The server presented this fingerprint. Compare it with a trusted source before approving.</string>
+  <string name="network_sftp_fingerprint_changed">The server presented a different host key. Verify the change with your server administrator before approving.</string>
+  <string name="network_sftp_fingerprint_confirm">I verified and approve this fingerprint for this host and port.</string>
+  <string name="network_sftp_test_host_key">Test host key</string>
+  <string name="network_sftp_fingerprint_checking">Checking SFTP host key…</string>
+  <string name="network_sftp_fingerprint_test_failed">Could not check the SFTP host key. Check the address and port, then try again.</string>
+  <string name="network_sftp_fingerprint_recheck_failed">The server presented a different key. Test the host key again and verify it before approving.</string>
+  <string name="network_sftp_fingerprint_save_failed">Could not update SFTP host key trust. Try again.</string>
   <string name="player_zoom_overlays_follow">Zoom player OSD &amp; subtitles with video</string>
   <string name="player_zoom_overlays_follow_summary">Subtitles and statistics pages 1–7 scale with video zoom. Off keeps them at a fixed size.</string>
   <string name="pref_app_icon_title">App icon</string>

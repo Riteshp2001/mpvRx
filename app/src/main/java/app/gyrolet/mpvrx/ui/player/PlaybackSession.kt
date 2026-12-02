@@ -1905,6 +1905,10 @@ object PlaybackSession : MPVLib.EventObserver {
       val loadOptions =
         buildList {
           add("pause=yes")
+          if (resolvedItem.restrictFileReferences) {
+            add("access-references=no")
+            add("autoload-files=no")
+          }
           add(
             if (selectVideoForNewFile &&
               (!deferVideoSelectionUntilSurface || ytdlVideoRequiresSelection)

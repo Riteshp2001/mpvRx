@@ -83,6 +83,25 @@ class SettingsManager(
     private const val MAX_TEXT_LENGTH = 4 * 1024 * 1024
     private const val MAX_SET_SIZE = 10_000
     private const val MAX_REPORTED_ERRORS = 20
+    private val DEVICE_LOCAL_KEYS =
+      setOf(
+        BrowserPreferences.ONBOARDING_COMPLETED_KEY,
+        AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY,
+        AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY,
+        LEGACY_MEASURE_ENABLED_KEY,
+        "ai_custom_openai_base_url",
+        "spotify_sp_dc_cookie",
+        "ytdl_cookies_file",
+        "ytdl_proxy",
+      )
+
+    // Keep an authenticated service's origin and its credentials out of the same portable
+    // settings channel. Filtering only secret values would still allow rebinding their origin.
+    private fun isPortableKey(key: String): Boolean =
+      key !in DEVICE_LOCAL_KEYS &&
+        !key.startsWith("secure_folder_") &&
+        !key.startsWith("seerr_") &&
+        !key.endsWith("_api_key")
   }
 
   suspend fun exportSettings(outputUri: Uri): Result<ExportStats> =
@@ -275,12 +294,7 @@ class SettingsManager(
     serializer.startTag(null, TAG_PREFERENCES)
     for ((key, value) in allPreferences.toSortedMap()) {
       currentCoroutineContext().ensureActive()
-      if (key != BrowserPreferences.ONBOARDING_COMPLETED_KEY &&
-        key != AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY &&
-        key != AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY &&
-        key != LEGACY_MEASURE_ENABLED_KEY &&
-        value != null
-      ) {
+      if (value != null && isPortableKey(key)) {
         writePreference(serializer, key, value)
         exportedCount++
         exportedKeys.add("pref:$key")
@@ -443,13 +457,7 @@ class SettingsManager(
               TAG_ROOT -> stats.version = parser.getAttributeValue(null, ATTR_VERSION) ?: "unknown"
               TAG_PREFERENCE -> {
                 val key = parser.getAttributeValue(null, ATTR_KEY)
-                if (parents.size == 3 &&
-                  parents[1] == TAG_PREFERENCES &&
-                  key != BrowserPreferences.ONBOARDING_COMPLETED_KEY &&
-                  key != AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY &&
-                  key != AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY &&
-                  key != LEGACY_MEASURE_ENABLED_KEY
-                ) {
+                if (parents.size == 3 && parents[1] == TAG_PREFERENCES && (key == null || isPortableKey(key))) {
                   try {
                     val (validKey, value) = readPreference(parser)
                     imported[validKey] = value

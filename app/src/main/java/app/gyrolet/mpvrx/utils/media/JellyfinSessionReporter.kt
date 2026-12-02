@@ -12,6 +12,7 @@ package app.gyrolet.mpvrx.utils.media
 import android.net.Uri
 import app.gyrolet.mpvrx.data.jellyfin.JellyfinClient
 import app.gyrolet.mpvrx.data.jellyfin.JellyfinClient.Companion.addJellyfinHeaders
+import app.gyrolet.mpvrx.data.network.restrictRedirectsToOrigin
 import app.gyrolet.mpvrx.network.SharedHttpClient
 import app.gyrolet.mpvrx.network.awaitResponse
 import app.gyrolet.mpvrx.utils.logging.Log
@@ -37,8 +38,9 @@ class JellyfinSessionReporter(
   private val apiKey: String,
   private val playSessionId: String,
   private val mediaSourceId: String,
-  private val httpClient: OkHttpClient = defaultHttpClient,
+  httpClient: OkHttpClient = defaultHttpClient,
 ) {
+  private val httpClient = httpClient.restrictRedirectsToOrigin()
   private val reporterScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   companion object {

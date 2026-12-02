@@ -16,7 +16,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.data.jellyfin.JellyfinClient
+import app.gyrolet.mpvrx.data.network.credentials.SftpEndpoint
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyStorageException
 import app.gyrolet.mpvrx.database.entities.NetworkStreamEntryEntity
 import app.gyrolet.mpvrx.database.repository.NetworkStreamEntryRepository
 import app.gyrolet.mpvrx.domain.network.ConnectionStatus
@@ -29,6 +32,7 @@ import app.gyrolet.mpvrx.repository.NetworkRepository
 import app.gyrolet.mpvrx.repository.wyzie.WyzieSearchRepository
 import app.gyrolet.mpvrx.repository.wyzie.WyzieTmdbResult
 import app.gyrolet.mpvrx.repository.wyzie.bestTmdbResult
+import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.torrent.cleanSearchTitle
 import app.gyrolet.mpvrx.ui.torrent.tmdbImageUrl
 import app.gyrolet.mpvrx.utils.logging.Log
@@ -446,11 +450,25 @@ class NetworkStreamingViewModel(
     }
   }
 
-  /**
-   * Add a new network connection
-   */
+  internal suspend fun getSftpHostKeyFingerprint(connection: NetworkConnection): String? =
+    repository.getSftpHostKeyFingerprint(connection)
+
+  internal suspend fun testSftpHostKey(endpoint: SftpEndpoint): String = repository.testSftpHostKey(endpoint)
+
+  internal suspend fun saveApprovedSftpConnection(
+    connection: NetworkConnection,
+    clearPassword: Boolean,
+    approvedSftpFingerprint: String,
+  ) {
+    if (connection.id == 0L) {
+      repository.addConnection(connection, approvedSftpFingerprint)
+    } else {
+      repository.updateConnection(connection, clearPassword, approvedSftpFingerprint)
+    }
+  }
+
   fun addConnection(connection: NetworkConnection) {
-    viewModelScope.launch {
+    launchConnectionChange {
       repository.addConnection(connection)
     }
   }
@@ -462,7 +480,7 @@ class NetworkStreamingViewModel(
     connection: NetworkConnection,
     clearPassword: Boolean = false,
   ) {
-    viewModelScope.launch {
+    launchConnectionChange {
       repository.updateConnection(connection, clearPassword)
     }
   }
@@ -471,9 +489,21 @@ class NetworkStreamingViewModel(
    * Delete a connection
    */
   fun deleteConnection(connection: NetworkConnection) {
-    viewModelScope.launch {
+    launchConnectionChange {
       repository.deleteConnection(connection)
       bookmarkPreferences.removeForConnection(connection.id)
+    }
+  }
+
+  private fun launchConnectionChange(change: suspend () -> Unit) {
+    viewModelScope.launch {
+      try {
+        change()
+      } catch (_: SftpHostKeyStorageException) {
+        AppToast
+          .makeText(getApplication<Application>(), R.string.network_sftp_fingerprint_save_failed, AppToast.LENGTH_LONG)
+          .show()
+      }
     }
   }
 

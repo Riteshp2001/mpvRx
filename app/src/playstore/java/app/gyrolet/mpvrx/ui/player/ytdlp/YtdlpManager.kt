@@ -11,18 +11,12 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.File
 
 /** Compile-time adapter with no executable download, installation, update or extraction code. */
 @Suppress("UNUSED_PARAMETER")
 object YtdlpManager {
   val installationInfo: StateFlow<YtdlpInstallationInfo?> =
     MutableStateFlow<YtdlpInstallationInfo?>(YtdlpInstallationInfo.NotInstalled).asStateFlow()
-
-  fun getYtdlDir(context: Context): File = File(context.filesDir, "ytdl")
-
-  fun getExecutablePath(context: Context): String =
-    throw UnsupportedOperationException("Web extraction is unavailable in this distribution")
 
   suspend fun refreshInstallationInfo(context: Context): YtdlpInstallationInfo = YtdlpInstallationInfo.NotInstalled
 
@@ -59,8 +53,6 @@ object YtdlpManager {
     onLog: (String) -> Unit = {},
   ): Boolean = false
 
-  suspend fun copyAssets(context: Context) = Unit
-
   fun configureMpvHookBeforeInit(context: Context) {
     PlaybackSession.setIntegrationOptionString("ytdl", "no")
   }
@@ -72,16 +64,6 @@ object YtdlpManager {
   ) = Unit
 
   suspend fun runInstall(
-    context: Context,
-    onLog: (String) -> Unit,
-  ): Boolean = false
-
-  suspend fun runUpdate(
-    context: Context,
-    onLog: (String) -> Unit,
-  ): Boolean = false
-
-  suspend fun runUpdateToNightly(
     context: Context,
     onLog: (String) -> Unit,
   ): Boolean = false

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="ytdlp_verify_installed_runtime">Verify Installed Runtime</string>
+  <string name="ytdlp_runtime_updates_with_app">New yt-dlp versions arrive with mpvRx app updates.</string>
+</resources>

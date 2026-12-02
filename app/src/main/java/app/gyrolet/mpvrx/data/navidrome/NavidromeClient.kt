@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.data.navidrome
 
 import android.net.Uri
+import app.gyrolet.mpvrx.data.network.restrictRedirectsToOrigin
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeAlbum
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeArtist
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeAuthMode
@@ -28,6 +29,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -38,9 +40,11 @@ data class NavidromeSearchResult(
 )
 
 class NavidromeClient(
-  private val httpClient: OkHttpClient,
+  httpClient: OkHttpClient,
   private val json: Json,
 ) {
+  private val httpClient = httpClient.restrictRedirectsToOrigin()
+
   companion object {
     private const val TAG = "NavidromeClient"
     private const val CLIENT_NAME = "mpvRx"
@@ -171,7 +175,7 @@ class NavidromeClient(
         val request = Request.Builder().url(url).build()
         httpClient.newCall(request).execute().use { response ->
           if (!response.isSuccessful) {
-            return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
+            return@withContext Result.failure(IOException("Subsonic request failed (HTTP ${response.code})"))
           }
 
           val body = response.body.string()
@@ -184,8 +188,7 @@ class NavidromeClient(
           if (status != "ok") {
             val errorObj = subsonicResponse["error"]?.jsonObject
             val errorCode = errorObj?.get("code")?.jsonPrimitive?.intOrNull ?: -1
-            val errorMsg = errorObj?.get("message")?.jsonPrimitive?.content ?: "Unknown error"
-            return@withContext Result.failure(Exception("Subsonic error $errorCode: $errorMsg"))
+            return@withContext Result.failure(IOException("Subsonic error $errorCode"))
           }
 
           Result.success(subsonicResponse)
@@ -193,8 +196,8 @@ class NavidromeClient(
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        Log.e(TAG, "Request failed: $url", e)
-        Result.failure(e)
+        Log.w(TAG, "Subsonic request failed (${e.javaClass.simpleName})")
+        Result.failure(IOException("Unable to complete Subsonic request"))
       }
     }
 

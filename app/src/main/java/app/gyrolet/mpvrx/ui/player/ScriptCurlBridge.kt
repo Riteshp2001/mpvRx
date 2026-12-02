@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -90,17 +91,14 @@ class ScriptCurlBridge(
   )
 
   fun handleRequest(rawJson: String) {
-    Log.d(TAG, "Received curl_request: $rawJson")
-
     val request =
       try {
         parseRequest(rawJson)
-      } catch (e: Exception) {
-        Log.e(TAG, "Failed to parse request", e)
-
+      } catch (_: IllegalArgumentException) {
+        Log.w(TAG, "Invalid script HTTP request JSON")
         writeErrorResponse(
           id = "unknown",
-          error = "Invalid request JSON: ${e.message}",
+          error = "Invalid request JSON",
         )
         return
       }
@@ -146,32 +144,20 @@ class ScriptCurlBridge(
   }
 
   private fun parseRequest(rawJson: String): CurlRequest {
-    val original = rawJson.trim()
-
-    require(original.isNotEmpty()) {
-      "Request JSON cannot be empty"
-    }
-
-    var current = original
+    var current = rawJson.trim()
+    require(current.isNotEmpty()) { "Request JSON cannot be empty" }
     val seen = LinkedHashSet<String>()
-    val errors = mutableListOf<String>()
 
-    repeat(MAX_JSON_UNWRAP_DEPTH) { depth ->
+    repeat(MAX_JSON_UNWRAP_DEPTH) {
       current = current.trim()
 
-      if (!seen.add(current)) {
-        throw buildParseRequestException(
-          original = original,
-          current = current,
-          errors = errors + "Stopped because JSON decoding entered a loop at depth $depth.",
-        )
-      }
+      require(seen.add(current)) { "Script HTTP request JSON decoding loop" }
 
       // 1. Best case: current is already a CurlRequest JSON object.
       try {
         return json.decodeFromString<CurlRequest>(current)
-      } catch (e: Exception) {
-        errors += "Depth $depth direct CurlRequest parse failed: ${e.message}"
+      } catch (_: SerializationException) {
+        // The script may have wrapped the JSON object in a string.
       }
 
       // 2. Handle valid JSON string-wrapped object:
@@ -198,18 +184,10 @@ class ScriptCurlBridge(
         return@repeat
       }
 
-      throw buildParseRequestException(
-        original = original,
-        current = current,
-        errors = errors,
-      )
+      throw IllegalArgumentException("Invalid script HTTP request JSON")
     }
 
-    throw buildParseRequestException(
-      original = original,
-      current = current,
-      errors = errors + "Exceeded max JSON unwrap depth: $MAX_JSON_UNWRAP_DEPTH.",
-    )
+    throw IllegalArgumentException("Script HTTP request JSON exceeded its nesting limit")
   }
 
   private fun decodeIfJsonString(value: String): String? =
@@ -253,35 +231,6 @@ class ScriptCurlBridge(
           value.contains("\\/")
       )
 
-  private fun buildParseRequestException(
-    original: String,
-    current: String,
-    errors: List<String>,
-  ): IllegalArgumentException {
-    val originalPreview = original.take(500)
-    val currentPreview = current.take(500)
-
-    return IllegalArgumentException(
-      buildString {
-        appendLine("Unable to parse CurlRequest JSON.")
-        appendLine()
-        appendLine("Original input preview:")
-        appendLine(originalPreview)
-        appendLine()
-        appendLine("Last normalized input preview:")
-        appendLine(currentPreview)
-
-        if (errors.isNotEmpty()) {
-          appendLine()
-          appendLine("Parser attempts:")
-          errors.takeLast(10).forEach {
-            appendLine("- $it")
-          }
-        }
-      },
-    )
-  }
-
   private suspend fun executeRequest(
     request: CurlRequest,
     timeoutSec: Int,
@@ -311,15 +260,6 @@ class ScriptCurlBridge(
             .toRequestBody(request.content_type.ifBlank { null }?.toMediaTypeOrNull())
       }
 
-    val httpRequest =
-      Request
-        .Builder()
-        .url(url)
-        .method(method, body)
-        .header("User-Agent", USER_AGENT)
-        .apply { request.headers.forEach { (name, value) -> header(name, value) } }
-        .build()
-
     val client =
       SharedHttpClient.derive {
         connectTimeout(timeoutSec.toLong(), TimeUnit.SECONDS)
@@ -328,6 +268,14 @@ class ScriptCurlBridge(
       }
 
     return try {
+      val httpRequest =
+        Request
+          .Builder()
+          .url(url)
+          .method(method, body)
+          .header("User-Agent", USER_AGENT)
+          .apply { request.headers.forEach { (name, value) -> header(name, value) } }
+          .build()
       client.newCall(httpRequest).awaitResponse().use { response ->
         // Buffer at most the cap so a hostile endpoint cannot stream an unbounded body into memory.
         val source = response.body.source()
@@ -344,11 +292,11 @@ class ScriptCurlBridge(
     } catch (cancellation: CancellationException) {
       throw cancellation
     } catch (e: IOException) {
-      Log.e(TAG, "Request failed", e)
-      fail(e.message ?: "Network error")
-    } catch (e: IllegalArgumentException) {
-      Log.e(TAG, "Request rejected", e)
-      fail(e.message ?: "Invalid request")
+      Log.w(TAG, "Script HTTP request failed (${e.javaClass.simpleName})")
+      fail("Network error")
+    } catch (_: IllegalArgumentException) {
+      Log.w(TAG, "Script HTTP request rejected")
+      fail("Invalid request")
     }
   }
 

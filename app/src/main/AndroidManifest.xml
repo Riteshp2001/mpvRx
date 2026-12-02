@@ -1251,7 +1251,6 @@
                 <action android:name="android.intent.action.EDIT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
-                <data android:scheme="file" />
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="text/xml" />
                 <data android:mimeType="application/xml" />
@@ -1312,12 +1311,18 @@
             android:noHistory="false"
             android:excludeFromRecents="false"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTask"
             android:documentLaunchMode="never"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.mpvrx.Player">
+            android:theme="@style/Theme.mpvrx.Player" />
+
+        <activity
+            android:name=".ui.player.ExternalPlayerActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
             <!-- MIME-only discovery lets external-player pickers find mpvRx before they
                  attach the final stream URI. URI playback remains constrained below. -->
             <intent-filter>
@@ -1333,7 +1338,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="content" />
-                <data android:scheme="file" />
 
                 <data android:scheme="http" />
                 <data android:scheme="https" />
@@ -1386,7 +1390,6 @@
                 <data android:scheme="udp" />
                 <data android:scheme="gopher" />
                 <data android:scheme="sctp" />
-                <data android:scheme="data" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -1537,13 +1540,19 @@
 
         <activity
             android:name=".ui.mediainfo.MediaInfoActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/Theme.mpvrx"
             android:label="@string/ui_media_info" />
 
+        <activity
+            android:name=".ui.mediainfo.ExternalMediaInfoActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <activity-alias
             android:name=".ui.mediainfo.MediaInfoActivityAlias"
-            android:targetActivity=".ui.mediainfo.MediaInfoActivity"
+            android:targetActivity=".ui.mediainfo.ExternalMediaInfoActivity"
             android:exported="true"
             android:enabled="true"
             android:label="@string/ui_media_info">
@@ -1575,7 +1584,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="content" />
-                <data android:scheme="file" />
                 <data android:mimeType="video/*" />
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="image/*" />

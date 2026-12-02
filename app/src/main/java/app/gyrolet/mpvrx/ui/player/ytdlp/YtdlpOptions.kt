@@ -28,7 +28,6 @@ data class YtdlpOptionSettings(
   val userAgent: String = "",
   val referer: String = "",
   val cookiesFile: String = "",
-  val javascriptRuntime: String = "",
   val proxy: String = "",
   val extractorArgs: String = "",
   val geoBypass: Boolean = false,
@@ -103,7 +102,6 @@ object YtdlpOptionsBuilder {
     add(if (settings.writeAutoSubs) "write-auto-subs" else "no-write-auto-subs")
     settings.subtitleLanguages.ifBlank { "all" }.let { add("sub-langs", it) }
     settings.referer.ifNotBlank { add("referer", it) }
-    settings.javascriptRuntime.ifNotBlank { add("js-runtimes", it) }
     settings.proxy.ifNotBlank { add("proxy", it) }
     settings.extractorArgs.ifNotBlank { add("extractor-args", it) }
     if (settings.geoBypass) add("geo-bypass")

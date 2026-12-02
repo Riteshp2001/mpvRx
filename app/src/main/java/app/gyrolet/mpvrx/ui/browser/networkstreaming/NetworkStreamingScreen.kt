@@ -166,7 +166,7 @@ object NetworkStreamingScreen : Screen {
     val allMediaGroups by viewModel.allMediaGroups.collectAsState()
     var showAddSheet by remember { mutableStateOf(false) }
     var showAddMediaDialog by remember { mutableStateOf(false) }
-    var editingConnection by remember { mutableStateOf<NetworkConnection?>(null) }
+    var editingConnection by remember { mutableStateOf<Pair<NetworkConnection, String?>?>(null) }
     var showTorrentPicker by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val navigationHaptics =
@@ -535,7 +535,11 @@ object NetworkStreamingScreen : Screen {
                 onDeleteRecent = viewModel::deleteStreamEntry,
                 onConnect = { viewModel.connect(it) },
                 onDisconnect = { viewModel.disconnect(it) },
-                onEdit = { editingConnection = it },
+                onEdit = { connection ->
+                  coroutineScope.launch {
+                    editingConnection = connection to viewModel.getSftpHostKeyFingerprint(connection)
+                  }
+                },
                 onDelete = { viewModel.deleteConnection(it) },
                 onBrowse = { conn, status ->
                   if (status?.isConnected == true) {
@@ -604,8 +608,13 @@ object NetworkStreamingScreen : Screen {
         isOpen = showAddSheet,
         savedConnections = connections,
         onDismiss = { showAddSheet = false },
-        onSave = { connection ->
-          viewModel.addConnection(connection)
+        onTestHostKey = viewModel::testSftpHostKey,
+        onSave = { connection, approvedSftpFingerprint ->
+          if (approvedSftpFingerprint == null) {
+            viewModel.addConnection(connection)
+          } else {
+            viewModel.saveApprovedSftpConnection(connection, false, approvedSftpFingerprint)
+          }
           showAddSheet = false
         },
       )
@@ -674,14 +683,20 @@ object NetworkStreamingScreen : Screen {
         },
       )
 
-      editingConnection?.let { connection ->
+      editingConnection?.let { (connection, fingerprint) ->
         EditConnectionSheet(
           connection = connection,
           savedConnections = connections,
+          savedSftpFingerprint = fingerprint,
           isOpen = true,
           onDismiss = { editingConnection = null },
-          onSave = { updatedConnection, clearPassword ->
-            viewModel.updateConnection(updatedConnection, clearPassword)
+          onTestHostKey = viewModel::testSftpHostKey,
+          onSave = { updatedConnection, clearPassword, approvedSftpFingerprint ->
+            if (approvedSftpFingerprint == null) {
+              viewModel.updateConnection(updatedConnection, clearPassword)
+            } else {
+              viewModel.saveApprovedSftpConnection(updatedConnection, clearPassword, approvedSftpFingerprint)
+            }
             editingConnection = null
           },
         )

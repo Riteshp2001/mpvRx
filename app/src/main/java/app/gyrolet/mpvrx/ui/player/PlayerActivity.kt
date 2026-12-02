@@ -4801,13 +4801,13 @@ class PlayerActivity :
     if (filePath == uri.toString()) return true
     val path1 =
       if (filePath.startsWith("content://") || filePath.startsWith("file://")) {
-        Uri.parse(filePath).extractLocalPath()
+        Uri.parse(filePath).resolveLocalPath(this)
       } else {
         filePath
       }
     val path2 =
       if (uri.scheme == "content" || uri.scheme == "file") {
-        uri.extractLocalPath()
+        uri.resolveLocalPath(this)
       } else {
         uri.toString()
       }
@@ -6872,9 +6872,15 @@ class PlayerActivity :
             } else {
               null
             }
+          val restrictFileReferences =
+            sourceIntent.getBooleanExtra(EXTRA_EXTERNAL_MEDIA_OPEN, false) && sourceIntent.data?.scheme == "content"
           val item =
             if (!isTorrentRequest) {
-              requestedQueueItem?.copy(playableUri = resolvedPlayableUri, headers = requestedHeaders)
+              requestedQueueItem?.copy(
+                playableUri = resolvedPlayableUri,
+                headers = requestedHeaders,
+                restrictFileReferences = requestedQueueItem.restrictFileReferences || restrictFileReferences,
+              )
             } else {
               null
             }
@@ -6892,6 +6898,7 @@ class PlayerActivity :
                     ?.getIntExtra("duration", 0)
                     ?.takeIf { it > 0 },
                 torrentFileIndex = torrentResult?.selectedFile?.index,
+                restrictFileReferences = restrictFileReferences,
               )
 
           // Prepare YouTube artwork and the cookie jar in load order, before invoking mpv.
@@ -9236,6 +9243,7 @@ class PlayerActivity :
     expectedGeneration: Long = mediaRequestGeneration,
   ): Boolean =
     runCatching {
+      if (intent.getBooleanExtra(EXTRA_EXTERNAL_MEDIA_OPEN, false)) return@runCatching false
       val launchSource = intent.getStringExtra("launch_source") ?: ""
       val scopedUri =
         if (app.gyrolet.mpvrx.BuildConfig.SCOPED_STORAGE_ONLY) {
@@ -9325,6 +9333,7 @@ class PlayerActivity :
     sourceIntent: Intent,
     requestGeneration: Long,
   ): Boolean {
+    val external = sourceIntent.getBooleanExtra(EXTRA_EXTERNAL_MEDIA_OPEN, false)
     val sourceHeaders =
       buildMediaHeaders(
         Uri.parse(uriString),
@@ -9357,7 +9366,12 @@ class PlayerActivity :
     }
 
     if (parseResult is M3UParseResult.Success) {
-      val items = parseResult.items
+      val items =
+        if (external) {
+          parseResult.items.filter { Uri.parse(it.url).normalizeScheme().isExternalPlaybackStream() }
+        } else {
+          parseResult.items
+        }
       if (items.isNotEmpty()) {
         withContext(Dispatchers.Main) {
           ensureCurrentMediaRequest(requestGeneration)
@@ -9385,6 +9399,7 @@ class PlayerActivity :
         return true
       }
     }
+    if (external) throw java.io.IOException("No playable stream URLs in the shared playlist")
     return false
   }
 

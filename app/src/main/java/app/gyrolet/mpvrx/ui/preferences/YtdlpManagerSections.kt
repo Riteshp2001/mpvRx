@@ -38,7 +38,6 @@ import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlPlaylistMode
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpCookieControls
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpInstallationStatus
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager
-import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpReleaseChannel
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
@@ -96,18 +95,11 @@ internal fun YtdlpManagerSections(modifier: Modifier = Modifier) {
     }
   }
 
-  val isInstalled = installationInfo?.isInstalled == true
-  val stableActionLabel =
-    when {
-      !isInstalled -> stringResource(R.string.ui_install_stable)
-      installationInfo?.channel == YtdlpReleaseChannel.STABLE -> stringResource(R.string.ui_update_stable)
-      else -> stringResource(R.string.ui_switch_to_stable)
-    }
-  val nightlyActionLabel =
-    if (installationInfo?.channel == YtdlpReleaseChannel.NIGHTLY) {
-      stringResource(R.string.ui_update_nightly)
+  val runtimeActionLabel =
+    if (installationInfo?.isInstalled == true) {
+      stringResource(R.string.ytdlp_verify_installed_runtime)
     } else {
-      stringResource(R.string.ui_switch_to_nightly)
+      stringResource(R.string.ui_install_stable)
     }
 
   ProvideExpressivePreferenceLocals {
@@ -152,30 +144,13 @@ internal fun YtdlpManagerSections(modifier: Modifier = Modifier) {
 
       ExpressivePreferenceGroup {
         SettingsNavigationRow(
-          title = stableActionLabel,
+          title = runtimeActionLabel,
+          summary = stringResource(R.string.ytdlp_runtime_updates_with_app),
           icon = Icons.RoundedFilled.Download,
-          onClick = {
-            runOperation { onLog ->
-              if (installationInfo?.channel == YtdlpReleaseChannel.STABLE) {
-                YtdlpManager.runUpdate(context, onLog)
-              } else {
-                YtdlpManager.runInstall(context, onLog)
-              }
-            }
-          },
+          onClick = { runOperation { onLog -> YtdlpManager.runInstall(context, onLog) } },
           enabled = !isRunning,
           showChevron = false,
-          shape = rememberConnectedShape(index = 0, itemCount = 2, layout = ConnectedLayout.Vertical),
-        )
-        SettingsNavigationRow(
-          title = nightlyActionLabel,
-          icon = Icons.RoundedFilled.Update,
-          onClick = {
-            runOperation { onLog -> YtdlpManager.runUpdateToNightly(context, onLog) }
-          },
-          enabled = !isRunning && isInstalled,
-          showChevron = false,
-          shape = rememberConnectedShape(index = 1, itemCount = 2, layout = ConnectedLayout.Vertical),
+          shape = rememberConnectedShape(index = 0, itemCount = 1, layout = ConnectedLayout.Vertical),
         )
       }
 

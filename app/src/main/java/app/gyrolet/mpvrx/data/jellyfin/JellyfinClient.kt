@@ -14,6 +14,9 @@ import android.net.Uri
 import android.os.Build
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.data.network.ServerUrlUtils
+import app.gyrolet.mpvrx.data.network.hasSameOrigin
+import app.gyrolet.mpvrx.data.network.resolveServerResource
+import app.gyrolet.mpvrx.data.network.restrictRedirectsToOrigin
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinAuthResult
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinItem
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinPerson
@@ -34,6 +37,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -42,9 +46,11 @@ import java.io.IOException
 import java.util.UUID
 
 class JellyfinClient(
-  private val httpClient: OkHttpClient,
+  httpClient: OkHttpClient,
   private val json: Json,
 ) {
+  private val httpClient = httpClient.restrictRedirectsToOrigin()
+
   companion object {
     const val TICKS_PER_SECOND = 10_000_000L
     private const val TAG = "JellyfinClient"
@@ -182,7 +188,7 @@ class JellyfinClient(
   ): Result<JellyfinAuthResult> =
     withContext(Dispatchers.IO) {
       val candidates = normalizeUrlCandidates(serverUrl)
-      var lastError: Throwable = IOException("No valid URL candidate for $serverUrl")
+      var lastError: Throwable = IOException("Enter a valid server address")
 
       for (candidate in candidates) {
         try {
@@ -259,7 +265,7 @@ class JellyfinClient(
   ): Result<JellyfinUser> =
     withContext(Dispatchers.IO) {
       val candidates = normalizeUrlCandidates(serverUrl)
-      var lastError: Throwable = IOException("No valid URL candidate for $serverUrl")
+      var lastError: Throwable = IOException("Enter a valid server address")
 
       for (candidate in candidates) {
         try {
@@ -888,7 +894,7 @@ class JellyfinClient(
   ): Result<List<PlaybackSubtitleTrack>> =
     withContext(Dispatchers.IO) {
       runCatching {
-        val base = normalizeUrl(serverUrl)
+        val base = normalizeUrl(serverUrl).toHttpUrlOrNull() ?: throw IOException("Invalid Jellyfin server address")
         val endpoint = "$base/Users/$userId/Items/$itemId?Fields=MediaStreams"
         val request =
           Request
@@ -929,15 +935,15 @@ class JellyfinClient(
             val deliveryUrl = stream["DeliveryUrl"]?.jsonPrimitive?.content
 
             val subUrl =
-              if (!deliveryUrl.isNullOrBlank()) {
-                if (deliveryUrl.startsWith("http")) deliveryUrl else "$base$deliveryUrl"
-              } else {
-                "$base/Videos/$itemId/$mediaSourceId/Subtitles/$index/Stream.$codec"
-              }
-
-            val finalUrl = if (subUrl.contains("?")) "$subUrl&api_key=$token" else "$subUrl?api_key=$token"
+              base.resolveServerResource(
+                deliveryUrl?.takeIf(String::isNotBlank) ?: "Videos/$itemId/$mediaSourceId/Subtitles/$index/Stream.$codec",
+              )
+            if (subUrl == null || !subUrl.hasSameOrigin(base)) {
+              Log.w(TAG, "Ignoring subtitle URL outside the Jellyfin server origin")
+              return@mapNotNull null
+            }
             PlaybackSubtitleTrack(
-              url = finalUrl,
+              url = subUrl.newBuilder().setQueryParameter("api_key", token).build().toString(),
               label = displayTitle,
               languageCode = language,
             )

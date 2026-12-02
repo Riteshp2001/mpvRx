@@ -23,6 +23,8 @@ mpvRx is open source and does not ship ads or analytics trackers. Features that 
 
 Permissions are requested by feature and Android version. Denying an optional permission should limit that feature rather than normal local playback where Android provides another file-access path.
 
+When opening a local document from another app, use a file manager or Android document picker that grants access to the file. mpvRx does not accept raw local paths from other apps. Its own library and file browser can still open files you have given mpvRx access to.
+
 ## Google Play build
 
 The Google Play distribution uses the same Standard playback engine. It disables GitHub APK updates, removes All files access and package-install permissions, and uses MediaStore or the Android document picker for file changes that require user consent. Other distributions retain their existing behavior.
@@ -34,9 +36,10 @@ The Google Play distribution uses the same Standard playback engine. It disables
 - Google Cast exposes local media through a temporary tokenized LAN endpoint while casting.
 - Online subtitle, metadata, lyrics, yt-dlp, update, and AI features contact external services.
 - Torrent use exposes normal peer-to-peer network activity to the swarm and network provider.
+- Portable settings backups exclude Secure Folder authentication, Seerr connection and session settings, and saved API keys. Configure those again on the receiving device. Protect any older backups that may contain credentials.
 
 :::warning
-Never publish passwords, API keys, access tokens, authenticated stream URLs, private server addresses, or media you do not have permission to share.
+New in-app diagnostic logs hide HTTP(S) URLs. Still review logs before sharing, and never publish passwords, API keys, access tokens, authenticated stream URLs, private server addresses, or media you do not have permission to share.
 :::
 
 ## Secure folder

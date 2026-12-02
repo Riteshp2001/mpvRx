@@ -10,24 +10,39 @@
 package app.gyrolet.mpvrx.data.network.client
 
 import android.net.Uri
+import app.gyrolet.mpvrx.data.network.credentials.SftpEndpoint
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyCheckException
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyMismatchException
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyRequiredException
+import app.gyrolet.mpvrx.data.network.credentials.decodeSftpHostKeyFingerprint
+import app.gyrolet.mpvrx.data.network.credentials.encodeSftpHostKeyFingerprint
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
 import app.gyrolet.mpvrx.domain.network.NetworkFile
 import app.gyrolet.mpvrx.domain.network.NetworkPath
 import com.jcraft.jsch.ChannelSftp
+import com.jcraft.jsch.HostKey
+import com.jcraft.jsch.HostKeyRepository
 import com.jcraft.jsch.JSch
+import com.jcraft.jsch.JSchException
+import com.jcraft.jsch.JSchHostKeyException
+import com.jcraft.jsch.JSchUnknownHostKeyException
 import com.jcraft.jsch.Session
+import com.jcraft.jsch.UserInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
 import java.net.URI
+import java.security.MessageDigest
+
+private const val CONNECT_TIMEOUT_MS = 15_000
 
 class SftpClient(
   private val connection: NetworkConnection,
+  private val approvedFingerprint: suspend () -> String?,
 ) : NetworkClient {
   companion object {
-    private const val CONNECT_TIMEOUT_MS = 15_000
     private const val SERVER_ALIVE_INTERVAL_MS = 15_000
   }
 
@@ -37,20 +52,25 @@ class SftpClient(
   override suspend fun connect(): Result<Unit> =
     withContext(Dispatchers.IO) {
       try {
+        val fingerprint = approvedFingerprint() ?: throw SftpHostKeyRequiredException()
+        val hostKeys = SftpHostKeyRepository(fingerprint)
         val host =
           connection.host
             .trim()
             .removePrefix("[")
             .removeSuffix("]")
         val username = if (connection.isAnonymous) "anonymous" else connection.username
-        val candidate = JSch().getSession(username, host, connection.port)
-        candidate.setConfig("StrictHostKeyChecking", "no")
+        val candidate = strictSftpSession(username, host, connection.port, hostKeys)
         // Skipping GSSAPI avoids a long Kerberos negotiation stall against plain SSH servers.
         candidate.setConfig("PreferredAuthentications", "publickey,keyboard-interactive,password")
         val password = if (connection.isAnonymous) "" else connection.password
         candidate.setPassword(password.toByteArray(Charsets.UTF_8))
         candidate.serverAliveInterval = SERVER_ALIVE_INTERVAL_MS
-        candidate.connect(CONNECT_TIMEOUT_MS)
+        try {
+          candidate.connect(CONNECT_TIMEOUT_MS)
+        } catch (error: JSchHostKeyException) {
+          throw SftpHostKeyMismatchException(candidate.hostKey?.type?.takeIf(String::isNotBlank), error)
+        }
 
         try {
           withChannel(candidate) { channel ->
@@ -232,4 +252,78 @@ class SftpClient(
     val segments = NetworkPath.from(connection.path).segments + path.segments
     return if (segments.isEmpty()) "/" else "/${segments.joinToString("/")}"
   }
+}
+
+internal suspend fun inspectSftpHostKey(endpoint: SftpEndpoint): String =
+  withContext(Dispatchers.IO) {
+    val keys = SftpHostKeyRepository()
+    // This session has no credentials, and its repository rejects every key before user auth.
+    val session = strictSftpSession("host-key-check", endpoint.host, endpoint.port, keys)
+    try {
+      session.connect(CONNECT_TIMEOUT_MS)
+      throw SftpHostKeyCheckException()
+    } catch (rejected: JSchUnknownHostKeyException) {
+      keys.presentedFingerprint ?: throw SftpHostKeyCheckException(rejected)
+    } catch (error: JSchException) {
+      throw SftpHostKeyCheckException(error)
+    } finally {
+      session.disconnect()
+    }
+  }
+
+private fun strictSftpSession(
+  username: String,
+  host: String,
+  port: Int,
+  hostKeys: HostKeyRepository,
+): Session =
+  JSch()
+    .apply { setHostKeyRepository(hostKeys) }
+    .getSession(username, host, port)
+    .apply { setConfig("StrictHostKeyChecking", "yes") }
+
+/** JSch checks the key before user auth. A capture-only check always rejects the connection. */
+internal class SftpHostKeyRepository(
+  fingerprint: String? = null,
+) : HostKeyRepository {
+  private val expected = fingerprint?.let { decodeSftpHostKeyFingerprint(it) ?: throw SftpHostKeyRequiredException() }
+  var presentedFingerprint: String? = null
+    private set
+
+  override fun check(
+    host: String,
+    key: ByteArray,
+  ): Int {
+    val actual = MessageDigest.getInstance("SHA-256").digest(key)
+    if (expected == null) {
+      presentedFingerprint = encodeSftpHostKeyFingerprint(actual)
+      return HostKeyRepository.NOT_INCLUDED
+    }
+    return if (MessageDigest.isEqual(expected, actual)) HostKeyRepository.OK else HostKeyRepository.CHANGED
+  }
+
+  override fun add(
+    hostkey: HostKey,
+    ui: UserInfo?,
+  ) = Unit
+
+  override fun remove(
+    host: String,
+    type: String?,
+  ) = Unit
+
+  override fun remove(
+    host: String,
+    type: String?,
+    key: ByteArray,
+  ) = Unit
+
+  override fun getKnownHostsRepositoryID(): String? = null
+
+  override fun getHostKey(): Array<HostKey> = emptyArray()
+
+  override fun getHostKey(
+    host: String,
+    type: String?,
+  ): Array<HostKey> = emptyArray()
 }

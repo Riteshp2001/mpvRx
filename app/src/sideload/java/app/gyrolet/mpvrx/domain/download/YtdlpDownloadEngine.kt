@@ -412,9 +412,6 @@ class YtdlpDownloadEngine(
     formatSelector: String?,
   ): List<String> =
     buildList {
-      add(YtdlpManager.getExecutablePath(context))
-      add(File(YtdlpManager.getYtdlDir(context), "yt-dlp").absolutePath)
-      add("--ignore-config")
       add("--no-playlist")
       add("--newline")
       add("--no-warnings")
@@ -468,19 +465,11 @@ class YtdlpDownloadEngine(
         add(file.absolutePath)
       }
 
-      File(context.applicationInfo.nativeLibraryDir, "libqjs.so")
-        .takeIf(File::isFile)
-        ?.let { quickJs ->
-          add("--js-runtimes")
-          add("quickjs:${quickJs.absolutePath}")
-          add("--remote-components")
-          add("ejs:github")
-        }
       add("--")
       add(url)
     }
 
-  private fun startProcess(command: List<String>): Process = YtdlpManager.startPythonProcess(command, context)
+  private fun startProcess(arguments: List<String>): Process = YtdlpManager.startYtdlpProcess(arguments, context)
 
   private fun findNewestOutput(job: Job): String? =
     workingDirectory(job.id)

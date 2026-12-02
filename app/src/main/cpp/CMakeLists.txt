@@ -35,6 +35,17 @@ set_target_properties(ytdl_wrapper PROPERTIES OUTPUT_NAME "ytdl")
 set_target_properties(ytdl_wrapper PROPERTIES PREFIX "lib" SUFFIX ".so")
 mpvrx_optimize_native_target(ytdl_wrapper)
 
+# Use the same APK-shipped pin for installation and for the native launch gate.
+set(YTDLP_PIN_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../ytdlp/assets/ytdl/runtime-pin.properties")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${YTDLP_PIN_FILE}")
+file(STRINGS "${YTDLP_PIN_FILE}" YTDLP_PIN REGEX "^(size|sha256)=[0-9a-f]+$")
+foreach(pin IN LISTS YTDLP_PIN)
+    if(pin MATCHES "^(size|sha256)=([0-9a-f]+)$")
+        string(TOUPPER "${CMAKE_MATCH_1}" key)
+        target_compile_definitions(ytdl_wrapper PRIVATE "YTDLP_${key}=\"${CMAKE_MATCH_2}\"")
+    endif()
+endforeach()
+
 # QuickJS-NG CLI used by current yt-dlp releases for YouTube n/sig challenges.
 # Package it as an executable .so beside libytdl.so so Android permits subprocess execution.
 set(QUICKJS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/quickjs")

@@ -73,6 +73,11 @@ internal data class DebugLogEntry(
 private val shortTimeFormat = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()) }
 private val longTimeFormat = ThreadLocal.withInitial { SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT) }
 
+private val diagnosticHttpUrl = Regex("""(?i)\bhttps?://[^\s"'<>]+""")
+
+internal fun redactDiagnosticHttpUrls(message: String): String =
+  diagnosticHttpUrl.replace(message) { match -> "${match.value.substringBefore("://")}://[redacted]" }
+
 /**
  * Captures mpvRx's own log in-process, as it is written.
  *
@@ -122,11 +127,12 @@ internal object AppLogBuffer {
     timeMillis: Long = System.currentTimeMillis(),
     tid: Int = Process.myTid(),
   ) {
+    val bounded = redactDiagnosticHttpUrls(message.take(MAX_MESSAGE_CHARS))
     val text =
       if (message.length <= MAX_MESSAGE_CHARS) {
-        message
+        bounded
       } else {
-        message.take(MAX_MESSAGE_CHARS) + "… (${message.length - MAX_MESSAGE_CHARS} more characters)"
+        "$bounded… (${message.length - MAX_MESSAGE_CHARS} more characters)"
       }
     val entry: DebugLogEntry
     synchronized(lock) {

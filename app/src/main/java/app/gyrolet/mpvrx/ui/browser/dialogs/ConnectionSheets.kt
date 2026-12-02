@@ -14,14 +14,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.data.network.credentials.SftpEndpoint
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
 import app.gyrolet.mpvrx.domain.network.NetworkProtocol
 
 @Composable
-fun AddConnectionSheet(
+internal fun AddConnectionSheet(
   isOpen: Boolean,
   onDismiss: () -> Unit,
-  onSave: (NetworkConnection) -> Unit,
+  onTestHostKey: suspend (SftpEndpoint) -> String,
+  onSave: suspend (NetworkConnection, approvedSftpFingerprint: String?) -> Unit,
   modifier: Modifier = Modifier,
   savedConnections: List<NetworkConnection> = emptyList(),
 ) {
@@ -41,20 +43,23 @@ fun AddConnectionSheet(
     initialConnection = initialConnection,
     isEditing = false,
     onDismiss = onDismiss,
-    onSave = { connection, _ -> onSave(connection) },
+    onTestHostKey = onTestHostKey,
+    onSave = { connection, _, approvedSftpFingerprint -> onSave(connection, approvedSftpFingerprint) },
     modifier = modifier,
     savedConnections = savedConnections,
   )
 }
 
 @Composable
-fun EditConnectionSheet(
+internal fun EditConnectionSheet(
   connection: NetworkConnection,
   isOpen: Boolean,
   onDismiss: () -> Unit,
-  onSave: (NetworkConnection, Boolean) -> Unit,
+  onTestHostKey: suspend (SftpEndpoint) -> String,
+  onSave: suspend (NetworkConnection, clearPassword: Boolean, approvedSftpFingerprint: String?) -> Unit,
   modifier: Modifier = Modifier,
   savedConnections: List<NetworkConnection> = emptyList(),
+  savedSftpFingerprint: String? = null,
 ) {
   if (!isOpen) return
 
@@ -63,8 +68,10 @@ fun EditConnectionSheet(
     initialConnection = connection,
     isEditing = true,
     onDismiss = onDismiss,
+    onTestHostKey = onTestHostKey,
     onSave = onSave,
     modifier = modifier,
     savedConnections = savedConnections,
+    savedSftpFingerprint = savedSftpFingerprint,
   )
 }

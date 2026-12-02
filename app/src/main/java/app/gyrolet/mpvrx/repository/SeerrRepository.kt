@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.repository
 
 import app.gyrolet.mpvrx.data.network.ServerUrlUtils
+import app.gyrolet.mpvrx.data.network.restrictRedirectsToOrigin
 import app.gyrolet.mpvrx.domain.seerr.CreateRequestBody
 import app.gyrolet.mpvrx.domain.seerr.JellyseerrRequest
 import app.gyrolet.mpvrx.domain.seerr.JellyseerrSearchResult
@@ -49,10 +50,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class SeerrRepository(
-  private val httpClient: OkHttpClient,
+  httpClient: OkHttpClient,
   private val json: Json,
   private val preferences: SeerrPreferences,
 ) {
+  private val httpClient = httpClient.restrictRedirectsToOrigin()
+  private val credentialLock = Any()
   private val mediaDetailsCache = ConcurrentHashMap<Pair<String, Int>, MediaDetails>()
   private val mediaDetailsEnrichmentSemaphore = Semaphore(MAX_CONCURRENT_MEDIA_ENRICHMENTS)
 
@@ -107,17 +110,21 @@ class SeerrRepository(
     bodyJson: String? = null,
     queryParameters: Map<String, String?> = emptyMap(),
     baseUrlOverride: String? = null,
+    apiKeyOverride: String? = null,
   ): Request {
-    val baseUrl =
-      baseUrlOverride ?: preferences.serverUrl
-        .get()
-        .trim()
-        .removeSuffix("/")
+    val (baseUrl, apiKey) =
+      synchronized(credentialLock) {
+        if (baseUrlOverride == null) {
+          preferences.serverUrl.get().trim().removeSuffix("/") to preferences.apiKey.get().trim()
+        } else {
+          baseUrlOverride to apiKeyOverride.orEmpty()
+        }
+      }
     val cleanPath = path.removePrefix("/")
     val fullUrlString = "$baseUrl/$cleanPath"
     val httpUrlBuilder =
       fullUrlString.toHttpUrlOrNull()?.newBuilder()
-        ?: throw IllegalArgumentException("Invalid Seerr URL: $fullUrlString")
+        ?: throw IllegalArgumentException("Invalid Seerr server address")
 
     queryParameters.forEach { (k, v) ->
       if (!v.isNullOrBlank()) {
@@ -131,7 +138,6 @@ class SeerrRepository(
         .url(httpUrlBuilder.build())
         .header("User-Agent", "mpvRx Android")
 
-    val apiKey = preferences.apiKey.get().trim()
     if (apiKey.isNotBlank()) {
       requestBuilder.header("X-Api-Key", apiKey)
     }
@@ -179,7 +185,8 @@ class SeerrRepository(
     useJellyfinAuth: Boolean = true,
   ): Result<JellyseerrUser> =
     withContext(Dispatchers.IO) {
-      val cleanUrl = serverUrl.trim().removeSuffix("/")
+      val cleanUrl = generateCandidateUrls(serverUrl).firstOrNull()
+        ?: return@withContext Result.failure(IllegalArgumentException("Enter a valid server address"))
       val endpoint = if (useJellyfinAuth) "api/v1/auth/jellyfin" else "api/v1/auth/local"
       val payload =
         buildJsonObject {
@@ -205,7 +212,7 @@ class SeerrRepository(
           val bodyStr = resp.body.string()
           if (resp.isSuccessful) {
             val user = json.decodeFromString<JellyseerrUser>(bodyStr)
-            preferences.serverUrl.set(cleanUrl)
+            saveServerCredentials(cleanUrl, "")
             preferences.userEmail.set(user.email ?: email)
             preferences.userDisplayName.set(user.displayName ?: user.username ?: email)
             preferences.username.set(user.username ?: email)
@@ -233,16 +240,16 @@ class SeerrRepository(
     apiKey: String,
   ): Result<JellyseerrUser> =
     withContext(Dispatchers.IO) {
-      val cleanUrl = serverUrl.trim().removeSuffix("/")
+      val cleanUrl = generateCandidateUrls(serverUrl).firstOrNull()
+        ?: return@withContext Result.failure(IllegalArgumentException("Enter a valid server address"))
       val cleanApiKey = apiKey.trim()
-      preferences.serverUrl.set(cleanUrl)
-      preferences.apiKey.set(cleanApiKey)
 
       val req =
         buildRequest(
           path = "api/v1/auth/me",
           method = "GET",
           baseUrlOverride = cleanUrl,
+          apiKeyOverride = cleanApiKey,
         )
 
       try {
@@ -250,6 +257,7 @@ class SeerrRepository(
           val bodyStr = resp.body.string()
           if (resp.isSuccessful) {
             val user = json.decodeFromString<JellyseerrUser>(bodyStr)
+            saveServerCredentials(cleanUrl, cleanApiKey)
             preferences.userEmail.set(user.email ?: "")
             preferences.userDisplayName.set(user.displayName ?: user.username ?: "Admin")
             preferences.username.set(user.username ?: "Admin")
@@ -261,17 +269,24 @@ class SeerrRepository(
             _currentUser.value = user
             Result.success(user)
           } else {
-            preferences.apiKey.set("")
             Result.failure(Exception("API Key validation failed (HTTP ${resp.code}): $bodyStr"))
           }
         }
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (e: Exception) {
-        preferences.apiKey.set("")
         Result.failure(e)
       }
     }
+
+  private fun saveServerCredentials(
+    url: String,
+    key: String,
+  ) = synchronized(credentialLock) {
+    preferences.apiKey.set("")
+    preferences.serverUrl.set(url)
+    preferences.apiKey.set(key)
+  }
 
   suspend fun logout(): Result<Unit> =
     withContext(Dispatchers.IO) {
@@ -283,7 +298,7 @@ class SeerrRepository(
       } catch (e: Exception) {
         Log.d(TAG, "Logout network call failed: ${e.message}")
       } finally {
-        preferences.clearSession()
+        synchronized(credentialLock) { preferences.clearSession() }
         _isAuthenticated.value = false
         _currentUser.value = null
       }

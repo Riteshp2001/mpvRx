@@ -4,6 +4,14 @@ These notes are written in plain English and focus on what changed for real use.
 
 ## Unreleased
 
+- **Safer file sharing and backups:** Files opened from another app require an Android document
+  grant. Portable settings backups no longer include Secure Folder authentication, Seerr sessions,
+  or saved API keys.
+- **Safer server connections:** Sign-in defaults to HTTPS and does not fall back to HTTP. Enter
+  `http://` explicitly for an HTTP-only server on a trusted network. SFTP connections require a
+  one-time approval of the server key. Pasting a fingerprint is optional.
+- **Verified yt-dlp runtime:** Sideload builds verify the runtime before use. New yt-dlp versions
+  arrive with mpvRx updates.
 - **Predictive back everywhere:** Swiping back previews where it goes on Android 14 and newer: the
   previous screen, the Home tab, the music player collapsing into the mini player, closing player
   sheets, and leaving the player. The new **Back animation style** setting in **Settings →

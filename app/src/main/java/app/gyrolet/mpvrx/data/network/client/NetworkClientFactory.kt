@@ -14,13 +14,16 @@ import app.gyrolet.mpvrx.domain.network.NetworkProtocol
 import app.gyrolet.mpvrx.domain.network.normalizedAddress
 
 object NetworkClientFactory {
-  fun createClient(rawConnection: NetworkConnection): NetworkClient {
+  fun createClient(
+    rawConnection: NetworkConnection,
+    approvedSftpFingerprint: suspend () -> String? = { null },
+  ): NetworkClient {
     val connection = rawConnection.normalizedAddress()
     return when (connection.protocol) {
       NetworkProtocol.SMB -> SmbClient(connection)
       NetworkProtocol.FTP -> FtpClient(connection)
       NetworkProtocol.WEBDAV -> WebDavClient(connection)
-      NetworkProtocol.SFTP -> SftpClient(connection)
+      NetworkProtocol.SFTP -> SftpClient(connection, approvedSftpFingerprint)
       NetworkProtocol.DLNA -> DlnaClient(connection)
     }
   }

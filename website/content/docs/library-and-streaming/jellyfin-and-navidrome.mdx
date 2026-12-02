@@ -54,6 +54,7 @@ Some compatible Subsonic servers implement only part of the API. Missing discove
 ## Connection checklist
 
 - Use the base server URL reachable from the Android device, not a web-player subpage.
+- mpvRx uses HTTPS when you enter an address without a scheme. For an HTTP-only server on a trusted network, enter `http://` explicitly. A failed HTTPS connection will not retry sign-in over HTTP.
 - Verify TLS certificates and reverse-proxy paths outside mpvRx.
 - Confirm the account can browse and stream the same item in another client.
 - Distinguish authentication, catalog, artwork, favorites, and playback failures.

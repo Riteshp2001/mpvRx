@@ -32,7 +32,7 @@ import app.gyrolet.mpvrx.repository.MediaFileRepository
 import app.gyrolet.mpvrx.repository.NetworkProbeResult
 import app.gyrolet.mpvrx.repository.NetworkRepository
 import app.gyrolet.mpvrx.ui.browser.base.BaseBrowserViewModel
-import app.gyrolet.mpvrx.ui.player.extractLocalPath
+import app.gyrolet.mpvrx.ui.player.resolveLocalPath
 import app.gyrolet.mpvrx.ui.player.resolveUri
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.M3UParser
@@ -528,7 +528,7 @@ class PlaylistDetailViewModel(
           val localPath =
             if (!isNetwork) {
               if (mediaUri.scheme.equals("content", true) || mediaUri.scheme.equals("file", true)) {
-                mediaUri.extractLocalPath()
+                mediaUri.resolveLocalPath(getApplication())
               } else {
                 mediaReference.substringBefore('|')
               }

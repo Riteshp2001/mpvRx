@@ -2891,19 +2891,14 @@ class JellyfinViewModel(
         playlistDurations = listOf(targetItem.durationSeconds.toInt())
       }
 
-      val headers =
-        mapOf(
-          "X-Emby-Token" to server.accessToken,
-          "X-Emby-Authorization" to JellyfinClient.authHeader(server.accessToken),
-        )
-
       withContext(Dispatchers.Main) {
+        // The stream and subtitle URLs carry their own credentials. mpv's custom headers are
+        // core-wide and could be reused for a different origin after a redirect.
         MediaUtils.playFile(
           source = streamUrl,
           context = context,
           launchSource = if (isAudio) "jellyfin_music" else "jellyfin_stream",
           title = itemTitle,
-          headers = headers,
           mediaDescription = targetItem.overview,
           posterUrl = posterUrl,
           backdropUrl = backdropUrl,
@@ -2957,12 +2952,6 @@ class JellyfinViewModel(
       )
     }
 
-    val headers =
-      mapOf(
-        "X-Emby-Token" to server.accessToken,
-        "X-Emby-Authorization" to JellyfinClient.authHeader(server.accessToken),
-      )
-
     viewModelScope.launch(Dispatchers.IO) {
       val freshItem = jellyfinRepository.getItem(server, firstItem.id).getOrNull() ?: firstItem
       val effectivePositionTicks = freshItem.playbackPositionTicks ?: firstItem.playbackPositionTicks ?: 0L
@@ -3009,7 +2998,6 @@ class JellyfinViewModel(
           context = context,
           launchSource = if (isAudio) "jellyfin_music" else "jellyfin_stream",
           title = itemTitle,
-          headers = headers,
           mediaDescription = firstItem.overview,
           posterUrl = posterUrl,
           backdropUrl = backdropUrl,

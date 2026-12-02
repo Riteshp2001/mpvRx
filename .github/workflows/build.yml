@@ -438,17 +438,16 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
       SOURCE_VERSION: ${{ needs.prepare.outputs.source_version }}
       CI_UPDATE_CODE: ${{ needs.prepare.outputs.ci_code }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: app-*-release-*
           merge-multiple: true
@@ -456,6 +455,7 @@ jobs:
 
       - name: Verify and deliver the CI build
         env:
+          GH_TOKEN: ${{ github.token }}
           UPDATES_DEPLOY_KEY: ${{ secrets.UPDATES_DEPLOY_KEY }}
         run: bash scripts/deliver-ci-update.sh
 

@@ -9,12 +9,22 @@
 
 package app.gyrolet.mpvrx.repository
 
+import android.content.Context
 import app.gyrolet.mpvrx.data.network.client.NetworkAuthenticationException
 import app.gyrolet.mpvrx.data.network.client.NetworkClient
 import app.gyrolet.mpvrx.data.network.client.NetworkClientFactory
+import app.gyrolet.mpvrx.data.network.client.inspectSftpHostKey
 import app.gyrolet.mpvrx.data.network.credentials.NetworkCredentialCipher
 import app.gyrolet.mpvrx.data.network.credentials.NetworkCredentialStorageException
 import app.gyrolet.mpvrx.data.network.credentials.NetworkCredentialUnavailableException
+import app.gyrolet.mpvrx.data.network.credentials.SftpEndpoint
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyMismatchException
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyPin
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyRequiredException
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyStorageException
+import app.gyrolet.mpvrx.data.network.credentials.SftpHostKeyStore
+import app.gyrolet.mpvrx.data.network.credentials.canonicalSftpHostKeyFingerprint
+import app.gyrolet.mpvrx.data.network.credentials.sftpEndpoint
 import app.gyrolet.mpvrx.database.dao.NetworkConnectionDao
 import app.gyrolet.mpvrx.domain.network.ConnectionStatus
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
@@ -33,15 +43,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 
 /** Manages saved network connections and the clients currently using them. */
-class NetworkRepository(
+class NetworkRepository internal constructor(
   private val dao: NetworkConnectionDao,
   private val credentialCipher: NetworkCredentialCipher,
-  private val clientFactory: (NetworkConnection) -> NetworkClient = NetworkClientFactory::createClient,
-) {
+  private val readSftpHostKey: suspend (SftpEndpoint) -> String = ::inspectSftpHostKey,
+  private val clientFactory: (NetworkConnection, suspend () -> String?) -> NetworkClient =
+    NetworkClientFactory::createClient,
+) : KoinComponent {
+  private val context: Context by inject()
+  private val sftpHostKeys by lazy { SftpHostKeyStore(context.noBackupFilesDir) }
   private val activeClients = ConcurrentHashMap<Long, NetworkClient>()
 
   // ponytail: network connections are uncommon, so one lifecycle lock is simpler and safer.
@@ -93,8 +109,25 @@ class NetworkRepository(
       dao.getConnectionByIdIncludingDeleted(id)?.let { redactAndMigrate(it) }
     }
 
-  suspend fun addConnection(connection: NetworkConnection): Long =
+  internal suspend fun getSftpHostKeyFingerprint(connection: NetworkConnection): String? =
     withContext(Dispatchers.IO) {
+      val endpoint = connection.sftpEndpoint() ?: return@withContext null
+      credentialMutex.withLock {
+        val saved = dao.getConnectionById(connection.id)
+        if (saved?.sftpEndpoint() != endpoint) return@withLock null
+        sftpHostKeys.read(connection.id)?.takeIf { it.endpoint == endpoint }?.fingerprint
+      }
+    }
+
+  internal suspend fun testSftpHostKey(endpoint: SftpEndpoint): String = readSftpHostKey(endpoint)
+
+  suspend fun addConnection(
+    connection: NetworkConnection,
+    approvedSftpFingerprint: String? = null,
+  ): Long =
+    withContext(Dispatchers.IO) {
+      val pin = connection.verifySftpHostKey(approvedSftpFingerprint)
+      if (connection.sftpEndpoint() != null && pin == null) throw SftpHostKeyRequiredException()
       credentialMutex.withLock {
         val password =
           if (connection.isAnonymous || connection.password.isEmpty()) {
@@ -108,12 +141,22 @@ class NetworkRepository(
         // so re-creating the same share has to land on the same id — inserting a fresh row would
         // leave every entry pointing at the old one permanently unreachable.
         val tombstone = dao.getDeletedConnections().firstOrNull { it.hasSameConnectionSettings(candidate) }
-        if (tombstone != null) {
-          dao.update(candidate.copy(id = tombstone.id, isDeleted = false))
-          tombstone.id
-        } else {
-          dao.insert(candidate)
+        val id =
+          if (tombstone != null) {
+            dao.update(candidate.copy(id = tombstone.id, isDeleted = false))
+            tombstone.id
+          } else {
+            dao.insert(candidate)
+          }
+        if (pin != null) {
+          try {
+            sftpHostKeys.write(id, pin)
+          } catch (error: SftpHostKeyStorageException) {
+            runCatching { dao.markDeleted(id) }.getOrElse { error.addSuppressed(it) }
+            throw error
+          }
         }
+        id
       }
     }
 
@@ -123,43 +166,57 @@ class NetworkRepository(
   suspend fun updateConnection(
     connection: NetworkConnection,
     clearPassword: Boolean = false,
+    approvedSftpFingerprint: String? = null,
   ) = withContext(Dispatchers.IO) {
+    val pin = connection.verifySftpHostKey(approvedSftpFingerprint)
     clientLifecycleMutex.withLock {
       var reconnectRequired = false
-      credentialMutex.withLock {
-        val existing = dao.getConnectionById(connection.id)
-        val credentialChanged =
-          when {
-            connection.isAnonymous || clearPassword -> existing?.password?.isNotEmpty() == true
-            connection.password.isNotEmpty() -> true
-            else -> false
-          }
-        val storedPassword =
-          when {
-            connection.isAnonymous || clearPassword -> ""
-            connection.password.isNotEmpty() -> encryptForStorage(connection.password)
-            existing == null -> ""
-            existing.password.isEmpty() -> ""
-            credentialCipher.isEncrypted(existing.password) -> existing.password
-            else -> migratePlaintextPasswordLocked(existing)
-          }
+      try {
+        credentialMutex.withLock {
+          val existing = dao.getConnectionById(connection.id)
+          val credentialChanged =
+            when {
+              connection.isAnonymous || clearPassword -> existing?.password?.isNotEmpty() == true
+              connection.password.isNotEmpty() -> true
+              else -> false
+            }
+          val storedPassword =
+            when {
+              connection.isAnonymous || clearPassword -> ""
+              connection.password.isNotEmpty() -> encryptForStorage(connection.password)
+              existing == null -> ""
+              existing.password.isEmpty() -> ""
+              credentialCipher.isEncrypted(existing.password) -> existing.password
+              else -> migratePlaintextPasswordLocked(existing)
+            }
 
-        val updated = connection.copy(password = storedPassword)
-        reconnectRequired =
-          existing?.hasSameConnectionSettings(updated) != true ||
-          credentialChanged
-        dao.update(updated)
-      }
-      if (reconnectRequired) {
-        val oldClient = activeClients.remove(connection.id)
-        val closeError = oldClient?.let { closeClient(it) }
-        updateConnectionStatus(
-          connection.id,
-          ConnectionStatus(
-            connectionId = connection.id,
-            error = closeError?.message,
-          ),
-        )
+          val updated = connection.copy(password = storedPassword)
+          val resetTrust = existing != null && (pin != null || existing.sftpEndpoint() != updated.sftpEndpoint())
+          if (resetTrust) {
+            // Revoke before changing the row, so a failed save can leave it unpinned but not
+            // combine credentials or an endpoint from one edit with the pin from another.
+            sftpHostKeys.write(connection.id, null)
+            reconnectRequired = true
+          }
+          dao.update(updated)
+          reconnectRequired =
+            reconnectRequired ||
+            existing?.hasSameConnectionSettings(updated) != true ||
+            credentialChanged
+          if (pin != null && existing != null) sftpHostKeys.write(connection.id, pin)
+        }
+      } finally {
+        if (reconnectRequired) {
+          val oldClient = activeClients.remove(connection.id)
+          val closeError = oldClient?.let { closeClient(it) }
+          updateConnectionStatus(
+            connection.id,
+            ConnectionStatus(
+              connectionId = connection.id,
+              error = closeError?.message,
+            ),
+          )
+        }
       }
       coroutineContext.ensureActive()
     }
@@ -169,7 +226,10 @@ class NetworkRepository(
     withContext(Dispatchers.IO) {
       clientLifecycleMutex.withLock {
         // Tombstoned rather than removed; see addConnection for why the row id must survive.
-        dao.markDeleted(connection.id)
+        credentialMutex.withLock {
+          if (dao.getConnectionById(connection.id)?.sftpEndpoint() != null) sftpHostKeys.write(connection.id, null)
+          dao.markDeleted(connection.id)
+        }
         val oldClient = activeClients.remove(connection.id)
         _connectionStatuses.update { it - connection.id }
         oldClient?.let { closeClient(it) }
@@ -184,7 +244,7 @@ class NetworkRepository(
         val stored =
           dao.getConnectionById(connectionId)
             ?: throw IllegalArgumentException("Network connection not found")
-        Result.success(clientFactory(resolveCredential(stored)))
+        Result.success(makeClient(resolveCredential(stored)))
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -203,7 +263,7 @@ class NetworkRepository(
         var candidate: NetworkClient? = null
         try {
           val stored = dao.getConnectionById(connection.id) ?: connection
-          val newClient = clientFactory(resolveCredential(stored))
+          val newClient = makeClient(resolveCredential(stored))
           candidate = newClient
 
           activeClients.remove(connection.id)?.let { closeClient(it) }
@@ -270,7 +330,7 @@ class NetworkRepository(
 
           if (client == null || !client.isConnected()) {
             activeClients.remove(connection.id)?.let { closeClient(it) }
-            val candidate = clientFactory(resolved)
+            val candidate = makeClient(resolved)
             try {
               candidate.connect().getOrThrow()
               activeClients[connection.id] = candidate
@@ -382,9 +442,21 @@ class NetworkRepository(
       latest.copy(password = "")
     }
 
-  private suspend fun resolveCredential(connection: NetworkConnection): NetworkConnection =
+  private class ResolvedConnection(
+    val connection: NetworkConnection,
+    val fingerprint: String?,
+  )
+
+  private suspend fun resolveCredential(connection: NetworkConnection): ResolvedConnection =
     credentialMutex.withLock {
       val latest = dao.getConnectionById(connection.id) ?: connection
+      val fingerprint =
+        latest.sftpEndpoint()?.let { endpoint ->
+          sftpHostKeys
+            .read(latest.id)
+            ?.takeIf { it.endpoint == endpoint }
+            ?.fingerprint ?: throw SftpHostKeyRequiredException()
+        }
       val password =
         when {
           latest.password.isEmpty() -> ""
@@ -399,8 +471,24 @@ class NetworkRepository(
               throw NetworkCredentialUnavailableException(e)
             }
         }
-      latest.copy(password = password)
+      ResolvedConnection(latest.copy(password = password), fingerprint)
     }
+
+  private fun makeClient(resolved: ResolvedConnection): NetworkClient =
+    clientFactory(resolved.connection) {
+      // Reconnecting proxy clients can outlive an edit. Do not retry with a revoked pin.
+      val fingerprint = resolved.fingerprint
+      if (fingerprint != null && getSftpHostKeyFingerprint(resolved.connection) == fingerprint) fingerprint else null
+    }
+
+  private suspend fun NetworkConnection.verifySftpHostKey(fingerprint: String?): SftpHostKeyPin? {
+    if (fingerprint == null) return null
+    val endpoint = sftpEndpoint() ?: return null
+    val canonical = canonicalSftpHostKeyFingerprint(fingerprint) ?: throw SftpHostKeyRequiredException()
+    // The test result is only a preview. Recheck the approved endpoint before modifying local trust.
+    if (readSftpHostKey(endpoint) != canonical) throw SftpHostKeyMismatchException()
+    return SftpHostKeyPin(endpoint, canonical)
+  }
 
   private suspend fun migratePlaintextPasswordLocked(connection: NetworkConnection): String {
     val encrypted = encryptForStorage(connection.password)

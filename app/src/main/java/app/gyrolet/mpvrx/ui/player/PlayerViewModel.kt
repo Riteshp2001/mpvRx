@@ -7307,14 +7307,14 @@ class PlayerViewModel(
       val title =
         bookTrack?.title?.takeIf(String::isNotBlank) ?: item.title?.takeIf { it.isNotBlank() }
           ?: uri.lastPathSegment.orEmpty()
-      val resolvedUri =
-        if (uri.scheme == "content") {
-          uri.extractLocalPath()?.let { Uri.fromFile(File(it)) } ?: uri
-        } else {
-          uri
+      val localPath =
+        when (uri.scheme) {
+          "content" -> item.playableUri.takeIf { it.startsWith('/') }
+          "file" -> uri.path
+          else -> null
         }
-      val localPath = uri.extractLocalPath() ?: if (uri.scheme == "file") uri.path else null
-      val path = localPath ?: resolvedUri.path?.takeIf { File(it).exists() } ?: resolvedUri.toString()
+      val resolvedUri = localPath?.let { Uri.fromFile(File(it)) } ?: uri
+      val path = localPath ?: resolvedUri.toString()
       val isAudio =
         isAudioOnly.value ||
           item.mimeType?.startsWith("audio/", ignoreCase = true) == true ||
@@ -7382,7 +7382,7 @@ class PlayerViewModel(
     }
     val resolvedUri =
       if (uri.scheme == "content") {
-        uri.extractLocalPath()?.let { Uri.fromFile(File(it)) } ?: uri
+        uri.resolveLocalPath(appContext)?.let { Uri.fromFile(File(it)) } ?: uri
       } else {
         uri
       }
