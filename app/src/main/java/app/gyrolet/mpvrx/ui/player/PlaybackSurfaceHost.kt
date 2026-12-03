@@ -39,7 +39,6 @@ import app.gyrolet.mpvrx.ui.player.screenshot.compositeScreenshotOverlay
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import `is`.xyz.mpv.MPVNode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,7 +66,7 @@ internal fun shouldUseTextureRendering(
 internal const val ANDROID_VIDEO_RECT = "android-video-rect"
 
 /** `android-video-rect` ("w:h:left:top:right:bottom"): the video bounds within a w*h viewport. */
-internal data class MpvVideoRect(
+internal data class PlaybackVideoRect(
   val viewportWidth: Int,
   val viewportHeight: Int,
   val left: Int,
@@ -93,7 +92,7 @@ internal data class MpvVideoRect(
     // Far beyond any usable zoom, but inside View's measurable size.
     private const val MAX_COORD = 1L shl 22
 
-    fun fromOsdDimensions(node: MPVNode?): MpvVideoRect? {
+    fun fromOsdDimensions(node: PlaybackNode?): PlaybackVideoRect? {
       val dimensions = node?.asMap() ?: return null
 
       fun dimension(name: String) = dimensions[name]?.asInt()?.coerceIn(-MAX_COORD, MAX_COORD)?.toInt()
@@ -103,13 +102,13 @@ internal data class MpvVideoRect(
       val top = dimension("mt") ?: return null
       val right = width - (dimension("mr") ?: return null)
       val bottom = height - (dimension("mb") ?: return null)
-      return MpvVideoRect(width, height, left, top, right, bottom).takeIf { right > left && bottom > top }
+      return PlaybackVideoRect(width, height, left, top, right, bottom).takeIf { right > left && bottom > top }
     }
 
-    fun parse(value: String?): MpvVideoRect? {
+    fun parse(value: String?): PlaybackVideoRect? {
       val parts = value?.split(':')?.map { it.toIntOrNull() ?: return null } ?: return null
       if (parts.size != 6) return null
-      val rect = MpvVideoRect(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5])
+      val rect = PlaybackVideoRect(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5])
       return rect.takeIf {
         it.viewportWidth > 0 && it.viewportHeight > 0 && it.right > it.left && it.bottom > it.top
       }
@@ -117,8 +116,8 @@ internal data class MpvVideoRect(
   }
 }
 
-/** Keeps one MPV surface owner while choosing a native or Compose-recordable renderer. */
-abstract class MpvSurfaceHost(
+/** Keeps one playback surface owner while choosing a native or Compose-recordable renderer. */
+abstract class PlaybackSurfaceHost(
   context: Context,
   attributes: AttributeSet,
 ) : FrameLayout(context, attributes) {
@@ -137,7 +136,7 @@ abstract class MpvSurfaceHost(
   internal var osdSurfaceHeight = 0
     private set
   private var videoView: View? = null
-  private var videoRect: MpvVideoRect? = null
+  private var videoRect: PlaybackVideoRect? = null
 
   // The new TextureView can be attached to mpv before it receives a drawable video frame.
   // Expose its first real buffer update so the controls never sample a blank HDR/SDR layer.
@@ -188,7 +187,7 @@ abstract class MpvSurfaceHost(
    * The subtitle overlay stays full size. null, as with every GPU output, restores the full view.
    */
   internal fun setVideoRect(value: String?) {
-    val rect = MpvVideoRect.parse(value)
+    val rect = PlaybackVideoRect.parse(value)
     if (rect == videoRect) return
     videoRect = rect
     requestLayout()
@@ -268,7 +267,7 @@ abstract class MpvSurfaceHost(
       }
     }
 
-  internal fun ambientCaptureBounds(picture: MpvVideoRect): Rect? {
+  internal fun ambientCaptureBounds(picture: PlaybackVideoRect): Rect? {
     if (width <= 0 || height <= 0) return null
     val directPicture = videoBounds()
     val region = directPicture?.let { Rect(it) } ?: picture.scaledTo(width, height)

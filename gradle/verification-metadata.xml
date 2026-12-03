@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification"
+                       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                       xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+  <configuration>
+    <verify-metadata>true</verify-metadata>
+    <verify-signatures>false</verify-signatures>
+    <trusted-artifacts>
+      <trust group="^(?!app\.gyrolet\.kodilib$).*$" regex="true" reason="Verification is scoped to the pinned Kodi release AAR."/>
+    </trusted-artifacts>
+  </configuration>
+  <components>
+    <component group="app.gyrolet.kodilib" name="kodilib" version="1.0.0">
+      <artifact name="kodilib-1.0.0.aar">
+        <sha256 value="e14b928faf20b8a778eaea6c6d0566be7263d244a6962988ae0414becaaaf32f" origin="KodiLibAndroid v1.0.0 (0881377a10f0da61eedf3c325d916a546cc5ddf2)"/>
+      </artifact>
+    </component>
+  </components>
+</verification-metadata>

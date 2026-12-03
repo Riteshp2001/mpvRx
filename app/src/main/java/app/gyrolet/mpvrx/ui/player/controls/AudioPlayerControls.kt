@@ -3872,7 +3872,7 @@ private fun UpNextPlaylistContent(
                 )
                 Text(
                   text =
-                    `is`.xyz.mpv.Utils
+                    app.gyrolet.mpvrx.utils.media.PlaybackUtilities
                       .prettyTime(chapter.start.toInt()),
                   style = MaterialTheme.typography.labelMedium,
                   color =

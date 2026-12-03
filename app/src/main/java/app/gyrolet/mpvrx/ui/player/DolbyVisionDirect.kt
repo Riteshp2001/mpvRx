@@ -11,24 +11,9 @@ package app.gyrolet.mpvrx.ui.player
 
 import android.media.MediaCodecList
 import android.media.MediaFormat
-import android.view.Surface
-import app.gyrolet.mpvrx.BuildConfig
-import `is`.xyz.mpv.MPVLib
-import java.lang.reflect.Method
 
-/**
- * FongMi's mpv can hand Dolby Vision tracks to MediaCodec on the video SurfaceView
- * (`android-dolby-vision-output=direct`) and draw subtitles and OSD on a transparent overlay
- * Surface (`android-osd-wid`). The player keeps that overlay as its OSD layer above YouTube
- * Ambient and the album art. Only FongMi's mpvlib has the overlay JNI calls, so they are
- * resolved at runtime; the other builds compile against libraries without them.
- */
 internal object DolbyVisionDirect {
-  private val attachMethod: Method? by lazy { lookup("attachOsdSurface", Surface::class.java) }
-  private val detachMethod: Method? by lazy { lookup("detachOsdSurface") }
-
-  val isBuildSupported: Boolean
-    get() = BuildConfig.MPV_SUPPORTS_DOLBY_VISION_DIRECT && attachMethod != null && detachMethod != null
+  const val isBuildSupported = true
 
   /**
    * Whether the device has a MediaCodec decoder for Dolby Vision streams. Probed once per
@@ -52,21 +37,5 @@ internal object DolbyVisionDirect {
     mediaCodecEmbed: Boolean,
   ): Boolean = isBuildSupported && (dolbyVisionDirect || mediaCodecEmbed)
 
-  fun attachOsdSurface(surface: Surface) {
-    attachMethod?.invoke(MPVLib, surface)
-  }
 
-  fun detachOsdSurface() {
-    detachMethod?.invoke(MPVLib)
-  }
-
-  private fun lookup(
-    name: String,
-    vararg parameterTypes: Class<*>,
-  ): Method? =
-    if (!BuildConfig.MPV_SUPPORTS_DOLBY_VISION_DIRECT) {
-      null
-    } else {
-      runCatching { MPVLib::class.java.getMethod(name, *parameterTypes) }.getOrNull()
-    }
 }

@@ -96,7 +96,7 @@ class MotionInterpolationController(
         preferences.useVulkan.changes(),
       )
     scope.launch {
-      // The first combination is the stored state, which MPVView applied before the core started.
+      // The first combination is the stored state, which KodiPlayerView applied before the core started.
       combine(watched) { }.drop(1).collect { apply() }
     }
     refresh()

@@ -12,7 +12,7 @@ import android.system.OsConstants
 import app.gyrolet.mpvrx.preferences.MpvConfigOverridePolicy
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
-import `is`.xyz.mpv.Utils
+import app.gyrolet.mpvrx.utils.media.PlaybackUtilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -96,7 +96,7 @@ internal object ExternalAudioDiscovery {
       when {
         path.startsWith('/') -> path
         path.startsWith("file://") -> Uri.parse(path).path
-        path.startsWith("fd://") -> path.removePrefix("fd://").toIntOrNull()?.let { Utils.findRealPath(it) }
+        path.startsWith("fd://") -> path.removePrefix("fd://").toIntOrNull()?.let { PlaybackUtilities.findRealPath(it) }
         else -> null
       } ?: return null
     return try {

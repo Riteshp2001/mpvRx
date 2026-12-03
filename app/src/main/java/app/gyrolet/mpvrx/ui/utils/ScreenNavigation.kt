@@ -220,16 +220,13 @@ internal fun ScreenNavDisplay(
         val entryOpaque =
           remember(route) {
             opaqueBackground ||
-              route is app.gyrolet.mpvrx.ui.preferences.LuaScriptEditorScreen ||
               (opaqueFrom != null && backStack.indexOf(opaqueFrom).let { it >= 0 && it <= backStack.indexOf(route) })
           }
         val entryColor =
           if (entryOpaque) MaterialTheme.colorScheme.background else wallpaperAwareBackgroundColor()
         // Inset-aware lists reserve clearance in their scroll content so the page can continue
         // behind the floating mini-player instead of exposing an empty host-background strip.
-        val scrollHandlesOverlay =
-          route is ScrollableSettingsScreen ||
-            route is app.gyrolet.mpvrx.ui.preferences.LuaScriptEditorScreen
+        val scrollHandlesOverlay = route is ScrollableSettingsScreen
         val insetByHost =
           bottomOverlayClearance > 0.dp &&
             route !in bottomOverlayExempt &&

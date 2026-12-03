@@ -644,7 +644,6 @@ private fun SystemStatRow(
 }
 
 private fun collectSystemStats(context: Context): List<Pair<String, String>> {
-  val pm = context.packageManager
   val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
 
   // RAM
@@ -662,30 +661,6 @@ private fun collectSystemStats(context: Context): List<Pair<String, String>> {
       "Unknown"
     }
 
-  // Vulkan
-  val vulkanStr =
-    when {
-      pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL, 1) -> {
-        // Try to get Vulkan version from system features
-        val features = pm.systemAvailableFeatures
-        val vulkanVersionFeature =
-          features.firstOrNull {
-            it.name?.startsWith("android.hardware.vulkan.version") == true
-          }
-        if (vulkanVersionFeature != null && Build.VERSION.SDK_INT >= 26) {
-          val ver = vulkanVersionFeature.version
-          val major = (ver shr 22) and 0x3FF
-          val minor = (ver shr 12) and 0x3FF
-          "Vulkan $major.$minor (Level 1)"
-        } else {
-          "Vulkan 1.1+ (Level 1)"
-        }
-      }
-      pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL, 0) -> "Vulkan 1.0 (Level 0)"
-      pm.hasSystemFeature("android.hardware.vulkan.compute") -> "Vulkan (compute)"
-      else -> "Not supported"
-    }
-
   // CPU ABIs
   val abis = Build.SUPPORTED_ABIS.take(2).joinToString(", ")
 
@@ -700,13 +675,7 @@ private fun collectSystemStats(context: Context): List<Pair<String, String>> {
     "CPU Cores" to "$cores cores",
     "RAM" to ramStr,
     "OpenGL ES" to glesVersion,
-    "mpv Renderer Build" to
-      if (BuildConfig.MPV_SUPPORTS_VULKAN) {
-        "OpenGL + Vulkan"
-      } else {
-        "OpenGL only (non-Vulkan)"
-      },
-    "Vulkan" to vulkanStr,
+    "Playback engine" to "Kodi",
     "GPU Renderer" to (Build.HARDWARE.ifBlank { "Unknown" }),
     "Board" to Build.BOARD,
     "Kernel" to System.getProperty("os.version", "Unknown"),
@@ -1004,18 +973,11 @@ internal val OPEN_SOURCE_LIBRARIES =
       url = "https://github.com/mikepenz/multiplatform-markdown-renderer",
     ),
     OpenSourceLibrary(
-      name = "mpv",
-      artifact = "libmpv",
-      descriptionRes = R.string.oss_mpv_description,
-      license = "GPL-2.0-or-later / LGPL-2.1-or-later",
-      url = "https://github.com/mpv-player/mpv",
-    ),
-    OpenSourceLibrary(
-      name = "mpvlib Android",
-      artifact = "app.gyrolet.mpvlib: mpvlib / mpvlib-no-vulkan / mpvlib-fongmi",
-      descriptionRes = R.string.oss_mpvlib_android_description,
-      license = "MIT",
-      url = "https://github.com/Riteshp2001/mpvlibAndroid",
+      name = "Kodi",
+      artifact = "Kodi media player",
+      descriptionRes = R.string.oss_kodi_description,
+      license = "GPL-2.0-or-later",
+      url = "https://kodi.tv/",
     ),
     OpenSourceLibrary(
       name = "QuickJS-NG",
@@ -1065,20 +1027,6 @@ internal val OPEN_SOURCE_LIBRARIES =
       descriptionRes = R.string.oss_ytdlp_description,
       license = "Unlicense",
       url = "https://github.com/yt-dlp/yt-dlp",
-    ),
-    OpenSourceLibrary(
-      name = "Anime4K",
-      artifact = "Anime4K GLSL shaders",
-      descriptionRes = R.string.oss_anime4k_description,
-      license = "MIT",
-      url = "https://github.com/bloc97/Anime4K",
-    ),
-    OpenSourceLibrary(
-      name = "HDR Toys",
-      artifact = "hdr-toys GLSL shaders",
-      descriptionRes = R.string.oss_hdr_toys_description,
-      license = "MIT",
-      url = "https://github.com/natural-harmonia-gropius/hdr-toys",
     ),
   ).filter { library ->
     when (library.name) {

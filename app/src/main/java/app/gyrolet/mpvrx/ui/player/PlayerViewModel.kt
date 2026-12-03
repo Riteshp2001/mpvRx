@@ -97,7 +97,6 @@ import app.gyrolet.mpvrx.utils.media.SubtitleHashUtils
 import app.gyrolet.mpvrx.utils.media.fileExtension
 import app.gyrolet.mpvrx.utils.media.resolveSubtitleLookupDirectories
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
-import `is`.xyz.mpv.MPVNode
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
@@ -636,7 +635,7 @@ class PlayerViewModel(
   private val _preciseDuration = MutableStateFlow(0f)
   val preciseDuration = _preciseDuration.asStateFlow()
 
-  private fun parseTracks(node: MPVNode?): List<TrackNode> {
+  private fun parseTracks(node: PlaybackNode?): List<TrackNode> {
     val fromNode = runCatching { node?.toObject<List<TrackNode>>(json) }.getOrNull()
     if (!fromNode.isNullOrEmpty()) {
       return fromNode
@@ -7986,7 +7985,7 @@ class PlayerViewModel(
       if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) return@withVideoOutput
       runCatching {
         val boostSdr = decoderPreferences.boostSdrToHdr.get()
-        // Init-time options are already applied by MPVView. Runtime transitions only need properties.
+        // Init-time options are already applied by KodiPlayerView. Runtime transitions only need properties.
         applyHdrScreenOutputProperties(resolvedMode, hdrToysDisplayPeakNits(appContext), boostSdr)
         applyHdrToysMode(resolvedMode)
       }.onFailure { e ->

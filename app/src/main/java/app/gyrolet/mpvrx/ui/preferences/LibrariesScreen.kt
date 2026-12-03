@@ -100,7 +100,7 @@ object LibrariesScreen : ScrollableSettingsScreen {
                 fontWeight = FontWeight.Bold,
               )
               Text(
-                text = stringResource(R.string.ui_core_open_source_dependencies_used_by_mpvrx),
+                text = stringResource(R.string.pref_kodi_libraries_summary),
                 style = MaterialTheme.typography.bodyLarge,
               )
               Surface(

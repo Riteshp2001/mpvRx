@@ -4,6 +4,8 @@ These notes are written in plain English and focus on what changed for real use.
 
 ## Unreleased
 
+- **KodiRx branch:** Playback uses the patched KodiLibAndroid 1.0.0 engine. KodiRx installs
+  separately as `com.gyrolet.kodirx`; it does not replace mpvRx or receive its in-app updates.
 - **Predictive back everywhere:** Swiping back previews where it goes on Android 14 and newer: the
   previous screen, the Home tab, the music player collapsing into the mini player, closing player
   sheets, and leaving the player. The new **Back animation style** setting in **Settings →

@@ -1240,29 +1240,6 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Keep text/config file-open separate from PlayerActivity's media intents. -->
-        <activity
-            android:name=".ui.editor.ExternalTextEditorActivity"
-            android:exported="true"
-            android:theme="@style/Theme.mpvrx"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <action android:name="android.intent.action.EDIT" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" />
-                <data android:scheme="file" />
-                <data android:mimeType="text/plain" />
-                <data android:mimeType="text/xml" />
-                <data android:mimeType="application/xml" />
-                <data android:mimeType="application/json" />
-                <data android:mimeType="application/javascript" />
-                <data android:mimeType="application/x-javascript" />
-                <data android:mimeType="application/x-lua" />
-                <data android:mimeType="application/octet-stream" />
-            </intent-filter>
-        </activity>
-
                 <activity-alias
             android:name=".TvPurpleLauncher"
             android:targetActivity=".PurpleMainActivity"

@@ -69,7 +69,6 @@ import app.gyrolet.mpvrx.ui.preferences.ControlRegion
 import app.gyrolet.mpvrx.ui.preferences.DecoderPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.GesturePreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.LiquidGlassPreferencesScreen
-import app.gyrolet.mpvrx.ui.preferences.LocalPlayerSettingsConfigOptions
 import app.gyrolet.mpvrx.ui.preferences.LocalPlayerSettingsPanel
 import app.gyrolet.mpvrx.ui.preferences.PersistentStatusBarPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.PlayerControlsPreferencesScreen
@@ -85,7 +84,6 @@ import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.ScreenNavDisplay
-import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
@@ -228,7 +226,6 @@ internal fun PlayerSettingsPanel(
           CompositionLocalProvider(
             LocalBackStack provides backStack,
             LocalPlayerSettingsPanel provides true,
-            LocalPlayerSettingsConfigOptions provides currentMpvConfigOverrideOptions(),
           ) {
             Box(
               Modifier

@@ -13,19 +13,16 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
-import app.gyrolet.mpvrx.ui.player.MediaCodecEmbed
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDateTime
@@ -71,16 +68,14 @@ data class ScreenshotSaveResult(
 )
 
 /** mpv produced no frame — normally because the video has not finished loading yet (§6). */
-class FrameCaptureUnavailableException : IllegalStateException("mpv could not capture a frame")
+class FrameCaptureUnavailableException : IllegalStateException("KodiRx could not capture a frame")
 
 object ScreenshotSaver {
-  private const val SNAPSHOT_FOLDER = "mpvSnaps"
+  private const val SNAPSHOT_FOLDER = "KodiRx"
 
   /** Snapshots carry a `mpv_snap_` prefix so the gallery keeps them distinguishable from plain screenshots. */
-  private const val LOSSLESS_TEMPLATE = "mpv_snap_%Y%m%d_%H%M%S"
+  private const val LOSSLESS_TEMPLATE = "kodi_snap_%Y%m%d_%H%M%S"
 
-  private const val SCREENSHOT_WRITE_POLL_MS = 25L
-  private const val SCREENSHOT_WRITE_TIMEOUT_MS = 3_000L
 
   suspend fun save(
     context: Context,
@@ -89,7 +84,6 @@ object ScreenshotSaver {
   ): Result<ScreenshotSaveResult> =
     withContext(Dispatchers.IO) {
       runCatching {
-        applyMpvScreenshotOptions(settings)
         val displayName =
           ScreenshotTemplate.buildFileName(
             template = settings.template,
@@ -103,20 +97,13 @@ object ScreenshotSaver {
             path = PlaybackSession.getPropertyString("path"),
             positionSeconds = PlaybackSession.getPropertyDouble("time-pos") ?: 0.0,
           )
-        val tempFile =
-          if (MediaCodecEmbed.isActive()) {
-            captureDirectOutput(
-              context = context,
-              extension = settings.format.extension,
-              compressFormat = settings.compressFormat(),
-              quality = settings.compressQuality(),
-              includeSubtitles = includeSubtitles,
-            ) ?: throw FrameCaptureUnavailableException()
-          } else {
-            captureNative(context, settings, includeSubtitles)
-              ?: captureWithAndroidFallback(context, settings, includeSubtitles)
-              ?: error("mpv does not support ${settings.format.title} format on this device")
-          }
+        val tempFile = captureSurface(
+          context,
+          settings.format.extension,
+          settings.compressFormat(),
+          settings.compressQuality(),
+          includeSubtitles,
+        ) ?: throw FrameCaptureUnavailableException()
 
         saveToPictures(context, tempFile, displayName, settings.format).also {
           tempFile.delete()
@@ -150,18 +137,13 @@ object ScreenshotSaver {
             path = PlaybackSession.getPropertyString("path"),
             positionSeconds = PlaybackSession.getPropertyDouble("time-pos") ?: 0.0,
           )
-        val tempFile =
-          if (MediaCodecEmbed.isActive()) {
-            captureDirectOutput(
-              context = context,
-              extension = ScreenshotFormat.PNG.extension,
-              compressFormat = Bitmap.CompressFormat.PNG,
-              quality = 100,
-              includeSubtitles = includeSubtitles,
-            )
-          } else {
-            captureLosslessPng(context, includeSubtitles)
-          } ?: throw FrameCaptureUnavailableException()
+        val tempFile = captureSurface(
+          context,
+          ScreenshotFormat.PNG.extension,
+          Bitmap.CompressFormat.PNG,
+          100,
+          includeSubtitles,
+        ) ?: throw FrameCaptureUnavailableException()
 
         saveToPictures(context, tempFile, displayName, ScreenshotFormat.PNG).also {
           tempFile.delete()
@@ -169,97 +151,7 @@ object ScreenshotSaver {
       }
     }
 
-  /**
-   * Native `screenshot-to-file` with PNG forced. Unlike [captureWithAndroidFallback] this never
-   * re-encodes through Bitmap.compress, so the frame is bit-exact.
-   */
-  private suspend fun captureLosslessPng(
-    context: Context,
-    includeSubtitles: Boolean,
-  ): File? {
-    val tempFile = File(context.cacheDir, "mpvrx_frame_capture.png")
-    tempFile.delete()
-    // screenshot-to-file infers PNG from the .png extension (mpv ignores screenshot-format here).
-    PlaybackSession.command("screenshot-to-file", tempFile.absolutePath, if (includeSubtitles) "subtitles" else "video")
-    return awaitScreenshotFile(tempFile)
-  }
-
-  /**
-   * mpv encodes the screenshot on its own playloop, so the command returning says nothing about the
-   * file. Waiting for the size to stop growing is the earliest point the PNG is known complete: a
-   * fixed sleep either wastes time on a small frame or hands back a half-written image if shortened.
-   */
-  private suspend fun awaitScreenshotFile(file: File): File? {
-    val deadline = System.currentTimeMillis() + SCREENSHOT_WRITE_TIMEOUT_MS
-    var previousLength = -1L
-    while (System.currentTimeMillis() < deadline) {
-      val length = if (file.exists()) file.length() else -1L
-      if (length > 0L && length == previousLength) return file
-      previousLength = length
-      delay(SCREENSHOT_WRITE_POLL_MS)
-    }
-    return file.takeIf { it.exists() && it.length() > 0L }
-  }
-
-  fun applyMpvScreenshotOptions(settings: ScreenshotSettings) {
-    PlaybackSession.setOptionString("screenshot-format", settings.format.mpvValue)
-    PlaybackSession.setOptionString("screenshot-template", settings.template)
-    PlaybackSession.setOptionString("screenshot-jpeg-quality", settings.quality.coerceIn(0, 100).toString())
-    PlaybackSession.setOptionString("screenshot-webp-quality", settings.quality.coerceIn(0, 100).toString())
-    PlaybackSession.setOptionString("screenshot-png-compression", settings.pngCompression.coerceIn(0, 9).toString())
-    PlaybackSession.setOptionString("screenshot-webp-lossless", if (settings.webpLossless) "yes" else "no")
-  }
-
-  private suspend fun captureNative(
-    context: Context,
-    settings: ScreenshotSettings,
-    includeSubtitles: Boolean,
-  ): File? {
-    val tempFile = File(context.cacheDir, "mpvrx_snapshot_native.${settings.format.extension}")
-    tempFile.delete()
-    PlaybackSession.command("screenshot-to-file", tempFile.absolutePath, if (includeSubtitles) "subtitles" else "video")
-    return awaitScreenshotFile(tempFile)
-  }
-
-  private suspend fun captureWithAndroidFallback(
-    context: Context,
-    settings: ScreenshotSettings,
-    includeSubtitles: Boolean,
-  ): File? {
-    if (!settings.format.androidFallback) return null
-
-    val sourcePng = File(context.cacheDir, "mpvrx_snapshot_fallback_source.png")
-    sourcePng.delete()
-    PlaybackSession.command(
-      "screenshot-to-file",
-      sourcePng.absolutePath,
-      if (includeSubtitles) "subtitles" else "video",
-    )
-    if (awaitScreenshotFile(sourcePng) == null) return null
-
-    if (settings.format == ScreenshotFormat.PNG) {
-      return sourcePng
-    }
-
-    val bitmap = BitmapFactory.decodeFile(sourcePng.absolutePath) ?: return null
-    val output = File(context.cacheDir, "mpvrx_snapshot_fallback.${settings.format.extension}")
-    output.delete()
-    output.outputStream().use { stream ->
-      if (!bitmap.compress(settings.compressFormat(), settings.compressQuality(), stream)) {
-        error("Android encoder failed for ${settings.format.title}")
-      }
-    }
-    bitmap.recycle()
-    sourcePng.delete()
-    applyMpvScreenshotOptions(settings)
-    return output.takeIf { it.exists() && it.length() > 0L }
-  }
-
-  /**
-   * vo=mediacodec_embed (MediaCodec embed setting, Dolby Vision passthrough) has no mpv screenshot
-   * support, so the frame is copied from the video Surface at the video's native size instead.
-   */
-  private suspend fun captureDirectOutput(
+  private suspend fun captureSurface(
     context: Context,
     extension: String,
     compressFormat: Bitmap.CompressFormat,
@@ -269,7 +161,7 @@ object ScreenshotSaver {
     val host = context.findPlayerActivity()?.player ?: return null
     val (width, height) = nativeVideoSize() ?: (host.width to host.height)
     val bitmap = host.captureDirectVideoFrame(width, height, includeSubtitles) ?: return null
-    val output = File(context.cacheDir, "mpvrx_snapshot_direct.$extension")
+    val output = File(context.cacheDir, "kodi_snapshot.$extension")
     output.delete()
     try {
       output.outputStream().use { stream ->

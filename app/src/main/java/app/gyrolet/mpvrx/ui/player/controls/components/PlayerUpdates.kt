@@ -81,7 +81,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
-import `is`.xyz.mpv.Utils
+import app.gyrolet.mpvrx.utils.media.PlaybackUtilities
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -329,7 +329,7 @@ fun ResumeAvailablePlayerUpdate(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(
-        text = stringResource(R.string.player_resume_from_pill, Utils.prettyTime(position)),
+        text = stringResource(R.string.player_resume_from_pill, PlaybackUtilities.prettyTime(position)),
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         textAlign = TextAlign.Center,
@@ -369,7 +369,7 @@ fun ResumedFromPlayerUpdate(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(
-        text = stringResource(R.string.player_resumed_from_pill, Utils.prettyTime(position)),
+        text = stringResource(R.string.player_resumed_from_pill, PlaybackUtilities.prettyTime(position)),
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         textAlign = TextAlign.Center,

@@ -46,7 +46,7 @@ import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.controlColor
 import app.gyrolet.mpvrx.ui.theme.spacing
 import dev.vivvvek.seeker.Segment
-import `is`.xyz.mpv.Utils
+import app.gyrolet.mpvrx.utils.media.PlaybackUtilities
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -62,7 +62,7 @@ fun CurrentChapter(
 
   val chapterContent: @Composable () -> Unit = {
     val startTimeSec = chapter.start.toInt()
-    val timeText = remember(startTimeSec) { Utils.prettyTime(startTimeSec) }
+    val timeText = remember(startTimeSec) { PlaybackUtilities.prettyTime(startTimeSec) }
     Row(
       modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
       verticalAlignment = Alignment.CenterVertically,

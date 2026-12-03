@@ -47,7 +47,6 @@ import app.gyrolet.mpvrx.ui.player.controls.TV_SEEK_DURATION_RANGE
 import app.gyrolet.mpvrx.ui.player.screenshot.ScreenshotFormat
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
-import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
@@ -71,7 +70,6 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
     val resources = LocalResources.current
     val preferences = koinInject<PlayerPreferences>()
     val browserPreferences = koinInject<BrowserPreferences>()
-    val configOwnedOptions = currentMpvConfigOverrideOptions()
     var showTemplateDialog by remember { mutableStateOf(false) }
     var templateDraft by remember { mutableStateOf("") }
     val gesturePreferences = koinInject<GesturePreferences>()
@@ -297,23 +295,6 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                 },
               )
 
-              if (app.gyrolet.mpvrx.BuildConfig.MPV_SUPPORTS_FONGMI_EXTENSIONS) {
-                PreferenceDivider()
-                val keepVideoFrame by preferences.keepVideoFrameBetweenFiles.collectAsState()
-                SwitchPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_keep_video_frame_title),
-                  value = keepVideoFrame,
-                  onValueChange = preferences.keepVideoFrameBetweenFiles::set,
-                  title = { Text(stringResource(R.string.pref_keep_video_frame_title)) },
-                  summary = {
-                    Text(
-                      stringResource(R.string.pref_keep_video_frame_summary),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                )
-              }
-
               PreferenceDivider()
 
               val playlistMode by preferences.playlistMode.collectAsState()
@@ -465,44 +446,6 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                   )
                 },
               )
-
-              if (app.gyrolet.mpvrx.BuildConfig.ENABLE_YTDLP) {
-                PreferenceDivider()
-
-                val enableWebStreamLinkIntents by preferences.enableWebStreamLinkIntents.collectAsState()
-                SwitchPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_player_web_stream_links_title),
-                  value = enableWebStreamLinkIntents,
-                  onValueChange = { enabled ->
-                    preferences.enableWebStreamLinkIntents.set(enabled)
-                    val componentName =
-                      ComponentName(context, "app.gyrolet.mpvrx.ui.player.WebStreamLinksActivityAlias")
-                    val newState =
-                      if (enabled) {
-                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                      } else {
-                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                      }
-                    try {
-                      context.packageManager.setComponentEnabledSetting(
-                        componentName,
-                        newState,
-                        PackageManager.DONT_KILL_APP,
-                      )
-                    } catch (e: Exception) {
-                      app.gyrolet.mpvrx.utils.logging.Log
-                        .e("PlayerPreferencesScreen", "Failed to set alias state", e)
-                    }
-                  },
-                  title = { Text(stringResource(R.string.pref_player_web_stream_links_title)) },
-                  summary = {
-                    Text(
-                      stringResource(R.string.pref_player_web_stream_links_summary),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                )
-              }
             }
           }
 
@@ -605,17 +548,6 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                     color = MaterialTheme.colorScheme.outline,
                   )
                 },
-              )
-
-              PreferenceDivider()
-
-              val usePreciseSeeking by preferences.usePreciseSeeking.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_player_use_precise_seeking),
-                value = usePreciseSeeking,
-                enabled = setOf("hr-seek", "hr-seek-framedrop").none(configOwnedOptions::contains),
-                onValueChange = preferences.usePreciseSeeking::set,
-                title = { Text(stringResource(R.string.pref_player_use_precise_seeking)) },
               )
 
               PreferenceDivider()
@@ -1037,27 +969,6 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                 )
               }
 
-              PreferenceDivider()
-
-              val pngCompression by preferences.screenshotPngCompression.collectAsState()
-              ExpressivePreferenceItem {
-                SliderPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.ui_png_compression),
-                  value = pngCompression.toFloat(),
-                  onValueChange = { preferences.screenshotPngCompression.set(it.roundToInt().coerceIn(0, 9)) },
-                  title = {
-                    Text(
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.ui_png_compression),
-                    )
-                  },
-                  valueRange = 0f..9f,
-                  summary = { Text("$pngCompression", color = MaterialTheme.colorScheme.outline) },
-                  onSliderValueChange = { preferences.screenshotPngCompression.set(it.roundToInt().coerceIn(0, 9)) },
-                  sliderValue = pngCompression.toFloat(),
-                )
-              }
-
               if (screenshotFormat == ScreenshotFormat.WEBP) {
                 PreferenceDivider()
 
@@ -1074,9 +985,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                   },
                   summary = {
                     Text(
-                      androidx.compose.ui.res.stringResource(
-                        app.gyrolet.mpvrx.R.string.ui_uses_mpv_native_lossless_output_android_fallback_uses_lossless_o,
-                      ),
+                      stringResource(R.string.pref_kodi_webp_lossless_summary),
                       color = MaterialTheme.colorScheme.outline,
                     )
                   },
@@ -1215,7 +1124,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                   title = { Text(stringResource(R.string.pref_action_feedback_overlay_title)) },
                   summary = {
                     Text(
-                      stringResource(R.string.pref_action_feedback_overlay_summary),
+                      stringResource(R.string.pref_kodi_action_feedback_overlay_summary),
                       color = MaterialTheme.colorScheme.outline,
                     )
                   },

@@ -68,8 +68,6 @@ import app.gyrolet.mpvrx.ui.player.floating.FloatingLyricsController
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.PlaybackStateEvents
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
-import `is`.xyz.mpv.MPVLib
-import `is`.xyz.mpv.MPVNode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -106,7 +104,7 @@ import kotlin.math.abs
  */
 class MediaPlaybackService :
   MediaBrowserServiceCompat(),
-  MPVLib.EventObserver,
+  KodiPlaybackCore.EventObserver,
   KoinComponent {
   companion object {
     private const val TAG = "MediaPlaybackService"
@@ -788,14 +786,14 @@ class MediaPlaybackService :
     if (mpvObserverRegistered || mpvAccessReleased || !PlaybackSession.isInitialized) return
     try {
       PlaybackSession.addObserver(this)
-      PlaybackSession.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
-      PlaybackSession.observeProperty("media-title", MPVLib.MpvFormat.MPV_FORMAT_STRING)
-      PlaybackSession.observeProperty("metadata/by-key/artist", MPVLib.MpvFormat.MPV_FORMAT_STRING)
-      PlaybackSession.observeProperty("metadata/by-key/album", MPVLib.MpvFormat.MPV_FORMAT_STRING)
-      PlaybackSession.observeProperty("time-pos", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
-      PlaybackSession.observeProperty("duration", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
-      PlaybackSession.observeProperty("speed", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
-      PlaybackSession.observeProperty("eof-reached", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+      PlaybackSession.observeProperty("pause", KodiPlaybackCore.PropertyFormat.BOOLEAN)
+      PlaybackSession.observeProperty("media-title", KodiPlaybackCore.PropertyFormat.STRING)
+      PlaybackSession.observeProperty("metadata/by-key/artist", KodiPlaybackCore.PropertyFormat.STRING)
+      PlaybackSession.observeProperty("metadata/by-key/album", KodiPlaybackCore.PropertyFormat.STRING)
+      PlaybackSession.observeProperty("time-pos", KodiPlaybackCore.PropertyFormat.DOUBLE)
+      PlaybackSession.observeProperty("duration", KodiPlaybackCore.PropertyFormat.DOUBLE)
+      PlaybackSession.observeProperty("speed", KodiPlaybackCore.PropertyFormat.DOUBLE)
+      PlaybackSession.observeProperty("eof-reached", KodiPlaybackCore.PropertyFormat.BOOLEAN)
       mpvObserverRegistered = true
       Log.d(TAG, "MPV observer registered")
     } catch (e: Exception) {
@@ -2047,14 +2045,14 @@ class MediaPlaybackService :
 
   override fun eventProperty(
     property: String,
-    value: MPVNode,
+    value: PlaybackNode,
   ) {}
 
   override fun event(
     eventId: Int,
-    data: MPVNode,
+    data: PlaybackNode,
   ) {
-    if (eventId == MPVLib.MpvEvent.MPV_EVENT_SHUTDOWN) {
+    if (eventId == KodiPlaybackCore.Event.SHUTDOWN) {
       // mpv-android: stopSelf() on shutdown. Observers are re-added for a restarted core.
       Log.d(TAG, "MPV shutdown event received, stopping service")
       savePlaybackStateNow()
@@ -2066,7 +2064,7 @@ class MediaPlaybackService :
       return
     }
 
-    if (eventId == MPVLib.MpvEvent.MPV_EVENT_END_FILE) {
+    if (eventId == KodiPlaybackCore.Event.ENDED) {
       if (PlaybackSession.isNaturalEndFile(data)) {
         val generation = PlaybackSession.state.value.generation
         serviceScope.launch { handleDetachedEndOfFile(generation, naturalEnd = true) }

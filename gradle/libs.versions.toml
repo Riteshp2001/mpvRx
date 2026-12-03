@@ -43,7 +43,10 @@ materialSymbols = "2.2.1"
 seeker = "2.0.1"
 markdownRenderer = "0.46.0"
 mediainfo = "1.0.2"
-mpvlib = "1.1.8.9"
+kodilib = "1.0.0"
+kotlinx-coroutines = "1.11.0"
+androidxTvProvider = "1.1.0"
+gson = "2.11.0"
 googleCast = "23.0.0"
 androidxBiometric = "1.4.0-rc01"
 kmpVibrate = "1.1.0"
@@ -87,9 +90,10 @@ androidx-palette = { group = "androidx.palette", name = "palette-ktx", version.r
 seeker = { module = "com.github.abdallahmehiz:seeker", version.ref = "seeker" }
 markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 mediainfo-lib = { module = "io.github.marlboro-advance:mediainfo-android", version.ref = "mediainfo" }
-mpvlib-standard = { module = "app.gyrolet.mpvlib:mpvlib", version.ref = "mpvlib" }
-mpvlib-no-vulkan = { module = "app.gyrolet.mpvlib:mpvlib-no-vulkan", version.ref = "mpvlib" }
-mpvlib-fongmi = { module = "app.gyrolet.mpvlib:mpvlib-fongmi", version.ref = "mpvlib" }
+kodilib = { module = "app.gyrolet.kodilib:kodilib", version.ref = "kodilib" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
+androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version.ref = "androidxTvProvider" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 
 google-material = { module = "com.google.android.material:material", version.ref = "googleMaterial" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
@@ -134,7 +138,6 @@ libtorrent4j = { module = "org.libtorrent4j:libtorrent4j", version.ref = "libtor
 libtorrent4j-android-arm64 = { module = "org.libtorrent4j:libtorrent4j-android-arm64", version.ref = "libtorrent4j" }
 libtorrent4j-android-arm = { module = "org.libtorrent4j:libtorrent4j-android-arm", version.ref = "libtorrent4j" }
 libtorrent4j-android-x86 = { module = "org.libtorrent4j:libtorrent4j-android-x86", version.ref = "libtorrent4j" }
-libtorrent4j-android-x8664 = { module = "org.libtorrent4j:libtorrent4j-android-x86_64", version.ref = "libtorrent4j" }
 libarchive-android = { module = "me.zhanghai.android.libarchive:library", version.ref = "libarchiveAndroid" }
 telephoto-zoomable = { module = "me.saket.telephoto:zoomable", version.ref = "telephoto" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }

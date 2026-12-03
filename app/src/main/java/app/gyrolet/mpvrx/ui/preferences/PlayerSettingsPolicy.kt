@@ -12,14 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.utils.LocalCurrentScreen
 
 /** The normal settings screens remain unrestricted. Only the in-player host supplies this context. */
 internal val LocalPlayerSettingsPanel = staticCompositionLocalOf { false }
-
-internal val LocalPlayerSettingsConfigOptions = staticCompositionLocalOf<Set<String>> { emptySet() }
 
 internal data class PlayerSettingKey(
   @StringRes val title: Int,
@@ -44,8 +41,6 @@ private val livePlayerSettings =
     R.string.pref_video_background_on_back_title,
     R.string.pref_player_remember_brightness,
     R.string.pref_autoplay_next_video_title,
-    // Applied when the next item loads.
-    R.string.pref_keep_video_frame_title,
     R.string.pref_auto_pip_title,
     R.string.pref_pip_on_back_title,
     R.string.pref_player_autoplay_after_screen_unlock_title,
@@ -58,7 +53,6 @@ private val livePlayerSettings =
     R.string.show_time_on_double_tap_to_seek,
     R.string.pref_player_show_buffered_range_title,
     R.string.pref_player_show_chapter_indicators_title,
-    R.string.pref_player_use_precise_seeking,
     R.string.pref_player_custom_skip_duration_title,
     R.string.pref_online_skip_markers_title,
     R.string.pref_marker_provider_title,
@@ -81,7 +75,6 @@ private val livePlayerSettings =
     R.string.ui_include_subtitles_in_screenshots,
     R.string.ui_filename_template,
     R.string.ui_jpeg_webp_quality,
-    R.string.ui_png_compression,
     R.string.ui_webp_lossless,
     R.string.pref_volume_overlay_title,
     R.string.pref_brightness_overlay_title,
@@ -96,20 +89,12 @@ private val livePlayerSettings =
 
 private val liveAudioSettings =
   setOf(
-    R.string.pref_audio_pitch_correction_title,
-    R.string.pref_audio_volume_normalization_title,
-    R.string.pref_audio_drc_title,
-    R.string.pref_audio_spatial_title,
-    R.string.pref_audio_channels,
-    R.string.pref_audio_volume_boost_cap,
-    R.string.pref_audio_output_title,
-    R.string.pref_audio_passthrough_title,
+    R.string.pref_ignore_audio_focus_title,
+    R.string.pref_autoplay_next_audio_title,
   )
 
 private val liveSubtitleSettings =
   setOf(
-    R.string.player_sheets_sub_override_ass,
-    R.string.pref_subtitles_secondary_pinch_zoom,
     // These configure the next manual search, which can be performed in the current video.
     R.string.pref_subtitle_search_title,
     R.string.pref_subtitles_search_mode_title,
@@ -129,66 +114,6 @@ private val liveSubtitleSettings =
     R.string.pref_subx_api_key_title,
   )
 
-private val liveDecoderSettings =
-  setOf(
-    R.string.pref_decoder_try_hw_dec_title,
-    R.string.pref_decoder_debanding_title,
-    // MotionInterpolationController applies these to the running player immediately.
-    R.string.motion_title,
-    R.string.motion_target_title,
-    R.string.pref_decoder_dolby_vision_direct_title,
-  ) +
-    if (app.gyrolet.mpvrx.BuildConfig.MPV_SUPPORTS_FONGMI_EXTENSIONS) {
-      setOf(
-        // FongMi's mpv swaps the renderer of the playing video (android-set-gpu-output).
-        R.string.pref_decoder_gpu_next_title,
-        R.string.pref_decoder_vulkan_experimental_title,
-        // These take effect with the next decoder or file.
-        R.string.pref_decoder_vulkan_import_title,
-        R.string.pref_decoder_dovi_p7_title,
-      )
-    } else {
-      emptySet()
-    }
-
-private val settingNativeOptions =
-  mapOf(
-    R.string.pref_audio_pitch_correction_title to setOf("audio-pitch-correction"),
-    R.string.pref_audio_volume_normalization_title to setOf("af"),
-    R.string.pref_audio_drc_title to setOf("af"),
-    R.string.pref_audio_spatial_title to setOf("af"),
-    R.string.pref_audio_channels to setOf("af", "audio-channels"),
-    R.string.pref_audio_volume_boost_cap to setOf("volume-max"),
-    R.string.pref_audio_output_title to setOf("ao"),
-    R.string.pref_audio_passthrough_title to setOf("audio-spdif"),
-    R.string.pref_player_use_precise_seeking to setOf("hr-seek", "hr-seek-framedrop"),
-    R.string.player_sheets_sub_override_ass to
-      setOf(
-        "sub-ass-override",
-        "secondary-sub-ass-override",
-        "sub-pos",
-        "secondary-sub-pos",
-      ),
-    R.string.pref_subtitles_secondary_pinch_zoom to setOf("sub-scale", "secondary-sub-scale"),
-    R.string.pref_decoder_try_hw_dec_title to setOf("hwdec", "hwdec-codecs"),
-    R.string.pref_decoder_mediacodec_embed_title to setOf("vo", "hwdec"),
-    R.string.pref_decoder_dolby_vision_direct_title to setOf("android-dolby-vision-output"),
-    R.string.pref_decoder_gpu_next_title to setOf("gpu-api", "gpu-context"),
-    R.string.pref_decoder_vulkan_experimental_title to setOf("gpu-api", "gpu-context"),
-    R.string.pref_decoder_vulkan_import_title to setOf("android-vulkan-aimagereader-backend"),
-    R.string.pref_decoder_dovi_p7_title to setOf("demuxer-dovi-profile7"),
-    R.string.pref_keep_video_frame_title to setOf("android-keep-video-frame"),
-    R.string.pref_decoder_debanding_title to
-      setOf(
-        "vf",
-        "deband",
-        "deband-iterations",
-        "deband-threshold",
-        "deband-range",
-        "deband-grain",
-      ),
-  )
-
 internal fun isLivePlayerSetting(
   screen: app.gyrolet.mpvrx.presentation.Screen?,
   @StringRes key: Int?,
@@ -206,7 +131,6 @@ internal fun isLivePlayerSetting(
     PlayerPreferencesScreen -> key in livePlayerSettings
     AudioPreferencesScreen -> key in liveAudioSettings
     SubtitlesPreferencesScreen -> key in liveSubtitleSettings
-    DecoderPreferencesScreen -> key in liveDecoderSettings
     LiquidGlassPreferencesScreen ->
       key !in setOf(R.string.pref_appearance_liquid_glass_title, R.string.pref_liquid_glass_in_hdr_title)
     else -> false
@@ -218,10 +142,6 @@ internal fun playerSettingAvailability(modifier: Modifier): PlayerSettingAvailab
   val key = modifier.foldIn<Int?>(null) { found, element -> (element as? PlayerSettingKey)?.title ?: found }
   val screen = LocalCurrentScreen.current
   if (!isLivePlayerSetting(screen, key)) return PlayerSettingAvailability(visible = false)
-  val configOwned = LocalPlayerSettingsConfigOptions.current
-  if (key?.let(settingNativeOptions::get)?.any(configOwned::contains) == true) {
-    return PlayerSettingAvailability(R.string.player_settings_config_owned)
-  }
   val reason =
     if (screen == LiquidGlassPreferencesScreen && !liquidGlassActive()) R.string.player_settings_dependency else null
   return PlayerSettingAvailability(reason)
@@ -236,10 +156,10 @@ internal fun PlayerSettingSummary(
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     content?.invoke()
     val reason =
-      when {
-        availability.reason == R.string.player_settings_config_owned -> availability.reason
-        LocalPlayerSettingsPanel.current && !otherwiseEnabled -> R.string.player_settings_dependency
-        else -> availability.reason
+      if (LocalPlayerSettingsPanel.current && !otherwiseEnabled) {
+        R.string.player_settings_dependency
+      } else {
+        availability.reason
       }
     if (reason != null) {
       Text(

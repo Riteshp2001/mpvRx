@@ -53,7 +53,7 @@ import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import dev.vivvvek.seeker.Segment
-import `is`.xyz.mpv.Utils
+import app.gyrolet.mpvrx.utils.media.PlaybackUtilities
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -165,7 +165,7 @@ fun ChapterTrack(
           overflow = TextOverflow.Ellipsis,
         )
         Text(
-          Utils.prettyTime(chapter.start.toInt()),
+          PlaybackUtilities.prettyTime(chapter.start.toInt()),
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -202,7 +202,7 @@ internal fun PlaybackBookmarkEditor(
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Text(
-        Utils.prettyTime((viewModel.bookmarkPositionMs(bookmark) / 1000).toInt()),
+        PlaybackUtilities.prettyTime((viewModel.bookmarkPositionMs(bookmark) / 1000).toInt()),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

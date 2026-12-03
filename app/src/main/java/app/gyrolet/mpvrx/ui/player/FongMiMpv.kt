@@ -10,8 +10,6 @@
 package app.gyrolet.mpvrx.ui.player
 
 import app.gyrolet.mpvrx.BuildConfig
-import `is`.xyz.mpv.MPVLib
-import java.lang.reflect.Method
 
 /**
  * Options, properties and commands that only FongMi's mpv provides. The other builds link mpvlib
@@ -25,15 +23,8 @@ internal object FongMiMpv {
   const val MEDIA_LIVE = "media-live"
   const val AUDIO_PASSTHROUGH_FAILED = "audio-passthrough-failed"
 
-  private val byteArrayGetter: Method? by lazy {
-    if (!isBuildSupported) {
-      null
-    } else {
-      runCatching { MPVLib::class.java.getMethod("getPropertyByteArray", String::class.java) }.getOrNull()
-    }
+  fun getPropertyByteArray(property: String): ByteArray? {
+    KodiPlaybackCore.unsupported(property)
+    return null
   }
-
-  /** Bytes of a byte-array property such as `albumart-data`. Callers hold the native lock. */
-  fun getPropertyByteArray(property: String): ByteArray? =
-    byteArrayGetter?.let { method -> runCatching { method.invoke(MPVLib, property) as? ByteArray }.getOrNull() }
 }

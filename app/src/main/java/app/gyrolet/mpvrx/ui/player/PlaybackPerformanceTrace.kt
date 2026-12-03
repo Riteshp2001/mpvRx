@@ -13,8 +13,6 @@ import android.os.SystemClock
 import android.os.Trace
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.utils.logging.Log
-import `is`.xyz.mpv.MPVLib
-import `is`.xyz.mpv.MPVNode
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -24,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
  * enabled. Human-readable logcat milestones are restricted to debug builds so production playback
  * does not pay a continuous logging cost.
  */
-object PlaybackPerformanceTrace : MPVLib.EventObserver {
+object PlaybackPerformanceTrace : KodiPlaybackCore.EventObserver {
   private const val TAG = "PlaybackPerf"
   private const val TRACE_PREFIX = "mpvRx:"
   private val sectionStartsNs = ConcurrentHashMap<String, Long>()
@@ -80,18 +78,18 @@ object PlaybackPerformanceTrace : MPVLib.EventObserver {
 
   override fun eventProperty(
     property: String,
-    value: MPVNode,
+    value: PlaybackNode,
   ) = Unit
 
   override fun event(
     eventId: Int,
-    data: MPVNode,
+    data: PlaybackNode,
   ) {
     when (eventId) {
-      MPVLib.MpvEvent.MPV_EVENT_START_FILE -> mark("MPV_START_FILE")
-      MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> mark("MPV_FILE_LOADED")
-      MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> mark("MPV_PLAYBACK_RESTART")
-      MPVLib.MpvEvent.MPV_EVENT_END_FILE -> mark("MPV_END_FILE", endFileReason(data))
+      KodiPlaybackCore.Event.OPENING -> mark("MPV_START_FILE")
+      KodiPlaybackCore.Event.LOADED -> mark("MPV_FILE_LOADED")
+      KodiPlaybackCore.Event.READY -> mark("MPV_PLAYBACK_RESTART")
+      KodiPlaybackCore.Event.ENDED -> mark("MPV_END_FILE", endFileReason(data))
     }
   }
 
@@ -105,7 +103,7 @@ object PlaybackPerformanceTrace : MPVLib.EventObserver {
       "$TRACE_PREFIX$name:$detail".take(127)
     }
 
-  private fun endFileReason(data: MPVNode): String? {
+  private fun endFileReason(data: PlaybackNode): String? {
     val reason = data["reason"]
     return reason?.asString() ?: reason?.asInt()?.toString()
   }

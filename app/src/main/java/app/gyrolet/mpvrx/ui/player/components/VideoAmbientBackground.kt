@@ -43,7 +43,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.palette.graphics.Palette
 import app.gyrolet.mpvrx.ui.player.HdrScreenMode
-import app.gyrolet.mpvrx.ui.player.MPVView
+import app.gyrolet.mpvrx.ui.player.KodiPlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -123,7 +123,7 @@ data class VideoAmbientFrame(
 
 @Composable
 fun rememberVideoAmbientFrame(
-  surfaceView: MPVView,
+  surfaceView: KodiPlayerView,
   active: Boolean,
   playbackGeneration: Long,
   hdrScreenMode: HdrScreenMode,
@@ -224,7 +224,7 @@ private class VideoAmbientPipeline : AutoCloseable {
   @Volatile private var closed = false
 
   suspend fun runCapture(
-    surfaceView: MPVView,
+    surfaceView: KodiPlayerView,
     isSurfaceReady: () -> Boolean,
     isPlaying: () -> Boolean,
     captureBounds: () -> Rect?,

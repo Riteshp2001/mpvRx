@@ -71,6 +71,7 @@ import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.PlayerButton
+import app.gyrolet.mpvrx.preferences.isAvailableInKodiRx
 import app.gyrolet.mpvrx.preferences.PlayerClockFormat
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
@@ -139,6 +140,7 @@ fun RenderPlayerButton(
   buttonSize: Dp = 44.dp,
   compact: Boolean = false,
 ) {
+  if (!button.isAvailableInKodiRx) return
   PlayerButtonContentTheme {
     val controlColor =
       if (compact) androidx.compose.material3.LocalContentColor.current else defaultControlColor

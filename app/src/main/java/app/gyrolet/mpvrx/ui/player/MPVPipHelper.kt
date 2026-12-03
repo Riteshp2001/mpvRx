@@ -47,7 +47,7 @@ class MPVPipHelper(
 ) : KoinComponent {
   constructor(
     activity: AppCompatActivity,
-    mpvView: MPVView,
+    mpvView: KodiPlayerView,
     isAudioPlayer: () -> Boolean = { false },
     isVideoLoaded: () -> Boolean = { false },
   ) : this(activity, { mpvView }, isAudioPlayer, isVideoLoaded)

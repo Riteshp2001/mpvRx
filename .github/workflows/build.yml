@@ -1,15 +1,11 @@
-name: CI/CD Build
+name: KodiRx APK build
 
 on:
   push:
-    branches:
-      - master
+    branches: [kodi]
   pull_request:
+    branches: [kodi]
   workflow_dispatch:
-    inputs:
-      rollback_sha:
-        description: Optional full SHA of an older master commit to rebuild as a CI rollback
-        type: string
 
 permissions:
   contents: read
@@ -19,138 +15,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  prepare:
-    name: Resolve build source and CI version
+  build:
+    name: Build unsigned KodiRx APK
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      source_sha: ${{ steps.source.outputs.source_sha }}
-      ci_code: ${{ steps.source.outputs.ci_code }}
-      stable_version: ${{ steps.source.outputs.stable_version }}
-      source_version: ${{ steps.source.outputs.source_version }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-        if: github.repository == 'Riteshp2001/mpvRx' && github.ref == 'refs/heads/master'
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Allocate the CI version in master's next stable band
-        id: source
-        env:
-          ROLLBACK_SHA: ${{ inputs.rollback_sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_REPOSITORY" != Riteshp2001/mpvRx || "$GITHUB_REF" != refs/heads/master ]]; then
-            test -z "$ROLLBACK_SHA" || { echo "::error::Rollbacks can only be dispatched on the official master branch"; exit 1; }
-            echo "source_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          code=$(sed -nE 's/^val releaseVersionCode = ([0-9_]+)$/\1/p' app/build.gradle.kts | tr -d _)
-          band=$(sed -nE 's/^val versionCodeBandSize = ([0-9_]+)$/\1/p' app/build.gradle.kts | tr -d _)
-          version_pattern='s/^[[:space:]]+versionName = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p'
-          stable_version=$(sed -nE "$version_pattern" app/build.gradle.kts)
-          if [[ ! "$code" =~ ^[0-9]+$ || ! "$band" =~ ^[0-9]+$ || -z "$stable_version" ]]; then
-            echo "::error::Could not read the stable version band from app/build.gradle.kts"
-            exit 1
-          fi
-          if (( GITHUB_RUN_NUMBER < 1 || GITHUB_RUN_NUMBER >= band )); then
-            echo "::error::CI run number no longer fits in the stable version band"
-            exit 1
-          fi
-
-          source_sha="$GITHUB_SHA"
-          if [[ -n "$ROLLBACK_SHA" ]]; then
-            if [[ ! "$ROLLBACK_SHA" =~ ^[0-9a-f]{40}$ ]] ||
-               ! git merge-base --is-ancestor "$ROLLBACK_SHA" "$GITHUB_SHA"; then
-              echo "::error::Choose a full SHA already on master"
-              exit 1
-            fi
-            if ! git grep -q 'ciUpdateBaseCode' "$ROLLBACK_SHA" -- app/build.gradle.kts; then
-              echo "::error::That commit predates CI update versioning"
-              exit 1
-            fi
-            if ! git diff --quiet "$ROLLBACK_SHA" "$GITHUB_SHA" -- app/schemas; then
-              echo "::error::That commit uses a different app database schema"
-              exit 1
-            fi
-            source_sha="$ROLLBACK_SHA"
-          fi
-          source_version=$(git show "$source_sha:app/build.gradle.kts" | sed -nE "$version_pattern")
-          test -n "$source_version"
-          {
-            echo "source_sha=$source_sha"
-            echo "ci_code=$((code * band + band - 1 + GITHUB_RUN_NUMBER))"
-            echo "stable_version=$stable_version"
-            echo "source_version=$source_version"
-          } >> "$GITHUB_OUTPUT"
-
-  build:
-    name: Build ${{ matrix.distribution.name }} ${{ matrix.distribution.package == 'aab' && 'bundle' || 'APKs' }}
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        distribution:
-          - id: standard
-            name: Standard
-            gradle: Standard
-            dir: standard
-            abis: universal arm64-v8a armeabi-v7a x86 x86_64
-            package: apk
-          - id: fongmi
-            name: FongMi
-            gradle: Fongmi
-            dir: fongmi
-            abis: universal
-            package: apk
-          - id: no_vulkan
-            name: No Vulkan
-            gradle: NoVulkan
-            dir: noVulkan
-            abis: universal
-            package: apk
-          - id: playstore
-            name: Play Store
-            gradle: Playstore
-            dir: playstore
-            abis: universal
-            package: apk
-          - id: playstore_bundle
-            name: Play Store
-            gradle: Playstore
-            dir: playstore
-            abis: ''
-            package: aab
-    env:
-      DISTRIBUTION: ${{ matrix.distribution.id }}
-      GRADLE_FLAVOR: ${{ matrix.distribution.gradle }}
-      APK_DIR: ${{ matrix.distribution.dir }}
-      APK_ABIS: ${{ matrix.distribution.abis }}
-      CI_UPDATE_CODE: ${{ needs.prepare.outputs.ci_code }}
-      CI_STABLE_VERSION: ${{ needs.prepare.outputs.stable_version }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.prepare.outputs.source_sha }}
-          # Play Store version codes and BuildConfig.GIT_COUNT need full history.
-          fetch-depth: 0
-
-      - name: Generate build metadata
-        id: metadata
-        shell: bash
-        run: |
-          set -euo pipefail
-          short_sha="$(git rev-parse --short HEAD)"
-          echo "SHORT_SHA=$short_sha" >> "$GITHUB_ENV"
-          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
-          echo "COMMIT_COUNT=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
@@ -159,303 +32,21 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Install compile SDK
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"'
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
-
-      - name: Build release APKs
-        if: ${{ matrix.distribution.package == 'apk' }}
-        shell: bash
+      - name: Install Android build tools
         run: |
-          set -euo pipefail
-          update_args=()
-          if [[ -n "$CI_UPDATE_CODE" && "$DISTRIBUTION" != playstore ]]; then
-            update_args+=("-PciUpdateBaseCode=$CI_UPDATE_CODE" "-PciStableVersion=$CI_STABLE_VERSION")
-          fi
-          ./gradlew "assemble${GRADLE_FLAVOR}Release" "${update_args[@]}" --stacktrace --no-daemon --max-workers=2
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.2" "ndk;27.3.13750724" "cmake;3.22.1"
 
-      - name: Build release bundle
-        if: ${{ matrix.distribution.package == 'aab' }}
-        shell: bash
+      - name: Build universal KodiRx release APK
         run: |
-          set -euo pipefail
-          ./gradlew "bundle${GRADLE_FLAVOR}Release" --stacktrace --no-daemon --max-workers=2
+          chmod +x ./gradlew
+          ./gradlew :app:assembleStandardRelease --no-daemon --max-workers=2
 
-      - name: Sign bundle when signing secrets are available
-        if: ${{ matrix.distribution.package == 'aab' }}
-        shell: bash
-        env:
-          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          bundle="app/build/outputs/bundle/${APK_DIR}Release/app-${APK_DIR}-release.aab"
-          test -f "$bundle"
-
-          if [[ -z "$SIGNING_KEYSTORE" ]]; then
-            echo "SIGNING_KEYSTORE is unavailable (expected for untrusted fork PRs); keeping the CI bundle unsigned."
-            exit 0
-          fi
-
-          if [[ -z "$SIGNING_KEY_ALIAS" || -z "$SIGNING_STORE_PASSWORD" || -z "$KEY_PASSWORD" ]]; then
-            echo "SIGNING_KEYSTORE exists but one or more required signing secrets are missing."
-            exit 1
-          fi
-
-          printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > release.keystore
-          trap 'rm -f release.keystore' EXIT
-
-          # App bundles are signed with jarsigner; apksigner only handles APKs.
-          jarsigner \
-            -keystore release.keystore \
-            -storepass "$SIGNING_STORE_PASSWORD" \
-            -keypass "$KEY_PASSWORD" \
-            "$bundle" \
-            "$SIGNING_KEY_ALIAS"
-          jarsigner -verify "$bundle"
-
-      - name: Sign APKs when signing secrets are available
-        if: ${{ matrix.distribution.package == 'apk' }}
-        shell: bash
-        env:
-          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-
-          test -x "$apksigner"
-
-          if [[ -z "$SIGNING_KEYSTORE" ]]; then
-            echo "SIGNING_KEYSTORE is unavailable (expected for untrusted fork PRs); keeping CI APKs unsigned."
-            exit 0
-          fi
-
-          if [[ -z "$SIGNING_KEY_ALIAS" || -z "$SIGNING_STORE_PASSWORD" || -z "$KEY_PASSWORD" ]]; then
-            echo "SIGNING_KEYSTORE exists but one or more required signing secrets are missing."
-            exit 1
-          fi
-
-          printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > release.keystore
-          trap 'rm -f release.keystore' EXIT
-
-          # AGP only appends "-unsigned" when the variant has no signing config, so accept
-          # either name and always re-sign with the release key.
-          sign_apk() {
-            local dir="$1"
-            local base="$2"
-            local label="$3"
-            local signed="$dir/$base.apk"
-            local unsigned="$dir/$base-unsigned.apk"
-            local source=""
-
-            if [[ -f "$unsigned" ]]; then
-              source="$unsigned"
-            elif [[ -f "$signed" ]]; then
-              source="$signed"
-            else
-              echo "Missing expected $label APK: $unsigned (or $signed)"
-              find app/build/outputs/apk -type f -name '*.apk' -print || true
-              exit 1
-            fi
-
-            local staged="$dir/$base-signing.apk"
-            rm -f "$staged"
-            "$apksigner" sign \
-              --ks release.keystore \
-              --ks-key-alias "$SIGNING_KEY_ALIAS" \
-              --ks-pass "pass:$SIGNING_STORE_PASSWORD" \
-              --key-pass "pass:$KEY_PASSWORD" \
-              --out "$staged" \
-              "$source"
-            "$apksigner" verify --verbose "$staged"
-            rm -f "$unsigned"
-            mv -f "$staged" "$signed"
-          }
-
-          out_dir="app/build/outputs/apk/${APK_DIR}/release"
-          test -d "$out_dir"
-          for abi in $APK_ABIS; do
-            sign_apk "$out_dir" "app-${APK_DIR}-${abi}-release" "${APK_DIR} ${abi} release"
-          done
-
-      - name: Verify expected flavor outputs
-        shell: bash
-        run: |
-          set -euo pipefail
-          case "$DISTRIBUTION" in
-            standard)
-              release_dir="app/build/outputs/apk/standard/release"
-              architectures=(universal arm64-v8a armeabi-v7a x86 x86_64)
-              for abi in "${architectures[@]}"; do
-                if ! compgen -G "$release_dir/app-standard-${abi}-release*.apk" >/dev/null; then
-                  echo "No standard release APK found for $abi"
-                  exit 1
-                fi
-              done
-              ;;
-            fongmi)
-              release_dir="app/build/outputs/apk/fongmi/release"
-              if ! compgen -G "$release_dir/app-fongmi-universal-release*.apk" >/dev/null; then
-                echo "No universal release APK found for fongmi"
-                exit 1
-              fi
-              if find "$release_dir" -maxdepth 1 -type f -name "app-fongmi-*-release*.apk" ! -name "app-fongmi-universal-release*.apk" | grep -q .; then
-                echo "fongmi produced an unexpected ABI-specific APK"
-                find "$release_dir" -maxdepth 1 -type f -name '*.apk' -print
-                exit 1
-              fi
-              ;;
-            no_vulkan)
-              release_dir="app/build/outputs/apk/noVulkan/release"
-              if ! compgen -G "$release_dir/app-noVulkan-universal-release*.apk" >/dev/null; then
-                echo "No universal non-Vulkan release APK found"
-                exit 1
-              fi
-              if find "$release_dir" -maxdepth 1 -type f -name "app-noVulkan-*-release*.apk" ! -name "app-noVulkan-universal-release*.apk" | grep -q .; then
-                echo "The non-Vulkan flavor produced an unexpected ABI-specific APK"
-                find "$release_dir" -maxdepth 1 -type f -name '*.apk' -print
-                exit 1
-              fi
-              ;;
-            playstore)
-              release_dir="app/build/outputs/apk/playstore/release"
-              if ! compgen -G "$release_dir/app-playstore-universal-release*.apk" >/dev/null; then
-                echo "No universal Play Store release APK found"
-                exit 1
-              fi
-              if find "$release_dir" -maxdepth 1 -type f -name "app-playstore-*-release*.apk" ! -name "app-playstore-universal-release*.apk" | grep -q .; then
-                echo "The Play Store flavor produced an unexpected ABI-specific APK"
-                find "$release_dir" -maxdepth 1 -type f -name '*.apk' -print
-                exit 1
-              fi
-              ;;
-          esac
-
-      - name: Upload arm64-v8a APK
-        if: ${{ matrix.distribution.id == 'standard' }}
+      - name: Store unsigned CI artifact
         uses: actions/upload-artifact@v7
         with:
-          name: app-standard-arm64-v8a-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/apk/standard/release/app-standard-arm64-v8a-release*.apk
+          name: KodiRx-release-unsigned
+          path: app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
           compression-level: 0
-
-      - name: Upload armeabi-v7a APK
-        if: ${{ matrix.distribution.id == 'standard' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-standard-armeabi-v7a-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/apk/standard/release/app-standard-armeabi-v7a-release*.apk
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Upload universal APK
-        if: ${{ matrix.distribution.id == 'standard' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-standard-universal-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/apk/standard/release/app-standard-universal-release*.apk
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Upload x86 APK
-        if: ${{ matrix.distribution.id == 'standard' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-standard-x86-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/apk/standard/release/app-standard-x86-release*.apk
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Upload x86_64 APK
-        if: ${{ matrix.distribution.id == 'standard' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-standard-x86_64-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/apk/standard/release/app-standard-x86_64-release*.apk
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Upload Fongmi universal APK
-        if: ${{ matrix.distribution.id == 'fongmi' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-fongmi-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/apk/fongmi/release/app-fongmi-universal-release*.apk
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Upload non-Vulkan universal APK
-        if: ${{ matrix.distribution.id == 'no_vulkan' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-no-vulkan-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/apk/noVulkan/release/app-noVulkan-universal-release*.apk
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Upload Play Store universal APK
-        if: ${{ matrix.distribution.id == 'playstore' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-playstore-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/apk/playstore/release/app-playstore-universal-release*.apk
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Upload Play Store bundle
-        if: ${{ matrix.distribution.id == 'playstore_bundle' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-playstore-bundle-release-${{ steps.metadata.outputs.short_sha }}
-          path: app/build/outputs/bundle/playstoreRelease/app-playstore-release.aab
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-  deliver-update:
-    name: Send signed APKs to mpvRx-updates
-    needs: [prepare, build]
-    if: needs.prepare.outputs.ci_code != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    environment: ci-update-publication
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
-      SOURCE_VERSION: ${{ needs.prepare.outputs.source_version }}
-      CI_UPDATE_CODE: ${{ needs.prepare.outputs.ci_code }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: app-*-release-*
-          merge-multiple: true
-          path: ci-apks
-
-      - name: Verify and deliver the CI build
-        env:
-          UPDATES_DEPLOY_KEY: ${{ secrets.UPDATES_DEPLOY_KEY }}
-        run: bash scripts/deliver-ci-update.sh
-

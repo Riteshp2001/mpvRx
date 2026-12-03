@@ -9,12 +9,10 @@
 
 package app.gyrolet.mpvrx.ui.player
 
-import `is`.xyz.mpv.MPVLib
-import `is`.xyz.mpv.MPVNode
 
 class PlayerObserver(
   private val activity: PlayerActivity,
-) : MPVLib.EventObserver {
+) : KodiPlaybackCore.EventObserver {
   private fun shouldIgnoreCallback(): Boolean =
     activity.isDestroyed || activity.player.isExiting || !activity.isActivePlaybackOwner()
 
@@ -85,7 +83,7 @@ class PlayerObserver(
   @Suppress("EmptyFunctionBlock")
   override fun eventProperty(
     property: String,
-    value: MPVNode,
+    value: PlaybackNode,
   ) {
     if (shouldIgnoreCallback()) return
     dispatchToUi { activity.onObserverEvent(property, value) }
@@ -93,10 +91,10 @@ class PlayerObserver(
 
   override fun event(
     eventId: Int,
-    data: MPVNode,
+    data: PlaybackNode,
   ) {
     if (shouldIgnoreCallback()) return
-    val naturalEnd = eventId == MPVLib.MpvEvent.MPV_EVENT_END_FILE && PlaybackSession.isNaturalEndFile(data)
+    val naturalEnd = eventId == KodiPlaybackCore.Event.ENDED && PlaybackSession.isNaturalEndFile(data)
     dispatchToUi {
       activity.event(eventId)
       if (naturalEnd) {

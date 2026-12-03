@@ -346,19 +346,19 @@ object PreferencesScreen : ScrollableSettingsScreen {
             ),
             SettingsDestination(
               title = stringResource(R.string.pref_audio),
-              summary = stringResource(R.string.pref_audio_summary),
+              summary = stringResource(R.string.pref_kodi_audio_summary),
               icon = Icons.RoundedFilled.Audiotrack,
               screen = AudioPreferencesScreen,
             ),
             SettingsDestination(
               title = stringResource(R.string.pref_subtitles),
-              summary = stringResource(R.string.pref_subtitles_summary),
+              summary = stringResource(R.string.pref_kodi_subtitles_summary),
               icon = Icons.RoundedFilled.Subtitles,
               screen = SubtitlesPreferencesScreen,
             ),
             SettingsDestination(
               title = stringResource(R.string.pref_decoder),
-              summary = stringResource(R.string.pref_decoder_summary),
+              summary = stringResource(R.string.pref_kodi_decoder_summary),
               icon = Icons.RoundedFilled.DeveloperBoard,
               screen = DecoderPreferencesScreen,
             ),
@@ -475,12 +475,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
           listOf(
             SettingsDestination(
               title = stringResource(R.string.pref_advanced),
-              summary =
-                listOf(
-                  stringResource(R.string.pref_section_app_language),
-                  stringResource(R.string.pref_section_backup_restore),
-                  stringResource(R.string.pref_section_mpv_config),
-                ).joinToString(", "),
+              summary = stringResource(R.string.pref_kodi_advanced_summary),
               icon = Icons.Alternatives.AdvancedSettings,
               screen = AdvancedPreferencesScreen,
             ),

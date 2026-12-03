@@ -146,7 +146,7 @@ import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerLiquidGlassActive
 import app.gyrolet.mpvrx.ui.player.DeclaredPlaybackMediaKind
 import app.gyrolet.mpvrx.ui.player.Decoder.Companion.getDecoderFromValue
 import app.gyrolet.mpvrx.ui.player.InAppMusicSheetState
-import app.gyrolet.mpvrx.ui.player.MPVView
+import app.gyrolet.mpvrx.ui.player.KodiPlayerView
 import app.gyrolet.mpvrx.ui.player.MediaPlaybackService
 import app.gyrolet.mpvrx.ui.player.Panels
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
@@ -417,7 +417,7 @@ internal fun AudioPlayerScreen(
 fun PlayerControls(
   viewModel: PlayerViewModel,
   onBackPress: () -> Unit,
-  videoSurface: MPVView? = null,
+  videoSurface: KodiPlayerView? = null,
   modifier: Modifier = Modifier,
   artworkView: View? = null,
   artworkBackdrop: LayerBackdrop? = null,

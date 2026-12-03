@@ -29,7 +29,6 @@ import app.gyrolet.mpvrx.preferences.ThumbnailMode
 import app.gyrolet.mpvrx.repository.NetworkRepository
 import app.gyrolet.mpvrx.ui.player.resolveLocalPath
 import app.gyrolet.mpvrx.utils.memory.BitmapMemoryCache
-import `is`.xyz.mpv.FastThumbnails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -828,10 +827,6 @@ class ThumbnailRepository(
       }
     }
 
-    generateWithFastThumbnails(video, mode, dimension)?.let {
-      return scaleBitmap(it, widthPx, heightPx)
-    }
-
     return extractLocalVideoFrame(video, widthPx, heightPx)
   }
 
@@ -869,97 +864,6 @@ class ThumbnailRepository(
           EmbeddedArtworkResolver.decodeSidecar(canonicalPath, maxSize)
         }
     )?.scaleToThumbnailMax(maxSize)
-  }
-
-  private suspend fun generateWithFastThumbnails(
-    video: Video,
-    mode: ThumbnailMode,
-    dimension: Int,
-  ): Bitmap? {
-    val canonicalPath = canonicalLocalPath(video)
-    if (video.isAudio || canonicalPath.isBlank()) return null
-    val targetVideo = if (video.path != canonicalPath) video.copy(path = canonicalPath) else video
-
-    val resolvedDuration =
-      if (targetVideo.duration > 0L) {
-        targetVideo.duration
-      } else {
-        val metaDur = resolveLocalMetadata(targetVideo, canonicalPath).duration
-        if (metaDur > 0L) metaDur else extractDurationFallback(targetVideo)
-      }
-    val durationSeconds = resolvedDuration.coerceAtLeast(0L) / 1000.0
-    val requestedPosition =
-      when (mode) {
-        ThumbnailMode.FirstFrame, ThumbnailMode.EmbeddedThumbnail -> 0.0
-        ThumbnailMode.FrameAtPosition ->
-          durationSeconds * (browserPreferences.thumbnailFramePosition.get() / 100.0).coerceIn(0.0, 1.0)
-        ThumbnailMode.Smart -> durationSeconds * 0.33
-      }
-    val lastSafePosition = (durationSeconds - 0.1).coerceAtLeast(0.0)
-    val positions =
-      listOf(requestedPosition)
-        .map { position ->
-          if (durationSeconds > 0.0) position.coerceIn(0.0, lastSafePosition) else position.coerceAtLeast(0.0)
-        }.distinct()
-
-    var lastSolidBitmap: Bitmap? = null
-    for (position in positions) {
-      val bitmap =
-        try {
-          FastThumbnails.generateAsync(
-            targetVideo.path,
-            position,
-            dimension,
-            useHwDec = false,
-          )
-        } catch (cancellation: CancellationException) {
-          lastSolidBitmap?.takeUnless { it.isRecycled }?.recycle()
-          throw cancellation
-        } catch (_: Exception) {
-          continue
-        } ?: continue
-
-      if (mode == ThumbnailMode.Smart && isMostlySolidThumbnail(bitmap)) {
-        lastSolidBitmap?.takeUnless { it.isRecycled }?.recycle()
-        lastSolidBitmap = bitmap
-        continue
-      }
-
-      lastSolidBitmap?.takeUnless { it.isRecycled }?.recycle()
-      return rotateNativeThumbnail(video, bitmap)
-    }
-
-    return lastSolidBitmap?.let { rotateNativeThumbnail(video, it) }
-  }
-
-  private suspend fun rotateNativeThumbnail(
-    video: Video,
-    bitmap: Bitmap,
-  ): Bitmap {
-    val rotation =
-      try {
-        app.gyrolet.mpvrx.utils.media.MediaInfoOps
-          .getRotation(context, video.uri, video.displayName)
-      } catch (cancellation: CancellationException) {
-        bitmap.takeUnless { it.isRecycled }?.recycle()
-        throw cancellation
-      } catch (_: Exception) {
-        0
-      }
-    if (rotation == 0) return bitmap
-
-    val rotated =
-      Bitmap.createBitmap(
-        bitmap,
-        0,
-        0,
-        bitmap.width,
-        bitmap.height,
-        Matrix().apply { postRotate(rotation.toFloat()) },
-        true,
-      )
-    if (rotated !== bitmap && !bitmap.isRecycled) bitmap.recycle()
-    return rotated
   }
 
   private fun extractLocalVideoFrame(
@@ -1169,7 +1073,7 @@ class ThumbnailRepository(
         strategy = strategy,
         targetWidth = widthPx.takeIf { it > 0 },
         targetHeight = heightPx.takeIf { it > 0 },
-      ) ?: generateFastNetworkThumbnail(video.path, widthPx, heightPx) ?: return null
+      ) ?: return null
 
     return scaleBitmap(rotated, widthPx, heightPx)
   }
@@ -1437,7 +1341,7 @@ class ThumbnailRepository(
                   strategy = strategy,
                   targetWidth = widthPx.takeIf { it > 0 },
                   targetHeight = heightPx.takeIf { it > 0 },
-                ) ?: generateFastNetworkThumbnail(path, widthPx, heightPx)
+                )
               )?.let { scaleBitmap(it, widthPx, heightPx) }
             }
 
@@ -1541,7 +1445,7 @@ class ThumbnailRepository(
               mimeType = mimeType,
             )
           } else {
-            generateFastNetworkThumbnail(path, widthPx, heightPx)
+            extractNetworkVideoFrame(path, strategy, widthPx, heightPx)
           }
         )?.let { scaleBitmap(it, widthPx, heightPx) }
       }
@@ -1592,7 +1496,7 @@ class ThumbnailRepository(
         strategy = strategy,
         targetWidth = targetWidth.takeIf { it > 0 },
         targetHeight = targetHeight.takeIf { it > 0 },
-      ) ?: generateFastNetworkThumbnail(localUrl, targetWidth, targetHeight)
+      )
     } catch (cancellation: CancellationException) {
       throw cancellation
     } catch (_: Exception) {
@@ -1675,24 +1579,6 @@ class ThumbnailRepository(
     browserPreferences.thumbnailMode.get().thumbnailModeCacheKey(browserPreferences.thumbnailFramePosition.get())
 
   private fun thumbnailQualityKey(): String = THUMBNAIL_QUALITY_KEY
-
-  private suspend fun generateFastNetworkThumbnail(
-    path: String,
-    widthPx: Int,
-    heightPx: Int,
-  ): Bitmap? =
-    try {
-      FastThumbnails.generateAsync(
-        path,
-        10.0,
-        maxOf(widthPx, heightPx, MAX_THUMBNAIL_SIZE),
-        useHwDec = false,
-      )
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (_: Exception) {
-      null
-    }
 
   init {
     // Thumbnails cached under the retired quality setting were capped at its size. Replace them

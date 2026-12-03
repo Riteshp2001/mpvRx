@@ -3,7 +3,6 @@
 package app.gyrolet.mpvrx.ui.player
 
 import app.gyrolet.mpvrx.utils.media.fileExtension
-import `is`.xyz.mpv.MPVNode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -227,9 +226,9 @@ internal fun PlaybackSession.PropertyReader.notificationFormatLabel(localize: (A
 }
 
 internal fun PlaybackSession.PropertyReader.selectedVideoRangeBadges(
-  track: Map<String, MPVNode>,
-  decoded: Map<String, MPVNode>,
-  reported: Map<String, MPVNode>,
+  track: Map<String, PlaybackNode>,
+  decoded: Map<String, PlaybackNode>,
+  reported: Map<String, PlaybackNode>,
   bitDepth: Int?,
   sawHdr10Plus: Boolean = false,
   sampleHdr10Plus: Boolean = true,
@@ -259,14 +258,14 @@ internal fun PlaybackSession.PropertyReader.selectedVideoRangeBadges(
   )
 }
 
-internal fun Map<String, MPVNode>.reportedVideoBitDepth(): Int? =
+internal fun Map<String, PlaybackNode>.reportedVideoBitDepth(): Int? =
   sequenceOf(text("hw-pixelformat"), text("pixelformat")).firstNotNullOfOrNull(::pixelFormatBitDepth)
 
-private fun Map<String, MPVNode>.flag(key: String): Boolean = (get(key) as? MPVNode.BooleanNode)?.value == true
+private fun Map<String, PlaybackNode>.flag(key: String): Boolean = get(key)?.asBoolean() == true
 
-private fun Map<String, MPVNode>.text(key: String): String? = get(key)?.asString()?.trim()?.takeIf(String::isNotEmpty)
+private fun Map<String, PlaybackNode>.text(key: String): String? = get(key)?.asString()?.trim()?.takeIf(String::isNotEmpty)
 
-private fun MPVNode?.formatTags(fields: Set<String>): String? =
+private fun PlaybackNode?.formatTags(fields: Set<String>): String? =
   this
     ?.asMap()
     .orEmpty()
@@ -277,10 +276,10 @@ private fun MPVNode?.formatTags(fields: Set<String>): String? =
     .joinToString(" / ")
     .takeIf(String::isNotBlank)
 
-private fun Map<String, MPVNode>.hasHdr10PlusScene(): Boolean =
+private fun Map<String, PlaybackNode>.hasHdr10PlusScene(): Boolean =
   HDR10_PLUS_SCENE_FIELDS.any { (get(it)?.asDouble() ?: 0.0) > 0.0 }
 
-private fun Map<String, MPVNode>.dimensions(
+private fun Map<String, PlaybackNode>.dimensions(
   width: String,
   height: String,
 ): Pair<Int, Int>? = validDimensions(get(width)?.asInt(), get(height)?.asInt())

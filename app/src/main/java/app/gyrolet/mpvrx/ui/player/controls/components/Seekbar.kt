@@ -124,7 +124,7 @@ import dev.vivvvek.seeker.Seeker
 import dev.vivvvek.seeker.SeekerDefaults
 import dev.vivvvek.seeker.Segment
 import dev.vivvvek.seeker.rememberSeekerState
-import `is`.xyz.mpv.Utils
+import app.gyrolet.mpvrx.utils.media.PlaybackUtilities
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
@@ -2173,7 +2173,7 @@ fun SeekbarStyleLivePreview(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
-        text = Utils.prettyTime(position.toInt(), false),
+        text = PlaybackUtilities.prettyTime(position.toInt(), false),
         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
@@ -2190,7 +2190,7 @@ fun SeekbarStyleLivePreview(
         modifier = Modifier.weight(1f),
       )
       Text(
-        text = Utils.prettyTime(duration.toInt(), false),
+        text = PlaybackUtilities.prettyTime(duration.toInt(), false),
         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.End,
@@ -2356,7 +2356,7 @@ fun VideoTimer(
   onClick: () -> Unit = {},
 ) {
   val seconds = value.toInt()
-  val timeText = remember(seconds, isInverted) { Utils.prettyTime(seconds, isInverted) }
+  val timeText = remember(seconds, isInverted) { PlaybackUtilities.prettyTime(seconds, isInverted) }
   val interactionSource = remember { MutableInteractionSource() }
   Text(
     modifier =

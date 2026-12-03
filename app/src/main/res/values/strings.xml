@@ -13,7 +13,8 @@
   <string name="generic_increase">Increase</string>
   <string name="generic_decrease">Decrease</string>
   <string name="generic_remove_from_favorites">Remove from favorites</string>
-  <string name="app_name" translatable="false">mpvRx</string>
+  <string name="app_name" translatable="false">KodiRx</string>
+  <string name="kodi_direct_media_required">This site needs an extractor. Open a direct media link or download the file first.</string>
   <string name="generic_reset">Reset</string>
   <string name="generic_back">Back</string>
   <string name="generic_home">Home</string>
@@ -3269,4 +3270,22 @@
   <string name="floating_lyrics_turn_off">Turn off floating lyrics</string>
   <string name="floating_lyrics_never">Never</string>
   <string name="toast_media_file_missing">This file no longer exists; the list will refresh.</string>
+  <string name="pref_kodi_decoder_summary">Hardware decoding and video output</string>
+  <string name="pref_kodi_decoder_hw_summary">Try hardware decoding when the next video starts.</string>
+  <string name="pref_kodi_decoder_hw_direct_summary">MediaCodec direct video requires hardware decoding.</string>
+  <string name="pref_kodi_decoder_output_title">Video output</string>
+  <string name="pref_kodi_decoder_output_summary">Choose OpenGL or MediaCodec direct video for the next video.</string>
+  <string name="pref_kodi_decoder_output_gl">OpenGL</string>
+  <string name="pref_kodi_decoder_output_direct">MediaCodec direct video</string>
+  <string name="pref_kodi_storage_root_title">App storage folder</string>
+  <string name="pref_kodi_storage_root_summary">Choose a folder for backups, downloads and subtitles.</string>
+  <string name="pref_kodi_auto_backup_select_folder">Choose an app storage folder first.</string>
+  <string name="pref_kodi_advanced_summary">App language, backup and storage</string>
+  <string name="pref_kodi_audio_summary">Preferred languages, playback and music appearance</string>
+  <string name="pref_kodi_subtitles_summary">Preferred languages and online subtitle search</string>
+  <string name="pref_kodi_webp_lossless_summary">Save lossless WebP screenshots on Android 11 or later.</string>
+  <string name="pref_kodi_action_feedback_overlay_summary">Show brief text feedback for player actions.</string>
+  <string name="pref_kodi_ytdlp_summary">Install and update yt-dlp for media downloads.</string>
+  <string name="pref_kodi_libraries_summary">Core open source dependencies used by KodiRx</string>
+  <string name="oss_kodi_description">Open-source media playback engine.</string>
 </resources>

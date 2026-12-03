@@ -79,7 +79,6 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
-import `is`.xyz.mpv.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -243,9 +242,7 @@ class CrashActivity : AppCompatActivity() {
       Device brand: ${Build.BRAND}
       Device manufacturer: ${Build.MANUFACTURER}
       Device model: ${Build.MODEL} (${Build.DEVICE})
-      MPV version: ${Utils.VERSIONS.mpv}
-      ffmpeg version: ${Utils.VERSIONS.ffmpeg}
-      libplacebo version: ${Utils.VERSIONS.libPlacebo}
+      Playback engine: KodiLibAndroid
       """.trimIndent()
   }
 

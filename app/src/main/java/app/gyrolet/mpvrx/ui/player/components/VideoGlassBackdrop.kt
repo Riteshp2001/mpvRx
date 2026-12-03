@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import app.gyrolet.mpvrx.ui.player.MPVView
+import app.gyrolet.mpvrx.ui.player.KodiPlayerView
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 
@@ -57,7 +57,7 @@ internal class VideoGlassSource(
 }
 
 @Composable
-internal fun rememberVideoGlassSource(videoView: MPVView?): VideoGlassSource =
+internal fun rememberVideoGlassSource(videoView: KodiPlayerView?): VideoGlassSource =
   rememberViewGlassSource(videoView, videoView?.videoBackdrop)
 
 /** [scene] is recorded in [view]'s own composition, e.g. the video host or the album art layer. */

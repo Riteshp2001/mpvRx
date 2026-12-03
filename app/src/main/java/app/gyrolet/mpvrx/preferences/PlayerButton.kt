@@ -60,17 +60,31 @@ enum class PlayerButton(
   NONE(Icons.RoundedFilled.Bookmarks),
 }
 
-/**
- * A list of all buttons that the user can choose from in the customization menu.
- * Excludes NONE (placeholder) and constant buttons (BACK_ARROW, VIDEO_TITLE), and motion
- * interpolation on builds whose mpvlib variant does not include it.
- */
+internal val PlayerButton.isAvailableInKodiRx: Boolean
+  get() =
+    when (this) {
+      PlayerButton.DECODER,
+      PlayerButton.HDR_MODE,
+      PlayerButton.FRAME_NAVIGATION,
+      PlayerButton.VIDEO_QUALITY,
+      PlayerButton.MIRROR,
+      PlayerButton.VERTICAL_FLIP,
+      PlayerButton.AB_LOOP,
+      PlayerButton.AMBIENT_MODE,
+      PlayerButton.POST_PROCESSING,
+      PlayerButton.EQUALIZER,
+      PlayerButton.MOTION_INTERPOLATION,
+      -> false
+      else -> true
+    }
+
+/** Customizable controls supported by the Kodi playback branch. */
 val allPlayerButtons =
   PlayerButton.values().filter {
     it != PlayerButton.NONE &&
       it != PlayerButton.BACK_ARROW &&
       it != PlayerButton.VIDEO_TITLE &&
-      (it != PlayerButton.MOTION_INTERPOLATION || MotionInterpolation.isBuildSupported)
+      it.isAvailableInKodiRx
   }
 
 /**

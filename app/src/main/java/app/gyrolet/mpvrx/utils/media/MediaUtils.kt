@@ -31,7 +31,6 @@ import app.gyrolet.mpvrx.ui.player.PlayerLookupHints
 import app.gyrolet.mpvrx.ui.player.PreparedPlaybackLaunchStore
 import app.gyrolet.mpvrx.ui.torrent.torrentSelectionActivityClass
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
-import `is`.xyz.mpv.Utils
 import java.io.File
 import kotlin.math.pow
 
@@ -651,7 +650,7 @@ object MediaUtils {
       url.toUri().let { uri ->
         val structureOk =
           uri.isHierarchical && !uri.isRelative && (!uri.host.isNullOrBlank() || !uri.path.isNullOrBlank())
-        structureOk && Utils.PROTOCOLS.contains(uri.scheme)
+        structureOk && PlaybackUtilities.STREAM_SCHEMES.contains(uri.scheme)
       }
 
   /**

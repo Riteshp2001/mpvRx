@@ -51,7 +51,7 @@ import app.gyrolet.mpvrx.ui.theme.AppTheme
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.memory.BitmapMemoryCaches
-import `is`.xyz.mpv.FastThumbnails
+import app.gyrolet.kodilib.KodiLib
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +86,6 @@ class App :
   private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val networkAutoConnectStarted = AtomicBoolean(false)
   private val metadataMaintenanceStarted = AtomicBoolean(false)
-  private val fastThumbnailsStarted = AtomicBoolean(false)
   private val imageCacheCleanupStarted = AtomicBoolean(false)
   private val settingsAutoBackupRunning = AtomicBoolean(false)
   private var startedActivityCount = 0
@@ -123,16 +122,16 @@ class App :
       }
     private const val TAG = "App"
     private const val POST_START_MAINTENANCE_DELAY_MS = 10_000L
-    private const val THUMBNAIL_WARMUP_DELAY_MS = 1_500L
 
     // Was 3 minutes, shorter than a normal folder browse-through. Every open inside that window
-    // paid a full core rebuild: initOptions() plus MPVLib.init() (mpv.conf + Lua scripts).
+    // paid a full core rebuild: initOptions() plus KodiPlaybackCore.init() (mpv.conf + Lua scripts).
     private const val IDLE_MPV_CORE_GRACE_MS = 20L * 60L * 1000L
     private const val WATCH_STATS_INTERVAL_MS = 15_000L
   }
 
   override fun attachBaseContext(base: android.content.Context) {
     super.attachBaseContext(base)
+    if (KodiLib.isEngineProcess()) return
     AppLogging.ensureInstalled()
     // Before content providers and onCreate run, so no startup crash escapes the handler. The
     // crash screen's own process keeps the platform handler, so a failing recovery cannot loop.
@@ -142,6 +141,7 @@ class App :
   @OptIn(ExperimentalComposeUiApi::class)
   override fun onCreate() {
     super.onCreate()
+    if (KodiLib.isEngineProcess()) return
     app.gyrolet.mpvrx.utils.device.DevicePerformance
       .init(this)
 
@@ -375,7 +375,6 @@ class App :
       mediaStoreLiveMonitor.start()
       getKoin().get<app.gyrolet.mpvrx.domain.syncplay.SyncplayManager>().onAppForegrounded()
       TvRemoteServer.onAppForeground(this)
-      scheduleFastThumbnailWarmupOnce()
       scheduleMetadataMaintenanceOnce()
       scheduleImageCacheCleanupOnce()
     }
@@ -396,7 +395,9 @@ class App :
 
   private fun scheduleSettingsAutoBackup() {
     val preferences = getKoin().get<AdvancedPreferences>()
-    val folderUri = preferences.mpvConfStorageUri.get().takeIf(String::isNotBlank) ?: return
+    val folderUri =
+      getKoin().get<app.gyrolet.mpvrx.preferences.FoldersPreferences>()
+        .baseStorageFolder.get().takeIf(String::isNotBlank) ?: return
     if (!preferences.autoBackupEnabled.get() || !settingsAutoBackupRunning.compareAndSet(false, true)) return
     applicationScope.launch(Dispatchers.IO) {
       try {
@@ -573,22 +574,6 @@ class App :
         .penaltyLog()
         .build(),
     )
-  }
-
-  private fun scheduleFastThumbnailWarmupOnce() {
-    if (!fastThumbnailsStarted.compareAndSet(false, true)) return
-    applicationScope.launch(Dispatchers.Default) {
-      try {
-        delay(THUMBNAIL_WARMUP_DELAY_MS)
-        FastThumbnails.initialize(this@App)
-      } catch (cancellation: CancellationException) {
-        fastThumbnailsStarted.set(false)
-        throw cancellation
-      } catch (error: Exception) {
-        fastThumbnailsStarted.set(false)
-        Log.w(TAG, "Deferred FastThumbnails initialization failed", error)
-      }
-    }
   }
 
   private fun scheduleMetadataMaintenanceOnce() {

@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.view.Surface
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import app.gyrolet.kodilib.KodiLib
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.data.network.proxy.NetworkStreamingProxy
@@ -32,13 +33,9 @@ import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverridePolicy
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
-import app.gyrolet.mpvrx.presentation.crash.AppLogging
 import app.gyrolet.mpvrx.ui.components.AppToast
-import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpCookies
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.HttpUtils
-import `is`.xyz.mpv.MPVLib
-import `is`.xyz.mpv.MPVNode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -138,14 +135,14 @@ class PlaybackProperty<T> internal constructor(
 }
 
 /**
- * The one process-wide owner of libmpv playback state.
+ * The one process-wide owner of the app's Kodi playback state.
  *
  * Android screens and the playback service may observe or control this object, but none of them
  * owns the native core. This makes rotation, PiP, background playback, and notification re-entry
  * attachment changes instead of competing create/destroy cycles.
  */
 @Suppress("TooManyFunctions")
-object PlaybackSession : MPVLib.EventObserver {
+object PlaybackSession : KodiPlaybackCore.EventObserver {
   private const val TAG = "PlaybackSession"
   private const val SPATIAL_AUDIO_LABEL = "mpvrx-spatial"
 
@@ -162,9 +159,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private val nativeEvents = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
   private var nativeObserver: NativeEventObserver? = null
 
-  private class NativeEventObserver :
-    MPVLib.EventObserver,
-    MPVLib.LogObserver {
+  private class NativeEventObserver : KodiPlaybackCore.EventObserver {
     @Volatile private var fileGeneration: Long? = null
 
     private fun enqueue(
@@ -176,7 +171,7 @@ object PlaybackSession : MPVLib.EventObserver {
       nativeEvents.launch {
         nativeLock.withLock {
           val completingStop =
-            eventId == MPVLib.MpvEvent.MPV_EVENT_END_FILE &&
+            eventId == KodiPlaybackCore.Event.ENDED &&
               (_state.value.phase == PlaybackPhase.STOPPING || supersededStopGeneration != 0L)
           if (nativeObserver === this@NativeEventObserver &&
             (
@@ -184,7 +179,7 @@ object PlaybackSession : MPVLib.EventObserver {
                 expectedGeneration == null ||
                 expectedGeneration == _state.value.generation ||
                 completingStop ||
-                eventId == MPVLib.MpvEvent.MPV_EVENT_SHUTDOWN
+                eventId == KodiPlaybackCore.Event.SHUTDOWN
             )
           ) {
             action()
@@ -219,50 +214,23 @@ object PlaybackSession : MPVLib.EventObserver {
 
     override fun eventProperty(
       property: String,
-      value: MPVNode,
+      value: PlaybackNode,
     ) = enqueue(coreEvent = property == STATISTICS_STATE_PROPERTY) { PlaybackSession.eventProperty(property, value) }
-
-    override fun logMessage(
-      prefix: String,
-      level: Int,
-      text: String,
-    ) {
-      AppLogging.recordMpvMessage(prefix, level, text)
-      if (prefix != "ytdl_hook" ||
-        level > MPVLib.MpvLogLevel.MPV_LOG_LEVEL_ERROR ||
-        !YtdlpCookies.isAuthenticationError(text)
-      ) {
-        return
-      }
-      val generation = fileGeneration ?: return
-      enqueue {
-        val current = _state.value
-        if (current.generation == generation &&
-          current.phase in setOf(PlaybackPhase.LOADING, PlaybackPhase.ERROR) &&
-          current.currentItem?.let { item ->
-            sequenceOf(item.originalUri, item.playableUri).any(YtdlpCookies::isYouTubeSource)
-          } == true
-        ) {
-          updateState { it.copy(youtubeAuthenticationRequired = true) }
-        }
-      }
-    }
 
     override fun event(
       eventId: Int,
-      data: MPVNode,
+      data: PlaybackNode,
     ) {
-      if (eventId == MPVLib.MpvEvent.MPV_EVENT_START_FILE) fileGeneration = _state.value.generation
+      if (eventId == KodiPlaybackCore.Event.OPENING) fileGeneration = _state.value.generation
       enqueue(eventId) { PlaybackSession.event(eventId, data) }
-      if (eventId == MPVLib.MpvEvent.MPV_EVENT_END_FILE) fileGeneration = null
+      if (eventId == KodiPlaybackCore.Event.ENDED) fileGeneration = null
     }
   }
 
   private fun unregisterNativeObserver() {
     val observer = nativeObserver ?: return
     nativeObserver = null
-    MPVLib.removeObserver(observer)
-    MPVLib.removeLogObserver(observer)
+    KodiPlaybackCore.removeObserver(observer)
   }
 
   private val BUFFERING_STATUS_PROPERTIES =
@@ -400,7 +368,7 @@ object PlaybackSession : MPVLib.EventObserver {
     org.koin.java.KoinJavaComponent
       .get<PlayerPreferences>(PlayerPreferences::class.java)
   }
-  private val observers = CopyOnWriteArraySet<MPVLib.EventObserver>()
+  private val observers = CopyOnWriteArraySet<KodiPlaybackCore.EventObserver>()
   private val _state = MutableStateFlow(PlaybackSessionState())
   private val sleepTimerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -538,7 +506,7 @@ object PlaybackSession : MPVLib.EventObserver {
     location: String,
   ) {
     withReadyCore(Unit) {
-      managesUserScripts = FongMiMpv.isBuildSupported && MPVLib.getPropertyString("load-scripts") == "no"
+      managesUserScripts = FongMiMpv.isBuildSupported && KodiPlaybackCore.getPropertyString("load-scripts") == "no"
       if (managesUserScripts) syncManagedUserScriptsLocked(entries, location)
     }
   }
@@ -566,7 +534,7 @@ object PlaybackSession : MPVLib.EventObserver {
       syncManagedUserScriptsLocked(entries, location)
       val previous = activeUserScriptsKey
       activeUserScriptsKey = userScriptsKey
-      // The core key embeds the selection (MPVView.initializeCoreSession); keep its other parts.
+      // The core key embeds the selection (KodiPlayerView.initializeCoreSession); keep its other parts.
       activeCoreConfigurationKey =
         activeCoreConfigurationKey?.let { key ->
           val segment = "|scripts=$previous|"
@@ -586,7 +554,7 @@ object PlaybackSession : MPVLib.EventObserver {
       val (name, clientId) = iterator.next()
       if (reloadAll || name !in wanted) {
         // Shutdown is queued; mpv drops the script's bindings and overlays as its client ends.
-        runCatching { MPVLib.command("unload-script", clientId.toString()) }
+        runCatching { KodiPlaybackCore.command("unload-script", clientId.toString()) }
           .onFailure { Log.w(TAG, "Could not unload script $name", it) }
         iterator.remove()
       }
@@ -594,7 +562,7 @@ object PlaybackSession : MPVLib.EventObserver {
     wanted.forEach { (name, file) ->
       if (name in loadedUserScripts) return@forEach
       val clientId =
-        runCatching { MPVLib.commandNode("load-script", file.absolutePath)?.get("client_id")?.asInt() }.getOrNull()
+        runCatching { KodiPlaybackCore.commandNode("load-script", file.absolutePath)?.get("client_id")?.asInt() }.getOrNull()
       if (clientId != null && clientId > 0) {
         loadedUserScripts[name] = clientId
       } else {
@@ -611,10 +579,10 @@ object PlaybackSession : MPVLib.EventObserver {
       runCatching {
         // A live core may still carry the previous item's credentials. Clear the header/referrer
         // options before reloading, so removed config values and per-item credentials cannot linger.
-        MPVLib.setPropertyString("user-agent", defaultUserAgent.orEmpty())
-        MPVLib.setPropertyString("http-header-fields", "")
-        MPVLib.setPropertyString("referrer", "")
-        MPVLib.command("load-config-file", configPath)
+        KodiPlaybackCore.setPropertyString("user-agent", defaultUserAgent.orEmpty())
+        KodiPlaybackCore.setPropertyString("http-header-fields", "")
+        KodiPlaybackCore.setPropertyString("referrer", "")
+        KodiPlaybackCore.command("load-config-file", configPath)
         captureHttpDefaultsLocked()
         true
       }.onFailure { error ->
@@ -644,26 +612,26 @@ object PlaybackSession : MPVLib.EventObserver {
     }
 
   private fun captureHttpDefaultsLocked() {
-    defaultUserAgent = MPVLib.getPropertyString("user-agent")
+    defaultUserAgent = KodiPlaybackCore.getPropertyString("user-agent")
     appliedUserAgent = defaultUserAgent
-    defaultHttpHeaderFields = MPVLib.getPropertyString("http-header-fields").orEmpty()
+    defaultHttpHeaderFields = KodiPlaybackCore.getPropertyString("http-header-fields").orEmpty()
     appliedHttpHeaderFields = defaultHttpHeaderFields
     // Read the native list rather than splitting its string representation: header values may
     // contain commas, and mpv has already handled config quoting, includes and list operations.
     val headers =
       PlaybackHttpHeaders.fromHeaderFields(
-        MPVLib.getPropertyNode("http-header-fields")?.toObject<List<String>>(Json).orEmpty(),
+        KodiPlaybackCore.getPropertyNode("http-header-fields")?.toObject<List<String>>(Json).orEmpty(),
       )
-    defaultRequestHeaders = PlaybackHttpHeaders.withDefault(headers, "Referer", MPVLib.getPropertyString("referrer"))
+    defaultRequestHeaders = PlaybackHttpHeaders.withDefault(headers, "Referer", KodiPlaybackCore.getPropertyString("referrer"))
   }
 
-  val propInt = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_INT64, ::getPropertyInt)
-  val propLong = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_INT64, ::getPropertyLong)
-  val propBoolean = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_FLAG, ::getPropertyBoolean)
-  val propDouble = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_DOUBLE, ::getPropertyDouble)
-  val propFloat = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_DOUBLE, ::getPropertyFloat)
-  val propString = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_STRING, ::getPropertyString)
-  val propNode = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_NODE, ::getPropertyNode)
+  val propInt = PlaybackProperty(KodiPlaybackCore.PropertyFormat.LONG, ::getPropertyInt)
+  val propLong = PlaybackProperty(KodiPlaybackCore.PropertyFormat.LONG, ::getPropertyLong)
+  val propBoolean = PlaybackProperty(KodiPlaybackCore.PropertyFormat.BOOLEAN, ::getPropertyBoolean)
+  val propDouble = PlaybackProperty(KodiPlaybackCore.PropertyFormat.DOUBLE, ::getPropertyDouble)
+  val propFloat = PlaybackProperty(KodiPlaybackCore.PropertyFormat.DOUBLE, ::getPropertyFloat)
+  val propString = PlaybackProperty(KodiPlaybackCore.PropertyFormat.STRING, ::getPropertyString)
+  val propNode = PlaybackProperty(KodiPlaybackCore.PropertyFormat.NODE, ::getPropertyNode)
 
   private fun <T> cachedPropertyOnMain(
     cache: PlaybackProperty<T>,
@@ -673,13 +641,6 @@ object PlaybackSession : MPVLib.EventObserver {
   /** Returns true when this call created the core, false when it was already alive. */
   fun initialize(
     context: Context,
-    configDir: String,
-    cacheDir: String,
-    coreConfigurationKey: String,
-    initOptions: () -> Unit,
-    postInitOptions: () -> Unit,
-    observeProperties: () -> Unit,
-    userScriptsKey: String? = null,
     ownerIsActive: () -> Boolean = { true },
   ): Result<Boolean> =
     runCatching {
@@ -688,13 +649,7 @@ object PlaybackSession : MPVLib.EventObserver {
       }
       nativeLock.withLock {
         if (!ownerIsActive()) throw CancellationException("Playback owner changed before initialization")
-        if (initialized && activeCoreConfigurationKey == coreConfigurationKey) {
-          return@withLock false
-        }
-        if (initialized) {
-          Log.i(TAG, "Playback core configuration changed; recreating the libmpv core")
-          destroyLocked()
-        }
+        if (initialized) return@withLock false
 
         applicationContext = context.applicationContext
         appliedSpatialFilter = null
@@ -725,49 +680,29 @@ object PlaybackSession : MPVLib.EventObserver {
         updateState { it.copy(phase = PlaybackPhase.INITIALIZING, error = null) }
         var coreCreated = false
         try {
-          MPVLib.create(context.applicationContext)
+          KodiPlaybackCore.create(context.applicationContext, decoderPreferences.tryHWDecoding.get())
           coreCreated = true
-          // Logging first: mpv starts delivering messages inside init(), including mpv.conf and
-          // script errors, and drops them when no log observer is attached yet.
           val observer = NativeEventObserver().also { nativeObserver = it }
-          MPVLib.addLogObserver(observer)
-          MPVLib.setOptionString("config", "yes")
-          MPVLib.setOptionString("config-dir", configDir)
-          MPVLib.setOptionString("gpu-shader-cache-dir", cacheDir)
-          MPVLib.setOptionString("icc-cache-dir", cacheDir)
-          // Keep app defaults before initialization. libmpv then parses the native mpv.conf once
-          // during init, preserving its profiles, includes and quoting without runtime replay.
-          initOptions()
-          MPVLib.init()
-          // Runtime properties do not exist between MPVLib.create() and MPVLib.init(). Keep option
-          // writes available in that window, but permit property reads only from this point on.
+          KodiPlaybackCore.addObserver(observer)
+          // KodiLib queues requests until its engine process is ready.
           nativeCoreReady = true
-          // Preserve the effective default after mpv.conf has been parsed. Per-media request
-          // headers may temporarily override it, but must not leak into the next item.
-          captureHttpDefaultsLocked()
-          postInitOptions()
-          MPVLib
-            .getPropertyString("vo")
-            ?.takeIf { it.isNotBlank() && it != "null" }
-            ?.let { desiredVideoOutput = it }
-          MPVLib.setPropertyString("vo", "null")
-          MPVLib.setPropertyString("force-window", "no")
-          MPVLib.setPropertyString("idle", "yes")
-          MPVLib.addObserver(observer)
           reobserveTrackedProperties()
-          observeProperties()
           initialized = true
-          observeProperty(STATISTICS_STATE_PROPERTY, MPVLib.MpvFormat.MPV_FORMAT_NODE)
-          observeProperty("audio-params", MPVLib.MpvFormat.MPV_FORMAT_NODE)
-          observeProperty("audio-out-params", MPVLib.MpvFormat.MPV_FORMAT_NODE)
-          startSpatialAudioObserverLocked()
-          activeCoreConfigurationKey = coreConfigurationKey
-          activeUserScriptsKey = userScriptsKey
+          observeProperty("time-pos", KodiPlaybackCore.PropertyFormat.DOUBLE)
+          observeProperty("duration", KodiPlaybackCore.PropertyFormat.DOUBLE)
+          observeProperty("seekable", KodiPlaybackCore.PropertyFormat.BOOLEAN)
+          observeProperty("pause", KodiPlaybackCore.PropertyFormat.BOOLEAN)
+          observeProperty("paused-for-cache", KodiPlaybackCore.PropertyFormat.BOOLEAN)
+          observeProperty("seeking", KodiPlaybackCore.PropertyFormat.BOOLEAN)
+          observeProperty("container-fps", KodiPlaybackCore.PropertyFormat.DOUBLE)
+          observeProperty("video-params/w", KodiPlaybackCore.PropertyFormat.LONG)
+          observeProperty("video-params/h", KodiPlaybackCore.PropertyFormat.LONG)
+          observeProperty("video-params/aspect", KodiPlaybackCore.PropertyFormat.DOUBLE)
           updateState { it.copy(phase = PlaybackPhase.IDLE, paused = true, error = null) }
           true
         } catch (error: Throwable) {
           runCatching { unregisterNativeObserver() }
-          if (coreCreated) runCatching { MPVLib.destroy() }
+          if (coreCreated) runCatching { KodiPlaybackCore.destroy() }
           initialized = false
           nativeCoreReady = false
           resetStatisticsState()
@@ -809,175 +744,44 @@ object PlaybackSession : MPVLib.EventObserver {
     hostsDirectOutput: Boolean = false,
   ): Boolean =
     withCore(default = false) {
-      if (!ownerIsActive() || !surface.isValid) {
-        Log.w(TAG, "Skipping stale/invalid Android Surface attachment: valid=${surface.isValid}")
-        return@withCore false
-      }
-
       val targetWidth = width?.takeIf { it > 0 } ?: return@withCore false
       val targetHeight = height?.takeIf { it > 0 } ?: return@withCore false
-      // Only the full player lays out MediaCodec embed's Surface and, on FongMi, gives it the
-      // subtitle overlay it waits for. Other Surfaces (mini player, external display) use gpu.
-      val videoOutput =
-        if (desiredVideoOutput == MediaCodecEmbed.VO && !hostsDirectOutput) "gpu" else desiredVideoOutput
-      // Both vo and wid changes seek the whole file when a video track is selected. Finish
-      // deselecting video before either changes, including direct fullscreen/mini-player handoffs.
-      // AudioTrack and its clock stay running while the video decoder/output are replaced.
-      // With no Surface attached there is no handoff: a track kept across the Surface loss stays
-      // selected so its read-ahead cache is still there when this output comes up.
-      detachRendererSurfaceLocked(surfaceLost = !_state.value.surfaceAttached)
+      if (!ownerIsActive() || !surface.isValid) {
+        Log.w(TAG, "Skipping stale Kodi rendering surface")
+        return@withCore false
+      }
+      if (attachedSurfaceOwner != null) detachRendererSurfaceLocked()
       val token = ++surfaceAttachmentToken
-      MPVLib.attachSurface(surface)
-      MPVLib.setPropertyString("android-surface-size", "${targetWidth}x$targetHeight")
+      try {
+        KodiPlaybackCore.attachSurface(surface, targetWidth, targetHeight, direct = hostsDirectOutput)
+      } catch (error: RuntimeException) {
+        Log.e(TAG, "Could not attach the Kodi rendering surface", error)
+        onRendererFailed?.let { surfaceCallbackHandler.post { it() } }
+        return@withCore false
+      }
+      attachedSurfaceOwner = owner
       attachedSurfaceWidth = targetWidth
       attachedSurfaceHeight = targetHeight
-      attachedSurfaceOwner = owner
+      rendererOutputReady = true
       updateState { it.copy(surfaceAttached = true) }
-
-      // The initial JNI attachSurface() queues wid through mpv_set_option. The
-      // playback thread can run before mpv has consumed that option, producing
-      // "Missing surface pointer", dropping the video track and a permanent black screen.
-      // Never request gpu-next or select a video decoder until wid is observable.
-      nativeEvents.launch {
-        var activated = false
-        try {
-          // Waking a suspended process/driver can take longer than a second. Readiness has one
-          // owner here; a separate View timer must not give up before this job finishes.
-          repeat(300) { attempt ->
-            // A ready native window should take the direct attach/load path. Yield only after
-            // an unsuccessful check; retain bounded retries for slow drivers and handoffs.
-            if (attempt > 0) delay(16)
-            val ready =
-              nativeLock.withLock {
-                if (token != surfaceAttachmentToken ||
-                  attachedSurfaceOwner !== owner ||
-                  !_state.value.surfaceAttached ||
-                  !surface.isValid ||
-                  !initialized
-                ) {
-                  return@withLock null
-                }
-                if (_state.value.phase == PlaybackPhase.STOPPING) return@withLock false
-                // The JNI Int accessor truncates int64 values. wid is a native reference,
-                // so its low 32 bits must never decide whether the Surface is attached.
-                val windowId = MPVLib.getPropertyString("wid")?.toLongOrNull() ?: 0L
-                if (windowId == 0L || windowId == -1L) return@withLock false
-                // FongMi's direct MediaCodec output fails to start without its OSD Surface. The OSD
-                // layer is a TextureView, which gets its Surface in the same frame's draw pass, just
-                // after a SurfaceView video Surface.
-                if (videoOutput == MediaCodecEmbed.VO &&
-                  DolbyVisionDirect.isBuildSupported &&
-                  attachedOsdOwner == null
-                ) {
-                  return@withLock false
-                }
-
-                val activated =
-                  runCatching {
-                    // wid is observable: a kept track may use the hardware decoder and decode every
-                    // frame again. Before vo, which mediacodec_embed cannot initialize without it.
-                    restoreAttachedVideoDecoderLocked()
-                    MPVLib.setPropertyString("vo", videoOutput)
-                    MPVLib.setPropertyString("force-window", "yes")
-                    // Readiness is "Surface bound and wid applied", not "a video output object
-                    // exists". mpv creates the output itself once a load or a video-track
-                    // selection gives it something to configure. When the previous output was
-                    // destroyed (video_out == null), no idle event creates one, and re-setting
-                    // the same vo / force-window values is a no-op in mpv's option layer, so a
-                    // current-vo readback gate could only pass after a load — while the load
-                    // path waits for this flag. That circular wait was the 5 s reopen stall.
-                    // Video selection stays the final step, after JNI's window is observable
-                    // and the output is requested; the selection is what makes mpv build the
-                    // output. current-vo is logged only as a diagnostic for that distinction.
-                    rendererOutputReady = true
-                    restoreSuspendedVideoTrackLocked()
-                    applyDeferredVideoSelectionLocked()
-                    Log.d(
-                      TAG,
-                      "Android renderer ready: generation=${_state.value.generation}, wid=$windowId, " +
-                        "current-vo=${MPVLib.getPropertyString("current-vo")}",
-                    )
-                  }.onFailure {
-                    rendererOutputReady = false
-                    Log.e(TAG, "Could not activate video output after Surface attachment", it)
-                  }
-                activated.isSuccess
-              }
-            if (ready == null) return@launch
-            if (ready) {
-              activated = true
-              onRendererReady?.let { callback ->
-                surfaceCallbackHandler.post {
-                  val stillCurrent =
-                    nativeLock.withLock {
-                      token == surfaceAttachmentToken && attachedSurfaceOwner === owner && rendererOutputReady
-                    }
-                  if (stillCurrent) callback()
-                }
-              }
-              return@launch
-            }
-          }
-        } finally {
-          if (!activated) {
-            val detached =
-              nativeLock.withLock {
-                if (token != surfaceAttachmentToken || attachedSurfaceOwner !== owner || !initialized) {
-                  false
-                } else {
-                  // A failed bind must be retryable. Leaving surfaceAttached=true strands every
-                  // later ensureSurfaceAttached() call behind an attachment that never became ready.
-                  detachRendererSurfaceLocked(surfaceLost = true)
-                  true
-                }
-              }
-            if (detached) {
-              Log.e(TAG, "Native Android renderer did not become ready; released failed attachment")
-              onRendererFailed?.let { callback -> surfaceCallbackHandler.post { callback() } }
-            }
-          }
+      onRendererReady?.let { callback ->
+        surfaceCallbackHandler.post {
+          val current = nativeLock.withLock { token == surfaceAttachmentToken && attachedSurfaceOwner === owner }
+          if (current && surface.isValid) callback()
         }
       }
-      Log.d(
-        TAG,
-        "Android Surface attached; waiting for native window: generation=${_state.value.generation}, " +
-          "phase=${_state.value.phase}, size=${attachedSurfaceWidth}x$attachedSurfaceHeight",
-      )
       true
     }
 
-  fun resizeSurface(
-    width: Int,
-    height: Int,
-    owner: Any,
-  ): Boolean =
+  fun resizeSurface(width: Int, height: Int, owner: Any): Boolean =
     withCore(default = false) {
       if (width <= 0 || height <= 0 || attachedSurfaceOwner !== owner || !_state.value.surfaceAttached) {
         return@withCore false
       }
-      if (width == attachedSurfaceWidth && height == attachedSurfaceHeight) return@withCore true
-      MPVLib.setPropertyString("android-surface-size", "${width}x$height")
-      attachedSurfaceWidth = width
-      attachedSurfaceHeight = height
-      if (_state.value.paused) {
-        val token = surfaceAttachmentToken
-        // EGL can finish a resize after the first paused redraw has already been submitted.
-        // Redraw once after the window settles so its old-sized buffer is not left scaled/cropped.
-        // This also covers the mini player; a detached/replaced window cancels the work by token.
-        surfaceCallbackHandler.postDelayed({
-          nativeLock.withLock {
-            if (nativeCoreReady &&
-              rendererOutputReady &&
-              surfaceAttachmentToken == token &&
-              attachedSurfaceOwner === owner &&
-              attachedSurfaceWidth == width &&
-              attachedSurfaceHeight == height &&
-              _state.value.paused
-            ) {
-              redrawVideoFrame()
-            }
-          }
-        }, 150L)
+      if (width != attachedSurfaceWidth || height != attachedSurfaceHeight) {
+        KodiPlaybackCore.resizeSurface(width, height)
+        attachedSurfaceWidth = width
+        attachedSurfaceHeight = height
       }
       true
     }
@@ -985,60 +789,21 @@ object PlaybackSession : MPVLib.EventObserver {
   fun isSurfaceAttachedTo(owner: Any): Boolean =
     nativeLock.withLock { _state.value.surfaceAttached && attachedSurfaceOwner === owner }
 
-  /**
-   * Attaches the transparent layer that carries subtitles, statistics and OSD (FongMi build). mpv
-   * then stops drawing them into the video Surface. With [dolbyVisionDirect], Dolby Vision tracks
-   * go straight to MediaCodec on the video Surface; mpv keeps other tracks on the GPU.
-   */
-  fun bindOsdSurface(
-    surface: Surface,
-    width: Int,
-    height: Int,
-    owner: Any,
-    dolbyVisionDirect: Boolean,
-  ): Boolean =
+  /** Attach Kodi's GUI and subtitle layer above the direct video Surface. */
+  fun bindOsdSurface(surface: Surface, width: Int, height: Int, owner: Any): Boolean =
     withCore(default = false) {
-      if (!DolbyVisionDirect.isBuildSupported || !surface.isValid || width <= 0 || height <= 0) {
-        return@withCore false
-      }
-      if (attachedOsdOwner != null) detachOsdSurfaceLocked()
-      runCatching {
-        DolbyVisionDirect.attachOsdSurface(surface)
-        MPVLib.setPropertyString("android-osd-surface-size", "${width}x$height")
-        attachedOsdOwner = owner
-        osdOverlayAttachedState.value = true
-        setDolbyVisionDirectLocked(dolbyVisionDirect)
-      }.onFailure { error ->
-        Log.e(TAG, "Could not attach the OSD layer Surface", error)
-        detachOsdSurfaceLocked()
-      }.isSuccess
+      if (!surface.isValid || width <= 0 || height <= 0) return@withCore false
+      if (attachedOsdOwner != null && attachedOsdOwner !== owner) detachOsdSurfaceLocked()
+      KodiLib.attachSurface(surface, width, height)
+      attachedOsdOwner = owner
+      osdOverlayAttachedState.value = true
+      true
     }
 
-  /** Dolby Vision direct output for the attached OSD layer's [owner]. */
-  fun setOsdDolbyVisionDirect(
-    owner: Any,
-    direct: Boolean,
-  ) = withCore(Unit) {
-    if (attachedOsdOwner === owner) setDolbyVisionDirectLocked(direct)
-  }
-
-  private fun setDolbyVisionDirectLocked(direct: Boolean) {
-    // Direct output makes FongMi's FFmpeg insist on a native Dolby Vision MediaCodec decoder
-    // and fail the whole video track when the device has none (for example HDR10-only phones
-    // playing profile 8.1 through MediaCodec embed end up with audio and no picture). Only
-    // request it when a DV decoder actually exists; "configured" keeps the embed output and lets
-    // the decoder fall back to the base layer.
-    setDolbyVisionOutputLocked(if (direct && DolbyVisionDirect.hasDolbyVisionDecoder) "direct" else "configured")
-  }
-
-  fun resizeOsdSurface(
-    width: Int,
-    height: Int,
-    owner: Any,
-  ): Boolean =
+  fun resizeOsdSurface(width: Int, height: Int, owner: Any): Boolean =
     withCore(default = false) {
       if (attachedOsdOwner !== owner || width <= 0 || height <= 0) return@withCore false
-      MPVLib.setPropertyString("android-osd-surface-size", "${width}x$height")
+      KodiLib.setSurfaceSize(width, height)
       true
     }
 
@@ -1051,14 +816,14 @@ object PlaybackSession : MPVLib.EventObserver {
   fun albumArtBytes(): ByteArray? =
     withReadyCore(null) {
       if (!FongMiMpv.isBuildSupported) return@withReadyCore null
-      val count = MPVLib.getPropertyInt("track-list/count") ?: return@withReadyCore null
+      val count = KodiPlaybackCore.getPropertyInt("track-list/count") ?: return@withReadyCore null
       (0 until count).firstNotNullOfOrNull { index ->
         FongMiMpv.getPropertyByteArray("track-list/$index/albumart-data")
       }
     }
 
   /** FongMi build: whether mpv reports the current media as a live broadcast. */
-  fun isLiveMedia(): Boolean = FongMiMpv.isBuildSupported && getPropertyBoolean(FongMiMpv.MEDIA_LIVE) == true
+  fun isLiveMedia(): Boolean = getPropertyBoolean("media-live") == true
 
   fun unbindOsdSurface(owner: Any): Boolean =
     withCore(default = false) {
@@ -1068,32 +833,14 @@ object PlaybackSession : MPVLib.EventObserver {
     }
 
   private fun detachOsdSurfaceLocked() {
-    // Move a direct Dolby Vision track back to the GPU output before its overlay disappears.
-    runCatching { setDolbyVisionOutputLocked("configured") }
-    runCatching { DolbyVisionDirect.detachOsdSurface() }
-      .onFailure { error -> Log.w(TAG, "Could not detach the OSD layer Surface", error) }
+    if (attachedOsdOwner == null) return
+    KodiLib.detachSurface()
     attachedOsdOwner = null
     osdOverlayAttachedState.value = false
   }
 
-  private fun setDolbyVisionOutputLocked(output: String) {
-    if (appliedDolbyVisionOutput == output) return
-    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("android-dolby-vision-output")) {
-      MPVLib.setPropertyString("android-dolby-vision-output", output)
-    }
-    appliedDolbyVisionOutput = output
-    applyDolbyVisionProfile7Locked()
-  }
-
-  /** Profile 7 handling follows the output; the demuxer reads it when the next file opens. */
   fun applyDolbyVisionProfile7() {
-    withCore(Unit) { if (DolbyVisionDirect.isBuildSupported) applyDolbyVisionProfile7Locked() }
-  }
-
-  private fun applyDolbyVisionProfile7Locked() {
-    if (MpvConfigOverridePolicy.isOwnedByMpvConf("demuxer-dovi-profile7")) return
-    val direct = appliedDolbyVisionOutput == "direct"
-    MPVLib.setPropertyString("demuxer-dovi-profile7", decoderPreferences.doviProfile7.get().mpvValueFor(direct))
+    KodiPlaybackCore.unsupported("Dolby Vision profile override")
   }
 
   fun isRendererReadyFor(owner: Any): Boolean =
@@ -1105,68 +852,26 @@ object PlaybackSession : MPVLib.EventObserver {
   ): Boolean =
     withCore(default = false) {
       if (attachedSurfaceOwner !== owner || !_state.value.surfaceAttached) return@withCore false
-      detachRendererSurfaceLocked(overlayOwner = owner, surfaceLost = true, teardown = teardown)
+      detachRendererSurfaceLocked(overlayOwner = owner)
       true
     }
 
-  /**
-   * Stops video before changing vo/wid, unless [keepsVideoTrackAcrossDetachLocked] keeps the track
-   * selected for its cache. These operations must stay under the same native lock; restoring vid
-   * before the replacement output is ready would reintroduce a whole-file seek.
-   * [overlayOwner]'s subtitle overlay leaves with the video Surface. [surfaceLost] is true when no
-   * replacement Surface is taking over (Home, Recents, a destroyed SurfaceView).
-   */
-  private fun detachRendererSurfaceLocked(
-    overlayOwner: Any? = null,
-    surfaceLost: Boolean = false,
-    teardown: Boolean = false,
-  ) {
+  private fun detachRendererSurfaceLocked(overlayOwner: Any? = null) {
     ++surfaceAttachmentToken
-    val keepVideoTrack = !teardown && keepsVideoTrackAcrossDetachLocked(surfaceLost)
-    if (keepVideoTrack) {
-      Log.d(
-        TAG,
-        "Video track kept across Surface loss to preserve the demuxer cache: " +
-          "generation=${_state.value.generation}, phase=${_state.value.phase}",
-      )
-    } else if (!teardown || !BuildConfig.MPV_SUPPORTS_IN_PLACE_SURFACE) {
-      suspendVideoTrackLocked()
-    }
     rendererOutputReady = false
-    // Release a GPU output's overlay while mpv is idle: once wid=0 lets mpv retire that output,
-    // every synchronous call, including the overlay's own surfaceDestroyed, waits for the GPU
-    // teardown. The direct Dolby Vision output (mediacodec_embed) keeps the old order: mpv drops
-    // it within wid=0, while detaching its overlay first would rebuild the output right here.
-    if (overlayOwner != null &&
-      attachedOsdOwner === overlayOwner &&
-      MPVLib.getPropertyString("current-vo") != "mediacodec_embed"
-    ) {
-      detachOsdSurfaceLocked()
-    }
-    // FongMi's mpv only drops the swapchain for wid=0, and detachSurface() returns once the
-    // Surface is unused; its core thread then retires the idle output. vo=null or
-    // force-window=no would instead destroy the whole Vulkan device on this (UI) thread, which
-    // Mali drivers can stall on while the window is being hidden (ANR). A kept video track is not
-    // idle, though: it must not decode into an output whose swapchain is gone, so it always moves
-    // to the null output first.
-    if (!BuildConfig.MPV_SUPPORTS_IN_PLACE_SURFACE || keepVideoTrack) {
-      MPVLib.setPropertyString("vo", "null")
-      MPVLib.setPropertyString("force-window", "no")
-    }
-    // After vo (mediacodec_embed fails without a hardware decoder, dropping the track) and before
-    // the window goes, so the hardware decoder is torn down while its Surface is still valid.
-    if (keepVideoTrack) useDetachedVideoDecoderLocked()
-    MPVLib.detachSurface()
+    if (attachedOsdOwner === overlayOwner && overlayOwner != null) detachOsdSurfaceLocked()
+    KodiPlaybackCore.detachSurface()
     attachedSurfaceOwner = null
     attachedSurfaceWidth = 0
     attachedSurfaceHeight = 0
     updateState { it.copy(surfaceAttached = false) }
   }
 
-  /** A retained VO can redraw its current frame without seeking or touching audio buffers. */
   fun redrawVideoFrame() {
     withCore(Unit) {
-      if (rendererOutputReady) MPVLib.command("osd-overlay", "2147483647", "ass-events", "")
+      if (rendererOutputReady && attachedSurfaceWidth > 0 && attachedSurfaceHeight > 0) {
+        KodiPlaybackCore.resizeSurface(attachedSurfaceWidth, attachedSurfaceHeight)
+      }
     }
   }
 
@@ -1205,7 +910,7 @@ object PlaybackSession : MPVLib.EventObserver {
       if (!FongMiMpv.isBuildSupported || !rendererOutputReady) return@withReadyCore false
       val switched =
         runCatching {
-          MPVLib.commandNode("android-set-gpu-output", if (gpuNext) "yes" else "no", if (vulkan) "yes" else "no")
+          KodiPlaybackCore.commandNode("android-set-gpu-output", if (gpuNext) "yes" else "no", if (vulkan) "yes" else "no")
         }.getOrNull() != null
       if (switched) {
         desiredVideoOutput = if (gpuNext) "gpu-next" else "gpu"
@@ -1299,7 +1004,7 @@ object PlaybackSession : MPVLib.EventObserver {
     // Stop/quit must silence the native audio output before its decoder/output queues are torn
     // down, so no buffered tail escapes after the Activity has already disappeared.
     beginPlaybackTransitionAudioGuardLocked(canRestore = false)
-    runCatching { MPVLib.setPropertyBoolean("pause", true) }
+    runCatching { KodiPlaybackCore.setPropertyBoolean("pause", true) }
     pendingStopClearQueue = clearQueue
     updateState {
       it.copy(
@@ -1317,7 +1022,7 @@ object PlaybackSession : MPVLib.EventObserver {
     if (previousPhase !in setOf(PlaybackPhase.LOADING, PlaybackPhase.READY, PlaybackPhase.BACKGROUND)) {
       finalizeStopLocked()
     } else {
-      runCatching { MPVLib.command("stop") }
+      runCatching { KodiPlaybackCore.command("stop") }
         .onFailure { error ->
           Log.e(TAG, "Failed to stop libmpv playback", error)
           finalizeStopLocked()
@@ -1477,11 +1182,11 @@ object PlaybackSession : MPVLib.EventObserver {
     supersededStopGeneration = 0L
     clearPlaybackTransitionAudioGuardLocked(restoreMute = false)
     if (!nativeShutdown) {
-      runCatching { MPVLib.setPropertyBoolean("mute", true) }
-      runCatching { MPVLib.setPropertyBoolean("pause", true) }
-      runCatching { MPVLib.setPropertyString("vo", "null") }
-      runCatching { MPVLib.detachSurface() }
-      if (attachedOsdOwner != null) runCatching { DolbyVisionDirect.detachOsdSurface() }
+      runCatching { KodiPlaybackCore.setPropertyBoolean("mute", true) }
+      runCatching { KodiPlaybackCore.setPropertyBoolean("pause", true) }
+      runCatching { KodiPlaybackCore.setPropertyString("vo", "null") }
+      runCatching { KodiPlaybackCore.detachSurface() }
+      if (attachedOsdOwner != null) runCatching { KodiLib.detachSurface() }
     }
     rendererOutputReady = false
     attachedSurfaceOwner = null
@@ -1494,7 +1199,7 @@ object PlaybackSession : MPVLib.EventObserver {
     attachedSurfaceWidth = 0
     attachedSurfaceHeight = 0
     runCatching { unregisterNativeObserver() }
-    runCatching { MPVLib.destroy() }
+    runCatching { KodiPlaybackCore.destroy() }
       .onFailure { error -> Log.e(TAG, "Failed to destroy libmpv", error) }
     releaseActiveNetworkStreamLocked()
     releaseAuxiliaryNetworkStreamsLocked()
@@ -1660,7 +1365,7 @@ object PlaybackSession : MPVLib.EventObserver {
       }
       val index = _queue.value.items.indexOfFirst { it.audiobook == AudiobookPlaybackInfo(bookId, trackId) }
       if (index < 0) return@withLock false
-      val paused = !resumePlayback && (MPVLib.getPropertyBoolean("pause") ?: current.paused)
+      val paused = !resumePlayback && (KodiPlaybackCore.getPropertyBoolean("pause") ?: current.paused)
       val item = selectQueueItem(index) ?: return@withLock false
       if (load(item, initialPositionSeconds = positionMs.coerceAtLeast(0) / 1000.0) < 0) return@withLock false
       setPropertyBoolean("pause", paused)
@@ -1703,7 +1408,6 @@ object PlaybackSession : MPVLib.EventObserver {
     restoreSavedPosition: Boolean = false,
     positionRestoreOverride: PlaybackPositionRestoreOverride? = null,
     initialPositionSeconds: Double? = null,
-    flattenEditions: Boolean = false,
     commit: ((() -> Long) -> Long)? = null,
   ): Long {
     val preparationStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -1729,7 +1433,6 @@ object PlaybackSession : MPVLib.EventObserver {
               restoreSavedPosition = restoreSavedPosition,
               positionRestoreOverride = positionRestoreOverride,
               initialPositionSeconds = initialPositionSeconds,
-              flattenEditions = flattenEditions,
             )
           if (generation >= 0L) {
             previous = activeNetworkStream
@@ -1764,76 +1467,19 @@ object PlaybackSession : MPVLib.EventObserver {
     restoreSavedPosition: Boolean = false,
     positionRestoreOverride: PlaybackPositionRestoreOverride? = null,
     initialPositionSeconds: Double? = null,
-    flattenEditions: Boolean = false,
-  ): Long {
-    val smbPath =
-      item?.networkSource?.let { source ->
-        try {
-          val conn =
-            kotlinx.coroutines.runBlocking {
-              org.koin.java.KoinJavaComponent
-                .get<app.gyrolet.mpvrx.repository.NetworkRepository>(
-                  app.gyrolet.mpvrx.repository.NetworkRepository::class.java,
-                ).getConnectionById(source.connectionId)
-            }
-          if (conn != null && conn.protocol != app.gyrolet.mpvrx.domain.network.NetworkProtocol.DLNA) {
-            val host = conn.host
-            val filePath = source.relativePath.removePrefix("/")
-            "smb://$host/${conn.path.trim('/')}/$filePath"
-          } else {
-            null
-          }
-        } catch (_: Exception) {
-          null
-        }
-      }
-    return withCore(default = -1L) {
+  ): Long =
+    withCore(default = -1L) {
       if (_state.value.phase == PlaybackPhase.STOPPING) return@withCore -1L
-      applyStreamingOptionsLocked(playableUri)
       AudiobookPlayback.capture()
       val resolvedItem = item ?: PlaybackItem.fromUri(playableUri)
       loadedPlaybackItem = null
       if (resolvedItem.audiobook != null) AudiobookPlayback.ensureStarted()
       if (resolvedItem.audiobook == null && speedBeforeAudiobook != null) {
-        if (!MpvConfigOverridePolicy.isOwnedByMpvConf(
-            "speed",
-          )
-        ) {
-          MPVLib.setPropertyDouble("speed", speedBeforeAudiobook!!.toDouble())
-        }
+        KodiPlaybackCore.setPropertyDouble("speed", speedBeforeAudiobook!!.toDouble())
         speedBeforeAudiobook = null
       }
-      val videoSelection = resolvedItem.videoSelection()
-      // MediaCodec needs a valid native window when the video decoder is created. The optimized
-      // startup path can issue loadfile before SurfaceView.surfaceCreated, so defer video-track
-      // selection until bindSurface has activated the native window and video output.
-      val selectVideoForNewFile = videoSelection == PlaybackVideoSelection.IMMEDIATE
-      val deferVideoSelectionUntilSurface =
-        selectVideoForNewFile && !rendererOutputReady
-      // MPV's ytdl_hook checks options/vid during extraction. Passing vid=no while the
-      // Surface is pending makes yt-dlp request bestaudio only; restoring vid later cannot
-      // recover the video formats that were never extracted. Preserve video selection for
-      // yt-dlp URLs, but keep decoder/surface deferral for ordinary local and direct streams.
-      val ytdlVideoRequiresSelection =
-        selectVideoForNewFile &&
-          app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager
-            .requiresYtdlp(playableUri)
 
-      // An OUTPUT Ambient shader bakes the previous video's aspect ratio into its GLSL. Because the
-      // libmpv core outlives PlayerActivity, a late/cancelled Ambient job can otherwise poison the
-      // next file even when the UI preference is OFF. Start every replacement load from a clean,
-      // identity-scaled shader state; an enabled Ambient mode will re-append after FILE_LOADED.
-      clearAmbientShadersLocked(resetDesired = true)
-
-      // A saved video-track id belongs to the outgoing file only. Never carry it into a new load.
-      suspendedVideoTrack = null
       desiredPaused = positionRestoreOverride?.paused ?: false
-
-      // Keep replacement/startup audio muted until mpv has restarted cleanly. FILE_LOADED can be
-      // followed by saved-position and audio-track restoration; without this guard tiny fragments
-      // from the pre-restore timeline can reach AudioTrack and sound like a glitch/warble.
-      beginPlaybackTransitionAudioGuardLocked(canRestore = true)
-
       val generation = _state.value.generation + 1L
       _sleepAtSongEnd.value = false
       sleepTimerEofGeneration = null
@@ -1845,8 +1491,6 @@ object PlaybackSession : MPVLib.EventObserver {
       pendingPositionRestoreOverride = positionRestoreOverride?.let { generation to it }
       initialPositionGeneration = generation.takeIf { initialPosition != null } ?: 0L
       val holdForPositionRestore = pendingPositionRestoreGeneration == generation
-      deferredVideoSelectionGeneration =
-        generation.takeIf { deferVideoSelectionUntilSurface }
       updateState {
         it.copy(
           phase = PlaybackPhase.LOADING,
@@ -1858,82 +1502,16 @@ object PlaybackSession : MPVLib.EventObserver {
         )
       }
       clearTimelinePropertiesLocked()
-      // URL-specific headers are request metadata, not a global mpv preference. Always apply the
-      // media UA, then restore the post-mpv.conf default for a headerless item. Both writes are
-      // skipped when the value already matches what is applied, so a local file after another
-      // local file costs nothing while a headerless item still gets the default back.
-      val requestHeaders = resolveHttpHeaders(resolvedItem.playableUri, resolvedItem.headers)
-      val userAgent = PlaybackHttpHeaders.userAgent(requestHeaders) ?: defaultUserAgent.orEmpty()
-      if (userAgent != appliedUserAgent) {
-        MPVLib.setPropertyString("user-agent", userAgent)
-        appliedUserAgent = userAgent
-      }
-      // http-header-fields is a core-wide mpv property. Reset it to the mpv.conf default
-      // when the incoming item has no headers; otherwise a previous stream's Referer,
-      // Authorization, or Cookie can leak into an unrelated media request.
-      val nextHttpHeaders =
-        if (resolvedItem.headers.isEmpty() && !HttpUtils.isNetworkStream(Uri.parse(resolvedItem.playableUri))) {
-          defaultHttpHeaderFields.orEmpty()
-        } else {
-          PlaybackHttpHeaders.toMpvHeaderFields(requestHeaders)
-        }
-      if (nextHttpHeaders != appliedHttpHeaderFields) {
-        MPVLib.setPropertyString("http-header-fields", nextHttpHeaders)
-        appliedHttpHeaderFields = nextHttpHeaders
-      }
-      MPVLib.setPropertyString("force-media-title", "")
-      MPVLib.setPropertyString("user-data/mpvrx/original-path", smbPath ?: resolvedItem.originalUri)
-
-      if (!rendererOutputReady) {
-        MPVLib.setPropertyString("vo", "null")
-        MPVLib.setPropertyString("force-window", "no")
-      }
-
-      // The outgoing picture stays on the Surface until the next file's first frame. An audio or
-      // unidentified item may never deliver one, so it gets the normal blank reset instead.
-      if (FongMiMpv.isBuildSupported && !MpvConfigOverridePolicy.isOwnedByMpvConf("android-keep-video-frame")) {
-        val keepFrame =
-          playerPreferences.keepVideoFrameBetweenFiles.get() &&
-            resolvedItem.declaredMediaKind() == DeclaredPlaybackMediaKind.VIDEO
-        MPVLib.setPropertyString("android-keep-video-frame", if (keepFrame) "yes" else "no")
-      }
-
-      // Disable the outgoing track only once this replacement request owns the native lock. Doing
-      // it during asynchronous URI preparation can blank playback even when that work is cancelled.
-      MPVLib.setPropertyString("vid", "no")
-
-      val loadOptions =
-        buildList {
-          add("pause=yes")
-          add(
-            if (selectVideoForNewFile &&
-              (!deferVideoSelectionUntilSurface || ytdlVideoRequiresSelection)
-            ) {
-              "vid=auto"
-            } else {
-              "vid=no"
-            },
-          )
-          initialPosition?.let { add("start=$it") }
-          // Keep ordinary files on mpv's fast path. Only files with no indexed duration need
-          // bounded stream probing; loadfile scopes these options to the current file.
-          if (shouldProbeMissingDuration(resolvedItem, playableUri)) {
-            add("demuxer-lavf-probe-info=yes")
-            add("demuxer-lavf-probesize=4MiB")
-            add("demuxer-lavf-analyzeduration=5")
-          }
-          if (flattenEditions && !MpvConfigOverridePolicy.isOwnedByMpvConf("flatten-editions")) {
-            add("flatten-editions=yes")
-          }
-          // mpv only recognises disc images by a URI ending in .iso.
-          if (FongMiMpv.isBuildSupported && resolvedItem.isIsoWithoutIsoUri(playableUri)) add("force-iso=yes")
-        }.joinToString(",")
-      PlaybackPerformanceTrace.mark("LOADFILE_SENT", "generation=$generation")
-      MPVLib.command("loadfile", playableUri, "replace", "-1", loadOptions)
+      PlaybackPerformanceTrace.mark("KODI_OPEN", "generation=$generation")
+      KodiPlaybackCore.open(
+        uri = playableUri,
+        headers = resolveHttpHeaders(resolvedItem.playableUri, resolvedItem.headers),
+        startPositionSeconds = initialPosition,
+        startPaused = holdForPositionRestore || desiredPaused,
+      )
       propBoolean.emit("pause", holdForPositionRestore || desiredPaused)
       generation
     }
-  }
 
   /** Publishes a terminal UI state when a load never produces a native completion event. */
   fun reportLoadTimeout(
@@ -1986,7 +1564,7 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withLock
       }
 
-      MPVLib.setPropertyBoolean("pause", desiredPaused)
+      KodiPlaybackCore.setPropertyBoolean("pause", desiredPaused)
       updateState {
         it.copy(
           phase = if (it.phase == PlaybackPhase.BACKGROUND) PlaybackPhase.BACKGROUND else PlaybackPhase.READY,
@@ -2005,11 +1583,11 @@ object PlaybackSession : MPVLib.EventObserver {
     }
   }
 
-  fun addObserver(observer: MPVLib.EventObserver) {
+  fun addObserver(observer: KodiPlaybackCore.EventObserver) {
     observers += observer
   }
 
-  fun removeObserver(observer: MPVLib.EventObserver) {
+  fun removeObserver(observer: KodiPlaybackCore.EventObserver) {
     observers -= observer
   }
 
@@ -2018,7 +1596,7 @@ object PlaybackSession : MPVLib.EventObserver {
     withCore(Unit) {
       val preparedCommand = prepareSeekCommandLocked(command)
       if (handleAmbientShaderCommandLocked(preparedCommand)) return@withCore
-      MPVLib.command(*preparedCommand)
+      KodiPlaybackCore.command(*preparedCommand)
     }
   }
 
@@ -2041,7 +1619,7 @@ object PlaybackSession : MPVLib.EventObserver {
       if (!initialized || _state.value.generation != expectedGeneration || !isCurrent()) return@withLock false
       if (MpvConfigOverridePolicy.shouldSuppress(command)) return@withLock true
       val preparedCommand = prepareSeekCommandLocked(command)
-      if (!handleAmbientShaderCommandLocked(preparedCommand)) MPVLib.command(*preparedCommand)
+      if (!handleAmbientShaderCommandLocked(preparedCommand)) KodiPlaybackCore.command(*preparedCommand)
       true
     }
 
@@ -2067,20 +1645,20 @@ object PlaybackSession : MPVLib.EventObserver {
       ) {
         return@withReadyCore false
       }
-      for (index in 0 until (MPVLib.getPropertyInt("track-list/count") ?: 0)) {
-        if (MPVLib.getPropertyString("track-list/$index/type") != "audio") continue
-        val existing = MPVLib.getPropertyString("track-list/$index/external-filename") ?: continue
+      for (index in 0 until (KodiPlaybackCore.getPropertyInt("track-list/count") ?: 0)) {
+        if (KodiPlaybackCore.getPropertyString("track-list/$index/type") != "audio") continue
+        val existing = KodiPlaybackCore.getPropertyString("track-list/$index/external-filename") ?: continue
         if (matchesExisting(existing)) return@withReadyCore true
       }
       if (title == null) {
-        MPVLib.command("audio-add", path, "auto")
+        KodiPlaybackCore.command("audio-add", path, "auto")
       } else {
-        MPVLib.command("audio-add", path, "auto", title)
+        KodiPlaybackCore.command("audio-add", path, "auto", title)
       }
       true
     }
 
-  fun commandNode(vararg command: String): MPVNode? {
+  fun commandNode(vararg command: String): PlaybackNode? {
     val prepared =
       withCore(null) {
         if (MpvConfigOverridePolicy.shouldSuppress(command)) return@withCore null
@@ -2088,7 +1666,7 @@ object PlaybackSession : MPVLib.EventObserver {
         if (handleAmbientShaderCommandLocked(preparedCommand)) return@withCore null
         preparedCommand
       } ?: return null
-    return MPVLib.commandNode(*prepared)
+    return KodiPlaybackCore.commandNode(*prepared)
   }
 
   /** 0 = Off, 1..7 = stats.lua pages, 8 = Console, 9 = mpv's keyboard-only page 0. */
@@ -2105,7 +1683,7 @@ object PlaybackSession : MPVLib.EventObserver {
     statisticsCommands.launch {
       withReadyCore(Unit) {
         val current = synchronized(statisticsStateLock) { revision == statisticsRevision }
-        if (current) MPVLib.setPropertyString(STATISTICS_REQUEST_PROPERTY, "$revision:$page")
+        if (current) KodiPlaybackCore.setPropertyString(STATISTICS_REQUEST_PROPERTY, "$revision:$page")
       }
     }
   }
@@ -2195,7 +1773,7 @@ object PlaybackSession : MPVLib.EventObserver {
         val current = synchronized(statisticsStateLock) { revision == statisticsRevision }
         val page = visibleStatisticsPageState.value
         if (current && page in scrollableStatisticsPages && advancedPreferences.enabledStatisticsPage.get() == page) {
-          MPVLib.command("script-message", "mpvrx-stats-scroll", lines.coerceIn(-100, 100).toString())
+          KodiPlaybackCore.command("script-message", "mpvrx-stats-scroll", lines.coerceIn(-100, 100).toString())
         }
       }
     }
@@ -2209,7 +1787,7 @@ object PlaybackSession : MPVLib.EventObserver {
     if (localized.resources.configuration.locales == statisticsLocalizedContext?.resources?.configuration?.locales) {
       return@withReadyCore
     }
-    MPVLib.setPropertyString(STATISTICS_LANGUAGE_PROPERTY, StatisticsTranslations.payload(localized))
+    KodiPlaybackCore.setPropertyString(STATISTICS_LANGUAGE_PROPERTY, StatisticsTranslations.payload(localized))
     statisticsLocalizedContext = localized
   }
 
@@ -2236,7 +1814,7 @@ object PlaybackSession : MPVLib.EventObserver {
                 visibleStatisticsPageState.value == 7 &&
                 advancedPreferences.enabledStatisticsPage.get() == 7
               ) {
-                MPVLib.setPropertyString(STATISTICS_ANDROID_PROPERTY, sample)
+                KodiPlaybackCore.setPropertyString(STATISTICS_ANDROID_PROPERTY, sample)
               }
             }
             delay(if (state.paused) 2_000L else 1_000L)
@@ -2249,9 +1827,9 @@ object PlaybackSession : MPVLib.EventObserver {
     val removal = arrayOf("vf", "remove", "@$label")
     if (MpvConfigOverridePolicy.shouldSuppress(removal)) return
     withCore(Unit) {
-      val filters = MPVLib.getPropertyNode("vf")?.toObject<List<JsonObject>>(Json).orEmpty()
+      val filters = KodiPlaybackCore.getPropertyNode("vf")?.toObject<List<JsonObject>>(Json).orEmpty()
       if (filters.any { (it["label"] as? JsonPrimitive)?.content == label }) {
-        MPVLib.command(*removal)
+        KodiPlaybackCore.command(*removal)
       }
     }
   }
@@ -2269,24 +1847,16 @@ object PlaybackSession : MPVLib.EventObserver {
     format: Int,
   ) {
     withCore(Unit, allowInitializing = true) {
-      if (observedProperties.add(property to format)) MPVLib.observeProperty(property, format)
+      if (observedProperties.add(property to format)) KodiPlaybackCore.observeProperty(property, format)
     }
   }
 
   fun setOptionString(
     name: String,
     value: String,
-  ): Int {
-    if (MpvConfigOverridePolicy.isOwnedByMpvConf(name)) return 0
-    return withCore(-1, allowInitializing = true) {
-      val result = setNativeOptionLocked(name, value)
-      if (nativeCoreReady && name == "user-agent" && result >= 0) {
-        // A refreshed yt-dlp preference is the new default. Per-item headers in load()
-        // must restore that value, not the preference captured at the first core startup.
-        defaultUserAgent = value
-        appliedUserAgent = value
-      }
-      result
+  ) {
+    withCore(Unit, allowInitializing = true) {
+      if (name == "user-agent") defaultUserAgent = value else setNativeOptionLocked(name, value)
     }
   }
 
@@ -2298,32 +1868,22 @@ object PlaybackSession : MPVLib.EventObserver {
   fun setIntegrationOptionString(
     name: String,
     value: String,
-  ): Int = withCore(-1, allowInitializing = true) { setNativeOptionLocked(name, value) }
+  ) = setOptionString(name, value)
 
   private fun setNativeOptionLocked(
     name: String,
     value: String,
-  ): Int {
-    if (!nativeCoreReady) return MPVLib.setOptionString(name, value)
-    // List-operation suffixes are option syntax, not property names. In particular,
-    // ytdl_hook must receive its bundled executable path when refreshing a live core.
-    if (name == "script-opts-append") {
-      MPVLib.command("change-list", "script-opts", "append", value)
-    } else {
-      MPVLib.setPropertyString(name, value)
-    }
-    return 0
-  }
+  ) = KodiPlaybackCore.setPropertyString(name, value)
 
   fun getPropertyInt(property: String): Int? {
     cachedPropertyOnMain(propInt, property)?.let { return it }
-    return withReadyCore(null) { MPVLib.getPropertyInt(property) }
+    return withReadyCore(null) { KodiPlaybackCore.getPropertyInt(property) }
   }
 
   // mpvlib's getPropertyLong delegates through Int; string conversion preserves all 64 bits.
   fun getPropertyLong(property: String): Long? {
     cachedPropertyOnMain(propLong, property)?.let { return it }
-    return withReadyCore(null) { MPVLib.getPropertyString(property)?.toLongOrNull() }
+    return withReadyCore(null) { KodiPlaybackCore.getPropertyString(property)?.toLongOrNull() }
   }
 
   fun setPropertyInt(
@@ -2332,7 +1892,7 @@ object PlaybackSession : MPVLib.EventObserver {
   ) {
     if (MpvConfigOverridePolicy.isOwnedByMpvConf(property)) return
     withCore(Unit) {
-      if (property in AUDIO_SUBTITLE_TRACK_PROPERTIES && MPVLib.getPropertyString(property)?.toIntOrNull() == value) {
+      if (property in AUDIO_SUBTITLE_TRACK_PROPERTIES && KodiPlaybackCore.getPropertyString(property)?.toIntOrNull() == value) {
         return@withCore
       }
       if (property == "vid") {
@@ -2343,7 +1903,7 @@ object PlaybackSession : MPVLib.EventObserver {
           return@withCore
         }
       }
-      MPVLib.setPropertyInt(property, value)
+      KodiPlaybackCore.setPropertyInt(property, value)
     }
   }
 
@@ -2363,7 +1923,7 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withLock
       }
 
-      val audioEnabled = MPVLib.getPropertyString("aid") != "no"
+      val audioEnabled = KodiPlaybackCore.getPropertyString("aid") != "no"
       setPropertyInt("vid", videoTrackId)
       if (audioEnabled && audioTrackId != null) setPropertyInt("aid", audioTrackId)
     }
@@ -2388,7 +1948,7 @@ object PlaybackSession : MPVLib.EventObserver {
       ) {
         return@withLock
       }
-      MPVLib.setPropertyInt("edition", editionIndex)
+      KodiPlaybackCore.setPropertyInt("edition", editionIndex)
     }
   }
 
@@ -2397,7 +1957,7 @@ object PlaybackSession : MPVLib.EventObserver {
       cachedPropertyOnMain(propDouble, property)?.let { return it }
     }
     return withReadyCore(null) {
-      ambientVideoTransform?.get(property) ?: MPVLib.getPropertyDouble(property)
+      ambientVideoTransform?.get(property) ?: KodiPlaybackCore.getPropertyDouble(property)
     }
   }
 
@@ -2414,9 +1974,9 @@ object PlaybackSession : MPVLib.EventObserver {
       when (property) {
         "time-pos" -> {
           rememberEofSeekLocked(value, listOf("absolute"))
-          MPVLib.setPropertyDouble(property, value)
+          KodiPlaybackCore.setPropertyDouble(property, value)
         }
-        else -> MPVLib.setPropertyDouble(property, value)
+        else -> KodiPlaybackCore.setPropertyDouble(property, value)
       }
     }
   }
@@ -2426,7 +1986,7 @@ object PlaybackSession : MPVLib.EventObserver {
       cachedPropertyOnMain(propFloat, property)?.let { return it }
     }
     return withReadyCore(null) {
-      ambientVideoTransform?.get(property)?.toFloat() ?: MPVLib.getPropertyFloat(property)
+      ambientVideoTransform?.get(property)?.toFloat() ?: KodiPlaybackCore.getPropertyFloat(property)
     }
   }
 
@@ -2439,7 +1999,7 @@ object PlaybackSession : MPVLib.EventObserver {
       if (property in ambientTransformProperties && ambientVideoTransform != null) {
         ambientVideoTransform!![property] = value.toDouble()
       } else {
-        MPVLib.setPropertyFloat(property, value)
+        KodiPlaybackCore.setPropertyFloat(property, value)
       }
     }
   }
@@ -2459,13 +2019,13 @@ object PlaybackSession : MPVLib.EventObserver {
       ) {
         return@withReadyCore false
       }
-      MPVLib.setPropertyFloat("speed", speed)
+      KodiPlaybackCore.setPropertyFloat("speed", speed)
       true
     }
 
   fun getPropertyBoolean(property: String): Boolean? {
     cachedPropertyOnMain(propBoolean, property)?.let { return it }
-    return withReadyCore(null) { MPVLib.getPropertyBoolean(property) }
+    return withReadyCore(null) { KodiPlaybackCore.getPropertyBoolean(property) }
   }
 
   internal fun audiobookProgress(reachedEnd: Boolean = false): AudiobookProgress? =
@@ -2479,13 +2039,13 @@ object PlaybackSession : MPVLib.EventObserver {
         if (reachedEnd) {
           loadedAudiobookDurationMs
         } else {
-          val seconds = MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() } ?: return@withCore null
+          val seconds = KodiPlaybackCore.getPropertyDouble("time-pos")?.takeIf { it.isFinite() } ?: return@withCore null
           (seconds * 1000).toLong().coerceAtLeast(0)
         }
       AudiobookProgress(
         book,
         position,
-        loadedAudiobookEnded || MPVLib.getPropertyBoolean("eof-reached") == true,
+        loadedAudiobookEnded || KodiPlaybackCore.getPropertyBoolean("eof-reached") == true,
         android.os.SystemClock.elapsedRealtimeNanos(),
       )
     }
@@ -2498,12 +2058,12 @@ object PlaybackSession : MPVLib.EventObserver {
         loadedGeneration != state.generation ||
         state.currentItem?.stableId != item.stableId ||
         state.currentItem.audiobook != item.audiobook ||
-        MPVLib.getPropertyBoolean("seekable") == false
+        KodiPlaybackCore.getPropertyBoolean("seekable") == false
       ) {
         return@withReadyCore null
       }
       val position =
-        MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0 } ?: return@withReadyCore null
+        KodiPlaybackCore.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0 } ?: return@withReadyCore null
       item to (position * 1000).toLong()
     }
 
@@ -2521,9 +2081,9 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withReadyCore null
       }
       val position =
-        MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0.0 }
+        KodiPlaybackCore.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0.0 }
           ?: return@withReadyCore null
-      val duration = MPVLib.getPropertyDouble("duration")?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+      val duration = KodiPlaybackCore.getPropertyDouble("duration")?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
       capture(position, duration, item)
     }
 
@@ -2537,8 +2097,8 @@ object PlaybackSession : MPVLib.EventObserver {
     ) {
       return@withCore
     }
-    if (speedBeforeAudiobook == null) speedBeforeAudiobook = MPVLib.getPropertyDouble("speed")?.toFloat() ?: 1f
-    MPVLib.setPropertyDouble("speed", speed.coerceIn(0.1f, 4f).toDouble())
+    if (speedBeforeAudiobook == null) speedBeforeAudiobook = KodiPlaybackCore.getPropertyDouble("speed")?.toFloat() ?: 1f
+    KodiPlaybackCore.setPropertyDouble("speed", speed.coerceIn(0.1f, 4f).toDouble())
   }
 
   fun startSleepTimer(seconds: Int) =
@@ -2578,9 +2138,9 @@ object PlaybackSession : MPVLib.EventObserver {
       }
       clearSleepTimerLocked()
       if (current.phase != PlaybackPhase.LOADING &&
-        MPVLib.getPropertyBoolean("eof-reached") == true &&
-        MPVLib.getPropertyDouble("duration")?.let { duration ->
-          duration > 0 && (MPVLib.getPropertyDouble("time-pos") ?: 0.0) >= duration - 2.0
+        KodiPlaybackCore.getPropertyBoolean("eof-reached") == true &&
+        KodiPlaybackCore.getPropertyDouble("duration")?.let { duration ->
+          duration > 0 && (KodiPlaybackCore.getPropertyDouble("time-pos") ?: 0.0) >= duration - 2.0
         } == true
       ) {
         sleepTimerEofGeneration = current.generation
@@ -2630,7 +2190,7 @@ object PlaybackSession : MPVLib.EventObserver {
         // Loading may include an asynchronous saved-position restore. Record user/service intent
         // now, then apply it once the load owner publishes READY.
         if (_state.value.phase != PlaybackPhase.LOADING) {
-          MPVLib.setPropertyBoolean(property, value)
+          KodiPlaybackCore.setPropertyBoolean(property, value)
         }
         updateState { it.copy(paused = value) }
         propBoolean.emit(property, value)
@@ -2639,9 +2199,9 @@ object PlaybackSession : MPVLib.EventObserver {
         // A user mute/unmute action while the transition guard is active should update the value that
         // will be restored, but must not open the guard and leak transition audio immediately.
         playbackTransitionAudioGuardPreviousMute = value
-        MPVLib.setPropertyBoolean("mute", true)
+        KodiPlaybackCore.setPropertyBoolean("mute", true)
       } else {
-        MPVLib.setPropertyBoolean(property, value)
+        KodiPlaybackCore.setPropertyBoolean(property, value)
       }
     }
   }
@@ -2656,8 +2216,8 @@ object PlaybackSession : MPVLib.EventObserver {
       current.currentItem.audiobook != null ||
       loadedGeneration != current.generation ||
       (current.phase != PlaybackPhase.READY && current.phase != PlaybackPhase.BACKGROUND) ||
-      MPVLib.getPropertyBoolean("eof-reached") != true ||
-      MPVLib.getPropertyBoolean("seekable") == false
+      KodiPlaybackCore.getPropertyBoolean("eof-reached") != true ||
+      KodiPlaybackCore.getPropertyBoolean("seekable") == false
     ) {
       return false
     }
@@ -2665,12 +2225,12 @@ object PlaybackSession : MPVLib.EventObserver {
     val seeksBackwards =
       when {
         "absolute-percent" in flags -> target < 100.0
-        "absolute" in flags -> target < (MPVLib.getPropertyDouble("duration") ?: Double.POSITIVE_INFINITY)
+        "absolute" in flags -> target < (KodiPlaybackCore.getPropertyDouble("duration") ?: Double.POSITIVE_INFINITY)
         else -> target < 0.0
       }
     if (!seeksBackwards) return false
     if (pendingEofSeekGeneration != current.generation) {
-      desiredPaused = MPVLib.getPropertyBoolean("pause") ?: current.paused
+      desiredPaused = KodiPlaybackCore.getPropertyBoolean("pause") ?: current.paused
     }
     pendingEofSeekGeneration = current.generation
     return true
@@ -2704,17 +2264,17 @@ object PlaybackSession : MPVLib.EventObserver {
       loadedGeneration != current.generation ||
       pendingEofSeekGeneration == current.generation ||
       (current.phase != PlaybackPhase.READY && current.phase != PlaybackPhase.BACKGROUND) ||
-      MPVLib.getPropertyBoolean("eof-reached") != true ||
-      MPVLib.getPropertyBoolean("seeking") == true ||
-      MPVLib.getPropertyBoolean("seekable") == false
+      KodiPlaybackCore.getPropertyBoolean("eof-reached") != true ||
+      KodiPlaybackCore.getPropertyBoolean("seeking") == true ||
+      KodiPlaybackCore.getPropertyBoolean("seekable") == false
     ) {
       return
     }
 
-    val duration = MPVLib.getPropertyDouble("duration")?.takeIf { it.isFinite() && it > 0.0 } ?: return
-    val position = MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() } ?: return
+    val duration = KodiPlaybackCore.getPropertyDouble("duration")?.takeIf { it.isFinite() && it > 0.0 } ?: return
+    val position = KodiPlaybackCore.getPropertyDouble("time-pos")?.takeIf { it.isFinite() } ?: return
     if (position < duration - 2.0) return
-    MPVLib.command(*prepareSeekCommandLocked(arrayOf("seek", "0", "absolute+exact")))
+    KodiPlaybackCore.command(*prepareSeekCommandLocked(arrayOf("seek", "0", "absolute+exact")))
   }
 
   /** Atomically toggles pause so rapid UI/media-button taps cannot race separate reads and writes. */
@@ -2724,14 +2284,14 @@ object PlaybackSession : MPVLib.EventObserver {
         if (_state.value.phase == PlaybackPhase.LOADING) {
           desiredPaused
         } else {
-          MPVLib.getPropertyBoolean("pause") ?: desiredPaused
+          KodiPlaybackCore.getPropertyBoolean("pause") ?: desiredPaused
         }
       val nextPaused = !currentPaused
       AudiobookPlayback.onPauseRequested(nextPaused)
       if (!nextPaused && _state.value.phase != PlaybackPhase.LOADING) prepareResumeFromEofLocked()
       desiredPaused = nextPaused
       if (_state.value.phase != PlaybackPhase.LOADING) {
-        MPVLib.setPropertyBoolean("pause", nextPaused)
+        KodiPlaybackCore.setPropertyBoolean("pause", nextPaused)
       }
       updateState { it.copy(paused = nextPaused) }
       propBoolean.emit("pause", nextPaused)
@@ -2741,7 +2301,7 @@ object PlaybackSession : MPVLib.EventObserver {
 
   fun getPropertyString(property: String): String? {
     cachedPropertyOnMain(propString, property)?.let { return it }
-    return withReadyCore(null) { MPVLib.getPropertyString(property) }
+    return withReadyCore(null) { KodiPlaybackCore.getPropertyString(property) }
   }
 
   /**
@@ -2767,7 +2327,7 @@ object PlaybackSession : MPVLib.EventObserver {
     return host == "127.0.0.1" || host == "localhost" || host == "0.0.0.0" || host == "::1"
   }
 
-  fun getPropertyNode(property: String): MPVNode? = withReadyCore(null) { MPVLib.getPropertyNode(property) }
+  fun getPropertyNode(property: String): PlaybackNode? = withReadyCore(null) { KodiPlaybackCore.getPropertyNode(property) }
 
   /**
    * Runs [block] atomically against [generation]'s loaded file.
@@ -2793,17 +2353,17 @@ object PlaybackSession : MPVLib.EventObserver {
 
     fun string(property: String): String?
 
-    fun node(property: String): MPVNode?
+    fun node(property: String): PlaybackNode?
   }
 
   private object LockedPropertyReader : PropertyReader {
-    override fun int(property: String): Int? = runCatching { MPVLib.getPropertyInt(property) }.getOrNull()
+    override fun int(property: String): Int? = runCatching { KodiPlaybackCore.getPropertyInt(property) }.getOrNull()
 
-    override fun double(property: String): Double? = runCatching { MPVLib.getPropertyDouble(property) }.getOrNull()
+    override fun double(property: String): Double? = runCatching { KodiPlaybackCore.getPropertyDouble(property) }.getOrNull()
 
-    override fun string(property: String): String? = runCatching { MPVLib.getPropertyString(property) }.getOrNull()
+    override fun string(property: String): String? = runCatching { KodiPlaybackCore.getPropertyString(property) }.getOrNull()
 
-    override fun node(property: String): MPVNode? = MPVLib.getPropertyNode(property)
+    override fun node(property: String): PlaybackNode? = KodiPlaybackCore.getPropertyNode(property)
   }
 
   /** The session owns this filter so toggles and track changes also work without a player screen. */
@@ -2847,12 +2407,12 @@ object PlaybackSession : MPVLib.EventObserver {
     ) {
       return false
     }
-    val channels = MPVLib.getPropertyInt("audio-params/channel-count") ?: return false
+    val channels = KodiPlaybackCore.getPropertyInt("audio-params/channel-count") ?: return false
     if (channels != 2) return false
-    if (MPVLib.getPropertyString("audio-channels") == "mono") return false
+    if (KodiPlaybackCore.getPropertyString("audio-channels") == "mono") return false
     // Encoded passthrough must reach the receiver unchanged.
-    return MPVLib.getPropertyString("audio-params/format")?.startsWith("spdif") != true &&
-      MPVLib.getPropertyString("audio-out-params/format")?.startsWith("spdif") != true
+    return KodiPlaybackCore.getPropertyString("audio-params/format")?.startsWith("spdif") != true &&
+      KodiPlaybackCore.getPropertyString("audio-out-params/format")?.startsWith("spdif") != true
   }
 
   private fun desiredSpatialFilterLocked(): String? = SPATIAL_AUDIO_FILTER.takeIf { shouldApplySpatialAudioLocked() }
@@ -2862,15 +2422,15 @@ object PlaybackSession : MPVLib.EventObserver {
     var changed = false
     runCatching {
       val desired = desiredSpatialFilterLocked()
-      val filters = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
+      val filters = KodiPlaybackCore.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
       val present = filters.any { (it["label"] as? JsonPrimitive)?.content == SPATIAL_AUDIO_LABEL }
       if (desired == null && present) {
-        MPVLib.command("af", "remove", "@$SPATIAL_AUDIO_LABEL")
+        KodiPlaybackCore.command("af", "remove", "@$SPATIAL_AUDIO_LABEL")
       }
       if (desired != null && (!present || appliedSpatialFilter != desired)) {
-        MPVLib.command("af", "add", desired)
+        KodiPlaybackCore.command("af", "add", desired)
         changed = true
-        val applied = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
+        val applied = KodiPlaybackCore.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
         check(applied.any { (it["label"] as? JsonPrimitive)?.content == SPATIAL_AUDIO_LABEL })
       }
       appliedSpatialFilter = desired
@@ -2896,8 +2456,8 @@ object PlaybackSession : MPVLib.EventObserver {
       state.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) ||
       !item.isDefinitelyAudioOnly() ||
       item.audiobook != null ||
-      MPVLib.getPropertyString("audio-params/format")?.startsWith("spdif") == true ||
-      MPVLib.getPropertyString("audio-out-params/format")?.startsWith("spdif") == true
+      KodiPlaybackCore.getPropertyString("audio-params/format")?.startsWith("spdif") == true ||
+      KodiPlaybackCore.getPropertyString("audio-out-params/format")?.startsWith("spdif") == true
     ) {
       return null
     }
@@ -2908,15 +2468,15 @@ object PlaybackSession : MPVLib.EventObserver {
     if (!nativeCoreReady || MpvConfigOverridePolicy.isOwnedByMpvConf("af")) return
     runCatching {
       val desired = desiredAutoEqFilterLocked()
-      val filters = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
+      val filters = KodiPlaybackCore.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
       var present = filters.any { (it["label"] as? JsonPrimitive)?.content == AutoEq.FILTER_LABEL }
       if (present && (desired == null || moveToEnd)) {
-        MPVLib.command("af", "remove", "@${AutoEq.FILTER_LABEL}")
+        KodiPlaybackCore.command("af", "remove", "@${AutoEq.FILTER_LABEL}")
         present = false
       }
       if (desired != null && (!present || appliedAutoEqFilter != desired)) {
-        MPVLib.command("af", "add", desired)
-        val applied = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
+        KodiPlaybackCore.command("af", "add", desired)
+        val applied = KodiPlaybackCore.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
         check(applied.any { (it["label"] as? JsonPrimitive)?.content == AutoEq.FILTER_LABEL })
       }
       appliedAutoEqFilter = desired
@@ -2931,9 +2491,9 @@ object PlaybackSession : MPVLib.EventObserver {
       autoEqUnavailableState.value = true
       appliedAutoEqFilter = null
       runCatching {
-        val filters = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
+        val filters = KodiPlaybackCore.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
         if (filters.any { (it["label"] as? JsonPrimitive)?.content == AutoEq.FILTER_LABEL }) {
-          MPVLib.command("af", "remove", "@${AutoEq.FILTER_LABEL}")
+          KodiPlaybackCore.command("af", "remove", "@${AutoEq.FILTER_LABEL}")
         }
       }
       Log.w(TAG, "Unable to update AutoEq", error)
@@ -2946,7 +2506,7 @@ object PlaybackSession : MPVLib.EventObserver {
   ) {
     if (MpvConfigOverridePolicy.isOwnedByMpvConf(property)) return
     withCore(Unit) {
-      if (property in AUDIO_SUBTITLE_TRACK_PROPERTIES && MPVLib.getPropertyString(property) == value) {
+      if (property in AUDIO_SUBTITLE_TRACK_PROPERTIES && KodiPlaybackCore.getPropertyString(property) == value) {
         return@withCore
       }
       val detachedDecoder = detachedDecoderRestore
@@ -3005,7 +2565,7 @@ object PlaybackSession : MPVLib.EventObserver {
         } else {
           valueWithSpatial
         }
-      MPVLib.setPropertyString(property, effectiveValue)
+      KodiPlaybackCore.setPropertyString(property, effectiveValue)
       if (property == "af") {
         appliedSpatialFilter = spatialFilter
         appliedAutoEqFilter = autoEqFilter
@@ -3018,29 +2578,17 @@ object PlaybackSession : MPVLib.EventObserver {
     }
   }
 
-  fun grabThumbnail(dimension: Int): Bitmap? = withCore(null) { MPVLib.grabThumbnail(dimension) }
-
-  fun grabThumbnailFast(
-    path: String,
-    position: Double = 0.0,
-    dimension: Int,
-    useHwDec: Boolean = true,
-  ): Bitmap? {
-    // Fast thumbnails use their own native player. Holding nativeLock while they decode a
-    // network/keyframe-heavy source blocks every command sent to the active player, including
-    // seek, pause and surface updates. Only snapshot core availability under the lock.
-    if (!nativeLock.withLock { initialized }) return null
-    return MPVLib.grabThumbnailFast(path, position, dimension, useHwDec)
+  suspend fun grabThumbnail(dimension: Int): Bitmap? {
+    val host = withCore(null) { attachedSurfaceOwner as? PlaybackSurfaceHost } ?: return null
+    if (dimension <= 0 || host.width <= 0 || host.height <= 0) return null
+    val scale = dimension.toDouble() / maxOf(host.width, host.height)
+    return host.captureDirectVideoFrame(
+      width = (host.width * scale).toInt().coerceAtLeast(1),
+      height = (host.height * scale).toInt().coerceAtLeast(1),
+      includeOverlay = false,
+    )
   }
 
-  fun setThumbnailJavaVM(context: Context) {
-    withCore(Unit) { MPVLib.setThumbnailJavaVM(context.applicationContext) }
-  }
-
-  /**
-   * Registers a network sidecar (for example an external subtitle) under this media generation.
-   * Sidecars are released automatically on the next load, stop, shutdown, or core destruction.
-   */
   fun registerAuxiliaryNetworkStream(
     connectionId: Long,
     filePath: String,
@@ -3141,13 +2689,13 @@ object PlaybackSession : MPVLib.EventObserver {
 
   override fun eventProperty(
     property: String,
-    value: MPVNode,
+    value: PlaybackNode,
   ) {
     if (property == STATISTICS_STATE_PROPERTY) {
       val state = value.asString()
       if (state != null) {
         onStatisticsState(state)
-      } else if (value !== MPVNode.None) {
+      } else if (value !== PlaybackNode.None) {
         Log.w(TAG, "Invalid statistics state node from mpv")
       }
     }
@@ -3158,13 +2706,13 @@ object PlaybackSession : MPVLib.EventObserver {
 
   override fun event(
     eventId: Int,
-    data: MPVNode,
+    data: PlaybackNode,
   ) {
-    val shutdownObservers = if (eventId == MPVLib.MpvEvent.MPV_EVENT_SHUTDOWN) observerSnapshot() else null
+    val shutdownObservers = if (eventId == KodiPlaybackCore.Event.SHUTDOWN) observerSnapshot() else null
     val shouldForward =
       nativeLock.withLock {
         when (eventId) {
-          MPVLib.MpvEvent.MPV_EVENT_START_FILE -> {
+          KodiPlaybackCore.Event.OPENING -> {
             // loadfile 'replace' commands can coalesce inside one mpv dispatch batch, in which case
             // mpv only ever starts the newest target and emits a single START_FILE for it. Any
             // per-load FIFO desyncs permanently on that skip, so the started file is always
@@ -3181,10 +2729,10 @@ object PlaybackSession : MPVLib.EventObserver {
             }
             true
           }
-          MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> {
+          KodiPlaybackCore.Event.LOADED -> {
             val current = _state.value
             if (current.phase == PlaybackPhase.STOPPING) {
-              runCatching { MPVLib.command("stop") }
+              runCatching { KodiPlaybackCore.command("stop") }
               return@withLock true
             }
             supersededStopGeneration = 0L
@@ -3192,7 +2740,7 @@ object PlaybackSession : MPVLib.EventObserver {
             pendingEofSeekGeneration = null
             loadedPlaybackItem = current.currentItem
             loadedAudiobookEnded = false
-            loadedAudiobookDurationMs = ((MPVLib.getPropertyDouble("duration") ?: 0.0) * 1000).toLong().coerceAtLeast(0)
+            loadedAudiobookDurationMs = ((KodiPlaybackCore.getPropertyDouble("duration") ?: 0.0) * 1000).toLong().coerceAtLeast(0)
             current.currentItem?.let { AudiobookPlayback.onFileLoaded(it, current.generation) }
             val restoringPosition = pendingPositionRestoreGeneration == current.generation
             val appliedPaused = restoringPosition || desiredPaused
@@ -3208,7 +2756,7 @@ object PlaybackSession : MPVLib.EventObserver {
                 playbackTransitionAudioGuardCanRestore &&
                 playbackTransitionAudioGuardPreviousMute != null
             playbackTransitionStartHold = holdForTransitionMute
-            MPVLib.setPropertyBoolean("pause", appliedPaused || holdForTransitionMute)
+            KodiPlaybackCore.setPropertyBoolean("pause", appliedPaused || holdForTransitionMute)
             if (holdForTransitionMute) scheduleTransitionStartHoldFailsafeLocked()
             // A Surface can disappear while loadfile/yt-dlp is still selecting tracks. Keep the
             // new file audio-only until a renderer exists; never reuse the outgoing file's id.
@@ -3220,7 +2768,7 @@ object PlaybackSession : MPVLib.EventObserver {
             if (current.currentItem?.videoSelection() == PlaybackVideoSelection.IMMEDIATE &&
               suspendedVideoTrack == null
             ) {
-              val selectedVideoTrack = MPVLib.getPropertyString("vid")?.toIntOrNull()
+              val selectedVideoTrack = KodiPlaybackCore.getPropertyString("vid")?.toIntOrNull()
               if (selectedVideoTrack == null || selectedVideoTrack <= 0) {
                 deferredVideoSelectionGeneration = current.generation
               }
@@ -3248,13 +2796,13 @@ object PlaybackSession : MPVLib.EventObserver {
             refreshBufferingState()
             true
           }
-          MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {
+          KodiPlaybackCore.Event.READY -> {
             val current = _state.value
             if (pendingEofSeekGeneration == current.generation &&
               loadedGeneration == current.generation &&
               (current.phase == PlaybackPhase.READY || current.phase == PlaybackPhase.BACKGROUND)
             ) {
-              MPVLib.setPropertyBoolean("pause", desiredPaused)
+              KodiPlaybackCore.setPropertyBoolean("pause", desiredPaused)
               updateState { it.copy(paused = desiredPaused) }
               propBoolean.emit("pause", desiredPaused)
             }
@@ -3263,11 +2811,11 @@ object PlaybackSession : MPVLib.EventObserver {
             if (_state.value.phase != PlaybackPhase.STOPPING) {
               val releaseHold = playbackTransitionStartHold
               if (releaseHold ||
-                (playbackTransitionAudioGuardCanRestore && MPVLib.getPropertyBoolean("pause") == true)
+                (playbackTransitionAudioGuardCanRestore && KodiPlaybackCore.getPropertyBoolean("pause") == true)
               ) {
                 // mpv is paused here, so no audio is flowing: safe to unmute now, then start.
                 clearPlaybackTransitionAudioGuardLocked(restoreMute = true)
-                if (releaseHold) runCatching { MPVLib.setPropertyBoolean("pause", desiredPaused) }
+                if (releaseHold) runCatching { KodiPlaybackCore.setPropertyBoolean("pause", desiredPaused) }
               } else {
                 schedulePlaybackTransitionAudioGuardRestoreLocked(PLAYBACK_TRANSITION_AUDIO_RESTORE_DELAY_MS)
               }
@@ -3275,7 +2823,7 @@ object PlaybackSession : MPVLib.EventObserver {
             refreshBufferingState()
             true
           }
-          MPVLib.MpvEvent.MPV_EVENT_END_FILE -> {
+          KodiPlaybackCore.Event.ENDED -> {
             pendingEofSeekGeneration = null
             val current = _state.value
             val reason = parseEndFileReason(data)
@@ -3293,7 +2841,7 @@ object PlaybackSession : MPVLib.EventObserver {
             }
             if (current.phase == PlaybackPhase.STOPPING) {
               if (reason == EndFileReason.REDIRECT) {
-                runCatching { MPVLib.command("stop") }
+                runCatching { KodiPlaybackCore.command("stop") }
               } else {
                 finalizeStopLocked()
               }
@@ -3338,7 +2886,7 @@ object PlaybackSession : MPVLib.EventObserver {
             }
             true
           }
-          MPVLib.MpvEvent.MPV_EVENT_SHUTDOWN -> {
+          KodiPlaybackCore.Event.SHUTDOWN -> {
             val current = _state.value
             shutdownPositionRestore =
               current.currentItem?.let { item ->
@@ -3386,8 +2934,8 @@ object PlaybackSession : MPVLib.EventObserver {
       val waiting =
         when {
           !canBuffer -> null
-          MPVLib.getPropertyBoolean("paused-for-cache") == true -> BufferingReason.CACHE
-          MPVLib.getPropertyBoolean("seeking") == true ->
+          KodiPlaybackCore.getPropertyBoolean("paused-for-cache") == true -> BufferingReason.CACHE
+          KodiPlaybackCore.getPropertyBoolean("seeking") == true ->
             if (seekTargetIsCachedLocked()) {
               seekInCache = true
               null
@@ -3398,11 +2946,11 @@ object PlaybackSession : MPVLib.EventObserver {
         }
       seekWaitsOnlyForDecoder = seekInCache
       val reason =
-        waiting?.takeIf { MPVLib.getPropertyBoolean("eof-reached") != true && activeFileUsesNetworkLocked() }
+        waiting?.takeIf { KodiPlaybackCore.getPropertyBoolean("eof-reached") != true && activeFileUsesNetworkLocked() }
       if (reason == BufferingReason.CACHE) {
         // Never label a new stall with a previous file's cached fill values.
-        propInt.emit("cache-buffering-state", MPVLib.getPropertyInt("cache-buffering-state"))
-        propDouble.emit("demuxer-cache-duration", MPVLib.getPropertyDouble("demuxer-cache-duration"))
+        propInt.emit("cache-buffering-state", KodiPlaybackCore.getPropertyInt("cache-buffering-state"))
+        propDouble.emit("demuxer-cache-duration", KodiPlaybackCore.getPropertyDouble("demuxer-cache-duration"))
       }
       updateState { it.copy(bufferingReason = reason) }
     }
@@ -3414,8 +2962,8 @@ object PlaybackSession : MPVLib.EventObserver {
    * queues one after another. That is not buffering. While mpv seeks, time-pos is the seek target.
    */
   private fun seekTargetIsCachedLocked(): Boolean {
-    val target = MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() } ?: return false
-    val ranges = MPVLib.getPropertyNode("demuxer-cache-state")?.get("seekable-ranges")?.asArray() ?: return false
+    val target = KodiPlaybackCore.getPropertyDouble("time-pos")?.takeIf { it.isFinite() } ?: return false
+    val ranges = KodiPlaybackCore.getPropertyNode("demuxer-cache-state")?.get("seekable-ranges")?.asArray() ?: return false
     return ranges.any { range ->
       val start = range["start"]?.asDouble() ?: return@any false
       val end = range["end"]?.asDouble() ?: return@any false
@@ -3427,10 +2975,10 @@ object PlaybackSession : MPVLib.EventObserver {
     // Inspect the source mpv is actually playing: a downloaded URL is local, while SMB, HLS and
     // torrent streams can arrive through an HTTP loopback proxy. Do not infer this from the
     // original URL, the torrent engine's global state, or an external network subtitle/audio track.
-    val path = MPVLib.getPropertyString("path") ?: return false
+    val path = KodiPlaybackCore.getPropertyString("path") ?: return false
     val scheme = path.substringBefore("://", missingDelimiterValue = "").lowercase()
     if (scheme.isEmpty() || scheme in setOf("file", "content", "fd", "archive", "memory", "hex")) return false
-    return path.requiresStreamingOptions() || MPVLib.getPropertyBoolean("demuxer-via-network") == true
+    return path.requiresStreamingOptions() || KodiPlaybackCore.getPropertyBoolean("demuxer-via-network") == true
   }
 
   private fun shouldSuppressTimelineUpdate(property: String): Boolean =
@@ -3447,7 +2995,7 @@ object PlaybackSession : MPVLib.EventObserver {
 
   private fun publishTimelinePropertiesLocked() {
     TIMELINE_PROPERTIES.forEach { property ->
-      val value = MPVLib.getPropertyDouble(property)
+      val value = KodiPlaybackCore.getPropertyDouble(property)
       propInt.emit(property, value?.toInt())
       propLong.emit(property, value?.toLong())
       propDouble.emit(property, value)
@@ -3460,7 +3008,7 @@ object PlaybackSession : MPVLib.EventObserver {
     }
   }
 
-  private fun parseEndFileReason(data: MPVNode): EndFileReason {
+  private fun parseEndFileReason(data: PlaybackNode): EndFileReason {
     val reasonNode = data["reason"]
     return reasonNode?.asString()?.lowercase()?.let { reason ->
       when (reason) {
@@ -3482,9 +3030,9 @@ object PlaybackSession : MPVLib.EventObserver {
   }
 
   /** Only a matching END_FILE reason=eof may drive repeat, queue advance, or close-after-end. */
-  internal fun isNaturalEndFile(data: MPVNode): Boolean = parseEndFileReason(data) == EndFileReason.EOF
+  internal fun isNaturalEndFile(data: PlaybackNode): Boolean = parseEndFileReason(data) == EndFileReason.EOF
 
-  private fun parseEndFileError(data: MPVNode): String? =
+  private fun parseEndFileError(data: PlaybackNode): String? =
     sequenceOf(data["error"], data["file_error"])
       .mapNotNull { node -> node?.asString() ?: node?.asInt()?.toString() }
       .firstOrNull { value -> value.isNotBlank() && value != "0" }
@@ -3496,9 +3044,9 @@ object PlaybackSession : MPVLib.EventObserver {
    */
   private fun beginPlaybackTransitionAudioGuardLocked(canRestore: Boolean) {
     if (playbackTransitionAudioGuardPreviousMute == null) {
-      playbackTransitionAudioGuardPreviousMute = MPVLib.getPropertyBoolean("mute") ?: false
+      playbackTransitionAudioGuardPreviousMute = KodiPlaybackCore.getPropertyBoolean("mute") ?: false
     }
-    runCatching { MPVLib.setPropertyBoolean("mute", true) }
+    runCatching { KodiPlaybackCore.setPropertyBoolean("mute", true) }
     playbackTransitionAudioGuardCanRestore = canRestore
     playbackTransitionStartHold = false
     playbackTransitionAudioGuardToken++
@@ -3525,7 +3073,7 @@ object PlaybackSession : MPVLib.EventObserver {
     playbackTransitionStartHold = false
     playbackTransitionAudioGuardToken++
     if (restoreMute && initialized && previousMute != null) {
-      runCatching { MPVLib.setPropertyBoolean("mute", previousMute) }
+      runCatching { KodiPlaybackCore.setPropertyBoolean("mute", previousMute) }
     }
   }
 
@@ -3539,7 +3087,7 @@ object PlaybackSession : MPVLib.EventObserver {
           }
           clearPlaybackTransitionAudioGuardLocked(restoreMute = true)
           if (_state.value.phase != PlaybackPhase.STOPPING) {
-            runCatching { MPVLib.setPropertyBoolean("pause", desiredPaused) }
+            runCatching { KodiPlaybackCore.setPropertyBoolean("pause", desiredPaused) }
           }
         }
       },
@@ -3553,13 +3101,13 @@ object PlaybackSession : MPVLib.EventObserver {
   ) = withCore(Unit) {
     val saved = youTubeAmbientSubtitleMargins
     if (active) {
-      val original = saved?.second ?: MPVLib.getPropertyString("sub-use-margins") ?: return@withCore
+      val original = saved?.second ?: KodiPlaybackCore.getPropertyString("sub-use-margins") ?: return@withCore
       youTubeAmbientSubtitleMargins = owner to original
-      if (saved == null && original != "no") MPVLib.setPropertyString("sub-use-margins", "no")
+      if (saved == null && original != "no") KodiPlaybackCore.setPropertyString("sub-use-margins", "no")
     } else if (saved != null && saved.first == owner) {
       youTubeAmbientSubtitleMargins = null
-      if (MPVLib.getPropertyString("sub-use-margins") == "no" && saved.second != "no") {
-        MPVLib.setPropertyString("sub-use-margins", saved.second)
+      if (KodiPlaybackCore.getPropertyString("sub-use-margins") == "no" && saved.second != "no") {
+        KodiPlaybackCore.setPropertyString("sub-use-margins", saved.second)
       }
     }
   }
@@ -3567,19 +3115,19 @@ object PlaybackSession : MPVLib.EventObserver {
   /** Read one coherent geometry snapshot; never guess a 16:9 frame during a file transition. */
   internal fun ambientGeometry(): AmbientGeometry? =
     withReadyCore(null) {
-      if ((MPVLib.getPropertyInt("video-params/w") ?: 0) <= 0) return@withReadyCore null
+      if ((KodiPlaybackCore.getPropertyInt("video-params/w") ?: 0) <= 0) return@withReadyCore null
       val aspect = VideoAspectGeometry.currentEffectiveDisplayAspect() ?: return@withReadyCore null
       AmbientGeometry.calculate(
-        width = MPVLib.getPropertyInt("osd-width") ?: 0,
-        height = MPVLib.getPropertyInt("osd-height") ?: 0,
+        width = KodiPlaybackCore.getPropertyInt("osd-width") ?: 0,
+        height = KodiPlaybackCore.getPropertyInt("osd-height") ?: 0,
         aspect = aspect,
-        panscan = MPVLib.getPropertyDouble("panscan") ?: 0.0,
+        panscan = KodiPlaybackCore.getPropertyDouble("panscan") ?: 0.0,
         zoom = getPropertyDouble("video-zoom") ?: 0.0,
         panX = getPropertyDouble("video-pan-x") ?: 0.0,
         panY = getPropertyDouble("video-pan-y") ?: 0.0,
-        alignX = MPVLib.getPropertyDouble("video-align-x") ?: 0.0,
-        alignY = MPVLib.getPropertyDouble("video-align-y") ?: 0.0,
-        recenter = MPVLib.getPropertyBoolean("video-recenter") ?: false,
+        alignX = KodiPlaybackCore.getPropertyDouble("video-align-x") ?: 0.0,
+        alignY = KodiPlaybackCore.getPropertyDouble("video-align-y") ?: 0.0,
+        recenter = KodiPlaybackCore.getPropertyBoolean("video-recenter") ?: false,
       )
     }
 
@@ -3619,7 +3167,7 @@ object PlaybackSession : MPVLib.EventObserver {
     val action = command[2]
     if (action == "clr") {
       if (activeAmbientShaderPaths.isEmpty()) {
-        MPVLib.command(*command)
+        KodiPlaybackCore.command(*command)
       } else {
         applyAmbientRenderStateLocked(listOf("glsl-shaders-clr" to ""))
       }
@@ -3640,7 +3188,7 @@ object PlaybackSession : MPVLib.EventObserver {
     when (action) {
       "remove" -> {
         if (path !in activeAmbientShaderPaths) {
-          MPVLib.command(*command)
+          KodiPlaybackCore.command(*command)
           return true
         }
         applyAmbientRenderStateLocked(listOf("glsl-shaders-remove" to path))
@@ -3695,7 +3243,7 @@ object PlaybackSession : MPVLib.EventObserver {
   ) {
     val transform =
       ambientVideoTransform ?: if (ambientActive) {
-        ambientTransformProperties.associateWith { MPVLib.getPropertyDouble(it) ?: 0.0 }.toMutableMap()
+        ambientTransformProperties.associateWith { KodiPlaybackCore.getPropertyDouble(it) ?: 0.0 }.toMutableMap()
       } else {
         null
       }
@@ -3719,7 +3267,7 @@ object PlaybackSession : MPVLib.EventObserver {
         require(value.none { it == '\n' || it == '\r' || it == '\u0000' })
         "$name=%${value.toByteArray(Charsets.UTF_8).size}%$value"
       }
-    MPVLib.command("load-config-file", "memory://$config")
+    KodiPlaybackCore.command("load-config-file", "memory://$config")
     ambientVideoTransform = transform.takeIf { ambientActive }
     isAmbientShaderActive = ambientActive
   }
@@ -3742,7 +3290,7 @@ object PlaybackSession : MPVLib.EventObserver {
     val current = _state.value
     if (deferredVideoSelectionGeneration != current.generation) return
     if (!rendererOutputReady || !current.surfaceAttached || loadedGeneration != current.generation) return
-    MPVLib.setPropertyString("vid", "auto")
+    KodiPlaybackCore.setPropertyString("vid", "auto")
     deferredVideoSelectionGeneration = null
   }
 
@@ -3761,9 +3309,9 @@ object PlaybackSession : MPVLib.EventObserver {
     ) {
       return false
     }
-    val selected = MPVLib.getPropertyString("vid")?.toIntOrNull()
+    val selected = KodiPlaybackCore.getPropertyString("vid")?.toIntOrNull()
     if (selected == null || selected <= 0) return false
-    return surfaceLost || (MPVLib.getPropertyBoolean("pause") ?: desiredPaused)
+    return surfaceLost || (KodiPlaybackCore.getPropertyBoolean("pause") ?: desiredPaused)
   }
 
   /**
@@ -3776,19 +3324,19 @@ object PlaybackSession : MPVLib.EventObserver {
     if (detachedDecoderRestore != null) return
     val saved =
       DetachedDecoderOptions(
-        hwdec = MPVLib.getPropertyString("hwdec") ?: "no",
-        skipFrame = MPVLib.getPropertyString("vd-lavc-skipframe") ?: "default",
+        hwdec = KodiPlaybackCore.getPropertyString("hwdec") ?: "no",
+        skipFrame = KodiPlaybackCore.getPropertyString("vd-lavc-skipframe") ?: "default",
       )
     runCatching {
-      MPVLib.setPropertyString("hwdec", "no")
-      MPVLib.setPropertyString("vd-lavc-skipframe", "nonkey")
+      KodiPlaybackCore.setPropertyString("hwdec", "no")
+      KodiPlaybackCore.setPropertyString("vd-lavc-skipframe", "nonkey")
     }.onSuccess {
       detachedDecoderRestore = saved
     }.onFailure { error ->
       Log.w(TAG, "Could not switch the detached video track to light decoding", error)
       runCatching {
-        MPVLib.setPropertyString("hwdec", saved.hwdec)
-        MPVLib.setPropertyString("vd-lavc-skipframe", saved.skipFrame)
+        KodiPlaybackCore.setPropertyString("hwdec", saved.hwdec)
+        KodiPlaybackCore.setPropertyString("vd-lavc-skipframe", saved.skipFrame)
       }
     }
   }
@@ -3797,15 +3345,15 @@ object PlaybackSession : MPVLib.EventObserver {
     val saved = detachedDecoderRestore ?: return
     detachedDecoderRestore = null
     runCatching {
-      MPVLib.setPropertyString("vd-lavc-skipframe", saved.skipFrame)
-      MPVLib.setPropertyString("hwdec", saved.hwdec)
+      KodiPlaybackCore.setPropertyString("vd-lavc-skipframe", saved.skipFrame)
+      KodiPlaybackCore.setPropertyString("hwdec", saved.hwdec)
     }.onFailure { Log.w(TAG, "Could not restore the video decoder after Surface reattachment", it) }
   }
 
   /** Synchronous property writes plus readback confirm deselection before any vo/wid update. */
   private fun suspendVideoTrackLocked() {
     val current = _state.value
-    val selected = MPVLib.getPropertyString("vid")?.toIntOrNull()
+    val selected = KodiPlaybackCore.getPropertyString("vid")?.toIntOrNull()
     if (selected != null && selected > 0) {
       if (loadedGeneration == current.generation) {
         suspendedVideoTrack = SuspendedVideoTrack(selected, current.generation)
@@ -3813,8 +3361,8 @@ object PlaybackSession : MPVLib.EventObserver {
         deferredVideoSelectionGeneration = current.generation
       }
     }
-    MPVLib.setPropertyString("vid", "no")
-    check(MPVLib.getPropertyString("vid") == "no") {
+    KodiPlaybackCore.setPropertyString("vid", "no")
+    check(KodiPlaybackCore.getPropertyString("vid") == "no") {
       "Video must be disabled before changing the Android output"
     }
     Log.d(
@@ -3840,10 +3388,10 @@ object PlaybackSession : MPVLib.EventObserver {
     }
 
     runCatching {
-      MPVLib.setPropertyInt("vid", suspended.id)
+      KodiPlaybackCore.setPropertyInt("vid", suspended.id)
       // The JNI setter logs native failures rather than throwing; do not discard the saved
       // selection until the core confirms it. A later renderer/foreground callback can retry.
-      check(MPVLib.getPropertyString("vid")?.toIntOrNull() == suspended.id)
+      check(KodiPlaybackCore.getPropertyString("vid")?.toIntOrNull() == suspended.id)
     }.onSuccess {
       suspendedVideoTrack = null
       deferredVideoSelectionGeneration = null
@@ -3958,19 +3506,13 @@ object PlaybackSession : MPVLib.EventObserver {
       return ResolvedPlayable(uri, NetworkStreamRegistration(proxy = proxy, streamId = streamId))
     }
 
-    // fd:// descriptors are single-use: mpv consumes and closes them on their first load. Replays
-    // of queue items or persisted sessions must re-open a fresh descriptor from the content URI.
-    if (item.playableUri.startsWith("fd://") && item.originalUri.startsWith("content://")) {
-      val context = applicationContext ?: error("Application context is unavailable for content URI playback")
-      val refreshedUri =
-        Uri.parse(item.originalUri).openContentFd(context)
-          ?: error("Unable to reopen content URI for playback")
-      return ResolvedPlayable(refreshedUri)
+    // The engine runs in a separate process. Give KodiLib the granted document URI so it can
+    // transfer a descriptor to the engine, rather than passing a descriptor from this process.
+    if (item.playableUri.startsWith("fd://")) {
+      check(item.originalUri.startsWith("content://")) { "Cannot reopen the original media document" }
+      return ResolvedPlayable(item.originalUri)
     }
-
-    if (!item.playableUri.startsWith("content://")) return ResolvedPlayable(item.playableUri)
-    val context = applicationContext ?: return ResolvedPlayable(item.playableUri)
-    return ResolvedPlayable(Uri.parse(item.playableUri).openContentFd(context) ?: item.playableUri)
+    return ResolvedPlayable(item.playableUri)
   }
 
   private fun releaseActiveNetworkStreamLocked() {
@@ -3993,7 +3535,7 @@ object PlaybackSession : MPVLib.EventObserver {
     }.onFailure { error -> Log.w(TAG, "Failed to release network stream", error) }
   }
 
-  private fun observerSnapshot(): List<MPVLib.EventObserver> = observers.toList()
+  private fun observerSnapshot(): List<KodiPlaybackCore.EventObserver> = observers.toList()
 
   /** Re-register property flows when a previously destroyed native core is recreated. */
   private fun reobserveTrackedProperties() {

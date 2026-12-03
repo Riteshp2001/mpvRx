@@ -24,8 +24,8 @@ dependencyResolutionManagement {
     exclusiveContent {
       forRepository {
         ivy {
-          name = "mpvlibGitHubReleases"
-          url = uri("https://github.com/Riteshp2001/mpvlibAndroid/releases/download")
+          name = "kodiLibGitHubReleases"
+          url = uri("https://github.com/Riteshp2001/kodilibandroid/releases/download")
           patternLayout {
             artifact("v[revision]/[artifact]-[revision].[ext]")
           }
@@ -35,7 +35,7 @@ dependencyResolutionManagement {
         }
       }
       filter {
-        includeGroup("app.gyrolet.mpvlib")
+        includeModule("app.gyrolet.kodilib", "kodilib")
       }
     }
     maven(url = "https://www.jitpack.io") {
@@ -50,5 +50,5 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "mpvRx"
+rootProject.name = "KodiRx"
 include(":app")

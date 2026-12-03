@@ -12,7 +12,6 @@ package app.gyrolet.mpvrx.presentation.crash
 import android.content.Context
 import android.os.Process
 import android.os.SystemClock
-import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -373,17 +372,15 @@ internal object AppLogFile {
  * that receive it exist.
  */
 internal object AppLogging {
-  const val DEFAULT_TAG = "mpvRx"
+  const val DEFAULT_TAG = "KodiRx"
 
-  /** libmpv's native side; its messages arrive through [recordMpvMessage] instead. */
-  private const val MPV_NATIVE_TAG = "mpv"
   private const val STDOUT_TAG = "System.out"
   private const val STDERR_TAG = "System.err"
   private const val MAX_APP_TAGS = 4096
 
   /** Tags whose lines are captured in-process, so [LogcatTap] skips their logcat copies. */
   private val appTags: MutableSet<String> =
-    ConcurrentHashMap.newKeySet<String>().apply { addAll(listOf(DEFAULT_TAG, MPV_NATIVE_TAG, STDOUT_TAG, STDERR_TAG)) }
+    ConcurrentHashMap.newKeySet<String>().apply { addAll(listOf(DEFAULT_TAG, STDOUT_TAG, STDERR_TAG)) }
 
   @Volatile private var installed = false
 
@@ -406,23 +403,6 @@ internal object AppLogging {
   }
 
   fun isAppTag(tag: String): Boolean = tag in appTags
-
-  /** mpv messages, from its log callback. They reached logcat only at Verbose level, if at all. */
-  fun recordMpvMessage(
-    prefix: String,
-    level: Int,
-    text: String,
-  ) {
-    val priority =
-      when {
-        level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_ERROR -> AndroidLog.ERROR
-        level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_WARN -> AndroidLog.WARN
-        level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_INFO -> AndroidLog.INFO
-        level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_V -> AndroidLog.DEBUG
-        else -> AndroidLog.VERBOSE
-      }
-    AppLogBuffer.record(priority, "mpv/$prefix", text.trimEnd('\n'))
-  }
 
   private object BufferTree : Timber.Tree() {
     override fun isLoggable(

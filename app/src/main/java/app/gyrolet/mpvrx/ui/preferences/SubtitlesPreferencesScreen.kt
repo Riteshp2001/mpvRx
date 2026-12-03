@@ -11,8 +11,6 @@ package app.gyrolet.mpvrx.ui.preferences
 
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,14 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.domain.fonts.GoogleFontsRepository
-import app.gyrolet.mpvrx.preferences.AppearancePreferences
-import app.gyrolet.mpvrx.preferences.DEFAULT_SUBTITLE_FONT_FAMILY
-import app.gyrolet.mpvrx.preferences.LEGACY_DEFAULT_SUBTITLE_FONT_FAMILY
-import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppPickerSheet
@@ -78,18 +70,11 @@ import app.gyrolet.mpvrx.repository.wyzie.WyzieSources
 import app.gyrolet.mpvrx.repository.wyzie.WyzieSourcesResponse
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.player.defaultSubtitleFontDisplayName
 import app.gyrolet.mpvrx.ui.preferences.components.PreferenceAction
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
-import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import app.gyrolet.mpvrx.ui.utils.popSafely
-import app.gyrolet.mpvrx.utils.media.CustomFontEntry
-import app.gyrolet.mpvrx.utils.media.copyFontsFromDirectory
-import app.gyrolet.mpvrx.utils.media.loadCustomFontEntries
 import app.gyrolet.mpvrx.utils.media.resolveSubtitleStorageDirectory
-import app.gyrolet.mpvrx.utils.media.subtitleFontChoices
-import com.github.k1rakishou.fsaf.FileManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,7 +84,6 @@ import androidx.compose.runtime.collectAsState as collectFlowAsState
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.AppTextField as TextField
-import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.preferences.components.AppListPreference as ListPreference
 import app.gyrolet.mpvrx.ui.preferences.components.AppPreference as Preference
 import app.gyrolet.mpvrx.ui.preferences.components.AppTextFieldPreference as TextFieldPreference
@@ -113,58 +97,8 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
     val backstack = LocalBackStack.current
     val playerPanel = LocalPlayerSettingsPanel.current
     val preferences = koinInject<SubtitlesPreferences>()
-    val appearancePreferences = koinInject<AppearancePreferences>()
-    val googleFontsRepository = koinInject<GoogleFontsRepository>()
-    val configOwnedOptions = currentMpvConfigOverrideOptions()
-    val fileManager = koinInject<FileManager>()
     val wyzieSearchRepository = koinInject<WyzieSearchRepository>()
     val scope = rememberCoroutineScope()
-    var fontRefreshKey by remember { mutableStateOf(0) }
-
-    fun reloadFontsFrom(uriString: String) {
-      if (uriString.isBlank()) return
-      scope.launch(Dispatchers.IO) {
-        val copiedFonts = copyFontsFromDirectory(context, fileManager, uriString)
-        withContext(Dispatchers.Main) {
-          fontRefreshKey++
-          Toast
-            .makeText(
-              context,
-              if (copiedFonts > 0) {
-                context.getString(R.string.fonts_loaded, copiedFonts)
-              } else {
-                context.getString(R.string.pref_subtitles_font_no_custom)
-              },
-              Toast.LENGTH_SHORT,
-            ).show()
-        }
-      }
-    }
-
-    val fontFolderPicker =
-      rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-      ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-
-        runCatching {
-          context.contentResolver.takePersistableUriPermission(
-            uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION,
-          )
-        }.onFailure { error ->
-          Toast
-            .makeText(
-              context,
-              context.getString(R.string.pref_subtitles_font_copy_failed, error.message ?: "Unknown error"),
-              Toast.LENGTH_SHORT,
-            ).show()
-        }
-
-        val uriString = uri.toString()
-        preferences.fontsFolder.set(uriString)
-        reloadFontsFrom(uriString)
-      }
 
     Scaffold(
       contentWindowInsets = settingsContentWindowInsets(),
@@ -177,9 +111,6 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
     ) { padding ->
       ProvideExpressivePreferenceLocals {
         val subtitleSaveFolder by preferences.subtitleSaveFolder.collectAsState()
-        val fontsFolder by preferences.fontsFolder.collectAsState()
-        val selectedFont by preferences.font.collectAsState()
-        val appFontFamily by appearancePreferences.googleFontFamily.collectAsState()
         val wyzieHearingImpaired by preferences.wyzieHearingImpaired.collectAsState()
         val wyzieSources by preferences.wyzieSources.collectAsState()
         val wyzieFormats by preferences.wyzieFormats.collectAsState()
@@ -254,33 +185,6 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
         val selectedSubtitleApiKeyPreferences =
           subtitleApiKeyPreferences.filter { it.sourceKey in subtitleHubSources }
         val requestedSearchTarget by SettingsSearchNavigation.target.collectFlowAsState()
-        var customFonts by remember { mutableStateOf<List<CustomFontEntry>>(emptyList()) }
-        var downloadedGoogleFonts by remember { mutableStateOf<List<String>>(emptyList()) }
-
-        LaunchedEffect(fontsFolder, fontRefreshKey, appFontFamily) {
-          downloadedGoogleFonts =
-            withContext(Dispatchers.IO) {
-              googleFontsRepository.installedFonts(appFontFamily).map { it.family }
-            }
-          customFonts =
-            loadCustomFontEntries(context)
-              .filterNot { googleFontsRepository.isManagedMpvFont(it.file) }
-              .filter {
-                it.familyName != DEFAULT_SUBTITLE_FONT_FAMILY &&
-                  it.familyName != LEGACY_DEFAULT_SUBTITLE_FONT_FAMILY
-              }
-        }
-
-        val fontChoices =
-          remember(downloadedGoogleFonts, customFonts) {
-            subtitleFontChoices(downloadedGoogleFonts, customFonts)
-              .filter {
-                it.familyName != DEFAULT_SUBTITLE_FONT_FAMILY &&
-                  it.familyName != LEGACY_DEFAULT_SUBTITLE_FONT_FAMILY
-              }
-          }
-        val availableFonts = fontChoices.map { it.label }
-        val effectiveDefaultFont = DEFAULT_SUBTITLE_FONT_FAMILY
 
         var sourcesResponse by remember { mutableStateOf<WyzieSourcesResponse?>(null) }
         var isLoadingSources by remember { mutableStateOf(false) }
@@ -312,212 +216,45 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
               .padding(padding)
               .then(settingsHighlight),
         ) {
-          // === GENERAL SECTION ===
-          item {
-            PreferenceSectionHeader(
-              position = PreferenceSectionPosition.First,
-              title = stringResource(R.string.general),
-              modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles),
-            )
-          }
-
-          item {
-            PreferenceCard {
-              val preferredLanguages by preferences.preferredLanguages.collectAsState()
-              ExpressivePreferenceItem {
-                TextFieldPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_preferred_languages),
-                  value = preferredLanguages,
-                  enabled = "slang" !in configOwnedOptions,
-                  onValueChange = preferences.preferredLanguages::set,
-                  textToValue = { input ->
-                    input
-                      .split(",")
-                      .map { it.trim().lowercase() }
-                      .filter { it.isNotEmpty() }
-                      .joinToString(",")
-                  },
-                  title = { Text(stringResource(R.string.pref_preferred_languages)) },
-                  summary = {
-                    if (preferredLanguages.isNotBlank()) {
-                      Text(
-                        preferredLanguages,
-                        color = MaterialTheme.colorScheme.outline,
-                      )
-                    } else {
-                      Text(
-                        stringResource(R.string.not_set_video_default),
-                        color = MaterialTheme.colorScheme.outline,
-                      )
-                    }
-                  },
-                  textField = { value, onValueChange, _ ->
-                    Column {
-                      Text(stringResource(R.string.enter_subtitle_title_preferences))
-                      TextField(
-                        value,
-                        onValueChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(R.string.subtitle_title_preferences_placeholder)) },
-                      )
-                    }
-                  },
-                )
-              }
-
-              PreferenceDivider()
-
-              val autoload by preferences.autoloadMatchingSubtitles.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_autoload_title),
-                value = autoload,
-                enabled =
-                  setOf("sub-auto", "sub-file-paths", "subs-fallback").none(configOwnedOptions::contains),
-                onValueChange = { preferences.autoloadMatchingSubtitles.set(it) },
-                title = { Text(stringResource(R.string.pref_subtitles_autoload_title)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.pref_subtitles_autoload_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              PreferenceDivider()
-
-              val overrideAss by preferences.overrideAssSubs.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.player_sheets_sub_override_ass),
-                value = overrideAss,
-                enabled =
-                  setOf("sub-ass-override", "secondary-sub-ass-override", "sub-pos", "secondary-sub-pos")
-                    .none(configOwnedOptions::contains),
-                onValueChange = { preferences.overrideAssSubs.set(it) },
-                title = { Text(stringResource(R.string.player_sheets_sub_override_ass)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.player_sheets_sub_override_ass_subtitle),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-
-              val secondaryPinchZoom by preferences.secondarySubPinchZoom.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_secondary_pinch_zoom),
-                value = secondaryPinchZoom,
-                enabled = setOf("sub-scale", "secondary-sub-scale").none(configOwnedOptions::contains),
-                onValueChange = { preferences.secondarySubPinchZoom.set(it) },
-                title = { Text(stringResource(R.string.pref_subtitles_secondary_pinch_zoom)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.pref_subtitles_secondary_pinch_zoom_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-            }
-          }
-
-          // === FONT SECTION ===
           if (!playerPanel) {
             item {
               PreferenceSectionHeader(
-                position = PreferenceSectionPosition.Middle,
-                title = stringResource(R.string.pref_section_subtitle_fonts),
+                position = PreferenceSectionPosition.First,
+                title = stringResource(R.string.general),
+                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles),
               )
             }
 
             item {
               PreferenceCard {
+                val preferredLanguages by preferences.preferredLanguages.collectAsState()
                 ExpressivePreferenceItem {
-                  Preference(
-                    modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_fonts_dir),
-                    enabled = "sub-fonts-dir" !in configOwnedOptions,
-                    title = { Text(stringResource(R.string.pref_subtitles_fonts_dir)) },
+                  TextFieldPreference(
+                    modifier = Modifier.settingsSearchTarget(R.string.pref_preferred_languages),
+                    value = preferredLanguages,
+                    onValueChange = preferences.preferredLanguages::set,
+                    textToValue = { input ->
+                      input
+                        .split(",")
+                        .map { it.trim().lowercase() }
+                        .filter { it.isNotEmpty() }
+                        .joinToString(",")
+                    },
+                    title = { Text(stringResource(R.string.pref_preferred_languages)) },
                     summary = {
-                      val folderSummary =
-                        if (fontsFolder.isBlank()) {
-                          stringResource(R.string.pref_subtitles_font_directory_summary)
-                        } else {
-                          val displayPath =
-                            runCatching { getSimplifiedPathFromUri(fontsFolder) }
-                              .getOrElse { Uri.decode(fontsFolder) ?: fontsFolder }
-                          stringResource(R.string.pref_subtitles_font_directory_selected, displayPath)
-                        }
                       Text(
-                        text = folderSummary,
+                        preferredLanguages.ifBlank { stringResource(R.string.not_set_video_default) },
                         color = MaterialTheme.colorScheme.outline,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                       )
                     },
-                    icon = {
-                      Icon(
-                        Icons.RoundedFilled.Folder,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                      )
-                    },
-                    onClick = { fontFolderPicker.launch(null) },
-                  )
-                }
-
-                PreferenceDivider()
-
-                val effectiveSelected =
-                  selectedFont
-                    .takeUnless {
-                      it.isBlank() ||
-                        it == DEFAULT_SUBTITLE_FONT_FAMILY ||
-                        it == LEGACY_DEFAULT_SUBTITLE_FONT_FAMILY
-                    }.orEmpty()
-                val fontValues =
-                  (
-                    listOf(
-                      "",
-                    ) + availableFonts + listOf(effectiveSelected).filter(String::isNotBlank)
-                  ).distinct()
-                // Keep the clicked filename highlighted when multiple files advertise the
-                // same family. mpv itself continues to receive the real family name.
-                var preferredFontLabel by rememberSaveable { mutableStateOf("") }
-
-                fun familyForLabel(label: String): String =
-                  fontChoices.firstOrNull { it.label == label }?.familyName ?: label
-                val fontValue =
-                  preferredFontLabel.takeIf { it in fontValues && familyForLabel(it) == effectiveSelected }
-                    ?: fontValues.firstOrNull { familyForLabel(it) == effectiveSelected }.orEmpty()
-                val fontLabel = fontValue.ifBlank { defaultSubtitleFontDisplayName(effectiveDefaultFont) }
-
-                ExpressivePreferenceItem {
-                  ListPreference(
-                    modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_font_title),
-                    value = fontValue,
-                    enabled = "sub-font" !in configOwnedOptions,
-                    onValueChange = { label ->
-                      preferredFontLabel = label
-                      preferences.font.set(familyForLabel(label))
-                    },
-                    values = fontValues,
-                    valueToText = {
-                      AnnotatedString(it.ifBlank { context.getString(R.string.pref_subtitles_font_default) })
-                    },
-                    title = { Text(stringResource(R.string.pref_subtitles_font_title)) },
-                    summary = {
-                      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                          stringResource(R.string.pref_subtitles_font_summary, fontLabel),
-                          color = MaterialTheme.colorScheme.outline,
-                        )
-                        Text(
-                          if (availableFonts.isEmpty()) {
-                            stringResource(R.string.pref_subtitles_font_no_custom)
-                          } else {
-                            stringResource(R.string.fonts_loaded, fontChoices.size)
-                          },
-                          color = MaterialTheme.colorScheme.outline,
-                          style = MaterialTheme.typography.bodySmall,
+                    textField = { value, onValueChange, _ ->
+                      Column {
+                        Text(stringResource(R.string.enter_subtitle_title_preferences))
+                        TextField(
+                          value,
+                          onValueChange,
+                          modifier = Modifier.fillMaxWidth(),
+                          placeholder = { Text(stringResource(R.string.subtitle_title_preferences_placeholder)) },
                         )
                       }
                     },
@@ -526,66 +263,27 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
 
                 PreferenceDivider()
 
-                ExpressivePreferenceItem {
-                  Preference(
-                    modifier = Modifier.settingsSearchTarget(R.string.reload_fonts),
-                    title = { Text(stringResource(R.string.reload_fonts)) },
-                    summary = {
-                      Text(
-                        stringResource(R.string.reload_fonts_summary),
-                        color = MaterialTheme.colorScheme.outline,
-                      )
-                    },
-                    icon = {
-                      Icon(
-                        Icons.RoundedFilled.Refresh,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                      )
-                    },
-                    enabled = fontsFolder.isNotBlank(),
-                    onClick = { reloadFontsFrom(fontsFolder) },
-                    action = PreferenceAction.None,
-                  )
-                }
-
-                if (fontsFolder.isNotBlank() || customFonts.isNotEmpty()) {
-                  PreferenceDivider()
-
-                  ExpressivePreferenceItem {
-                    Preference(
-                      title = {
-                        Text(
-                          stringResource(R.string.clear_font_directory),
-                          color = MaterialTheme.colorScheme.error,
-                        )
-                      },
-                      icon = {
-                        Icon(
-                          Icons.RoundedFilled.Clear,
-                          contentDescription = null,
-                          tint = MaterialTheme.colorScheme.error,
-                        )
-                      },
-                      onClick = {
-                        preferences.fontsFolder.set("")
-                        preferences.font.set("")
-                        scope.launch(Dispatchers.IO) {
-                          googleFontsRepository.clearImportedMpvFonts()
-                          googleFontsRepository.syncMpvFonts(appFontFamily)
-                          withContext(Dispatchers.Main) { fontRefreshKey++ }
-                        }
-                      },
+                val autoload by preferences.autoloadMatchingSubtitles.collectAsState()
+                SwitchPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_autoload_title),
+                  value = autoload,
+                  onValueChange = preferences.autoloadMatchingSubtitles::set,
+                  title = { Text(stringResource(R.string.pref_subtitles_autoload_title)) },
+                  summary = {
+                    Text(
+                      stringResource(R.string.pref_subtitles_autoload_summary),
+                      color = MaterialTheme.colorScheme.outline,
                     )
-                  }
-                }
+                  },
+                )
               }
             }
           }
+
           // === ONLINE SUBTITLE SECTION ===
           item {
             PreferenceSectionHeader(
-              position = PreferenceSectionPosition.Last,
+              position = if (playerPanel) PreferenceSectionPosition.Single else PreferenceSectionPosition.Last,
               title = stringResource(R.string.pref_section_subtitle_search),
               modifier = Modifier.settingsSearchTarget(R.string.pref_subtitle_search_title),
             )

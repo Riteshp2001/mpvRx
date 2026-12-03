@@ -35,9 +35,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.data.lyrics.LyricsLanguageOptions
-import app.gyrolet.mpvrx.preferences.AudioChannels
-import app.gyrolet.mpvrx.preferences.AudioOutput
-import app.gyrolet.mpvrx.preferences.AudioPassthrough
 import app.gyrolet.mpvrx.preferences.AudioPlayerOrientation
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.AudioVisualizerStyle
@@ -51,7 +48,6 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.browser.music.MusicTab
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
-import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.media.MediaLibraryEvents
 import kotlinx.serialization.Serializable
@@ -59,7 +55,6 @@ import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppTextField as TextField
 import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
 import app.gyrolet.mpvrx.ui.preferences.components.AppListPreference as ListPreference
-import app.gyrolet.mpvrx.ui.preferences.components.AppSliderPreference as SliderPreference
 import app.gyrolet.mpvrx.ui.preferences.components.AppTextFieldPreference as TextFieldPreference
 
 @Serializable
@@ -72,7 +67,6 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
     val backstack = LocalBackStack.current
     val playerPanel = LocalPlayerSettingsPanel.current
     val preferences = koinInject<AudioPreferences>()
-    val configOwnedOptions = currentMpvConfigOverrideOptions()
     val browserPreferences = koinInject<BrowserPreferences>()
     val playerPreferences = koinInject<PlayerPreferences>()
 
@@ -549,7 +543,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
           }
           item {
             PreferenceSectionHeader(
-              position = PreferenceSectionPosition.Last,
+              position = if (playerPanel) PreferenceSectionPosition.Single else PreferenceSectionPosition.Middle,
               title = stringResource(R.string.pref_section_playback),
             )
           }
@@ -561,7 +555,6 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 TextFieldPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_preferred_languages),
                   value = preferredLanguages,
-                  enabled = "alang" !in configOwnedOptions,
                   onValueChange = { preferences.preferredLanguages.set(it) },
                   textToValue = { input ->
                     input
@@ -598,70 +591,6 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
               }
 
               PreferenceDivider()
-              val audioPitchCorrection by preferences.audioPitchCorrection.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_pitch_correction_title),
-                value = audioPitchCorrection,
-                enabled = "audio-pitch-correction" !in configOwnedOptions,
-                onValueChange = { preferences.audioPitchCorrection.set(it) },
-                title = { Text(stringResource(R.string.pref_audio_pitch_correction_title)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.pref_audio_pitch_correction_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              PreferenceDivider()
-              val volumeNormalization by preferences.volumeNormalization.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_volume_normalization_title),
-                value = volumeNormalization,
-                enabled = "af" !in configOwnedOptions,
-                onValueChange = { preferences.volumeNormalization.set(it) },
-                title = { Text(stringResource(R.string.pref_audio_volume_normalization_title)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.pref_audio_volume_normalization_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              PreferenceDivider()
-              val spatialAudio by preferences.spatialAudio.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_spatial_title),
-                value = spatialAudio,
-                enabled = "af" !in configOwnedOptions,
-                onValueChange = { preferences.spatialAudio.set(it) },
-                title = { Text(stringResource(R.string.pref_audio_spatial_title)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.pref_audio_spatial_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              PreferenceDivider()
-              val drcEnabled by preferences.drcEnabled.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_drc_title),
-                value = drcEnabled,
-                enabled = "af" !in configOwnedOptions,
-                onValueChange = { preferences.drcEnabled.set(it) },
-                title = { Text(stringResource(R.string.pref_audio_drc_title)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.pref_audio_drc_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              PreferenceDivider()
               val ignoreAudioFocus by preferences.ignoreAudioFocus.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_ignore_audio_focus_title),
@@ -694,116 +623,13 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   )
                 },
               )
-
-              PreferenceDivider()
-              val audioChannel by preferences.audioChannels.collectAsState()
-              ExpressivePreferenceItem {
-                ListPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_channels),
-                  value = audioChannel,
-                  onValueChange = { preferences.audioChannels.set(it) },
-                  values = AudioChannels.entries,
-                  enabled = setOf("audio-channels", "af").none(configOwnedOptions::contains),
-                  valueToText = { AnnotatedString(resources.getString(it.title)) },
-                  title = { Text(text = stringResource(id = R.string.pref_audio_channels)) },
-                  summary = {
-                    Text(
-                      text = stringResource(audioChannel.title),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                )
-              }
-
-              PreferenceDivider()
-              val volumeBoostCap by preferences.volumeBoostCap.collectAsState()
-              ExpressivePreferenceItem {
-                SliderPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_volume_boost_cap),
-                  value = volumeBoostCap.toFloat(),
-                  enabled = "volume-max" !in configOwnedOptions,
-                  onValueChange = { preferences.volumeBoostCap.set(it.toInt()) },
-                  title = { Text(stringResource(R.string.pref_audio_volume_boost_cap)) },
-                  valueRange = 0f..200f,
-                  summary = {
-                    Text(
-                      if (volumeBoostCap == 0) {
-                        stringResource(R.string.generic_disabled)
-                      } else {
-                        volumeBoostCap.toString()
-                      },
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                  onSliderValueChange = { preferences.volumeBoostCap.set(it.toInt()) },
-                  sliderValue = volumeBoostCap.toFloat(),
-                )
-              }
-
-              PreferenceDivider()
-              val audioOutput by preferences.audioOutput.collectAsState()
-              val audioPassthrough by preferences.audioPassthrough.collectAsState()
-              // Passthrough needs AudioTrack, so it overrides this choice while it's on.
-              val passthroughOwnsOutput =
-                audioPassthrough != AudioPassthrough.Off &&
-                  "audio-spdif" !in configOwnedOptions
-              ExpressivePreferenceItem {
-                ListPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_output_title),
-                  value = audioOutput,
-                  onValueChange = { preferences.audioOutput.set(it) },
-                  values = AudioOutput.entries,
-                  enabled = "ao" !in configOwnedOptions && !passthroughOwnsOutput,
-                  valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
-                  title = { Text(stringResource(R.string.pref_audio_output_title)) },
-                  summary = {
-                    Text(
-                      text =
-                        stringResource(
-                          if (passthroughOwnsOutput && "ao" !in configOwnedOptions) {
-                            R.string.pref_audio_output_passthrough
-                          } else {
-                            audioOutput.titleRes
-                          },
-                        ),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                )
-              }
-
-              PreferenceDivider()
-              ExpressivePreferenceItem {
-                ListPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_passthrough_title),
-                  value = audioPassthrough,
-                  onValueChange = { preferences.audioPassthrough.set(it) },
-                  values = AudioPassthrough.entries,
-                  enabled = "audio-spdif" !in configOwnedOptions,
-                  valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
-                  title = { Text(stringResource(R.string.pref_audio_passthrough_title)) },
-                  summary = {
-                    Column {
-                      Text(
-                        text = stringResource(audioPassthrough.titleRes),
-                        color = MaterialTheme.colorScheme.outline,
-                      )
-                      Text(
-                        text = stringResource(R.string.pref_audio_passthrough_summary),
-                        color = MaterialTheme.colorScheme.outline,
-                        style = MaterialTheme.typography.bodySmall,
-                      )
-                    }
-                  },
-                )
-              }
             }
           }
 
           if (playerPanel) return@LazyColumn
           item {
             PreferenceSectionHeader(
-              position = PreferenceSectionPosition.Middle,
+              position = PreferenceSectionPosition.Last,
               title = stringResource(R.string.pref_lyrics_sources_category),
             )
           }

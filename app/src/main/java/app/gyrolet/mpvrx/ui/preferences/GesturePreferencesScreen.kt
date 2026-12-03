@@ -28,24 +28,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.GesturePreferences
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.ui.player.CustomKeyCodes
 import app.gyrolet.mpvrx.ui.player.SingleActionGesture
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.Serializable
-import me.zhanghai.compose.preference.FooterPreference
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
@@ -173,45 +167,6 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                 value = pinchToZoomGesture,
                 onValueChange = playerPreferences.pinchToZoomGesture::set,
                 title = { Text(stringResource(R.string.pref_player_gestures_pinch_to_zoom)) },
-              )
-
-              PreferenceDivider()
-
-              val pinchToZoomSubtitles by preferences.pinchToZoomSubtitles.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_player_gestures_pinch_to_zoom_subtitles),
-                value = pinchToZoomSubtitles,
-                onValueChange = preferences.pinchToZoomSubtitles::set,
-                title = { Text(stringResource(R.string.pref_player_gestures_pinch_to_zoom_subtitles)) },
-              )
-
-              PreferenceDivider()
-
-              val swipeSubtitlesToSeekDialog by preferences.swipeSubtitlesToSeekDialog.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_player_gestures_swipe_subtitles_to_seek_dialog),
-                value = swipeSubtitlesToSeekDialog,
-                onValueChange = preferences.swipeSubtitlesToSeekDialog::set,
-                title = { Text(stringResource(R.string.pref_player_gestures_swipe_subtitles_to_seek_dialog)) },
-              )
-
-              PreferenceDivider()
-
-              val swipeSubtitlesInvertDirection by preferences.swipeSubtitlesInvertDirection.collectAsState()
-              SwitchPreference(
-                modifier =
-                  Modifier.settingsSearchTarget(
-                    R.string.pref_player_gestures_swipe_subtitles_invert_direction,
-                  ),
-                value = swipeSubtitlesInvertDirection,
-                onValueChange = preferences.swipeSubtitlesInvertDirection::set,
-                title = { Text(stringResource(R.string.pref_player_gestures_swipe_subtitles_invert_direction)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.pref_player_gestures_swipe_subtitles_invert_direction_summary),
-                  )
-                },
-                enabled = swipeSubtitlesToSeekDialog,
               )
 
               PreferenceDivider()
@@ -432,13 +387,14 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
-              val leftDoubleTap by preferences.leftSingleActionGesture.collectAsState()
+              val storedLeftDoubleTap by preferences.leftSingleActionGesture.collectAsState()
+              val leftDoubleTap = storedLeftDoubleTap.supportedBy(seekGestureActions)
               ExpressivePreferenceItem {
                 ListPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_double_tap_left_title),
                   value = leftDoubleTap,
                   onValueChange = { preferences.leftSingleActionGesture.set(it) },
-                  values = SingleActionGesture.entries,
+                  values = seekGestureActions,
                   valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
                   title = {
                     Text(
@@ -462,18 +418,14 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
-              val centerDoubleTap by preferences.centerSingleActionGesture.collectAsState()
+              val storedCenterDoubleTap by preferences.centerSingleActionGesture.collectAsState()
+              val centerDoubleTap = storedCenterDoubleTap.supportedBy(playGestureActions)
               ExpressivePreferenceItem {
                 ListPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_double_tap_center_title),
                   value = centerDoubleTap,
                   onValueChange = { preferences.centerSingleActionGesture.set(it) },
-                  values =
-                    listOf(
-                      SingleActionGesture.None,
-                      SingleActionGesture.PlayPause,
-                      SingleActionGesture.Custom,
-                    ),
+                  values = playGestureActions,
                   valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
                   title = {
                     Text(
@@ -498,13 +450,14 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
-              val rightDoubleTap by preferences.rightSingleActionGesture.collectAsState()
+              val storedRightDoubleTap by preferences.rightSingleActionGesture.collectAsState()
+              val rightDoubleTap = storedRightDoubleTap.supportedBy(seekGestureActions)
               ExpressivePreferenceItem {
                 ListPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_double_tap_right_title),
                   value = rightDoubleTap,
                   onValueChange = { preferences.rightSingleActionGesture.set(it) },
-                  values = SingleActionGesture.entries,
+                  values = seekGestureActions,
                   valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
                   title = {
                     Text(
@@ -574,59 +527,6 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   )
                 },
               )
-
-              PreferenceDivider()
-
-              val centerVerticalSubtitlePositionGesture by preferences.centerVerticalSubtitlePositionGesture
-                .collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_center_vertical_subtitle_position_title),
-                value = centerVerticalSubtitlePositionGesture,
-                onValueChange = { preferences.centerVerticalSubtitlePositionGesture.set(it) },
-                title = { Text(text = stringResource(R.string.pref_gesture_center_vertical_subtitle_position_title)) },
-                summary = {
-                  Text(
-                    text = stringResource(R.string.pref_gesture_center_vertical_subtitle_position_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              val doubleTapKeyCodes =
-                listOf(
-                  CustomKeyCodes.DoubleTapLeft,
-                  CustomKeyCodes.DoubleTapCenter,
-                  CustomKeyCodes.DoubleTapRight,
-                ).map { it.keyCode }.toImmutableList()
-              ExpressivePreferenceItem {
-                FooterPreference(
-                  summary = {
-                    var annotatedString =
-                      buildAnnotatedString {
-                        append(stringResource(R.string.pref_gesture_double_tap_custom_info))
-                      }
-
-                    doubleTapKeyCodes.forEach { keyCode ->
-                      annotatedString =
-                        buildAnnotatedString {
-                          val startIndex = annotatedString.indexOf(keyCode)
-                          val endIndex = startIndex + keyCode.length
-                          append(annotatedString)
-                          addStyle(
-                            style = SpanStyle(fontWeight = FontWeight.Bold),
-                            start = startIndex,
-                            end = endIndex,
-                          )
-                        }
-                    }
-
-                    Text(
-                      text = annotatedString,
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                )
-              }
             }
           }
 
@@ -639,13 +539,14 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 
           item {
             PreferenceCard {
-              val mediaPreviousGesture by preferences.mediaPreviousGesture.collectAsState()
+              val storedMediaPreviousGesture by preferences.mediaPreviousGesture.collectAsState()
+              val mediaPreviousGesture = storedMediaPreviousGesture.supportedBy(seekGestureActions)
               ExpressivePreferenceItem {
                 ListPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_media_previous),
                   value = mediaPreviousGesture,
                   onValueChange = { preferences.mediaPreviousGesture.set(it) },
-                  values = SingleActionGesture.entries,
+                  values = seekGestureActions,
                   valueToText = {
                     AnnotatedString(
                       resources.getString(
@@ -671,18 +572,14 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
               }
 
               PreferenceDivider()
-              val mediaPlayGesture by preferences.mediaPlayGesture.collectAsState()
+              val storedMediaPlayGesture by preferences.mediaPlayGesture.collectAsState()
+              val mediaPlayGesture = storedMediaPlayGesture.supportedBy(playGestureActions)
               ExpressivePreferenceItem {
                 ListPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_media_play),
                   value = mediaPlayGesture,
                   onValueChange = { preferences.mediaPlayGesture.set(it) },
-                  values =
-                    listOf(
-                      SingleActionGesture.None,
-                      SingleActionGesture.PlayPause,
-                      SingleActionGesture.Custom,
-                    ),
+                  values = playGestureActions,
                   valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
                   title = { Text(text = stringResource(R.string.pref_gesture_media_play)) },
                   summary = {
@@ -695,13 +592,14 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
               }
 
               PreferenceDivider()
-              val mediaNextGesture by preferences.mediaNextGesture.collectAsState()
+              val storedMediaNextGesture by preferences.mediaNextGesture.collectAsState()
+              val mediaNextGesture = storedMediaNextGesture.supportedBy(seekGestureActions)
               ExpressivePreferenceItem {
                 ListPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_media_next),
                   value = mediaNextGesture,
                   onValueChange = { preferences.mediaNextGesture.set(it) },
-                  values = SingleActionGesture.entries,
+                  values = seekGestureActions,
                   valueToText = {
                     AnnotatedString(
                       resources.getString(
@@ -725,46 +623,8 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   },
                 )
               }
-
-              val mediaKeyCodes =
-                listOf(
-                  CustomKeyCodes.MediaPrevious,
-                  CustomKeyCodes.MediaPlay,
-                  CustomKeyCodes.MediaNext,
-                ).map { it.keyCode }.toImmutableList()
-              ExpressivePreferenceItem {
-                FooterPreference(
-                  summary = {
-                    var annotatedString =
-                      buildAnnotatedString {
-                        append(stringResource(R.string.pref_gesture_media_custom_info))
-                      }
-
-                    mediaKeyCodes.forEach { keyCode ->
-                      annotatedString =
-                        buildAnnotatedString {
-                          val startIndex = annotatedString.indexOf(keyCode)
-                          val endIndex = startIndex + keyCode.length
-                          append(annotatedString)
-                          addStyle(
-                            style = SpanStyle(fontWeight = FontWeight.Bold),
-                            start = startIndex,
-                            end = endIndex,
-                          )
-                        }
-                    }
-
-                    Text(
-                      text = annotatedString,
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                )
-              }
             }
           }
-
-          // View Section removed - "Tap thumbnail to select" moved to Appearance Preferences
         }
       }
     }
@@ -772,6 +632,13 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 }
 
 private val holdSpeedBoostValues = listOf(0.5f, 1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4f)
+
+private val seekGestureActions =
+  listOf(SingleActionGesture.None, SingleActionGesture.Seek, SingleActionGesture.PlayPause)
+private val playGestureActions = listOf(SingleActionGesture.None, SingleActionGesture.PlayPause)
+
+private fun SingleActionGesture.supportedBy(actions: List<SingleActionGesture>): SingleActionGesture =
+  takeIf { it in actions } ?: SingleActionGesture.None
 
 private fun snapHoldSpeedBoost(value: Float): Float =
   if (value < 0.25f) {

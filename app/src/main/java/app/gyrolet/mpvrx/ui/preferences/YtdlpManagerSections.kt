@@ -27,28 +27,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.preferences.YtdlPreferences
-import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.Screen
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlPlaylistMode
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpCookieControls
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpInstallationStatus
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpReleaseChannel
-import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
-import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import org.koin.compose.koinInject
-import app.gyrolet.mpvrx.ui.preferences.components.AppListPreference as ListPreference
 
 /** Complete manager UI, shared by the Network page and the legacy deep-link screen. */
 @Composable
@@ -59,12 +51,6 @@ internal fun YtdlpManagerSections(modifier: Modifier = Modifier) {
   var isRunning by remember { mutableStateOf(false) }
   var operationError by remember { mutableStateOf<String?>(null) }
 
-  val ytdlPreferences = koinInject<YtdlPreferences>()
-  val configOwnedOptions = currentMpvConfigOverrideOptions()
-  val playbackOptionsEnabled = "ytdl-raw-options" !in configOwnedOptions
-  val playlistMode by ytdlPreferences.playlistMode.collectAsState()
-  val writeSubs by ytdlPreferences.writeSubs.collectAsState()
-  val writeAutoSubs by ytdlPreferences.writeAutoSubs.collectAsState()
   val installationInfo by YtdlpManager.installationInfo.collectAsState()
 
   LaunchedEffect(Unit) {
@@ -117,7 +103,7 @@ internal fun YtdlpManagerSections(modifier: Modifier = Modifier) {
     ) {
       PreferenceSectionHeader(
         position = PreferenceSectionPosition.First,
-        title = stringResource(R.string.ui_yt_dlp_streaming),
+        title = stringResource(R.string.ui_yt_dlp_manager),
         topPadding = 12.dp,
         modifier = Modifier.settingsSearchTarget(R.string.ui_yt_dlp_manager),
       )
@@ -181,57 +167,12 @@ internal fun YtdlpManagerSections(modifier: Modifier = Modifier) {
 
       PreferenceSectionHeader(
         position = PreferenceSectionPosition.Middle,
-        title = stringResource(R.string.ytdlp_subtitles_language),
-        modifier = Modifier.settingsSearchTarget(R.string.ytdlp_subtitles_language),
-      )
-
-      PreferenceCard {
-        SwitchPreference(
-          modifier = Modifier.settingsSearchTarget(R.string.ui_download_media_subtitles),
-          value = writeSubs,
-          enabled = playbackOptionsEnabled,
-          onValueChange = { ytdlPreferences.writeSubs.set(it) },
-          title = { Text(stringResource(R.string.ui_download_media_subtitles)) },
-          summary = {
-            Text(stringResource(R.string.ui_automatically_extract_and_load_physical_subtitle_tracks_from_sup))
-          },
-        )
-        PreferenceDivider()
-        SwitchPreference(
-          modifier = Modifier.settingsSearchTarget(R.string.ui_include_auto_generated_subtitles),
-          value = writeAutoSubs,
-          enabled = playbackOptionsEnabled,
-          onValueChange = { ytdlPreferences.writeAutoSubs.set(it) },
-          title = { Text(stringResource(R.string.ui_include_auto_generated_subtitles)) },
-          summary = {
-            Text(stringResource(R.string.ui_fetch_auto_caption_tracks_e_g_youtube_speech_to_text_when_regula))
-          },
-        )
-      }
-
-      PreferenceSectionHeader(
-        position = PreferenceSectionPosition.Middle,
         title = stringResource(R.string.ytdlp_cookies_title),
         modifier = Modifier.settingsSearchTarget(R.string.ytdlp_cookies_title),
       )
       ExpressivePreferenceGroup {
         ExpressivePreferenceTile(index = 0, itemCount = 1) {
           YtdlpCookieControls(modifier = Modifier.fillMaxWidth().padding(16.dp))
-        }
-      }
-
-      PreferenceCard {
-        ExpressivePreferenceItem {
-          ListPreference(
-            modifier = Modifier.settingsSearchTarget(R.string.ytdlp_playlist_behavior),
-            value = playlistMode,
-            values = YtdlPlaylistMode.entries,
-            onValueChange = ytdlPreferences.playlistMode::set,
-            enabled = playbackOptionsEnabled,
-            valueToText = { AnnotatedString(it.title) },
-            title = { Text(stringResource(R.string.ytdlp_playlist_behavior)) },
-            summary = { Text(playlistMode.title, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-          )
         }
       }
     }

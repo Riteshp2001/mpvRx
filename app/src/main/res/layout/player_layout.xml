@@ -6,7 +6,7 @@
     android:background="@android:color/black"
     android:fitsSystemWindows="false">
 
-    <app.gyrolet.mpvrx.ui.player.MPVView
+    <app.gyrolet.mpvrx.ui.player.KodiPlayerView
         android:id="@+id/player"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
