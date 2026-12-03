@@ -38,6 +38,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStreamReader
+import java.security.GeneralSecurityException
+import java.security.KeyStore
+import java.util.Base64
 
 object YtdlpManager {
   private const val TAG = "YtdlpManager"
@@ -406,13 +409,56 @@ object YtdlpManager {
       copied = copyAssetFile(context, "ytdl/$name", File(ytdlDir, name), onLog) && copied
     }
 
-    // cacert.pem goes to filesDir/
-    copied = copyAssetFile(context, "cacert.pem", File(context.filesDir, "cacert.pem"), onLog) && copied
+    // Python's TLS reads its certificate authorities from cacert.pem (SSL_CERT_FILE). mpv's library
+    // shipped that file; without mpv, it holds the authorities Android trusts.
+    copied = writeSystemCaBundle(File(context.filesDir, "cacert.pem"), onLog) && copied
 
     copyAssetFile(context, "ytdl/wrapper", File(ytdlDir, "wrapper"), onLog)
     // Set executable permission on wrapper (just in case it's used)
     File(ytdlDir, "wrapper").setExecutable(true)
     return copied
+  }
+
+  /** Writes the certificate authorities Android trusts for apps, as PEM, replacing [outFile]. */
+  private fun writeSystemCaBundle(
+    outFile: File,
+    onLog: (String) -> Unit,
+  ): Boolean {
+    val temporaryFile = File(outFile.parentFile, "${outFile.name}.tmp")
+    return try {
+      val store = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+      val encoder = Base64.getMimeEncoder(64, byteArrayOf('\n'.code.toByte()))
+      val bundle = StringBuilder()
+      var count = 0
+      for (alias in store.aliases()) {
+        // Apps trust the system's authorities, not ones a user added, unless they opt in.
+        if (!alias.startsWith("system:")) continue
+        val certificate = store.getCertificate(alias) ?: continue
+        bundle
+          .append("-----BEGIN CERTIFICATE-----\n")
+          .append(encoder.encodeToString(certificate.encoded))
+          .append("\n-----END CERTIFICATE-----\n")
+        count++
+      }
+      if (count == 0) throw IOException("Android listed no trusted certificate authorities")
+      FileOutputStream(temporaryFile).use { output ->
+        output.write(bundle.toString().toByteArray(Charsets.US_ASCII))
+        output.fd.sync()
+      }
+      if (!temporaryFile.renameTo(outFile)) throw IOException("Could not replace ${outFile.name}")
+      Log.d(TAG, "Wrote $count system certificate authorities")
+      true
+    } catch (e: GeneralSecurityException) {
+      Log.e(TAG, "Failed to read the system certificate authorities", e)
+      onLog("${outFile.name}: ${e.message}\n")
+      false
+    } catch (e: IOException) {
+      Log.e(TAG, "Failed to write the certificate authorities", e)
+      onLog("${outFile.name}: ${e.message}\n")
+      false
+    } finally {
+      temporaryFile.delete()
+    }
   }
 
   private fun copyAssetFile(
