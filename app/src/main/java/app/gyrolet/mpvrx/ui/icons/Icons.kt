@@ -86,6 +86,7 @@ import com.composables.icons.materialsymbols.roundedfilled.Format_align_left
 import com.composables.icons.materialsymbols.roundedfilled.Format_align_right
 import com.composables.icons.materialsymbols.roundedfilled.Format_bold
 import com.composables.icons.materialsymbols.roundedfilled.Format_clear
+import com.composables.icons.materialsymbols.roundedfilled.Format_color_fill
 import com.composables.icons.materialsymbols.roundedfilled.Format_color_reset
 import com.composables.icons.materialsymbols.roundedfilled.Format_color_text
 import com.composables.icons.materialsymbols.roundedfilled.Format_italic
@@ -305,6 +306,7 @@ object Icons {
     val FormatColorReset by lazy(
       LazyThreadSafetyMode.NONE,
     ) { AppIcon(MaterialSymbols.RoundedFilled.Format_color_reset) }
+    val FormatColorFill by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Format_color_fill) }
     val FormatColorText by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Format_color_text) }
     val FormatItalic by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Format_italic) }
     val FormatSize by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Format_size) }

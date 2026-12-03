@@ -85,6 +85,7 @@ import app.gyrolet.mpvrx.ui.liquidglass.rememberPlayerControlShape
 import app.gyrolet.mpvrx.ui.player.Panels
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
+import app.gyrolet.mpvrx.ui.player.PlayerUpdates
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.VideoAspect
@@ -102,6 +103,7 @@ import app.gyrolet.mpvrx.ui.utils.isAnyMpvOptionOwnedByConfig
 import app.gyrolet.mpvrx.ui.utils.isMpvOptionOwnedByConfig
 import dev.vivvvek.seeker.Segment
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -1581,14 +1583,12 @@ fun RenderPlayerButton(
 
       PlayerButton.TIME_NETWORK -> {
         val clockFormat by playerPreferences.clockFormat.collectAsState()
-        val statisticsPage by advancedPreferences.enabledStatisticsPage.collectAsState()
-        val statisticsActive = statisticsPage == 7
+        // Kodi has no statistics overlay; the button shows the time and network speed itself.
+        val statisticsActive = false
         val statisticsShape = rememberPlayerControlShape(statisticsActive)
         val stat by rememberTimeAndNetworkStat(clockFormat)
         val toggleTimeAndNetwork = {
-          // setStatisticsPage owns the preference, the console and mpv's stats overlay together.
-          val nextPage = if (advancedPreferences.enabledStatisticsPage.get() == 7) 0 else 7
-          PlaybackSession.setStatisticsPage(nextPage)
+          viewModel.playerUpdate.update { PlayerUpdates.ShowText("${stat.time} • ${stat.network}") }
           onOpenSheet(Sheets.None)
         }
         if (compact) {

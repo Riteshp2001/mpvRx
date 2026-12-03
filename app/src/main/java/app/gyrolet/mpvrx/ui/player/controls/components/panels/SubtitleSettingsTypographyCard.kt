@@ -54,6 +54,7 @@ import app.gyrolet.mpvrx.presentation.components.ExposedTextDropDownMenu
 import app.gyrolet.mpvrx.presentation.components.SliderItem
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.KodiSubtitleStyle
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
@@ -146,10 +147,6 @@ fun SubtitleSettingsTypographyCard(
 
       val isBold by PlaybackSession.propBoolean["sub-bold"].collectAsState()
       val isItalic by PlaybackSession.propBoolean["sub-italic"].collectAsState()
-      val mpvJustify by PlaybackSession.propString["sub-justify"].collectAsState()
-      val justify by remember {
-        derivedStateOf { SubtitleJustification.entries.first { it.value == mpvJustify } }
-      }
       val font by PlaybackSession.propString["sub-font"].collectAsState()
       val fontSize by PlaybackSession.propInt["sub-font-size"].collectAsState()
       val mpvBorderStyle by PlaybackSession.propString["sub-border-style"].collectAsState()
@@ -164,10 +161,8 @@ fun SubtitleSettingsTypographyCard(
       var localShadowOffset by remember(shadowOffset) {
         mutableStateOf(shadowOffset ?: preferences.shadowOffset.get())
       }
-      val backgroundRadius by PlaybackSession.propInt["sub-back-radius"].collectAsState()
-      // The radius only shapes the background box, so it shows with that style alone.
-      val showBackgroundRadius = borderStyle == SubtitlesBorderStyle.BackgroundBox
-      val tileCount = if (showBackgroundRadius) 7 else 6
+      // Kodi has no horizontal justification or box corner radius, so those controls are not shown.
+      val tileCount = 6
       PanelConnectedTile(index = 0, itemCount = tileCount) {
         Row(
           Modifier
@@ -203,24 +198,6 @@ fun SubtitleSettingsTypographyCard(
               null,
               modifier = Modifier.size(32.dp),
             )
-          }
-          SubtitleJustification.entries.minus(SubtitleJustification.Auto).forEach { justification ->
-            IconToggleButton(
-              checked = justify == justification,
-              enabled = !ownsAny(justifyOptions),
-              onCheckedChange = {
-                PlaybackSession.setPropertyBoolean("sub-ass-justify", it)
-                if (it) {
-                  preferences.justification.set(justification)
-                  PlaybackSession.setPropertyString("sub-justify", justification.value)
-                } else {
-                  preferences.justification.set(SubtitleJustification.Auto)
-                  PlaybackSession.setPropertyString("sub-justify", SubtitleJustification.Auto.value)
-                }
-              },
-            ) {
-              Icon(justification.icon, null)
-            }
           }
           Spacer(Modifier.weight(1f))
           TextButton(
@@ -283,12 +260,14 @@ fun SubtitleSettingsTypographyCard(
         }
       }
       PanelConnectedTile(index = 2, itemCount = tileCount) {
+        val size = (fontSize ?: preferences.fontSize.get())
+          .coerceIn(KodiSubtitleStyle.KODI_MIN_FONT_SIZE, KodiSubtitleStyle.KODI_MAX_FONT_SIZE)
         SliderItem(
           label = stringResource(R.string.player_sheets_sub_typography_font_size),
-          max = 100,
-          min = 1,
-          value = fontSize ?: preferences.fontSize.get(),
-          valueText = fontSize.toString(),
+          max = KodiSubtitleStyle.KODI_MAX_FONT_SIZE,
+          min = KodiSubtitleStyle.KODI_MIN_FONT_SIZE,
+          value = size,
+          valueText = size.toString(),
           onChange = {
             preferences.fontSize.set(it)
             PlaybackSession.setPropertyInt("sub-font-size", it)
@@ -327,55 +306,38 @@ fun SubtitleSettingsTypographyCard(
         }
       }
       PanelConnectedTile(index = 4, itemCount = tileCount) {
+        val size = (borderSize ?: preferences.borderSize.get()).coerceIn(0, KodiSubtitleStyle.KODI_MAX_BORDER)
         SliderItem(
           stringResource(R.string.player_sheets_sub_typography_border_size),
-          value = borderSize ?: preferences.borderSize.get(),
-          valueText = (borderSize ?: preferences.borderSize.get()).toString(),
+          value = size,
+          valueText = size.toString(),
           onChange = {
             preferences.borderSize.set(it)
             PlaybackSession.setPropertyInt("sub-border-size", it)
             PlaybackSession.setPropertyInt("sub-outline-size", it)
           },
-          max = 20,
+          max = KodiSubtitleStyle.KODI_MAX_BORDER,
           enabled = !ownsAny(borderSizeOptions),
           icon = { Icon(Icons.RoundedFilled.BorderColor, null) },
         )
       }
       PanelConnectedTile(index = 5, itemCount = tileCount) {
+        // Kodi draws the shadow straight below the text, so only its size can change.
+        val size = kotlin.math.abs(localShadowOffset).coerceIn(0, KodiSubtitleStyle.KODI_MAX_SHADOW)
         SliderItem(
           stringResource(R.string.player_sheets_subtitles_shadow_offset),
-          value = localShadowOffset.coerceIn(-20, 20),
-          valueText =
-            localShadowOffset.coerceIn(-20, 20).let {
-              if (it > 0) "+$it" else it.toString()
-            },
+          value = size,
+          valueText = size.toString(),
           onChange = {
             localShadowOffset = it
             preferences.shadowOffset.set(it)
             PlaybackSession.setPropertyInt("sub-shadow-offset", it)
           },
-          min = -20,
-          max = 20,
+          min = 0,
+          max = KodiSubtitleStyle.KODI_MAX_SHADOW,
           enabled = !ownsAny(shadowOffsetOptions),
           icon = { Icon(Icons.RoundedFilled.Shadow, null) },
         )
-      }
-      if (showBackgroundRadius) {
-        PanelConnectedTile(index = 6, itemCount = tileCount) {
-          val radius = (backgroundRadius ?: preferences.backgroundRadius.get()).coerceIn(0, 40)
-          SliderItem(
-            stringResource(R.string.player_sheets_subtitles_background_radius),
-            value = radius,
-            valueText = radius.toString(),
-            onChange = {
-              preferences.backgroundRadius.set(it)
-              PlaybackSession.setPropertyInt("sub-back-radius", it)
-            },
-            max = 40,
-            enabled = !ownsAny(backgroundRadiusOptions),
-            icon = { Icon(Icons.RoundedFilled.RoundedCorner, null) },
-          )
-        }
       }
     }
   }

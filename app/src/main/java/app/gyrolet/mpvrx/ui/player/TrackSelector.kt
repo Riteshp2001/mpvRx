@@ -72,7 +72,10 @@ class TrackSelector(
       ensureAudioTrackSelected(tracks, expectedGeneration)
     }
     if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) {
-      ensureSubtitleTrackSelected(tracks, hasState, expectedGeneration, savedSubtitlesOff)
+      // Kodi lists added subtitles once it has read them; choose among all of them.
+      PlaybackSession.awaitSubtitleAdds()
+      val subtitleTracks = readTracks(expectedGeneration) ?: return@withContext
+      ensureSubtitleTrackSelected(subtitleTracks, hasState, expectedGeneration, savedSubtitlesOff)
     }
   }
 

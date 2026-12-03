@@ -2100,17 +2100,9 @@ fun AudioPlayerControls(
                                   // where it was let go instead of jumping.
                                   animatableOffsetX.snapTo(dragVal + direction * stride)
                                   if (direction > 0) {
-                                    if (viewModel.hasPlaylistSupport()) {
-                                      viewModel.playNext()
-                                    } else {
-                                      runCatching { PlaybackSession.command("playlist-next") }
-                                    }
+                                    viewModel.playNext()
                                   } else {
-                                    if (viewModel.hasPlaylistSupport()) {
-                                      viewModel.playPrevious()
-                                    } else {
-                                      runCatching { PlaybackSession.command("playlist-prev") }
-                                    }
+                                    viewModel.playPrevious()
                                   }
                                   animatableOffsetX.animateTo(targetValue = 0f, animationSpec = swipeAnimationSpec)
                                 } finally {

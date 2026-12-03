@@ -40,10 +40,21 @@ first; Kodi does not use mpv's playback hook. mpv configuration files, Lua comma
 mpv shader packs are not supported. Kodi can render through OpenGL ES or directly through
 MediaCodec; it does not offer a Vulkan renderer.
 
-Playback speed is adjustable from 0.76x to 2x. KodiRx supports one active subtitle track,
-including subtitles added from the document picker. Embedded audio selection and audio delay
-are available. Adding a separate audio file, mpv audio effects, and changing subtitle speed
-or style from the player controls are not supported.
+Playback speed is adjustable from 0.76x to 2x, with or without pitch correction. KodiRx supports
+one active subtitle track, including subtitles added from the document picker. The subtitle
+settings panel maps to Kodi's subtitle style: font (fonts added to the app are installed for Kodi),
+size and scale, bold and italic, text, border, shadow and background colours, outline, shadow,
+box styles, position and overriding ASS styles. Kodi has no horizontal subtitle justification,
+box corner radius, subtitle speed or second subtitle track.
+
+Embedded audio selection, audio delay and volume above 100 % (Kodi's volume amplification) are
+available. Adding a separate audio file and mpv audio effects are not. Picture settings are
+limited to brightness and contrast, which Kodi applies with OpenGL video output. Crop, aspect
+ratio, zoom and vertical shift work; Kodi cannot pan the picture horizontally.
+
+Seeking is frame accurate. Kodi closes its player at the end of a file, so KodiRx keeps the file
+current and reopens it when you seek back, replay it or repeat it, with the tracks, delays, speed
+and added subtitles it had.
 
 ### Device smoke test
 
@@ -52,10 +63,11 @@ or style from the player controls are not supported.
 2. Try a [direct MP4](https://download.samplelib.com/mp4/sample-5s.mp4), an
    [HLS stream](https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8), and an
    [MP3](https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3).
-3. Use a longer video with multiple tracks to check seeking, resume, track selection, adding
-   an SRT from the document picker, rotation, and picture-in-picture. Check the audio, subtitle,
-   and speed sheets in both orientations. The first open can take longer while Kodi extracts
-   its assets.
+3. Use a longer video with multiple tracks to check seeking (taps, a fast seekbar drag, seeking
+   back after the end and repeat-one), resume, track selection, adding an SRT from the document
+   picker, every subtitle settings control, rotation, and picture-in-picture. Check the audio,
+   subtitle, and speed sheets in both orientations. The first open can take longer while Kodi
+   extracts its assets.
 
 ## Licenses
 

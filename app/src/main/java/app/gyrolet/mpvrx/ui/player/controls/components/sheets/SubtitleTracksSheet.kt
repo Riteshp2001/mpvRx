@@ -91,6 +91,7 @@ fun SubtitlesSheet(
   onToggleSubtitle: (Int) -> Unit,
   isSubtitleSelected: (Int) -> Boolean,
   onAddSubtitle: () -> Unit,
+  onOpenSubtitleSettings: () -> Unit,
   onOpenSubtitleDelay: () -> Unit,
   onRemoveSubtitle: (Int) -> Unit,
   onOpenOnlineSearch: () -> Unit,
@@ -384,6 +385,11 @@ fun SubtitlesSheet(
                 enabled = !isGeneratingSubtitles,
               )
             }
+            PlayerSheetAction(
+              icon = Icons.RoundedFilled.Palette,
+              label = stringResource(R.string.player_sheets_subtitles_settings_title),
+              onClick = onOpenSubtitleSettings,
+            )
             PlayerSheetAction(
               icon = Icons.RoundedFilled.AvTimer,
               label = stringResource(R.string.player_sheets_sub_delay_card_title),

@@ -51,7 +51,10 @@ fun VideoSettingsFiltersCard(
 ) {
   val decoderPreferences = koinInject<DecoderPreferences>()
   val configOwnedOptions = currentMpvConfigOverrideOptions()
-  val hasOwnedFilter = VideoFilters.entries.any { it.mpvProperty in configOwnedOptions }
+  // Kodi's Android OpenGL renderer adjusts brightness and contrast only; direct MediaCodec video none.
+  val filters = remember { listOf(VideoFilters.BRIGHTNESS, VideoFilters.CONTRAST) }
+  val directVideo by decoderPreferences.mediaCodecEmbed.collectAsState()
+  val hasOwnedFilter = filters.any { it.mpvProperty in configOwnedOptions }
   var isExpanded by remember { mutableStateOf(true) }
 
   ExpandableCard(
@@ -72,9 +75,9 @@ fun VideoSettingsFiltersCard(
     ProvidePreferenceLocals {
       Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
         TextButton(
-          enabled = !hasOwnedFilter,
+          enabled = !hasOwnedFilter && !directVideo,
           onClick = {
-            VideoFilters.entries.forEach {
+            filters.forEach {
               PlaybackSession.setPropertyInt(it.mpvProperty, it.preference(decoderPreferences).deleteAndGet())
             }
           },
@@ -82,9 +85,9 @@ fun VideoSettingsFiltersCard(
           Text(text = stringResource(id = R.string.generic_reset))
         }
 
-        VideoFilters.entries.forEachIndexed { index, filter ->
+        filters.forEachIndexed { index, filter ->
           val value by filter.preference(decoderPreferences).collectAsState()
-          PanelConnectedTile(index = index, itemCount = VideoFilters.entries.size) {
+          PanelConnectedTile(index = index, itemCount = filters.size) {
             SliderItem(
               label = stringResource(filter.titleRes),
               value = value,
@@ -95,15 +98,15 @@ fun VideoSettingsFiltersCard(
               },
               max = filter.max,
               min = filter.min,
-              enabled = filter.mpvProperty !in configOwnedOptions,
+              enabled = filter.mpvProperty !in configOwnedOptions && !directVideo,
             )
           }
         }
 
-        if (!decoderPreferences.gpuNext.get()) {
+        if (directVideo) {
           FooterPreference(
             summary = {
-              Text(text = stringResource(id = R.string.player_sheets_filters_warning))
+              Text(text = stringResource(id = R.string.kodi_picture_settings_gl_only))
             },
           )
         }

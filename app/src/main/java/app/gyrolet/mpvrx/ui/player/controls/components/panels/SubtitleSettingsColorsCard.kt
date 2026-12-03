@@ -123,6 +123,7 @@ fun SubtitleSettingsColorsCard(
                   SubColorType.Text -> Icons.RoundedFilled.FormatColorText
                   SubColorType.Border -> Icons.RoundedFilled.BorderColor
                   SubColorType.Shadow -> Icons.RoundedFilled.Shadow
+                  SubColorType.Background -> Icons.RoundedFilled.FormatColorFill
                   SubColorType.Image -> Icons.RoundedFilled.Image
                 },
                 null,
@@ -242,6 +243,13 @@ enum class SubColorType(
     preference = SubtitlesPreferences::shadowColor,
   ),
 
+  /** Fills the box border styles. */
+  Background(
+    R.string.player_sheets_subtitles_color_background,
+    "sub-back-color",
+    preference = SubtitlesPreferences::backgroundColor,
+  ),
+
   /** FongMi build only. */
   Image(
     R.string.player_sheets_subtitles_color_image,
@@ -259,6 +267,7 @@ fun resetColors(
       SubColorType.Text -> preferences.textColor.deleteAndGet().toColorHexString()
       SubColorType.Border -> preferences.borderColor.deleteAndGet().toColorHexString()
       SubColorType.Shadow -> preferences.shadowColor.deleteAndGet().toColorHexString()
+      SubColorType.Background -> preferences.backgroundColor.deleteAndGet().toColorHexString()
       SubColorType.Image -> {
         val recolor = preferences.imageSubsOverride.deleteAndGet()
         PlaybackSession.setPropertyString("image-subs-override", if (recolor) "yes" else "no")

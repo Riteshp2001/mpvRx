@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -33,13 +34,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.preferences.AudioPreferences
+import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.RepeatingIconButton
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.KodiPlaybackCore
+import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
+import org.koin.compose.koinInject
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
@@ -202,6 +208,20 @@ fun PlaybackSpeedSheet(
         }
       }
 
+      val audioPreferences = koinInject<AudioPreferences>()
+      val pitchCorrection by audioPreferences.audioPitchCorrection.collectAsState()
+      SwitchPreference(
+        value = pitchCorrection,
+        onValueChange = { newValue ->
+          audioPreferences.audioPitchCorrection.set(newValue)
+          PlaybackSession.setPropertyBoolean("audio-pitch-correction", newValue)
+        },
+        title = { Text(stringResource(R.string.pref_audio_pitch_correction_title)) },
+        summary = { Text(stringResource(R.string.pref_audio_pitch_correction_summary)) },
+        titleStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+        summaryStyle = MaterialTheme.typography.bodySmall,
+        compact = true,
+      )
     }
   }
 }

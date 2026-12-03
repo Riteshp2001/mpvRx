@@ -18,7 +18,6 @@ import android.os.SystemClock
 import android.view.Surface
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import app.gyrolet.kodilib.KodiCall
 import app.gyrolet.kodilib.KodiLib
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
@@ -40,6 +39,7 @@ import app.gyrolet.mpvrx.utils.media.HttpUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -678,6 +678,7 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
             context.applicationContext,
             decoderPreferences.tryHWDecoding.get() || decoderPreferences.mediaCodecEmbed.get(),
           )
+          KodiPlaybackCore.setPropertyBoolean("audio-pitch-correction", audioPreferences.audioPitchCorrection.get())
           coreCreated = true
           val observer = NativeEventObserver().also { nativeObserver = it }
           KodiPlaybackCore.addObserver(observer)
@@ -1489,11 +1490,14 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
       KodiPlaybackCore.applyTrackChange(property, id?.takeIf { it > 0 })
     }
 
-  internal fun addSubtitleForGeneration(generation: Long, path: String): KodiCall<Unit>? =
+  internal fun addSubtitleForGeneration(generation: Long, path: String, select: Boolean): Deferred<Boolean>? =
     withReadyCore(null) {
       if (!isCurrentGeneration(generation) || loadedGeneration != generation) return@withReadyCore null
-      KodiLib.player.addSubtitle(path)
+      KodiPlaybackCore.addSubtitle(path, select)
     }
+
+  /** Waits until Kodi lists the subtitles added so far; mpv's sub-add listed them at once. */
+  internal suspend fun awaitSubtitleAdds() = KodiPlaybackCore.awaitSubtitleAdds()
 
   fun isPositionRestorePending(generation: Long): Boolean =
     nativeLock.withLock {

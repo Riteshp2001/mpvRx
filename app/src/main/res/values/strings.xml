@@ -564,6 +564,7 @@
   <string name="player_sheets_subtitles_color_border">Border</string>
   <string name="player_sheets_subtitles_color_shadow">Shadow</string>
   <string name="player_sheets_subtitles_color_image">Image</string>
+  <string name="player_sheets_subtitles_color_background">Background</string>
   <string name="player_sheets_sub_image_recolor">Recolor image subtitles</string>
   <string name="player_sheets_sub_image_brightness">Image brightness</string>
   <string name="player_sheets_sub_ass_override_warning">Overrides are inactive for ASS/SSA format. Toggle ASS Override to customize.</string>
@@ -3277,6 +3278,7 @@
   <string name="pref_kodi_decoder_output_summary">Choose OpenGL or MediaCodec direct video for the next video.</string>
   <string name="pref_kodi_decoder_output_gl">OpenGL</string>
   <string name="pref_kodi_decoder_output_direct">MediaCodec direct video</string>
+  <string name="kodi_picture_settings_gl_only">Brightness and contrast apply when Video output is OpenGL.</string>
   <string name="pref_kodi_storage_root_title">App storage folder</string>
   <string name="pref_kodi_storage_root_summary">Choose a folder for backups, downloads and subtitles.</string>
   <string name="pref_kodi_auto_backup_select_folder">Choose an app storage folder first.</string>

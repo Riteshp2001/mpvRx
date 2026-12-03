@@ -1662,29 +1662,7 @@ fun GestureHandler(
                     val deltaY = currentPosition.y - startPosition.y
                     val timeSinceStart = System.currentTimeMillis() - startTime
 
-                    if (
-                      gestureType == null &&
-                      isSubtitleTouch &&
-                      abs(deltaX) > 40f &&
-                      abs(deltaX) > abs(deltaY) * 2f &&
-                      claimGesture(GestureOwner.SUBTITLE_SEEK)
-                    ) {
-                      gestureType = "subtitle_dialog_seek"
-                      hasStartedSeeking = true
-                      viewModel.setSubtitleGestureHighlight(true, SubtitleGestureTarget.Primary)
-                      val isForward = if (isSwipeSubtitlesInverted) deltaX < 0 else deltaX > 0
-                      val direction = if (isForward) "1" else "-1"
-                      PlaybackSession.command("sub-seek", direction)
-                      viewModel.playerUpdate.update {
-                        PlayerUpdates.ShowText(
-                          context.getString(
-                            if (isForward) R.string.player_next_dialog else R.string.player_previous_dialog,
-                          ),
-                        )
-                      }
-                      change.consume()
-                    }
-
+                    // Kodi cannot jump between subtitle lines, so a swipe on subtitles seeks normally.
                     if (gestureType == "subtitle_dialog_seek") {
                       change.consume()
                     }

@@ -241,6 +241,7 @@ fun PlayerSheets(
           }
         },
         onRemoveSubtitle = onRemoveSubtitle,
+        onOpenSubtitleSettings = { onOpenPanel(Panels.SubtitleSettings) },
         onOpenSubtitleDelay = { onOpenPanel(Panels.SubtitleDelay) },
         delayControlEnabled = "sub-delay" !in configOwnedOptions,
         onOpenOnlineSearch = { onShowSheet(Sheets.OnlineSubtitleSearch) },

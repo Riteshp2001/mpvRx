@@ -4417,11 +4417,10 @@ class PlayerViewModel(
         if (existingTrack != null) {
           if (select) PlaybackSession.selectTrackForGeneration(generation, "sid", existingTrack.id)
         } else {
-          val previousSubtitle = PlaybackSession.getPropertyInt("sid")
-          val add = PlaybackSession.addSubtitleForGeneration(generation, source)
+          // Kodi shows every subtitle it adds; the core shows the previous choice again unless select.
+          val add = PlaybackSession.addSubtitleForGeneration(generation, source, select)
             ?: error("No active media for this subtitle")
-          add.await()
-          if (!select) PlaybackSession.selectTrackForGeneration(generation, "sid", previousSubtitle)
+          check(add.await()) { "Kodi could not add this subtitle" }
         }
 
         if (!PlaybackSession.isCurrentGeneration(generation)) return@withLock

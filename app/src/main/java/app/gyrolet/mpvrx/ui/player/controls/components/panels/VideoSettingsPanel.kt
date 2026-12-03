@@ -40,9 +40,8 @@ fun VideoSettingsPanel(
       Modifier.padding(MaterialTheme.spacing.medium),
       verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
-      VideoSettingsFilterPresetsCard(shape = rememberConnectedShape(0, 3, ConnectedLayout.Vertical))
-      VideoSettingsFiltersCard(shape = rememberConnectedShape(1, 3, ConnectedLayout.Vertical))
-      VideoSettingsDebandCard(shape = rememberConnectedShape(2, 3, ConnectedLayout.Vertical))
+      // Presets, saturation, hue, sharpness and debanding have no equivalent in Kodi's Android renderer.
+      VideoSettingsFiltersCard(shape = rememberConnectedShape(0, 1, ConnectedLayout.Vertical))
     }
   }
 }
