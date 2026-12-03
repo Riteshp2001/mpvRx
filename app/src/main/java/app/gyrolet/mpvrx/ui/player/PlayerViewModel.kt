@@ -6763,7 +6763,8 @@ class PlayerViewModel(
       else -> {
         panelShown.value =
           when (data) {
-            "subtitle_settings", "subtitle_delay" -> Panels.SubtitleDelay
+            "subtitle_settings" -> Panels.SubtitleSettings
+            "subtitle_delay" -> Panels.SubtitleDelay
             "audio_delay" -> Panels.AudioDelay
             "video_filters" -> Panels.VideoFilters
             "lua_scripts" -> Panels.LuaScripts

@@ -158,7 +158,7 @@ fun GestureHandler(
   val anyPanelShown = panelShown != Panels.None || externalPanelShown
   val allowPanelGesturesPreference by playerPreferences.allowGesturesInPanels.collectAsState()
   val settingsPanelShown = panelShown == Panels.PlayerSettings
-  val subtitlePanelShown = panelShown == Panels.SubtitleDelay
+  val subtitlePanelShown = panelShown == Panels.SubtitleDelay || panelShown == Panels.SubtitleSettings
   // Subtitle tuning leaves the uncovered video interactive; panel controls own their hit region.
   val allowGesturesInPanels =
     !settingsPanelShown &&

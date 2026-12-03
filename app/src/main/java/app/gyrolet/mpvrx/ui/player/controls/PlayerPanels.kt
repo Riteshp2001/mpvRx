@@ -39,6 +39,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.panels.AudioDelayPanel
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.HdrScreenOutputPanel
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.LuaScriptsPanel
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.SubtitleDelayPanel
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.SubtitleSettingsPanel
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.VideoSettingsPanel
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.utils.isAnyMpvOptionOwnedByConfig
@@ -93,6 +94,12 @@ fun PlayerPanels(
           val clipOverlay = remember(activity) { ClipOverlayView.ensureAttached(activity) }
           clipOverlay.EditorPanel(onDismissRequest)
         }
+      }
+      Panels.SubtitleSettings -> {
+        SubtitleSettingsPanel(
+          viewModel = viewModel,
+          onDismissRequest = onDismissRequest,
+        )
       }
       Panels.SubtitleDelay -> {
         SubtitleDelayPanel(onDismissRequest)
