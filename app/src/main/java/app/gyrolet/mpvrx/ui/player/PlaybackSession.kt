@@ -75,6 +75,8 @@ data class PlaybackSessionState(
   val youtubeAuthenticationRequired: Boolean = false,
   /** Why the current network media is waiting for data, or null while it plays (or is local). */
   val bufferingReason: BufferingReason? = null,
+  /** Elapsed realtime of the first native PLAYBACK_RESTART for this load, not subsequent seeks. */
+  val playbackStartedAtMs: Long? = null,
 ) {
   val isBuffering: Boolean
     get() = bufferingReason != null
@@ -1013,6 +1015,7 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
         activeGeneration = nextGeneration,
         paused = true,
         error = null,
+        playbackStartedAtMs = null,
       )
     }
     propBoolean.emit("pause", true)
@@ -1163,6 +1166,7 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
           activeGeneration = 0L,
           surfaceAttached = false,
           paused = true,
+          playbackStartedAtMs = null,
         )
       } else {
         it.copy(phase = PlaybackPhase.STOPPING)
@@ -1499,6 +1503,7 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
           currentItem = resolvedItem,
           error = null,
           youtubeAuthenticationRequired = false,
+          playbackStartedAtMs = null,
         )
       }
       clearTimelinePropertiesLocked()
@@ -2798,6 +2803,13 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
           }
           KodiPlaybackCore.Event.READY -> {
             val current = _state.value
+            if (current.playbackStartedAtMs == null &&
+              current.activeGeneration == current.generation &&
+              loadedGeneration == current.generation &&
+              current.phase in setOf(PlaybackPhase.LOADING, PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
+            ) {
+              updateState { it.copy(playbackStartedAtMs = SystemClock.elapsedRealtime()) }
+            }
             if (pendingEofSeekGeneration == current.generation &&
               loadedGeneration == current.generation &&
               (current.phase == PlaybackPhase.READY || current.phase == PlaybackPhase.BACKGROUND)
@@ -2878,6 +2890,7 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
                     activeGeneration = 0L,
                     paused = true,
                     error = error,
+                    playbackStartedAtMs = null,
                   )
                 }
                 propBoolean.emit("pause", true)
