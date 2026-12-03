@@ -1041,7 +1041,6 @@ fun AudioPlayerControls(
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
   val speedConfigOwned = isMpvOptionOwnedByConfig("speed")
-  val audioFiltersConfigOwned = isMpvOptionOwnedByConfig("af")
   val paused by PlaybackSession.propBoolean["pause"].collectAsState()
   val duration by PlaybackSession.propInt["duration"].collectAsState()
   val preciseDuration by viewModel.preciseDuration.collectAsState()
@@ -3182,7 +3181,6 @@ fun AudioPlayerControls(
       val bottomActionRow = @Composable {
         val timer by app.gyrolet.mpvrx.ui.player.AudiobookPlayback.timer
           .collectAsStateWithLifecycle()
-        val equalizerEnabled by audioPreferences.equalizerEnabled.collectAsState()
         val showPlaylistButton = !useDualPane
         val isQueueActive = showPlaylistButton && sheetShown == Sheets.Playlist
         val barHeight =
@@ -3211,23 +3209,16 @@ fun AudioPlayerControls(
           ) {
             ExpressiveTransportSideButton(
               onClick = {
-                onOpenSheet(Sheets.Equalizer)
+                onOpenSheet(Sheets.AudioTracks)
                 actionHaptics.confirm()
               },
               size = barHeight,
               modifier = Modifier.width(endWidth),
-              enabled = !audioFiltersConfigOwned,
-              active = equalizerEnabled && !audioFiltersConfigOwned,
+              active = sheetShown == Sheets.AudioTracks,
             ) {
               Icon(
-                imageVector = Icons.RoundedFilled.Equalizer,
-                contentDescription = stringResource(R.string.btn_label_equalizer),
-                tint =
-                  when {
-                    audioFiltersConfigOwned -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                    equalizerEnabled -> MaterialTheme.colorScheme.onPrimaryContainer
-                    else -> MaterialTheme.colorScheme.onSecondaryContainer
-                  },
+                imageVector = Icons.RoundedFilled.Audiotrack,
+                contentDescription = stringResource(R.string.btn_label_audio),
                 modifier = Modifier.size(endIconSize),
               )
             }

@@ -28,7 +28,6 @@
 -keep class androidx.core.view.WindowInsetsControllerCompat* { *; }
 # Native code resolves bridge classes, fields and callbacks by their original JNI names/signatures.
 # Keep private members too; they are entry points that are invisible to R8's Java call graph.
--keep class is.xyz.mpv.** { *; }
 -keep class net.mediaarea.mediainfo.lib.** { *; }
 -dontwarn org.xmlpull.v1.**
 -dontnote org.xmlpull.v1.**

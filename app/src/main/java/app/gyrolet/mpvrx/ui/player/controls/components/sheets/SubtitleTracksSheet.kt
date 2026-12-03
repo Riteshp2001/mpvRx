@@ -90,9 +90,7 @@ fun SubtitlesSheet(
   tracks: ImmutableList<TrackNode>,
   onToggleSubtitle: (Int) -> Unit,
   isSubtitleSelected: (Int) -> Boolean,
-  subtitleSelectionIndicator: (Int) -> String?,
   onAddSubtitle: () -> Unit,
-  onOpenSubtitleSettings: () -> Unit,
   onOpenSubtitleDelay: () -> Unit,
   onRemoveSubtitle: (Int) -> Unit,
   onOpenOnlineSearch: () -> Unit,
@@ -387,11 +385,6 @@ fun SubtitlesSheet(
               )
             }
             PlayerSheetAction(
-              icon = Icons.RoundedFilled.Palette,
-              label = stringResource(R.string.player_sheets_subtitles_settings_title),
-              onClick = onOpenSubtitleSettings,
-            )
-            PlayerSheetAction(
               icon = Icons.RoundedFilled.AvTimer,
               label = stringResource(R.string.player_sheets_sub_delay_card_title),
               onClick = onOpenSubtitleDelay,
@@ -495,7 +488,7 @@ fun SubtitlesSheet(
             SubtitleTrackRow(
               track = track,
               isSelected = isSubtitleSelected(track.id),
-              selectionIndicator = subtitleSelectionIndicator(track.id),
+              selectionIndicator = null,
               isExternal = track.external == true,
               onToggle = { onToggleSubtitle(track.id) },
               onRemove = { onRemoveSubtitle(track.id) },

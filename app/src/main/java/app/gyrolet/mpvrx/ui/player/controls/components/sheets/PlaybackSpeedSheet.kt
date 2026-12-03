@@ -26,9 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -36,17 +33,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.preferences.AudioPreferences
-import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.RepeatingIconButton
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.player.PlaybackSession
+import app.gyrolet.mpvrx.ui.player.KodiPlaybackCore
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
-import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
-import org.koin.compose.koinInject
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
@@ -60,19 +53,19 @@ fun PlaybackSpeedSheet(
   onRemoveSpeedPreset: (Float) -> Unit,
   onDismissRequest: () -> Unit,
   speedControlEnabled: Boolean = true,
-  pitchCorrectionEnabled: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
   val speedHaptics =
     app.gyrolet.mpvrx.ui.utils
-      .rememberAdjustmentHaptics(0.05f, 4f, landmarks = listOf(1f))
+      .rememberAdjustmentHaptics(KodiPlaybackCore.speedRange.start, KodiPlaybackCore.speedRange.endInclusive, landmarks = listOf(1f))
   val actionHaptics =
     app.gyrolet.mpvrx.ui.utils
       .rememberAppHaptics()
   val adjustSpeed: (Float) -> Unit = { target ->
-    if (kotlin.math.abs(target - speed) > 0.001f) {
-      onSpeedChange(target)
-      speedHaptics.move(speed, target)
+    val tempo = target.coerceIn(KodiPlaybackCore.speedRange)
+    if (kotlin.math.abs(tempo - speed) > 0.001f) {
+      onSpeedChange(tempo)
+      speedHaptics.move(speed, tempo)
     }
   }
   PlayerSheet(
@@ -108,8 +101,8 @@ fun PlaybackSpeedSheet(
           ) {
             if (!stackValue) valueLabel()
             RepeatingIconButton(
-              onClick = { adjustSpeed((speed - 0.05f).coerceAtLeast(0.05f)) },
-              enabled = speedControlEnabled,
+              onClick = { adjustSpeed(speed - 0.05f) },
+              enabled = speedControlEnabled && speed > KodiPlaybackCore.speedRange.start,
               modifier = Modifier.size(48.dp),
             ) {
               Icon(
@@ -121,7 +114,7 @@ fun PlaybackSpeedSheet(
             Slider(
               value = speed,
               onValueChange = { adjustSpeed((it * 20).roundToInt() / 20f) },
-              valueRange = 0.1f..4f,
+              valueRange = KodiPlaybackCore.speedRange,
               enabled = speedControlEnabled,
               modifier =
                 Modifier
@@ -129,8 +122,8 @@ fun PlaybackSpeedSheet(
                   .tvFocusHighlight(MaterialTheme.shapes.small, enabled = speedControlEnabled),
             )
             RepeatingIconButton(
-              onClick = { adjustSpeed((speed + 0.05f).coerceAtMost(4f)) },
-              enabled = speedControlEnabled,
+              onClick = { adjustSpeed(speed + 0.05f) },
+              enabled = speedControlEnabled && speed < KodiPlaybackCore.speedRange.endInclusive,
               modifier = Modifier.size(48.dp),
             ) {
               Icon(
@@ -149,17 +142,12 @@ fun PlaybackSpeedSheet(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        val defaultPresets =
-          remember {
-            listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f)
-          }
-
         LazyRow(
           modifier = Modifier.weight(1f),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          items(speedPresets, key = { it }) { presetSpeed ->
-            val isDefault = defaultPresets.any { kotlin.math.abs(it - presetSpeed) < 0.001f }
+          items(speedPresets.filter { it in KodiPlaybackCore.speedRange }, key = { it }) { presetSpeed ->
+            val isDefault = DEFAULT_KODI_SPEED_PRESETS.any { kotlin.math.abs(it - presetSpeed) < 0.001f }
 
             FilterChip(
               selected = kotlin.math.abs(presetSpeed - speed) < 0.01f,
@@ -195,7 +183,7 @@ fun PlaybackSpeedSheet(
 
         // Add / Remove Preset Buttons
         val isCurrentSpeedSaved = speedPresets.any { kotlin.math.abs(it - speed) < 0.001f }
-        val isDefaultPreset = defaultPresets.any { kotlin.math.abs(it - speed) < 0.001f }
+        val isDefaultPreset = DEFAULT_KODI_SPEED_PRESETS.any { kotlin.math.abs(it - speed) < 0.001f }
 
         if (isCurrentSpeedSaved && !isDefaultPreset) {
           PlayerSheetAction(
@@ -214,24 +202,11 @@ fun PlaybackSpeedSheet(
         }
       }
 
-      val audioPreferences = koinInject<AudioPreferences>()
-      val pitchCorrection by audioPreferences.audioPitchCorrection.collectAsState()
-      SwitchPreference(
-        value = pitchCorrection,
-        enabled = pitchCorrectionEnabled,
-        onValueChange = { newValue ->
-          audioPreferences.audioPitchCorrection.set(newValue)
-          PlaybackSession.setPropertyBoolean("audio-pitch-correction", newValue)
-        },
-        title = { Text(stringResource(R.string.pref_audio_pitch_correction_title)) },
-        summary = { Text(stringResource(R.string.pref_audio_pitch_correction_summary)) },
-        titleStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-        summaryStyle = MaterialTheme.typography.bodySmall,
-        compact = true,
-      )
     }
   }
 }
+
+private val DEFAULT_KODI_SPEED_PRESETS = listOf(0.76f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 fun Float.toFixed(precision: Int = 1): Float {
   val factor = 10.0f.pow(precision)

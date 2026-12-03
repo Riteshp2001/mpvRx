@@ -100,6 +100,7 @@ import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -926,37 +927,13 @@ class PlayerViewModel(
   }
 
   fun selectAudioTrack(track: TrackNode) {
-    // This is the one place a user picks an audio track by hand, so this is the one place
-    // a manual-selection mark is created. The mark is keyed by the item's stable id (the
-    // playback-state key) and binds the exact track id picked; toggling the current track
-    // off is a manual pick of "no audio" and is marked as 0.
     val identifier =
       PlaybackSession.state.value.currentItem
         ?.stableId
         .orEmpty()
-    if (getTrackSelectionId("aid") == track.id) {
-      setTrackSelectionId("aid", null)
-      ManualAudioSelectionTracker.mark(identifier, 0)
-      return
+    if (getTrackSelectionId("aid") != track.id) {
+      setTrackSelectionId("aid", track.id)
     }
-
-    if (currentItemRequiresYtdlp() &&
-      !MpvConfigOverridePolicy.isOwnedByMpvConf("ytdl-format") &&
-      ytdlFormatId(track) != null
-    ) {
-      val selectedVideo =
-        pairedYtdlTrack(track, TrackNode::isVideo)
-          ?: allTracks.value.firstOrNull { candidate -> candidate.isVideo && candidate.isSelected }
-      val selector = buildYtdlFormatSelector(videoTrack = selectedVideo, audioTrack = track)
-      if (selector != null && host?.reloadCurrentYtdlFormat(selector) == true) {
-        // The reload renumbers the tracks, so the picked id cannot be marked yet. The
-        // restore path resolves this pending mark to the track the reload selected.
-        ManualAudioSelectionTracker.markReloadPending(identifier)
-        return
-      }
-    }
-
-    setTrackSelectionId("aid", track.id)
     ManualAudioSelectionTracker.mark(identifier, track.id)
   }
 
@@ -4400,6 +4377,7 @@ class PlayerViewModel(
     select: Boolean = true,
     silent: Boolean = false,
   ) {
+    val generation = PlaybackSession.state.value.generation
     subtitleAddMutex.withLock {
       val uriString = uri.toString()
       if (_externalSubtitles.contains(uriString)) {
@@ -4433,39 +4411,22 @@ class PlayerViewModel(
           }
         }
 
-        val mpvPath = uri.resolveUri(appContext) ?: uri.toString()
-        val mode = if (select) "select" else "auto"
+        val source = if (uri.scheme == "file") uri.path ?: uriString else uriString
 
-        // Keep the original URI even when mpv already auto-loaded this file.
-        mpvPathToUriMap[mpvPath] = uri.toString()
-
-        // Check if MPV already auto-loaded this subtitle (prevents duplication)
-        val existingTrack = subtitleTracks.value.find { it.externalFilename == mpvPath }
+        val existingTrack = subtitleTracks.value.find { it.externalFilename == source }
         if (existingTrack != null) {
-          app.gyrolet.mpvrx.utils.logging.Log.d(
-            "PlayerViewModel",
-            "Subtitle already loaded by MPV, skipping sub-add: $mpvPath",
-          )
-          if (select) {
-            withContext(Dispatchers.Main) {
-              runCatching { PlaybackSession.setPropertyInt("sid", existingTrack.id) }
-            }
-          }
-          // Still track it in _externalSubtitles if it's not there
-          if (!_externalSubtitles.contains(uriString)) {
-            _externalSubtitles.add(uriString)
-          }
-          return@withLock
+          if (select) PlaybackSession.selectSubtitleForGeneration(generation, existingTrack.id)
+        } else {
+          val previousSubtitle = PlaybackSession.getPropertyInt("sid")
+          val add = PlaybackSession.addSubtitleForGeneration(generation, source)
+            ?: error("No active media for this subtitle")
+          add.await()
+          if (!select) PlaybackSession.selectSubtitleForGeneration(generation, previousSubtitle)
         }
 
-        withContext(Dispatchers.Main) {
-          PlaybackSession.command("sub-add", mpvPath, mode, fileName)
-        }
-
-        // Track external subtitle URI for persistence
-        if (!_externalSubtitles.contains(uriString)) {
-          _externalSubtitles.add(uriString)
-        }
+        if (!PlaybackSession.isCurrentGeneration(generation)) return@withLock
+        mpvPathToUriMap[source] = uriString
+        _externalSubtitles.add(uriString)
 
         val displayName = fileName.take(30).let { if (fileName.length > 30) "$it..." else it }
         if (!silent) {
@@ -4473,7 +4434,9 @@ class PlayerViewModel(
             showToast("$displayName added")
           }
         }
-      }.onFailure {
+      }.onFailure { error ->
+        if (error is CancellationException) throw error
+        Log.w(TAG, "Failed to add subtitle in Kodi", error)
         if (!silent) {
           withContext(Dispatchers.Main) {
             showToast("Failed to load subtitle")
@@ -5827,53 +5790,18 @@ class PlayerViewModel(
   }
 
   fun toggleSubtitle(id: Int) {
-    val primarySid = getTrackSelectionId("sid")
-    val secondarySid = getTrackSelectionId("secondary-sid")
-
-    val wasOff = primarySid <= 0 && secondarySid <= 0
-
-    when {
-      id == primarySid -> {
-        setTrackSelectionId("secondary-sid", null)
-        setTrackSelectionId("sid", secondarySid.takeIf { it > 0 })
-      }
-      id == secondarySid -> setTrackSelectionId("secondary-sid", null)
-      primarySid <= 0 -> setTrackSelectionId("sid", id)
-      secondarySid <= 0 -> setTrackSelectionId("secondary-sid", id)
-      else -> setTrackSelectionId("sid", id)
-    }
-
-    if (wasOff && !subtitlesPreferences.autoEnableSubtitles.get()) {
-      subtitlesPreferences.autoEnableSubtitles.set(true)
-    }
-
-    syncSubtitleLayout()
+    val selected = nextKodiSubtitleId(getTrackSelectionId("sid"), id)
+    if (selected == null) setTrackSelectionId("sid", null) else selectPrimarySubtitle(selected)
   }
 
   fun selectPrimarySubtitle(id: Int) {
     setTrackSelectionId("sid", id)
-    setTrackSelectionId("secondary-sid", null)
     if (!subtitlesPreferences.autoEnableSubtitles.get()) {
       subtitlesPreferences.autoEnableSubtitles.set(true)
     }
-    syncSubtitleLayout()
   }
 
-  fun isSubtitleSelected(id: Int): Boolean {
-    val primarySid = getTrackSelectionId("sid")
-    val secondarySid = getTrackSelectionId("secondary-sid")
-    return (id == primarySid && primarySid > 0) || (id == secondarySid && secondarySid > 0)
-  }
-
-  fun subtitleSelectionIndicator(id: Int): String? {
-    val primarySid = getTrackSelectionId("sid")
-    val secondarySid = getTrackSelectionId("secondary-sid")
-    return when {
-      primarySid > 0 && id == primarySid -> "P"
-      secondarySid > 0 && id == secondarySid -> "S"
-      else -> null
-    }
-  }
+  fun isSubtitleSelected(id: Int): Boolean = id > 0 && id == getTrackSelectionId("sid")
 
   private fun getFileNameFromUri(uri: Uri): String? =
     when (uri.scheme) {

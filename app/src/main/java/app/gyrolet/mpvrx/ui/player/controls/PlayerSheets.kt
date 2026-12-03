@@ -93,11 +93,9 @@ fun PlayerSheets(
   onAddSubtitle: (Uri) -> Unit,
   onToggleSubtitle: (Int) -> Unit,
   isSubtitleSelected: (Int) -> Boolean,
-  subtitleSelectionIndicator: (Int) -> String?,
   onRemoveSubtitle: (Int) -> Unit,
   // audio sheet
   audioTracks: ImmutableList<TrackNode>,
-  onAddAudio: (Uri) -> Unit,
   onSelectAudio: (TrackNode) -> Unit,
   // chapters sheet
   chapter: Segment?,
@@ -232,7 +230,6 @@ fun PlayerSheets(
           }
         },
         isSubtitleSelected = isSubtitleSelected,
-        subtitleSelectionIndicator = subtitleSelectionIndicator,
         onAddSubtitle = {
           when {
             isTelevision ->
@@ -244,9 +241,8 @@ fun PlayerSheets(
           }
         },
         onRemoveSubtitle = onRemoveSubtitle,
-        onOpenSubtitleSettings = { onOpenPanel(Panels.SubtitleSettings) },
         onOpenSubtitleDelay = { onOpenPanel(Panels.SubtitleDelay) },
-        delayControlEnabled = setOf("sub-delay", "sub-speed").any { it !in configOwnedOptions },
+        delayControlEnabled = "sub-delay" !in configOwnedOptions,
         onOpenOnlineSearch = { onShowSheet(Sheets.OnlineSubtitleSearch) },
         onDismissRequest = onDismissRequest,
         onTranslateSubtitle = { track, lang -> viewModel.translateSubtitle(track, lang) },
@@ -272,7 +268,6 @@ fun PlayerSheets(
         subtitlesOff = subtitlesOff,
         onDisableSubtitles = {
           setTrackSelectionId("sid", null)
-          setTrackSelectionId("secondary-sid", null)
           subtitlesPreferences.autoEnableSubtitles.set(false)
           if (isTelevision) onDismissRequest()
         },
@@ -327,139 +322,14 @@ fun PlayerSheets(
     }
 
     Sheets.AudioTracks -> {
-      val audioPreferences = koinInject<app.gyrolet.mpvrx.preferences.AudioPreferences>()
-      val savedPickerPath = audioPreferences.pickerPath.get()
-      val audioPicker = rememberTrackFilePicker(onAddAudio) { audioPreferences.pickerPath.set(it) }
-      val audioMimeTypes =
-        arrayOf(
-          "audio/*",
-          "application/ogg",
-          "application/x-flac",
-          "video/x-matroska",
-          "video/*",
-          "*/*",
-        )
-      val openSystemAudioPicker = { audioPicker.launch(TrackFileRequest(audioMimeTypes)) }
-
-      val currentMediaTitle = viewModel.currentMediaTitle
-      val matchToName =
-        if (currentMediaTitle.isNotBlank()) {
-          currentMediaTitle.substringBeforeLast(".")
-        } else {
-          null
-        }
-
-      var showAudioFilePicker by remember { mutableStateOf(false) }
-
-      val audioAllowedExtensions =
-        remember {
-          listOf(
-            // Common compressed audio
-            "mp3",
-            "m4a",
-            "aac",
-            "ogg",
-            "oga",
-            "opus",
-            "wma",
-            // Lossless audio
-            "flac",
-            "alac",
-            "wav",
-            "wave",
-            "ape",
-            "tta",
-            "tak",
-            "aif",
-            "aiff",
-            "aifc",
-            // Multichannel & surround / cinema formats
-            "ac3",
-            "eac3",
-            "dts",
-            "dtshd",
-            "dts-hd",
-            "thd",
-            "truehd",
-            "mlp",
-            // Audio containers & video files with audio
-            "mka",
-            "mkv",
-            "mp4",
-            "webm",
-            "caf",
-            "weba",
-            // Voice / telephony
-            "amr",
-            "awb",
-            "spx",
-            "3ga",
-            // High-resolution DSD
-            "dsf",
-            "dff",
-            // Legacy / Tracker / Misc
-            "au",
-            "snd",
-            "ra",
-            "mp1",
-            "mp2",
-            "mpa",
-            "mpc",
-            "mid",
-            "midi",
-          )
-        }
-
-      if (showAudioFilePicker) {
-        app.gyrolet.mpvrx.ui.browser.dialogs.FilePickerDialog(
-          isOpen = true,
-          title =
-            androidx.compose.ui.res.stringResource(
-              app.gyrolet.mpvrx.R.string.player_sheets_external_audio_tracks,
-            ),
-          currentPath = savedPickerPath,
-          onDismiss = { showAudioFilePicker = false },
-          onPathChanged = { path ->
-            if (path != null) {
-              audioPreferences.pickerPath.set(path)
-            }
-          },
-          onFileSelected = { path ->
-            showAudioFilePicker = false
-            onAddAudio(Uri.parse("file://$path"))
-          },
-          onSystemPickerRequest = {
-            showAudioFilePicker = false
-            openSystemAudioPicker()
-          },
-          matchToName = matchToName,
-          allowedExtensions = audioAllowedExtensions,
-        )
-      }
-
       AudioTracksSheet(
         tracks = audioTracks,
         onSelect = { track ->
           onSelectAudio(track)
           if (isTelevision) onDismissRequest()
         },
-        onAddAudioTrack = {
-          when {
-            isTelevision ->
-              audioPicker.launch(
-                TrackFileRequest(audioMimeTypes, audioAllowedExtensions, savedPickerPath, matchToName),
-              )
-            app.gyrolet.mpvrx.BuildConfig.SCOPED_STORAGE_ONLY -> openSystemAudioPicker()
-            else -> showAudioFilePicker = true
-          }
-        },
         onOpenDelayPanel = { onOpenPanel(Panels.AudioDelay) },
-        onOpenEqualizerSheet = { onShowSheet(Sheets.Equalizer) },
         delayControlEnabled = "audio-delay" !in configOwnedOptions,
-        equalizerControlEnabled = "af" !in configOwnedOptions,
-        audioChannelsEnabled = "audio-channels" !in configOwnedOptions,
-        reverseStereoEnabled = "af" !in configOwnedOptions,
-        audioEffectsEnabled = "af" !in configOwnedOptions,
         onDismissRequest = onDismissRequest,
       )
     }
@@ -524,7 +394,6 @@ fun PlayerSheets(
         onRemoveSpeedPreset = onRemoveSpeedPreset,
         onDismissRequest = onDismissRequest,
         speedControlEnabled = "speed" !in configOwnedOptions,
-        pitchCorrectionEnabled = "audio-pitch-correction" !in configOwnedOptions,
       )
     }
 

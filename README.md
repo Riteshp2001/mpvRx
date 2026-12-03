@@ -16,7 +16,9 @@ branch on Windows:
 
 For an unsigned release build, use `:app:assembleStandardRelease`. Gradle downloads the patched
 Kodi AAR from the pinned release and checks its SHA-256 digest. The APK contains Kodi for
-`arm64-v8a`, `armeabi-v7a`, and `x86`; there is no `x86_64` Kodi binary.
+`arm64-v8a`, `armeabi-v7a`, and `x86`; there is no `x86_64` Kodi binary. The pinned Kodi
+and C++ runtime libraries have 4 KB ELF segment alignment, so this build does not provide
+native 16 KB page-size support.
 
 For an installable release, use the **KodiRx-release-signed** artifact from a successful KodiRx
 APK build on `kodi` in GitHub Actions. It contains `KodiRx-release.apk` and its SHA-256 checksum.
@@ -38,9 +40,22 @@ first; Kodi does not use mpv's playback hook. mpv configuration files, Lua comma
 mpv shader packs are not supported. Kodi can render through OpenGL ES or directly through
 MediaCodec; it does not offer a Vulkan renderer.
 
-On a physical device, check a local file, an Android document-picker URI, and a direct stream.
-Verify that seeking, resume, embedded audio and subtitle selection, and rotation keep working.
-The first open can take longer while Kodi extracts its assets.
+Playback speed is adjustable from 0.76x to 2x. KodiRx supports one active subtitle track,
+including subtitles added from the document picker. Embedded audio selection and audio delay
+are available. Adding a separate audio file, mpv audio effects, and changing subtitle speed
+or style from the player controls are not supported.
+
+### Device smoke test
+
+1. Open a local video from the browser and from the Android document picker. Check both picture
+   and sound, then stop and immediately reopen it to check that sound still plays.
+2. Try a [direct MP4](https://download.samplelib.com/mp4/sample-5s.mp4), an
+   [HLS stream](https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8), and an
+   [MP3](https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3).
+3. Use a longer video with multiple tracks to check seeking, resume, track selection, adding
+   an SRT from the document picker, rotation, and picture-in-picture. Check the audio, subtitle,
+   and speed sheets in both orientations. The first open can take longer while Kodi extracts
+   its assets.
 
 ## Licenses
 

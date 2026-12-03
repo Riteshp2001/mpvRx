@@ -9,10 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -56,20 +54,10 @@ fun SubtitleDelayPanel(
   modifier: Modifier = Modifier,
 ) {
   val preferences = koinInject<SubtitlesPreferences>()
-  val configOwnedOptions = currentMpvConfigOverrideOptions()
-  val delayEnabled = SUB_DELAY_PROPERTY !in configOwnedOptions
-  val secondaryDelayEnabled = SECONDARY_SUB_DELAY_PROPERTY !in configOwnedOptions
-  val speedEnabled = "sub-speed" !in configOwnedOptions
+  val delayEnabled = SUB_DELAY_PROPERTY !in currentMpvConfigOverrideOptions()
 
-  /**
-   * mpv keeps `sub-delay` and `secondary-sub-delay` as two independent properties, but
-   * setupSubtitlesOptions initialises both from the same default. Writing only `sub-delay`
-   * left the secondary track stuck on the startup value, so a secondary subtitle could never
-   * be synced at all. Keep the two in lockstep, each one only while mpvRx still owns it.
-   */
   fun setSubtitleDelay(seconds: Float) {
     if (delayEnabled) PlaybackSession.setPropertyDouble(SUB_DELAY_PROPERTY, seconds.toDouble())
-    if (secondaryDelayEnabled) PlaybackSession.setPropertyDouble(SECONDARY_SUB_DELAY_PROPERTY, seconds.toDouble())
   }
 
   DraggablePanel(
@@ -83,69 +71,20 @@ fun SubtitleDelayPanel(
   ) {
     val delay by PlaybackSession.propDouble[SUB_DELAY_PROPERTY].collectAsState()
     val delayFloat by remember { derivedStateOf { (delay ?: 0.0).toFloat() } }
-    val speed by PlaybackSession.propDouble["sub-speed"].collectAsState()
-    val speedFloat by remember { derivedStateOf { (speed ?: 1.0).toFloat() } }
 
-    // We unwrap the card content here because DraggablePanel already provides the card
-    SubtitleDelayCardContent(
+    DelayCardContent(
       delay = delayFloat,
       onDelayChange = ::setSubtitleDelay,
-      speed = speedFloat,
-      onSpeedChange = { PlaybackSession.setPropertyDouble("sub-speed", it.toDouble()) },
-      onApply = {
-        if (delayEnabled) preferences.defaultSubDelay.set((delayFloat * 1000).roundToInt())
-        val currentSpeed = speed ?: 1.0
-        if (speedEnabled && currentSpeed in 0.1..10.0) preferences.defaultSubSpeed.set(currentSpeed.toFloat())
-      },
-      onReset = {
-        setSubtitleDelay(preferences.defaultSubDelay.get() / 1000f)
-        if (speedEnabled) PlaybackSession.setPropertyDouble("sub-speed", preferences.defaultSubSpeed.get().toDouble())
-      },
-      delayEnabled = delayEnabled,
-      speedEnabled = speedEnabled,
+      onApply = { preferences.defaultSubDelay.set((delayFloat * 1000).roundToInt()) },
+      onReset = { setSubtitleDelay(preferences.defaultSubDelay.get() / 1000f) },
+      delayType = DelayType.Subtitle,
+      delayControlEnabled = delayEnabled,
+      actionsEnabled = delayEnabled,
     )
   }
 }
 
 private const val SUB_DELAY_PROPERTY = "sub-delay"
-private const val SECONDARY_SUB_DELAY_PROPERTY = "secondary-sub-delay"
-
-// Extracted content to avoid nested cards since DraggablePanel has a Card
-@Composable
-private fun SubtitleDelayCardContent(
-  delay: Float,
-  onDelayChange: (Float) -> Unit,
-  speed: Float,
-  onSpeedChange: (Float) -> Unit,
-  onApply: () -> Unit,
-  onReset: () -> Unit,
-  delayEnabled: Boolean,
-  speedEnabled: Boolean,
-) {
-  DelayCardContent(
-    delay = delay,
-    onDelayChange = onDelayChange,
-    onApply = onApply,
-    onReset = onReset,
-    delayType = DelayType.Subtitle,
-    delayControlEnabled = delayEnabled,
-    actionsEnabled = delayEnabled || speedEnabled,
-    extraSettings = {
-      OutlinedNumericChooser(
-        label = { Text(stringResource(R.string.player_sheets_sub_delay_card_speed)) },
-        value = speed,
-        onChange = onSpeedChange,
-        max = 10f,
-        step = 0.01f,
-        min = 0.1f,
-        increaseIcon = Icons.RoundedFilled.Add,
-        decreaseIcon = Icons.RoundedFilled.Remove,
-        valueFormatter = { "%.2f".format(it) },
-        enabled = speedEnabled,
-      )
-    },
-  )
-}
 
 @Suppress("LambdaParameterInRestartableEffect")
 @Composable
@@ -157,7 +96,6 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
   delayType: DelayType,
   delayControlEnabled: Boolean = true,
   actionsEnabled: Boolean = true,
-  extraSettings: @Composable ColumnScope.() -> Unit = {},
 ) {
   // Note: verticalScroll is now handled by DraggablePanel
   Column(
@@ -182,9 +120,6 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
       valueFormatter = { "%.1f".format(it) },
       enabled = delayControlEnabled,
     )
-    Column(
-      modifier = Modifier.animateContentSize(),
-    ) { extraSettings() }
     // true (heard -> spotted), false (spotted -> heard)
     var isDirectionPositive by remember { mutableStateOf<Boolean?>(null) }
     Row(

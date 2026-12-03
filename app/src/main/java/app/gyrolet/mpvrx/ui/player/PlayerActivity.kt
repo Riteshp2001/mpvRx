@@ -1361,7 +1361,12 @@ class PlayerActivity :
         }
       }
       lifecycleScope.launch {
-        decoderPreferences.mediaCodecEmbed.changes().distinctUntilChanged().collect(::updateKodiVideoOutput)
+        combine(decoderPreferences.mediaCodecEmbed.changes(), decoderPreferences.tryHWDecoding.changes(), ::Pair)
+          .distinctUntilChanged()
+          .collect { (direct, tryHardwareDecoding) ->
+            PlaybackSession.setPropertyString("hwdec", if (direct || tryHardwareDecoding) "mediacodec" else "no")
+            updateKodiVideoOutput(direct)
+          }
       }
     }
     if (playerControlsComposed) return
@@ -2256,7 +2261,7 @@ class PlayerActivity :
   }
 
   /**
-   * Freeze playback and mute native audio at the moment a real player close is committed.
+   * Pause playback at the moment a real player close is committed.
    *
    * A successful background/Mini Player handoff sets [isBackgroundPlaybackSessionActive]
    * before calling [finish], so that ownership state — not a preference toggle — is the
@@ -2266,10 +2271,7 @@ class PlayerActivity :
    */
   private fun silenceAudioOnClose() {
     if (!mpvInitialized || isBackgroundPlaybackSessionActive) return
-    // Pause synchronously to freeze the resume position at the close boundary. Muting as well
-    // prevents Android AudioTrack/libmpv buffers from draining a short audible tail afterward.
     PlaybackSession.setPropertyBoolean("pause", true)
-    PlaybackSession.muteForTeardown()
   }
 
   private fun cleanupReceivers() {
@@ -3288,7 +3290,7 @@ class PlayerActivity :
       Log.e(TAG, "Could not initialize Kodi", error)
       error.message ?: getString(R.string.toast_playback_load_failed)
     } finally {
-      Log.d(TAG, "MPV core prepared in ${android.os.SystemClock.elapsedRealtime() - waitStartedAt} ms")
+      Log.d(TAG, "Kodi core prepared in ${android.os.SystemClock.elapsedRealtime() - waitStartedAt} ms")
     }
   }
 
@@ -3677,7 +3679,7 @@ class PlayerActivity :
         for (entry in subtitleEntries) {
           if (!isActive || !canIssueMpvCommands()) break
           val suburi = entry.value
-          val subfile = suburi.resolveUri(this@PlayerActivity) ?: continue
+          val subfile = if (suburi.scheme == "file") suburi.path ?: continue else suburi.toString()
           val flag = if (entry.select) "select" else "auto"
           val title =
             if (entry.metadataIndex >= 0) {
@@ -5254,7 +5256,7 @@ class PlayerActivity :
   }
 
   /**
-   * Applies saved playback state to MPV.
+   * Restores Kodi track selections, playback speed, and timing.
    *
    * Restores subtitle delay, audio delay, audio and track selections, and playback speed.
    *
@@ -5281,29 +5283,8 @@ class PlayerActivity :
     }
     if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return false
 
-    // Restore external audio tracks next, before the saved selection: a saved manual
-    // pick can point at one of these tracks, and it only exists again once re-added.
-    // They are loaded unselected ("auto"); the manual restore below is what decides.
-    if (state.externalAudio.isNotBlank()) {
-      val externalAudioUris = state.externalAudio.split("|").filter { it.isNotBlank() }
-      Log.d(TAG, "Restoring ${externalAudioUris.size} external audio track(s)")
-
-      for (audioUri in externalAudioUris) {
-        if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return false
-        viewModel.addAudioSuspend(Uri.parse(audioUri), silent = true, forRestore = true)
-      }
-    }
-    if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return false
-
     if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) {
-      val restoredSid = state.sid.takeIf { it > 0 }?.toString() ?: "no"
-      if (player.sid != (state.sid.takeIf { it > 0 } ?: -1)) {
-        PlaybackSession.commandForGeneration(loadGeneration, "set", "sid", restoredSid)
-      }
-      val restoredSecondarySid = state.secondarySid.takeIf { it > 0 }?.toString() ?: "no"
-      if (player.secondarySid != (state.secondarySid.takeIf { it > 0 } ?: -1)) {
-        PlaybackSession.commandForGeneration(loadGeneration, "set", "secondary-sid", restoredSecondarySid)
-      }
+      PlaybackSession.selectSubtitleForGeneration(loadGeneration, state.sid)
     }
 
     applySubtitleLayout(
@@ -5320,14 +5301,8 @@ class PlayerActivity :
     val manualAudioApplied = trackSelector.applySavedAudioSelection(state, loadGeneration)
 
     PlaybackSession.setPropertyDouble("sub-delay", subDelay)
-    // The secondary track has its own delay property and is otherwise left on the startup
-    // value, so a saved sync would silently not apply to it.
-    PlaybackSession.setPropertyDouble("secondary-sub-delay", subDelay)
     PlaybackSession.setPropertyDouble("speed", state.playbackSpeed)
-    // Re-apply audio-pitch-correction after speed change, as mpv resets it to default
-    PlaybackSession.setPropertyBoolean("audio-pitch-correction", audioPreferences.audioPitchCorrection.get())
     PlaybackSession.setPropertyDouble("audio-delay", audioDelay)
-    PlaybackSession.setPropertyDouble("sub-speed", state.subSpeed)
 
     // Restore video zoom from saved state
     viewModel.setVideoZoom(state.videoZoom)
@@ -6185,8 +6160,11 @@ class PlayerActivity :
         binding.videoPresentationCover.visibility = View.VISIBLE
         binding.player.visibility = View.VISIBLE
       }
+      if (!item.isDefinitelyAudioOnly()) player.ensureSurfaceAttached()
     }
-    if (item.videoSelection() == PlaybackVideoSelection.IMMEDIATE && player.surfaceBindingEnabled) {
+    // Kodi can open with its GL layer off-screen. Only direct MediaCodec needs its video
+    // Surface in place before open, so an unavailable GUI Surface need not delay the audio.
+    if (item.videoSelection() == PlaybackVideoSelection.IMMEDIATE && player.surfaceBindingEnabled && player.usesDirectVideo) {
       if (!player.awaitSurfaceReady()) {
         Log.w(TAG, "Kodi will render off-screen until the video surface attaches")
       }

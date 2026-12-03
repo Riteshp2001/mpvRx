@@ -3,10 +3,12 @@
 package app.gyrolet.mpvrx.ui.player
 
 import android.content.Context
+import android.os.SystemClock
 import android.view.Surface
 import app.gyrolet.kodilib.EngineState
 import app.gyrolet.kodilib.KodiCall
 import app.gyrolet.kodilib.KodiConfig
+import app.gyrolet.kodilib.KodiException
 import app.gyrolet.kodilib.KodiLib
 import app.gyrolet.kodilib.player.HdrType
 import app.gyrolet.kodilib.player.MediaItem
@@ -16,10 +18,14 @@ import app.gyrolet.kodilib.player.ViewMode
 import app.gyrolet.kodilib.settings.KodiSettingIds
 import app.gyrolet.mpvrx.utils.logging.Log
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicLong
@@ -32,6 +38,8 @@ import kotlin.math.roundToLong
  * The sources of truth are Kodi's state and the app's queue, not the presentation model.
  */
 object KodiPlaybackCore {
+  internal val speedRange = 0.76f..2f
+
   object Event {
     const val OPENING = 1
     const val LOADED = 2
@@ -65,7 +73,9 @@ object KodiPlaybackCore {
   }
 
   private const val TAG = "KodiPlayback"
+  private const val STOP_TIMEOUT_MS = 2_000L
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  private val transportLock = Any()
   private val observers = CopyOnWriteArraySet<EventObserver>()
   private val properties = ConcurrentHashMap.newKeySet<ObservedProperty>()
   private val lastValues = ConcurrentHashMap<ObservedProperty, Any>()
@@ -74,6 +84,9 @@ object KodiPlaybackCore {
   private val requestSequence = AtomicLong()
   private var stateJob: Job? = null
   private var engineJob: Job? = null
+  private var stopJob: Job? = null
+  private var engineContext: Context? = null
+  private var openStartedAtMs = 0L
   @Volatile private var snapshot = PlayerState.IDLE
   @Volatile private var sourceUri: String? = null
   @Volatile private var activeRequest = 0L
@@ -89,14 +102,13 @@ object KodiPlaybackCore {
   @Volatile private var requestedZoom = 0.0
   @Volatile private var requestedVerticalShift = 0.0
 
-  fun create(context: Context, useHardwareDecoding: Boolean) {
+  fun create(context: Context, useHardwareDecoding: Boolean) = synchronized(transportLock) {
     hardwareDecoding = useHardwareDecoding
-    KodiLib.create(
-      context.applicationContext,
-      KodiConfig.builder().setting(KodiSettingIds.VIDEO_USE_MEDIACODEC, useHardwareDecoding).build(),
-    )
+    val app = context.applicationContext
+    engineContext = app
+    createEngine(app)
     if (stateJob?.isActive != true) {
-      stateJob = scope.launch { KodiLib.player.state.collect(::consumeState) }
+      stateJob = scope.launch { KodiLib.player.state.collect { refreshPlayerState() } }
     }
     if (engineJob?.isActive != true) {
       engineJob =
@@ -108,9 +120,14 @@ object KodiPlaybackCore {
                   muted = it.muted
                   volume = it.volume
                   publishProperties()
+                  // Earlier KodiRx builds muted Kodi while closing the player. There is no
+                  // in-app Kodi mute control; the Android media volume remains untouched.
+                  if (it.muted) setPropertyBoolean("mute", false)
                 }
               is EngineState.Failed -> {
-                if (activeRequest != 0L) finishRequest(activeRequest, "error", state.message)
+                synchronized(transportLock) {
+                  if (activeRequest != 0L) finishRequest(activeRequest, "error", state.message)
+                }
               }
               EngineState.Starting, EngineState.Stopped -> Unit
             }
@@ -119,11 +136,19 @@ object KodiPlaybackCore {
     }
   }
 
-  fun destroy() {
+  private fun createEngine(context: Context) {
+    val config = KodiConfig.builder().setting(KodiSettingIds.VIDEO_USE_MEDIACODEC, hardwareDecoding).build()
+    KodiLib.create(context, config)
+  }
+
+  fun destroy() = synchronized(transportLock) {
     stateJob?.cancel()
     engineJob?.cancel()
+    stopJob?.cancel()
     stateJob = null
     engineJob = null
+    stopJob = null
+    engineContext = null
     activeRequest = 0L
     acceptedRequest = 0L
     loadedRequest = 0L
@@ -131,6 +156,7 @@ object KodiPlaybackCore {
     sourceUri = null
     snapshot = PlayerState.IDLE
     surfaceAttached = false
+    surfaceSize = 0 to 0
     lastValues.clear()
     properties.clear()
     muted = null
@@ -156,44 +182,70 @@ object KodiPlaybackCore {
     headers: Map<String, String>,
     startPositionSeconds: Double?,
     startPaused: Boolean,
-  ) {
+  ) = synchronized(transportLock) {
     require(uri.isNotBlank()) { "No media source" }
+    stopJob?.cancel()
     val request = requestSequence.incrementAndGet()
     activeRequest = request
     acceptedRequest = 0L
     seekingRequest = 0L
+    openStartedAtMs = SystemClock.elapsedRealtime()
     snapshot = PlayerState.IDLE
     sourceUri = uri
+    Log.d(TAG, "Opening Kodi media: paused=$startPaused, surface=$surfaceAttached")
     emit(Event.OPENING)
+    publishProperties()
     val media = MediaItem.Builder(uri).headers(headers).startPaused(startPaused)
     startPositionSeconds?.let { media.startPosition((it * 1000).roundToLong()) }
     KodiLib.player.open(media.build()).then(
-      onError = { finishRequest(request, "error", "Kodi could not open this media") },
+      onError = {
+        synchronized(transportLock) {
+          if (activeRequest == request) {
+            acceptedRequest = request
+            if (stopJob?.isActive != true) {
+              val error = "Kodi could not open this media"
+              // A rejected replacement leaves the old file playing until we explicitly stop it.
+              if (KodiLib.player.currentState.isActive) requestStop(request, error) else finishRequest(request, "error", error)
+            }
+          }
+        }
+      },
       onResult = {
-        if (activeRequest == request) {
-          acceptedRequest = request
-          consumeState(KodiLib.player.currentState)
+        synchronized(transportLock) {
+          if (activeRequest == request) {
+            acceptedRequest = request
+            refreshPlayerState()
+          }
         }
       },
     )
+    Unit
   }
 
-  private fun consumeState(value: PlayerState) {
+  private fun refreshPlayerState(): Unit = synchronized(transportLock) {
     val request = activeRequest
-    if (request == 0L || acceptedRequest != request) return
+    if (request == 0L || acceptedRequest != request || stopJob?.isActive == true) return
+    val value = KodiLib.player.currentState
+    if (value.status != snapshot.status) {
+      Log.d(TAG, "Kodi ${value.status} after ${SystemClock.elapsedRealtime() - openStartedAtMs} ms")
+    }
     snapshot = value
+    if (loadedRequest != request &&
+      value.status.hasLoadedKodiMedia(
+        hasStream = value.currentVideoStream != null || value.currentAudioStream != null,
+        hasItem = value.item != null,
+      )
+    ) {
+      loadedRequest = request
+      Log.d(TAG, "Kodi loaded: audio=${value.audioStreams.size}, video=${value.videoStreams.size}, muted=$muted")
+      emit(Event.LOADED)
+      emit(Event.READY)
+    }
     when (value.status) {
-      PlaybackStatus.PLAYING, PlaybackStatus.PAUSED -> {
-        if (value.playerId >= 0 && value.item != null && loadedRequest != request) {
-          loadedRequest = request
-          emit(Event.LOADED)
-          emit(Event.READY)
-        }
-      }
       PlaybackStatus.ENDED -> finishRequest(request, "eof")
       PlaybackStatus.ERROR -> finishRequest(request, "error", value.error)
       PlaybackStatus.IDLE -> if (loadedRequest == request) finishRequest(request, "stop")
-      PlaybackStatus.OPENING, PlaybackStatus.BUFFERING -> Unit
+      PlaybackStatus.OPENING, PlaybackStatus.BUFFERING, PlaybackStatus.PAUSED, PlaybackStatus.PLAYING -> Unit
     }
     publishProperties()
   }
@@ -201,6 +253,7 @@ object KodiPlaybackCore {
   private fun finishRequest(request: Long, reason: String, error: String? = null) {
     if (activeRequest != request) return
     activeRequest = 0L
+    acceptedRequest = 0L
     seekingRequest = 0L
     publishProperties()
     emit(Event.ENDED, PlaybackNode.fields("reason" to reason, "error" to error))
@@ -271,7 +324,7 @@ object KodiPlaybackCore {
       "demuxer-via-network" -> sourceUri?.startsWith("http", ignoreCase = true) == true
       "sub-visibility" -> snapshot.subtitlesEnabled
       "media-live" -> snapshot.isLive
-      else -> null
+      else -> indexedTrackField(property)?.asBoolean()
     }
 
   fun getPropertyInt(property: String): Int? =
@@ -290,7 +343,7 @@ object KodiPlaybackCore {
       "current-tracks/video/id", "vid" -> snapshot.currentVideoStream?.index?.plus(1)
       "current-tracks/audio/id", "aid" -> snapshot.currentAudioStream?.index?.plus(1)
       "sid" -> snapshot.currentSubtitle?.index?.plus(1)?.takeIf { snapshot.subtitlesEnabled }
-      else -> getPropertyDouble(property)?.toInt()
+      else -> indexedTrackField(property)?.asInt()?.toInt() ?: getPropertyDouble(property)?.toInt()
     }
 
   fun getPropertyDouble(property: String): Double? =
@@ -310,7 +363,7 @@ object KodiPlaybackCore {
           ?: snapshot.currentVideoStream?.let { if (it.height > 0) it.width.toDouble() / it.height else null }
       "video-zoom" -> requestedZoom
       "video-pan-y" -> requestedVerticalShift
-      else -> null
+      else -> indexedTrackField(property)?.asDouble()
     }
 
   fun getPropertyFloat(property: String): Float? = getPropertyDouble(property)?.toFloat()
@@ -337,7 +390,10 @@ object KodiPlaybackCore {
           HdrType.HLG -> "hlg"
           else -> null
         }
-      else -> null
+      else ->
+        indexedTrackField(property)?.let { field ->
+          field.asString() ?: field.asBoolean()?.let { if (it) "yes" else "no" } ?: field.asInt()?.toString()
+        }
     }
 
   fun getPropertyNode(property: String): PlaybackNode? {
@@ -366,8 +422,28 @@ object KodiPlaybackCore {
           "channel-count" to getPropertyInt("audio-params/channel-count"),
           "channels" to state.mediaInfo?.audioChannels,
         )
-      else -> null
+      else -> indexedTrackField(property)
     }
+  }
+
+  private fun indexedTrackField(property: String): PlaybackNode? {
+    if (!property.startsWith("track-list/")) return null
+    val indexAndField = property.removePrefix("track-list/")
+    var index = indexAndField.substringBefore('/').toIntOrNull()?.takeIf { it >= 0 } ?: return null
+    val field = indexAndField.substringAfter('/', "")
+    val state = snapshot
+    val track =
+      if (index < state.videoStreams.size) {
+        videoTrack(state.videoStreams[index].index, state)
+      } else {
+        index -= state.videoStreams.size
+        if (index < state.audioStreams.size) {
+          audioTrack(state.audioStreams[index].index, state)
+        } else {
+          state.subtitles.getOrNull(index - state.audioStreams.size)?.let { subtitleTrack(it.index, state) }
+        }
+      }
+    return track?.get(field)
   }
 
   private fun videoTrack(index: Int, state: PlayerState): PlaybackNode? =
@@ -403,12 +479,12 @@ object KodiPlaybackCore {
 
   fun setPropertyBoolean(property: String, value: Boolean) {
     when (property) {
-      "pause" -> if (snapshot.playerId >= 0) observeResult("pause", KodiLib.player.setPaused(value))
+      "pause" -> if (snapshot.isActive) observeResult("pause", KodiLib.player.setPaused(value))
       "mute" -> KodiLib.application.setMuted(value).then(onError = { logFailure("mute") }) {
         muted = it
         publishProperties()
       }
-      "sub-visibility" -> if (snapshot.playerId >= 0) observeResult("subtitle visibility", KodiLib.player.setSubtitlesEnabled(value))
+      "sub-visibility" -> if (snapshot.isActive) observeResult("subtitle visibility", KodiLib.player.setSubtitlesEnabled(value))
       else -> unsupported(property)
     }
   }
@@ -424,7 +500,7 @@ object KodiPlaybackCore {
         volume = it
         publishProperties()
       }
-      "speed" -> observeResult("tempo", KodiLib.player.setTempo(value.coerceIn(0.76, 2.0)))
+      "speed" -> observeResult("tempo", KodiLib.player.setTempo(value.coerceIn(speedRange.start.toDouble(), speedRange.endInclusive.toDouble())))
       "audio-delay" -> observeResult("audio delay", KodiLib.player.setAudioDelay(value))
       "sub-delay" -> observeResult("subtitle delay", KodiLib.player.setSubtitleDelay(value))
       "video-zoom" -> {
@@ -453,21 +529,16 @@ object KodiPlaybackCore {
 
   fun setPropertyFloat(property: String, value: Float) = setPropertyDouble(property, value.toDouble())
 
-  fun setPropertyInt(property: String, value: Int) = setPropertyDouble(property, value.toDouble())
+  fun setPropertyInt(property: String, value: Int) {
+    if (!applyTrackChange(property, value)) setPropertyDouble(property, value.toDouble())
+  }
 
   fun setOptionString(property: String, value: String) = setPropertyString(property, value)
 
   fun setPropertyString(property: String, value: String) {
-    val index = value.toIntOrNull()?.minus(1)?.takeIf { it >= 0 }
+    val id = value.toIntOrNull()
+    if ((value == "no" || id != null) && applyTrackChange(property, id)) return
     when (property) {
-      "aid" -> index?.let { observeResult("audio track", KodiLib.player.selectAudioStream(it)) }
-      "vid" -> index?.let { observeResult("video track", KodiLib.player.selectVideoStream(it)) }
-      "sid" ->
-        if (index == null && value == "no") {
-          setPropertyBoolean("sub-visibility", false)
-        } else {
-          index?.let { observeResult("subtitle track", KodiLib.player.selectSubtitle(it)) }
-        }
       "hwdec" -> {
         val enabled = value != "no"
         KodiLib.settings.set(KodiSettingIds.VIDEO_USE_MEDIACODEC, enabled).then(onError = { logFailure("hardware decoding") }) { accepted ->
@@ -487,6 +558,22 @@ object KodiPlaybackCore {
         }
       else -> unsupported(property)
     }
+  }
+
+  private fun applyTrackChange(property: String, id: Int?): Boolean {
+    val change = kodiTrackChange(property, id) ?: return false
+    val index = change.streamIndex
+    when (change.type) {
+      KodiTrackType.AUDIO -> index?.let { observeResult("audio track", KodiLib.player.selectAudioStream(it)) }
+      KodiTrackType.VIDEO -> index?.let { observeResult("video track", KodiLib.player.selectVideoStream(it)) }
+      KodiTrackType.SUBTITLE ->
+        if (index != null) {
+          observeResult("subtitle track", KodiLib.player.selectSubtitle(index))
+        } else {
+          setPropertyBoolean("sub-visibility", false)
+        }
+    }
+    return true
   }
 
   /** The app owns the queue. Calls here are limited to operations on its current Kodi item. */
@@ -541,18 +628,53 @@ object KodiPlaybackCore {
     }
   }
 
-  private fun stop() {
+  private fun stop() = synchronized(transportLock) {
     val request = activeRequest
     if (request == 0L) {
       emit(Event.ENDED, PlaybackNode.fields("reason" to "stop"))
     } else {
-      KodiLib.player.stop().then(
-        onError = {
-          logFailure("stop")
-          finishRequest(request, "stop")
-        },
-        onResult = { finishRequest(request, "stop") },
-      )
+      requestStop(request)
+    }
+  }
+
+  private fun requestStop(request: Long, openError: String? = null) {
+    if (stopJob?.isActive == true) return
+    val job =
+      scope.launch(start = CoroutineStart.LAZY) {
+        val stopped = withTimeoutOrNull(STOP_TIMEOUT_MS) { stopKodiPlayer(request) } == true
+        synchronized(transportLock) {
+          if (activeRequest != request) return@synchronized
+          if (!stopped) {
+            Log.w(TAG, "Could not confirm Kodi stopped; restarting its engine process")
+            KodiLib.destroy()
+            engineContext?.let(::createEngine)
+          }
+          snapshot = PlayerState.IDLE
+          finishRequest(request, if (openError == null) "stop" else "error", openError)
+        }
+      }
+    stopJob = job
+    job.start()
+  }
+
+  private suspend fun stopKodiPlayer(request: Long): Boolean {
+    while (true) {
+      val call =
+        synchronized(transportLock) {
+          if (activeRequest != request) return false
+          if (acceptedRequest == request && !KodiLib.player.currentState.isActive) return true
+          KodiLib.player.stop()
+        }
+      try {
+        call.await()
+      } catch (_: KodiException) {
+        // Kodi can reject Stop between accepting Open and creating a playable item.
+        delay(75)
+        continue
+      }
+      // Player.Stop acknowledging the request doesn't mean the decoder has stopped yet.
+      KodiLib.player.state.first { !it.isActive }
+      return true
     }
   }
 
@@ -566,3 +688,7 @@ object KodiPlaybackCore {
     if (unsupportedOperations.add(operation)) Log.d(TAG, "Playback option not available in KodiRx: $operation")
   }
 }
+
+internal fun PlaybackStatus.hasLoadedKodiMedia(hasStream: Boolean, hasItem: Boolean): Boolean =
+  (this == PlaybackStatus.PLAYING || this == PlaybackStatus.PAUSED || this == PlaybackStatus.BUFFERING) &&
+    (hasStream || hasItem)

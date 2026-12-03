@@ -79,18 +79,7 @@ class TrackSelector(
   /**
    * Applies a saved manual audio selection during the playback-state restore, before the
    * position restore completes and before the automatic correction in [onFileLoaded] runs.
-   * The caller must already have re-added the file's external audio tracks: a manual pick
-   * can point at one of them, and it only exists again once re-added.
-   *
-   * Returns true when the manual record decided this load (including manual audio-off).
-   * Returns false when there is no manual record, when mpv.conf owns audio selection, or
-   * when the saved track id is not usable for this load — the file may have been replaced
-   * or re-encoded, or the id may now belong to a track of another type. That last case is
-   * "not applicable this time", not "record void": the stored record is left untouched and
-   * the automatic rules decide this open.
-   *
-   * Validation reads the same track list the correction step reads anyway; it adds no
-   * database query and no other mpv property reads.
+   * Invalid or unsupported saved selections leave the choice to the automatic rules.
    */
   suspend fun applySavedAudioSelection(
     state: PlaybackStateEntity,
@@ -102,15 +91,9 @@ class TrackSelector(
         return@withContext false
       }
       val manualId = state.manualAudioId
-      if (manualId < 0) return@withContext false
-      if (manualId == 0) {
-        selectTrack("aid", 0, expectedGeneration, "Saved manual audio-off")
-        return@withContext true
-      }
+      if (manualId <= 0) return@withContext false
       val tracks = awaitTracks(expectedGeneration) ?: return@withContext false
-      // mpv track ids are per type: the video, audio and subtitle lists each number from 1.
-      // The search must stay inside the audio tracks — searching the whole list finds the
-      // video track first whenever the saved id is 1 and rejects a usable audio track.
+      // App track IDs are one-based and scoped to each stream type.
       val target = tracks.firstOrNull { it.type == "audio" && it.id == manualId }
       if (target == null) {
         Log.d(TAG, "Saved manual audio track $manualId not usable for this load; keeping the record")

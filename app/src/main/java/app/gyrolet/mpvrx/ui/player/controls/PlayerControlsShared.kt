@@ -792,15 +792,9 @@ fun RenderPlayerButton(
       }
 
       PlayerButton.SUBTITLES -> {
-        val timingConfigOwned =
-          isMpvOptionOwnedByConfig("sub-delay") && isMpvOptionOwnedByConfig("sub-speed")
-        val primaryId by PlaybackSession.propInt["sid"].collectAsState()
-        val secondaryId by PlaybackSession.propInt["secondary-sid"].collectAsState()
-        val primaryVisible by PlaybackSession.propBoolean["sub-visibility"].collectAsState()
-        val secondaryVisible by PlaybackSession.propBoolean["secondary-sub-visibility"].collectAsState()
-        val subtitlesActive =
-          (primaryId?.let { it > 0 } == true && primaryVisible == true) ||
-            (secondaryId?.let { it > 0 } == true && secondaryVisible == true)
+        val timingConfigOwned = isMpvOptionOwnedByConfig("sub-delay")
+        val subtitlesVisible by PlaybackSession.propBoolean["sub-visibility"].collectAsState()
+        val subtitlesActive = subtitlesVisible == true
         ControlsButton(
           Icons.RoundedFilled.Subtitles,
           onClick = { onOpenSheet(Sheets.SubtitleTracks) },

@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.view.Surface
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import app.gyrolet.kodilib.KodiCall
 import app.gyrolet.kodilib.KodiLib
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
@@ -75,7 +76,7 @@ data class PlaybackSessionState(
   val youtubeAuthenticationRequired: Boolean = false,
   /** Why the current network media is waiting for data, or null while it plays (or is local). */
   val bufferingReason: BufferingReason? = null,
-  /** Elapsed realtime of the first native PLAYBACK_RESTART for this load, not subsequent seeks. */
+  /** Elapsed realtime of the first Kodi-ready event for this load, not subsequent seeks. */
   val playbackStartedAtMs: Long? = null,
 ) {
   val isBuffering: Boolean
@@ -174,7 +175,8 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
         nativeLock.withLock {
           val completingStop =
             eventId == KodiPlaybackCore.Event.ENDED &&
-              (_state.value.phase == PlaybackPhase.STOPPING || supersededStopGeneration != 0L)
+              _state.value.phase == PlaybackPhase.STOPPING &&
+              expectedGeneration == _state.value.generation - 1
           if (nativeObserver === this@NativeEventObserver &&
             (
               coreEvent ||
@@ -240,8 +242,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
 
   /** The current seek's target is already cached; see [seekTargetIsCachedLocked]. */
   @Volatile private var seekWaitsOnlyForDecoder = false
-  private const val PLAYBACK_TRANSITION_AUDIO_RESTORE_DELAY_MS = 180L
-  private const val PLAYBACK_TRANSITION_START_HOLD_FAILSAFE_MS = 1500L
   private const val AMBIENT_SHADER_PREFIX = "ambient_"
   private const val AMBIENT_SHADER_SUFFIX = ".glsl"
   private const val STATISTICS_REQUEST_PROPERTY = "user-data/mpvrx/statistics-request"
@@ -388,7 +388,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
   private val _videoPanY = MutableStateFlow(0f)
   private val streamSequence = AtomicLong()
   private val observedProperties = mutableSetOf<Pair<String, Int>>()
-  private val playbackTransitionAudioGuardHandler = Handler(Looper.getMainLooper())
 
   val state: StateFlow<PlaybackSessionState> = _state.asStateFlow()
   val queue: StateFlow<PlaybackQueueState> = _queue.asStateFlow()
@@ -436,7 +435,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
   private var detachedDecoderRestore: DetachedDecoderOptions? = null
   private var deferredVideoSelectionGeneration: Long? = null
   private var pendingStopClearQueue = false
-  private var supersededStopGeneration = 0L
   private var desiredPaused = true
   private var loadedGeneration = 0L
   private var loadedPlaybackItem: PlaybackItem? = null
@@ -457,10 +455,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
   private var pendingPositionRestoreOverride: Pair<Long, PlaybackPositionRestoreOverride>? = null
   private var shutdownPositionRestore: Pair<String, PlaybackPositionRestoreOverride>? = null
   private var initialPositionGeneration = 0L
-  private var playbackTransitionAudioGuardToken = 0L
-  private var playbackTransitionAudioGuardPreviousMute: Boolean? = null
-  private var playbackTransitionAudioGuardCanRestore = false
-  private var playbackTransitionStartHold = false
   private val activeAmbientShaderPaths = linkedSetOf<String>()
   private var desiredAmbientScaleX = 1.0
   private var desiredAmbientScaleY = 1.0
@@ -666,7 +660,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
         rendererOutputReady = false
         deferredVideoSelectionGeneration = null
         pendingStopClearQueue = false
-        supersededStopGeneration = 0L
         desiredPaused = true
         loadedGeneration = 0L
         defaultUserAgent = null
@@ -677,12 +670,14 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
         pendingPositionRestoreGeneration = 0L
         pendingPositionRestoreOverride = null
         initialPositionGeneration = 0L
-        clearPlaybackTransitionAudioGuardLocked(restoreMute = false)
         resetAmbientShaderTrackingLocked()
         updateState { it.copy(phase = PlaybackPhase.INITIALIZING, error = null) }
         var coreCreated = false
         try {
-          KodiPlaybackCore.create(context.applicationContext, decoderPreferences.tryHWDecoding.get())
+          KodiPlaybackCore.create(
+            context.applicationContext,
+            decoderPreferences.tryHWDecoding.get() || decoderPreferences.mediaCodecEmbed.get(),
+          )
           coreCreated = true
           val observer = NativeEventObserver().also { nativeObserver = it }
           KodiPlaybackCore.addObserver(observer)
@@ -713,7 +708,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
           suspendedVideoTrack = null
           deferredVideoSelectionGeneration = null
           pendingStopClearQueue = false
-          supersededStopGeneration = 0L
           desiredPaused = true
           loadedGeneration = 0L
           defaultUserAgent = null
@@ -722,7 +716,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
           pendingPositionRestoreGeneration = 0L
           pendingPositionRestoreOverride = null
           initialPositionGeneration = 0L
-          clearPlaybackTransitionAudioGuardLocked(restoreMute = false)
           resetAmbientShaderTrackingLocked()
           updateState {
             it.copy(
@@ -752,7 +745,9 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
         Log.w(TAG, "Skipping stale Kodi rendering surface")
         return@withCore false
       }
-      if (attachedSurfaceOwner != null) detachRendererSurfaceLocked()
+      attachedSurfaceOwner?.let { previous ->
+        detachRendererSurfaceLocked(overlayOwner = previous.takeUnless { hostsDirectOutput && it === owner })
+      }
       val token = ++surfaceAttachmentToken
       try {
         KodiPlaybackCore.attachSurface(surface, targetWidth, targetHeight, direct = hostsDirectOutput)
@@ -795,6 +790,8 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
   fun bindOsdSurface(surface: Surface, width: Int, height: Int, owner: Any): Boolean =
     withCore(default = false) {
       if (!surface.isValid || width <= 0 || height <= 0) return@withCore false
+      // The old GL renderer and the new overlay share Kodi's GUI surface slot.
+      attachedSurfaceOwner?.takeIf { it !== owner }?.let { detachRendererSurfaceLocked(overlayOwner = it) }
       if (attachedOsdOwner != null && attachedOsdOwner !== owner) detachOsdSurfaceLocked()
       KodiLib.attachSurface(surface, width, height)
       attachedOsdOwner = owner
@@ -989,7 +986,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
     }
 
     val nextGeneration = _state.value.generation + 1L
-    supersededStopGeneration = 0L
     suspendedVideoTrack = null
     deferredVideoSelectionGeneration = null
     desiredPaused = true
@@ -1003,10 +999,8 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
     // them has already gone away.
     clearAmbientShadersLocked(resetDesired = true)
 
-    // Stop/quit must silence the native audio output before its decoder/output queues are torn
-    // down, so no buffered tail escapes after the Activity has already disappeared.
-    beginPlaybackTransitionAudioGuardLocked(canRestore = false)
-    runCatching { KodiPlaybackCore.setPropertyBoolean("pause", true) }
+    // Pause before stopping without changing Kodi's application-wide mute setting.
+    KodiPlaybackCore.setPropertyBoolean("pause", true)
     pendingStopClearQueue = clearQueue
     updateState {
       it.copy(
@@ -1020,35 +1014,25 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
     }
     propBoolean.emit("pause", true)
     clearTimelinePropertiesLocked()
-    PlaybackPerformanceTrace.mark("MPV_STOP_SENT", "generation=$nextGeneration")
+    PlaybackPerformanceTrace.mark("KODI_STOP_SENT", "generation=$nextGeneration")
 
     if (previousPhase !in setOf(PlaybackPhase.LOADING, PlaybackPhase.READY, PlaybackPhase.BACKGROUND)) {
       finalizeStopLocked()
     } else {
       runCatching { KodiPlaybackCore.command("stop") }
         .onFailure { error ->
-          Log.e(TAG, "Failed to stop libmpv playback", error)
-          finalizeStopLocked()
+          Log.e(TAG, "Failed to stop Kodi playback", error)
+          destroyLocked()
         }
     }
   }
 
-  /**
-   * Resolves the stop/load race for an incoming media request.
-   *
-   * A genuine session stop still enters [PlaybackPhase.STOPPING] and waits for libmpv to finish.
-   * When a newer direct/local request arrives before that END_FILE, however, there is no app-owned
-   * proxy lifetime that requires the Activity to wait for the event round-trip. In that case the
-   * new generation may supersede the stop and enqueue `loadfile replace` immediately. App-owned
-   * network/HLS/sidecar registrations deliberately retain the conservative wait until their
-   * lifetime can be transferred with equivalent guarantees.
-   */
+  /** Wait for Kodi to stop before reusing its player or releasing the previous stream's proxies. */
   suspend fun awaitStopCompletion(timeoutMillis: Long = 3_000L): Boolean {
     pendingAsyncStopJob?.let { job ->
       if (job.isActive) withTimeoutOrNull(timeoutMillis) { job.join() }
     }
     if (_state.value.phase != PlaybackPhase.STOPPING) return true
-    if (trySupersedeStopForReplacement()) return true
 
     val startedAt = android.os.SystemClock.elapsedRealtime()
     PlaybackPerformanceTrace.mark("WAIT_FOR_STOP_START")
@@ -1063,32 +1047,9 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
     return completed
   }
 
-  private fun trySupersedeStopForReplacement(): Boolean =
-    nativeLock.withLock {
-      val current = _state.value
-      if (current.phase != PlaybackPhase.STOPPING) return@withLock true
-      if (!initialized || activeNetworkStream != null || auxiliaryNetworkStreams.isNotEmpty()) {
-        return@withLock false
-      }
-
-      pendingStopClearQueue = false
-      supersededStopGeneration = current.generation
-      updateState {
-        it.copy(
-          phase = PlaybackPhase.IDLE,
-          activeGeneration = 0L,
-          paused = true,
-          error = null,
-        )
-      }
-      PlaybackPerformanceTrace.mark("WAIT_FOR_STOP_SUPERSEDED", "generation=${current.generation}")
-      true
-    }
-
   private fun finalizeStopLocked() {
     if (pendingStopClearQueue) _queue.value = PlaybackQueueState()
     pendingStopClearQueue = false
-    supersededStopGeneration = 0L
     releaseActiveNetworkStreamLocked()
     releaseAuxiliaryNetworkStreamsLocked()
     updateState {
@@ -1131,24 +1092,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
       true
     }
 
-  /**
-   * Silence the audio output immediately without pausing/stopping playback or altering the
-   * playback position.
-   *
-   * The deferred [onDestroy]/[cleanupMPV] teardown ([stop]) already mutes via the playback
-   * transition audio guard, but it only runs after the Android Activity is actually destroyed —
-   * leaving a window where the native audio buffer keeps playing after the user closes the player.
-   * Calling this the instant the user initiates a close mutes the output synchronously so no
-   * buffered tail escapes. It does not change `time-pos`, so the resume position captured in
-   * `onDestroy` stays accurate. The guard armed here is never restored on this teardown path
-   * ([stop] does not schedule a restore, and SHUTDOWN clears it with `restoreMute = false`),
-   * so the output remains muted through destruction.
-   */
-  fun muteForTeardown() {
-    PlaybackPerformanceTrace.mark("CLOSE_AUDIO_SILENCE")
-    withCore(Unit) { beginPlaybackTransitionAudioGuardLocked(canRestore = false) }
-  }
-
   private fun destroyLocked(nativeShutdown: Boolean = false) {
     clearSleepTimerLocked()
     clearSessionBatteryMeasurementLocked()
@@ -1183,12 +1126,8 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
     suspendedVideoTrack = null
     deferredVideoSelectionGeneration = null
     pendingStopClearQueue = false
-    supersededStopGeneration = 0L
-    clearPlaybackTransitionAudioGuardLocked(restoreMute = false)
     if (!nativeShutdown) {
-      runCatching { KodiPlaybackCore.setPropertyBoolean("mute", true) }
       runCatching { KodiPlaybackCore.setPropertyBoolean("pause", true) }
-      runCatching { KodiPlaybackCore.setPropertyString("vo", "null") }
       runCatching { KodiPlaybackCore.detachSurface() }
       if (attachedOsdOwner != null) runCatching { KodiLib.detachSurface() }
     }
@@ -1204,7 +1143,7 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
     attachedSurfaceHeight = 0
     runCatching { unregisterNativeObserver() }
     runCatching { KodiPlaybackCore.destroy() }
-      .onFailure { error -> Log.e(TAG, "Failed to destroy libmpv", error) }
+      .onFailure { error -> Log.e(TAG, "Failed to destroy Kodi", error) }
     releaseActiveNetworkStreamLocked()
     releaseAuxiliaryNetworkStreamsLocked()
     observers.clear()
@@ -1539,6 +1478,19 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
     }
 
   fun isCurrentGeneration(generation: Long): Boolean = generation > 0L && _state.value.generation == generation
+
+  internal fun selectSubtitleForGeneration(generation: Long, id: Int?) =
+    nativeLock.withLock {
+      if (initialized && isCurrentGeneration(generation) && loadedGeneration == generation) {
+        KodiPlaybackCore.setPropertyString("sid", id?.takeIf { it > 0 }?.toString() ?: "no")
+      }
+    }
+
+  internal fun addSubtitleForGeneration(generation: Long, path: String): KodiCall<Unit>? =
+    withReadyCore(null) {
+      if (!isCurrentGeneration(generation) || loadedGeneration != generation) return@withReadyCore null
+      KodiLib.player.addSubtitle(path)
+    }
 
   fun isPositionRestorePending(generation: Long): Boolean =
     nativeLock.withLock {
@@ -2103,7 +2055,7 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
       return@withCore
     }
     if (speedBeforeAudiobook == null) speedBeforeAudiobook = KodiPlaybackCore.getPropertyDouble("speed")?.toFloat() ?: 1f
-    KodiPlaybackCore.setPropertyDouble("speed", speed.coerceIn(0.1f, 4f).toDouble())
+    KodiPlaybackCore.setPropertyDouble("speed", speed.toDouble())
   }
 
   fun startSleepTimer(seconds: Int) =
@@ -2200,11 +2152,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
         updateState { it.copy(paused = value) }
         propBoolean.emit(property, value)
         refreshBufferingState()
-      } else if (property == "mute" && playbackTransitionAudioGuardPreviousMute != null) {
-        // A user mute/unmute action while the transition guard is active should update the value that
-        // will be restored, but must not open the guard and leak transition audio immediately.
-        playbackTransitionAudioGuardPreviousMute = value
-        KodiPlaybackCore.setPropertyBoolean("mute", true)
       } else {
         KodiPlaybackCore.setPropertyBoolean(property, value)
       }
@@ -2718,19 +2665,10 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
       nativeLock.withLock {
         when (eventId) {
           KodiPlaybackCore.Event.OPENING -> {
-            // loadfile 'replace' commands can coalesce inside one mpv dispatch batch, in which case
-            // mpv only ever starts the newest target and emits a single START_FILE for it. Any
-            // per-load FIFO desyncs permanently on that skip, so the started file is always
-            // attributed to the latest requested generation.
             if (_state.value.phase != PlaybackPhase.STOPPING) {
               updateState { it.copy(phase = PlaybackPhase.LOADING, activeGeneration = it.generation) }
               beginSessionBatteryMeasurementLocked(_state.value.generation)
               applySpatialAudioLocked()
-            }
-            if (supersededStopGeneration != 0L && _state.value.generation > supersededStopGeneration) {
-              // libmpv normally delivers the old STOP END_FILE before START_FILE for the replacement.
-              // Once the new file has started, do not let this marker affect a later genuine stop.
-              supersededStopGeneration = 0L
             }
             true
           }
@@ -2740,7 +2678,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
               runCatching { KodiPlaybackCore.command("stop") }
               return@withLock true
             }
-            supersededStopGeneration = 0L
             loadedGeneration = current.generation
             pendingEofSeekGeneration = null
             loadedPlaybackItem = current.currentItem
@@ -2749,20 +2686,10 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
             current.currentItem?.let { AudiobookPlayback.onFileLoaded(it, current.generation) }
             val restoringPosition = pendingPositionRestoreGeneration == current.generation
             val appliedPaused = restoringPosition || desiredPaused
-            // Track/decoder replacement is now complete. Apply the latest user/service intent
-            // once instead of allowing pause writes to race the load operation. Saved-position
-            // loads stay paused until PlayerActivity finishes the database lookup and seek.
-            // A fresh, audible load stays paused inside mpv until PLAYBACK_RESTART. There the
-            // transition mute is released first and playback starts after, so no audio is flowing
-            // while the mute is lifted.
-            val holdForTransitionMute =
-              !restoringPosition &&
-                !desiredPaused &&
-                playbackTransitionAudioGuardCanRestore &&
-                playbackTransitionAudioGuardPreviousMute != null
-            playbackTransitionStartHold = holdForTransitionMute
-            KodiPlaybackCore.setPropertyBoolean("pause", appliedPaused || holdForTransitionMute)
-            if (holdForTransitionMute) scheduleTransitionStartHoldFailsafeLocked()
+            // Saved-position loads stay paused until PlayerActivity restores the timeline.
+            if (KodiPlaybackCore.getPropertyBoolean("pause") != appliedPaused) {
+              KodiPlaybackCore.setPropertyBoolean("pause", appliedPaused)
+            }
             // A Surface can disappear while loadfile/yt-dlp is still selecting tracks. Keep the
             // new file audio-only until a renderer exists; never reuse the outgoing file's id.
             if (!rendererOutputReady || !current.surfaceAttached) suspendVideoTrackLocked()
@@ -2820,18 +2747,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
             }
             pendingEofSeekGeneration = null
             applySpatialAudioLocked()
-            if (_state.value.phase != PlaybackPhase.STOPPING) {
-              val releaseHold = playbackTransitionStartHold
-              if (releaseHold ||
-                (playbackTransitionAudioGuardCanRestore && KodiPlaybackCore.getPropertyBoolean("pause") == true)
-              ) {
-                // mpv is paused here, so no audio is flowing: safe to unmute now, then start.
-                clearPlaybackTransitionAudioGuardLocked(restoreMute = true)
-                if (releaseHold) runCatching { KodiPlaybackCore.setPropertyBoolean("pause", desiredPaused) }
-              } else {
-                schedulePlaybackTransitionAudioGuardRestoreLocked(PLAYBACK_TRANSITION_AUDIO_RESTORE_DELAY_MS)
-              }
-            }
             refreshBufferingState()
             true
           }
@@ -2839,18 +2754,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
             pendingEofSeekGeneration = null
             val current = _state.value
             val reason = parseEndFileReason(data)
-            if (
-              supersededStopGeneration != 0L &&
-              current.activeGeneration == 0L &&
-              reason in setOf(EndFileReason.STOP, EndFileReason.QUIT)
-            ) {
-              PlaybackPerformanceTrace.mark(
-                "SUPERSEDED_STOP_END_FILE",
-                "generation=$supersededStopGeneration,reason=${reason.name}",
-              )
-              supersededStopGeneration = 0L
-              return@withLock false
-            }
             if (current.phase == PlaybackPhase.STOPPING) {
               if (reason == EndFileReason.REDIRECT) {
                 runCatching { KodiPlaybackCore.command("stop") }
@@ -3049,64 +2952,6 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
     sequenceOf(data["error"], data["file_error"])
       .mapNotNull { node -> node?.asString() ?: node?.asInt()?.toString() }
       .firstOrNull { value -> value.isNotBlank() && value != "0" }
-
-  /**
-   * Mutes only decoder/output transitions. This can span stop -> next load, which guarantees
-   * that an Android AudioTrack cannot drain a stale tail after quit and that the
-   * first audible samples of a new file are from its settled timeline/track state.
-   */
-  private fun beginPlaybackTransitionAudioGuardLocked(canRestore: Boolean) {
-    if (playbackTransitionAudioGuardPreviousMute == null) {
-      playbackTransitionAudioGuardPreviousMute = KodiPlaybackCore.getPropertyBoolean("mute") ?: false
-    }
-    runCatching { KodiPlaybackCore.setPropertyBoolean("mute", true) }
-    playbackTransitionAudioGuardCanRestore = canRestore
-    playbackTransitionStartHold = false
-    playbackTransitionAudioGuardToken++
-  }
-
-  private fun schedulePlaybackTransitionAudioGuardRestoreLocked(delayMs: Long) {
-    if (playbackTransitionAudioGuardPreviousMute == null || !playbackTransitionAudioGuardCanRestore) return
-    val token = ++playbackTransitionAudioGuardToken
-    playbackTransitionAudioGuardHandler.postDelayed(
-      {
-        nativeLock.withLock {
-          if (!initialized || token != playbackTransitionAudioGuardToken) return@withLock
-          clearPlaybackTransitionAudioGuardLocked(restoreMute = true)
-        }
-      },
-      delayMs,
-    )
-  }
-
-  private fun clearPlaybackTransitionAudioGuardLocked(restoreMute: Boolean) {
-    val previousMute = playbackTransitionAudioGuardPreviousMute
-    playbackTransitionAudioGuardPreviousMute = null
-    playbackTransitionAudioGuardCanRestore = false
-    playbackTransitionStartHold = false
-    playbackTransitionAudioGuardToken++
-    if (restoreMute && initialized && previousMute != null) {
-      runCatching { KodiPlaybackCore.setPropertyBoolean("mute", previousMute) }
-    }
-  }
-
-  private fun scheduleTransitionStartHoldFailsafeLocked() {
-    val token = ++playbackTransitionAudioGuardToken
-    playbackTransitionAudioGuardHandler.postDelayed(
-      {
-        nativeLock.withLock {
-          if (!initialized || !playbackTransitionStartHold || token != playbackTransitionAudioGuardToken) {
-            return@withLock
-          }
-          clearPlaybackTransitionAudioGuardLocked(restoreMute = true)
-          if (_state.value.phase != PlaybackPhase.STOPPING) {
-            runCatching { KodiPlaybackCore.setPropertyBoolean("pause", desiredPaused) }
-          }
-        }
-      },
-      PLAYBACK_TRANSITION_START_HOLD_FAILSAFE_MS,
-    )
-  }
 
   internal fun keepYouTubeAmbientSubtitlesInsidePicture(
     owner: Long,

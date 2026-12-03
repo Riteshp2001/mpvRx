@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import android.view.ViewConfiguration as AndroidViewConfiguration
 
-private val holdSpeedPresets = listOf(0.5f, 1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4f)
+private val holdSpeedPresets = listOf(0.76f, 1f, 1.5f, 2f)
 private const val SPEED_HOLD_INTENT_THRESHOLD_MS = 250L
 private const val MULTI_TAP_SEEK_TIMEOUT_MS = 1_200L
 private const val CENTER_SINGLE_TAP_VERTICAL_EDGE_FRACTION = 0.35f
