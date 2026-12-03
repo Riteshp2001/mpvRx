@@ -1479,11 +1479,14 @@ object PlaybackSession : KodiPlaybackCore.EventObserver {
 
   fun isCurrentGeneration(generation: Long): Boolean = generation > 0L && _state.value.generation == generation
 
-  internal fun selectSubtitleForGeneration(generation: Long, id: Int?) =
-    nativeLock.withLock {
-      if (initialized && isCurrentGeneration(generation) && loadedGeneration == generation) {
-        KodiPlaybackCore.setPropertyString("sid", id?.takeIf { it > 0 }?.toString() ?: "no")
+  internal fun selectTrackForGeneration(generation: Long, property: String, id: Int?): Boolean =
+    withReadyCore(false) {
+      if (!isCurrentGeneration(generation) || loadedGeneration != generation ||
+        MpvConfigOverridePolicy.isOwnedByMpvConf(property)
+      ) {
+        return@withReadyCore false
       }
+      KodiPlaybackCore.applyTrackChange(property, id?.takeIf { it > 0 })
     }
 
   internal fun addSubtitleForGeneration(generation: Long, path: String): KodiCall<Unit>? =

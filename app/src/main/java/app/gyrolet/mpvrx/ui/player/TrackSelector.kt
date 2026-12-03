@@ -285,9 +285,8 @@ class TrackSelector(
     reason: String,
   ) {
     if (!PlaybackSession.isCurrentGeneration(generation) || getTrackSelectionId(property) == id) return
-    val value = if (id > 0) id.toString() else "no"
-    if (PlaybackSession.commandForGeneration(generation, "set", property, value)) {
-      Log.d(TAG, "$reason ($property=$value)")
+    if (PlaybackSession.selectTrackForGeneration(generation, property, id)) {
+      Log.d(TAG, "Requested $reason ($property=${id.takeIf { it > 0 } ?: "no"})")
     }
   }
 

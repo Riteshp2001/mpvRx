@@ -560,7 +560,7 @@ object KodiPlaybackCore {
     }
   }
 
-  private fun applyTrackChange(property: String, id: Int?): Boolean {
+  internal fun applyTrackChange(property: String, id: Int?): Boolean {
     val change = kodiTrackChange(property, id) ?: return false
     val index = change.streamIndex
     when (change.type) {

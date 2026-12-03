@@ -5284,7 +5284,7 @@ class PlayerActivity :
     if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return false
 
     if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) {
-      PlaybackSession.selectSubtitleForGeneration(loadGeneration, state.sid)
+      PlaybackSession.selectTrackForGeneration(loadGeneration, "sid", state.sid)
     }
 
     applySubtitleLayout(

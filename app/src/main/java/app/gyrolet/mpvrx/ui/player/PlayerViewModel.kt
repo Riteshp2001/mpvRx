@@ -4415,13 +4415,13 @@ class PlayerViewModel(
 
         val existingTrack = subtitleTracks.value.find { it.externalFilename == source }
         if (existingTrack != null) {
-          if (select) PlaybackSession.selectSubtitleForGeneration(generation, existingTrack.id)
+          if (select) PlaybackSession.selectTrackForGeneration(generation, "sid", existingTrack.id)
         } else {
           val previousSubtitle = PlaybackSession.getPropertyInt("sid")
           val add = PlaybackSession.addSubtitleForGeneration(generation, source)
             ?: error("No active media for this subtitle")
           add.await()
-          if (!select) PlaybackSession.selectSubtitleForGeneration(generation, previousSubtitle)
+          if (!select) PlaybackSession.selectTrackForGeneration(generation, "sid", previousSubtitle)
         }
 
         if (!PlaybackSession.isCurrentGeneration(generation)) return@withLock
