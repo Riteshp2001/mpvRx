@@ -41,6 +41,7 @@ import app.gyrolet.mpvrx.presentation.crash.LogcatTap
 import app.gyrolet.mpvrx.remote.TvInputDispatcher
 import app.gyrolet.mpvrx.remote.TvRemoteServer
 import app.gyrolet.mpvrx.repository.NetworkRepository
+import app.gyrolet.mpvrx.ui.player.KodiFramePacer
 import app.gyrolet.mpvrx.ui.player.MediaPlayerWidget
 import app.gyrolet.mpvrx.ui.player.PlaybackActivityOwner
 import app.gyrolet.mpvrx.ui.player.PlaybackPerformanceTrace
@@ -141,7 +142,11 @@ class App :
   @OptIn(ExperimentalComposeUiApi::class)
   override fun onCreate() {
     super.onCreate()
-    if (KodiLib.isEngineProcess()) return
+    if (KodiLib.isEngineProcess()) {
+      // Kodi carries out play and pause between frames; keep its frames going without vsync.
+      KodiFramePacer.start()
+      return
+    }
     app.gyrolet.mpvrx.utils.device.DevicePerformance
       .init(this)
 

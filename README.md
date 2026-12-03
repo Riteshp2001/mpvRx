@@ -68,6 +68,9 @@ and added subtitles it had.
    picker, every subtitle settings control, rotation, and picture-in-picture. Check the audio,
    subtitle, and speed sheets in both orientations. The first open can take longer while Kodi
    extracts its assets.
+4. Play music from the library, then pause and play it from the player, the mini player, the
+   notification and a headset button, with the screen on and off. Sound should stop and start
+   within about half a second.
 
 ## Licenses
 

@@ -86,6 +86,8 @@ object KodiPlaybackCore {
   private const val STOP_TIMEOUT_MS = 2_000L
   private const val SEEK_CONFIRM_TIMEOUT_MS = 3_000L
   private const val END_TOLERANCE_MS = 500L
+  /** How long a pause change is reported before Kodi shows it; Kodi's state is reported after. */
+  private const val PAUSE_CONFIRM_TIMEOUT_MS = 5_000L
   /** How long Kodi gets to list an added subtitle, as KodiLib's self-test allows. */
   private const val SUBTITLE_ADD_TIMEOUT_MS = 5_000L
   private const val SUBTITLE_POLL_MS = 100L
@@ -130,6 +132,16 @@ object KodiPlaybackCore {
   @Volatile private var reopenAwaitingReady = false
   @Volatile private var reopenPaused = true
   @Volatile private var reopenOpenedPaused = true
+  /**
+   * The pause state last asked of Kodi, reported until Kodi has applied it and its player shows it.
+   * mpv reported a pause change at once, and the app toggles pause from the reported state.
+   */
+  @Volatile private var requestedPause: Boolean? = null
+  @Volatile private var pauseRequests = 0L
+  @Volatile private var pauseRequestApplied = 0L
+  @Volatile private var pauseRequestedAt = 0L
+  /** When Kodi replied to the latest pause change; only player states taken after it confirm it. */
+  @Volatile private var pauseAppliedAt = 0L
   /** Kodi shows each subtitle it adds, after the commands sent before; adds run one at a time. */
   private val subtitleAdds = Mutex()
   /** External subtitles added to the current media, in order; guarded by [transportLock]. */
@@ -240,6 +252,7 @@ object KodiPlaybackCore {
     reopenTargetMs = null
     reopenAwaitingReady = false
     reopenPaused = true
+    requestedPause = null
     addedSubtitles.clear()
     chosenSubtitle = null
     heldSubtitleToShow = null
@@ -350,6 +363,7 @@ object KodiPlaybackCore {
       return
     }
     snapshot = value
+    confirmPause()
     if (pendingSeekTargetMs != null && !seekInFlight && queuedSeekTargetMs == null && value.positionTimestamp >= seekSettledAt) {
       // Kodi has reported a position taken after the seek finished.
       pendingSeekTargetMs = null
@@ -372,6 +386,7 @@ object KodiPlaybackCore {
           queuedSeekTargetMs = null
           pendingSeekTargetMs = null
           reopenPaused = true
+          requestedPause = null
         } else {
           finishRequest(request, "eof")
         }
@@ -390,7 +405,7 @@ object KodiPlaybackCore {
     // Show the seek target until Kodi reports a position taken from now on.
     seekSettledAt = SystemClock.elapsedRealtime()
     pendingSeekSetAt = seekSettledAt
-    if (reopenPaused != reopenOpenedPaused) observeResult("pause", KodiLib.player.setPaused(reopenPaused))
+    if (reopenPaused != reopenOpenedPaused) sendPause(reopenPaused)
     reapplyPerFileSettings()
     // Keep what the ended media showed, including choices made while it was ended.
     chosenSubtitle = ended.shownSubtitle()
@@ -421,6 +436,7 @@ object KodiPlaybackCore {
     queuedSeekTargetMs = null
     pendingSeekTargetMs = null
     reopenPaused = true
+    requestedPause = null
     publishProperties()
     // Completes the seek the app sent from the end.
     emit(Event.READY)
@@ -490,7 +506,7 @@ object KodiPlaybackCore {
 
   fun getPropertyBoolean(property: String): Boolean? =
     when (property) {
-      "pause" -> !snapshot.isActive || snapshot.isPaused
+      "pause" -> if (reopenPending()) reopenPaused else pendingPause() ?: (!snapshot.isActive || snapshot.isPaused)
       "mute" -> muted
       "seekable" -> snapshot.canSeek
       "paused-for-cache" -> snapshot.status == PlaybackStatus.BUFFERING
@@ -1237,10 +1253,62 @@ object KodiPlaybackCore {
 
   private fun setPaused(value: Boolean): Unit = synchronized(transportLock) {
     reopenPaused = value
-    // Media kept at its end, or reopening, takes this when Kodi plays it again.
-    if (heldAtEnd()) return
-    if (snapshot.isActive) observeResult("pause", KodiLib.player.setPaused(value))
+    if (heldAtEnd()) {
+      // Media kept at its end, or reopening, takes this when Kodi plays it again.
+      publishProperties()
+      return
+    }
+    if (snapshot.isActive) sendPause(value)
   }
+
+  /** Asks Kodi to pause or play; the state is reported at once, as mpv reported it. */
+  private fun sendPause(value: Boolean) {
+    val sequence = ++pauseRequests
+    val requestedAt = SystemClock.elapsedRealtime()
+    requestedPause = value
+    pauseRequestedAt = requestedAt
+    KodiLib.player.setPaused(value).then(
+      onError = { onPauseApplied(sequence, value, requestedAt, failed = true) },
+      onResult = { onPauseApplied(sequence, value, requestedAt, failed = false) },
+    )
+    publishProperties()
+  }
+
+  private fun onPauseApplied(sequence: Long, value: Boolean, requestedAt: Long, failed: Boolean): Unit =
+    synchronized(transportLock) {
+      if (failed) {
+        logFailure("pause")
+      } else {
+        Log.d(TAG, "Kodi applied pause=$value in ${SystemClock.elapsedRealtime() - requestedAt} ms")
+      }
+      if (sequence != pauseRequests) return
+      pauseRequestApplied = sequence
+      pauseAppliedAt = SystemClock.elapsedRealtime()
+      // Kodi kept its state when it refused the change.
+      if (failed) requestedPause = null else confirmPause()
+      publishProperties()
+    }
+
+  /** Kodi has applied the latest pause change and its player shows it: report Kodi's state again. */
+  private fun confirmPause() {
+    val requested = requestedPause ?: return
+    // A state taken before Kodi's reply can show an earlier, superseded change.
+    if (pauseRequestApplied == pauseRequests &&
+      snapshot.positionTimestamp >= pauseAppliedAt &&
+      snapshot.isActive &&
+      snapshot.isPaused == requested
+    ) {
+      requestedPause = null
+    }
+  }
+
+  private fun pendingPause(): Boolean? =
+    requestedPause?.takeIf {
+      snapshot.isActive && SystemClock.elapsedRealtime() - pauseRequestedAt < PAUSE_CONFIRM_TIMEOUT_MS
+    }
+
+  /** The app asked for media kept at its end to play again; Kodi is reopening it. */
+  private fun reopenPending(): Boolean = activeRequest != 0L && (reopenTargetMs != null || reopenAwaitingReady)
 
   /** Reopens media that played to its end at [positionMs]; Kodi has no player to seek in. */
   private fun reopenEnded(positionMs: Long) {
