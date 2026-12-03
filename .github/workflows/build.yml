@@ -16,17 +16,17 @@ concurrency:
 
 jobs:
   build:
-    name: Build unsigned KodiRx APK
+    name: Build KodiRx release APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '17'
@@ -35,17 +35,79 @@ jobs:
       - name: Install Android build tools
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37.2" "ndk;27.3.13750724" "cmake;3.22.1"
+            "platforms;android-37.2" "build-tools;36.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
 
       - name: Build universal KodiRx release APK
         run: |
           chmod +x ./gradlew
           ./gradlew :app:assembleStandardRelease --no-daemon --max-workers=2
 
-      - name: Store unsigned CI artifact
-        uses: actions/upload-artifact@v7
+      - name: Sign and verify KodiRx release
+        id: sign
+        if: ${{ github.repository == 'Riteshp2001/mpvRx' && github.ref == 'refs/heads/kodi' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        shell: bash
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in SIGNING_KEYSTORE SIGNING_KEY_ALIAS SIGNING_STORE_PASSWORD KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Required signing secret $name is not configured."
+              exit 1
+            fi
+          done
+
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          unsigned="app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk"
+          signed="$RUNNER_TEMP/kodirx-artifact/KodiRx-release.apk"
+          test -s "$unsigned"
+          "$build_tools/zipalign" -c 4 "$unsigned"
+          mkdir -p -- "$(dirname -- "$signed")"
+
+          umask 077
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/kodirx-sign-XXXXXX")"
+          keystore="$signing_dir/release.keystore"
+          trap 'rm -f -- "$keystore"; rmdir -- "$signing_dir"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$keystore"
+          unset SIGNING_KEYSTORE
+
+          "$build_tools/apksigner" sign \
+            --ks "$keystore" \
+            --ks-key-alias "$SIGNING_KEY_ALIAS" \
+            --ks-pass env:SIGNING_STORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out "$signed" \
+            "$unsigned"
+          "$build_tools/apksigner" verify --verbose "$signed"
+
+          badging="$("$build_tools/aapt" dump badging "$signed")"
+          if ! grep -Eq "^package: name='com\.gyrolet\.kodirx'([[:space:]]|$)" <<< "$badging"; then
+            echo "::error::Signed APK is not the KodiRx release package."
+            exit 1
+          fi
+          cd "$(dirname -- "$signed")"
+          sha256sum KodiRx-release.apk > KodiRx-release.apk.sha256
+
+      - name: Upload signed KodiRx APK
+        if: steps.sign.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: KodiRx-release-unsigned
+          name: KodiRx-release-signed
+          path: |
+            ${{ runner.temp }}/kodirx-artifact/KodiRx-release.apk
+            ${{ runner.temp }}/kodirx-artifact/KodiRx-release.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Store unsigned pull request APK
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: KodiRx-PR-unsigned
           path: app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7

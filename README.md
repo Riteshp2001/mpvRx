@@ -18,6 +18,11 @@ For an unsigned release build, use `:app:assembleStandardRelease`. Gradle downlo
 Kodi AAR from the pinned release and checks its SHA-256 digest. The APK contains Kodi for
 `arm64-v8a`, `armeabi-v7a`, and `x86`; there is no `x86_64` Kodi binary.
 
+For an installable release, use the **KodiRx-release-signed** artifact from a successful KodiRx
+APK build on `kodi` in GitHub Actions. It contains `KodiRx-release.apk` and its SHA-256 checksum.
+The workflow uses the repository's existing release key on trusted branch builds and verifies the
+signature and package ID before uploading. Pull request APKs are unsigned.
+
 The release application ID is `com.gyrolet.kodirx`; the debug build adds `.debug`. KodiRx installs
 alongside mpvRx and has separate settings, databases, and file grants. It does not use the mpvRx
 updater or publish to the mpvRx release feed.
