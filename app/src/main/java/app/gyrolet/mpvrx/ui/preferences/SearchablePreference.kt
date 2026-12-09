@@ -1291,6 +1291,15 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
+          titleRes = R.string.pref_audio_keep_on_task_removed_title,
+          summaryRes = R.string.pref_audio_keep_on_task_removed_summary,
+          keywords = listOf("music", "audiobook", "recents", "background", "kill", "task removed", "swipe away"),
+          category = "Audio",
+          screen = AudioPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
           titleRes = R.string.pref_autoplay_next_audio_title,
           summaryRes = R.string.pref_autoplay_next_audio_summary,
           keywords = listOf("autoplay", "next", "audio", "music", "advance", "continuous"),

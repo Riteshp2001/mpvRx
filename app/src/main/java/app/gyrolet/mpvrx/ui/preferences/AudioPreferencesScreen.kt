@@ -692,6 +692,21 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
               )
 
               PreferenceDivider()
+              val keepAudioOnTaskRemoved by preferences.keepAudioOnTaskRemoved.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_keep_on_task_removed_title),
+                value = keepAudioOnTaskRemoved,
+                onValueChange = preferences.keepAudioOnTaskRemoved::set,
+                title = { Text(stringResource(R.string.pref_audio_keep_on_task_removed_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_audio_keep_on_task_removed_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
               val autoplayNextAudio by playerPreferences.autoplayNextAudio.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_autoplay_next_audio_title),

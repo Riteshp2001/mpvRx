@@ -2946,14 +2946,19 @@ class MediaPlaybackService :
       return
     }
     // Clearing mpvRx from Recents ends background video, but music keeps playing like in other
-    // music players. The service is stopWithTask=false, so this callback owns that decision;
+    // music players unless the user turned that off in Audio settings. The service is
+    // stopWithTask=false, so this callback owns that decision;
     // audiobooks and anything presented as audio count as music here, matching the isAudio
     // checks used for the notification and playback-state snapshot.
     val item = PlaybackSession.state.value.currentItem
     val isAudio =
       item != null &&
         (item.audiobook != null || resolveNotificationIsAudio(item, usesAudioBackgroundPlayback))
-    if (isAudio && ::mediaSession.isInitialized && !mpvAccessReleased) {
+    if (isAudio &&
+      audioPreferences.keepAudioOnTaskRemoved.get() &&
+      ::mediaSession.isInitialized &&
+      !mpvAccessReleased
+    ) {
       Log.d(TAG, "Task removed - audio playback continues in background")
       startForegroundNotification()
       super.onTaskRemoved(rootIntent)
