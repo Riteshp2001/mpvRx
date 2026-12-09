@@ -161,7 +161,12 @@ internal object ContainerMetadataProbe {
   }
 
   private fun subtitleLabel(format: Format?): String {
-    val mime = format?.sampleMimeType?.lowercase(Locale.ROOT).orEmpty()
+    var mime = format?.sampleMimeType?.lowercase(Locale.ROOT).orEmpty()
+    // Text transcoding (on by default) re-emits text tracks with the cues mime type and keeps
+    // the original mime type in the codecs field, so read the format from there.
+    if (mime == MimeTypes.APPLICATION_MEDIA3_CUES) {
+      mime = format?.codecs?.lowercase(Locale.ROOT).orEmpty()
+    }
     // Media3 reports ASS and SSA alike as text/x-ssa; the script header tells them apart.
     if (mime == MimeTypes.TEXT_SSA) return if (isPlainSsa(format)) "SSA" else "ASS"
     return MediaInfoOps.subtitleLabel(mime).ifBlank { MediaInfoOps.GENERIC_SUBTITLE_LABEL }

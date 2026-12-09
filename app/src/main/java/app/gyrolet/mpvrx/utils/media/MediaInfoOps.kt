@@ -33,9 +33,9 @@ object MediaInfoOps {
   // cross-process cache; this layer catches direct callers that previously bypassed it.
   private const val TAG = "MediaInfoOps"
 
-  // 3: Matroska subtitle formats are read before the Cues index, ASS and SSA are told apart, and
-  // PGS is named PGS. Older cached labels (often a bare TEXT) are probed again.
-  internal const val BASIC_METADATA_VERSION = 3
+  // 4: subtitle formats are read from the original mime type kept on transcoded text tracks.
+  // Cached generic labels written by the version 3 probe are discarded and read again.
+  internal const val BASIC_METADATA_VERSION = 4
 
   // A subtitle track whose format is unknown. Any specific label for the file replaces it.
   internal const val GENERIC_SUBTITLE_LABEL = "TEXT"
