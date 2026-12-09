@@ -297,6 +297,8 @@ fun RenderPlayerButton(
           text = if (isSpeedNonOne) "${playbackSpeed.formatSpeed()}x" else null,
           title = stringResource(R.string.ui_playback_speed),
           onClick = { onOpenSheet(Sheets.PlaybackSpeed) },
+          onLongClick = { viewModel.resetPlaybackSpeed() },
+          onLongClickLabel = stringResource(R.string.player_speed_reset),
           color =
             when {
               isSpeedNonOne -> MaterialTheme.colorScheme.primary

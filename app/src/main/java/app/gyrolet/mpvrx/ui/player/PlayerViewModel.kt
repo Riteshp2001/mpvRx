@@ -7051,6 +7051,15 @@ class PlayerViewModel(
     resetVideoPan()
   }
 
+  fun resetPlaybackSpeed() {
+    if (MpvConfigOverridePolicy.isOwnedByMpvConf("speed")) return
+    if (PlaybackSession.state.value.currentItem?.audiobook != null) {
+      AudiobookPlayback.setSpeed(1f)
+    } else {
+      PlaybackSession.setPropertyFloat("speed", 1f)
+    }
+  }
+
   // ==================== Frame Navigation ====================
 
   fun updateFrameInfo() {

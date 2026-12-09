@@ -2319,7 +2319,12 @@ fun AudioPlayerControls(
                   Modifier
                     .height(30.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = !speedConfigOwned, onClick = { onOpenSheet(Sheets.PlaybackSpeed) }),
+                    .combinedClickable(
+                      enabled = !speedConfigOwned,
+                      onClick = { onOpenSheet(Sheets.PlaybackSpeed) },
+                      onLongClick = { viewModel.resetPlaybackSpeed() },
+                      onLongClickLabel = stringResource(R.string.player_speed_reset),
+                    ),
               ) {
                 Row(
                   verticalAlignment = Alignment.CenterVertically,
