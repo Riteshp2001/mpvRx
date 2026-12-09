@@ -75,8 +75,8 @@ object MediaSearchEngine {
 
   /**
    * Searches the pre-built index.
-   * Enforces left-to-right matching and filters out zero-score results before sorting
-   * to ensure maximum performance on every keystroke.
+   * Matches keywords in any order (see [score]) and filters out zero-score results before
+   * sorting to ensure maximum performance on every keystroke.
    */
   fun search(
     query: String,
@@ -134,7 +134,9 @@ object MediaSearchEngine {
 
   /**
    * Calculates a relevance score.
-   * Enforces strict left-to-right matching for both full strings and individual tokens.   * Uses early exits to skip unnecessary calculations once a high score is achieved or a match fails.
+   * Full-string matches are left-to-right, but individual keywords may match in any order and
+   * may skip words in between. Uses early exits to skip unnecessary calculations once a high
+   * score is achieved or a match fails.
    */
   private fun score(
     text: String,
@@ -155,30 +157,32 @@ object MediaSearchEngine {
       if (query.length > 3) return score
     }
 
-    // 3. Token matching: Enforces strict left-to-right word order
-    var lastMatchedIndex = -1
+    // 3. Token matching: every query token must match some title token, in any order, so
+    // keywords can skip words and be typed out of order. Exact token beats prefix beats substring.
+    val tokenScoreStart = score
+    var allTokensMatched = true
     for (qt in qTokens) {
-      var found = false
-
-      // Only search for the current query token AFTER the previously matched token
-      for (i in (lastMatchedIndex + 1) until tokens.size) {
-        val t = tokens[i]
-        if (t == qt) {
-          score += 80
-          lastMatchedIndex = i
-          found = true
+      var best = 0
+      for (token in tokens) {
+        if (token == qt) {
+          best = 80
           break // Move to the next query token
-        } else if (t.startsWith(qt)) {
-          score += 40
-          lastMatchedIndex = i
-          found = true
-          break // Move to the next query token
+        } else if (token.startsWith(qt)) {
+          best = maxOf(best, 40)
+        } else if (token.contains(qt)) {
+          best = maxOf(best, 20)
         }
       }
-
-      // Optimization: Early exit. If a query token is not found in the remaining text,
-      // the left-to-right sequence is broken. Stop checking and return current score.
-      if (!found) return score
+      if (best == 0) {
+        allTokensMatched = false
+        break
+      }
+      score += best
+    }
+    if (!allTokensMatched) {
+      // A keyword matched no token: drop the partial token score and let only the loose
+      // sequential-character match below rescue this candidate (e.g. initials like "bg prb").
+      score = tokenScoreStart
     }
 
     // 4. Sequential character match (fuzzy left-to-right, e.g., "bg prb" matches "big problem")

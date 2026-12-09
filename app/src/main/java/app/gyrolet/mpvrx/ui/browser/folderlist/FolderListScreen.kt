@@ -324,11 +324,14 @@ object FolderListScreen : Screen {
         try {
           searchResults =
             if (audioOnly) {
-              val q = effectiveSearchQuery.trim().lowercase()
+              // Keyword search: every word must appear in the name or path, in any order.
+              val tokens =
+                effectiveSearchQuery.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
               val matchingFolders =
                 videoFolders
                   .filter { folder ->
-                    folder.name.lowercase().contains(q) || folder.path.lowercase().contains(q)
+                    val haystack = "${folder.name} ${folder.path}".lowercase()
+                    tokens.all { haystack.contains(it) }
                   }.map { folder ->
                     FileSystemItem.Folder(
                       name = folder.name,
