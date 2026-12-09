@@ -188,7 +188,6 @@ data class VideoListScreen(
     val lastPlayedInFolderPath by viewModel.lastPlayedInFolderPath.collectAsState()
     val videosWereDeletedOrMoved by viewModel.videosWereDeletedOrMoved.collectAsState()
     val archiveFolder = remember(bucketId) { ZipArchiveMedia.isBrowserPath(bucketId) }
-    val scopedFolder = remember(bucketId) { ScopedHiddenFolderScanner.isScopedFolder(bucketId) }
 
     // Sorting
     val videoSortType by browserPreferences.videoSortType.collectAsState()
@@ -548,20 +547,16 @@ data class VideoListScreen(
                       RecentlyPlayedOps.showNothingToResume(isAudio)
                       return@launch
                     }
-                    if (scopedFolder) {
-                      val lastPlayed = RecentlyPlayedOps.lastPlayedOf(sectionVideos)
-                      val startIndex = lastPlayed?.let(sectionVideos::indexOf)?.coerceAtLeast(0) ?: 0
-                      if (playerPreferences.shouldBuildAutomaticQueue(sectionVideos[startIndex].isAudio)) {
-                        MediaUtils.playFiles(sectionVideos, context, startIndex, "video_list")
-                      } else {
-                        MediaUtils.playFile(sectionVideos[startIndex], context, "video_list")
-                      }
-                      return@launch
-                    }
                     val lastPlayedInFolder = RecentlyPlayedOps.lastPlayedOf(sectionVideos)
+                    val startIndex =
+                      lastPlayedInFolder?.let(sectionVideos::indexOf)?.coerceAtLeast(0) ?: 0
 
                     if (archiveFolder) {
                       MediaUtils.playFiles(sectionVideos, context, launchSource = "zip_folder")
+                    } else if (
+                      playerPreferences.shouldBuildAutomaticQueue(sectionVideos[startIndex].isAudio)
+                    ) {
+                      MediaUtils.playFiles(sectionVideos, context, startIndex, "video_list")
                     } else if (lastPlayedInFolder != null) {
                       MediaUtils.playFile(lastPlayedInFolder, context, "recently_played_button")
                     } else {
@@ -602,10 +597,11 @@ data class VideoListScreen(
               if (selectionManager.isInSelectionMode && !archiveFolder) {
                 selectionManager.toggleFromUser(video)
               } else if (!selectionManager.isInSelectionMode) {
-                if (archiveFolder || (scopedFolder && playerPreferences.shouldBuildAutomaticQueue(video.isAudio))) {
-                  val startIndex = sortedVideos.indexOfFirst { it.uri == video.uri }.coerceAtLeast(0)
+                if (archiveFolder || playerPreferences.shouldBuildAutomaticQueue(video.isAudio)) {
+                  val queueVideos = sortedVideos.filter { it.isAudio == video.isAudio }
+                  val startIndex = queueVideos.indexOfFirst { it.uri == video.uri }.coerceAtLeast(0)
                   MediaUtils.playFiles(
-                    sortedVideos,
+                    queueVideos,
                     context,
                     startIndex,
                     if (archiveFolder) "zip_folder" else "video_list",
