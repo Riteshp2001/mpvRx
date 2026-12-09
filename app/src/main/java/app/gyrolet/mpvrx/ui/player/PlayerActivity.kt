@@ -1100,6 +1100,12 @@ class PlayerActivity :
         override fun handleOnBackPressed() {
           // Already shrinking into the mini player; a second Back must not restart the hand-off.
           if (sheetCollapse != SheetCollapse.NONE) return
+          Log.d(
+            TAG,
+            "Back pressed: ready=$isReady sheet=${viewModel.sheetShown.value} " +
+              "panel=${viewModel.panelShown.value} locked=${viewModel.areControlsLocked.value} " +
+              "confirmExit=${gesturePreferences.confirmBackToExit.get()}",
+          )
           val sheetDrag = predictivePlayerSheetDrag
           predictivePlayerSheetDrag = null
           resetPredictiveBackProgress(animate = false)
@@ -3032,12 +3038,11 @@ class PlayerActivity :
         applyLegacySystemBars(showStatus, showNavigation, isAudio, lightBars)
       } else {
         windowInsetsController.apply {
-          systemBarsBehavior =
-            if (isAudio) {
-              WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-            } else {
-              WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
+          // BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE makes the first edge swipe only reveal the
+          // bars, eating the Back gesture with it (#873: two back swipes to leave the player).
+          // BEHAVIOR_DEFAULT lets system gestures through regardless of bar visibility, and
+          // handleSystemBarsVisibility still re-hides revealed bars after a short delay.
+          systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
 
           if (showStatus) {
             show(WindowInsetsCompat.Type.statusBars())
@@ -3078,7 +3083,8 @@ class PlayerActivity :
     var requestedFlags = layoutFlags
     if (!showStatus) requestedFlags = requestedFlags or View.SYSTEM_UI_FLAG_FULLSCREEN
     if (!showNavigation) requestedFlags = requestedFlags or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-    if (!isAudio) requestedFlags = requestedFlags or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    // Non-sticky immersive, like BEHAVIOR_DEFAULT above: sticky would eat the first Back swipe.
+    if (!isAudio) requestedFlags = requestedFlags or View.SYSTEM_UI_FLAG_IMMERSIVE
     if (lightBars) {
       requestedFlags =
         requestedFlags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
