@@ -73,6 +73,7 @@ import app.gyrolet.mpvrx.repository.lyrics.LyricsRepository
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.floating.FloatingLyricsController
+import app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.PlaybackStateEvents
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
@@ -873,6 +874,7 @@ class MediaPlaybackService :
           serviceScope.launch(Dispatchers.IO) {
             restoreDetachedAudioSelection(item.stableId, generation)
           }
+        serviceScope.launch(Dispatchers.IO) { saveDetachedRecentlyPlayed(item) }
       }
     }
 
@@ -1865,6 +1867,30 @@ class MediaPlaybackService :
         isActive = false
       }
     sessionToken = mediaSession.sessionToken
+  }
+
+  /**
+   * Queue playback with no player screen (mini player, skips from the notification) never reaches
+   * the Activity's history save, so each new item is recorded here. Local files only: streams and
+   * audiobooks keep their own handling, and nothing inside the app's private storage (the secure
+   * folder) is ever added.
+   */
+  private suspend fun saveDetachedRecentlyPlayed(item: PlaybackItem) {
+    if (item.audiobook != null || item.networkSource != null) return
+    val uri = Uri.parse(item.originalUri)
+    val path =
+      when (uri.scheme) {
+        "file" -> uri.path ?: return
+        "content" -> item.originalUri
+        else -> return
+      }
+    if (uri.scheme == "file" && path.startsWith(filesDir.absolutePath)) return
+    RecentlyPlayedOps.recordBackgroundPlayback(
+      filePath = path,
+      fileName = item.title?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment.orEmpty(),
+      title = item.title,
+      durationMs = (item.durationSeconds ?: 0) * 1000L,
+    )
   }
 
   private fun canHandleDetachedTransport(): Boolean =

@@ -81,6 +81,32 @@ object RecentlyPlayedOps {
     )
   }
 
+  /**
+   * Records an item that began playing with no player screen open (mini player, notification
+   * skip, queue advance). The player screen saves its own items, so an item that is already the
+   * newest entry is left alone instead of being added a second time under another path form.
+   */
+  suspend fun recordBackgroundPlayback(
+    filePath: String,
+    fileName: String,
+    title: String?,
+    durationMs: Long,
+  ) {
+    withContext(Dispatchers.IO) {
+      val newest = kotlin.runCatching { repository.getRecentlyPlayed(1).firstOrNull() }.getOrNull()
+      if (newest != null && historyIdentityKeys(newest.filePath).intersect(historyIdentityKeys(filePath)).isNotEmpty()) {
+        return@withContext
+      }
+      addRecentlyPlayed(
+        filePath = filePath,
+        fileName = fileName,
+        videoTitle = title,
+        duration = durationMs,
+        launchSource = "normal",
+      )
+    }
+  }
+
   suspend fun clearAll() {
     repository.clearAll()
   }
