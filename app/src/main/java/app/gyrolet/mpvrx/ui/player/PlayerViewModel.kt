@@ -4224,6 +4224,11 @@ class PlayerViewModel(
   }
 
   private companion object {
+    const val VOLUME_KEY_PRESSES_FOR_FULL_RANGE = 15
+
+    /** Percent of gain boost per key press above 100%; finer than a normal step, coarser than 1%. */
+    const val VOLUME_KEY_BOOST_STEP = 3
+
     const val TAG = "PlayerViewModel"
     const val AUTO_SHOW_SKIP_CHIP_DURATION = 10.0
     const val CHAPTER_SEEK_LANDING_TOLERANCE_SECONDS = 0.25f
@@ -6401,6 +6406,22 @@ class PlayerViewModel(
       }
   }
 
+  /**
+   * With "Faster volume buttons" on, hardware volume keys move the system volume by this many steps
+   * per press, so the full range takes about [VOLUME_KEY_PRESSES_FOR_FULL_RANGE] presses even on
+   * devices with 30+ volume steps. Off, every press is one step.
+   */
+  private val volumeKeyStep: Int
+    get() =
+      if (audioPreferences.fastVolumeButtons.get()) {
+        (maxVolume / VOLUME_KEY_PRESSES_FOR_FULL_RANGE.toFloat()).roundToInt().coerceAtLeast(1)
+      } else {
+        1
+      }
+
+  private val volumeKeyBoostStep: Int
+    get() = if (audioPreferences.fastVolumeButtons.get()) VOLUME_KEY_BOOST_STEP else 1
+
   fun changeVolumeBy(
     change: Int,
     showUi: Boolean = false,
@@ -6422,16 +6443,15 @@ class PlayerViewModel(
     }
 
     if (absoluteMaxVolume > 100 && currentSystemVolume == maxVolume) {
-      if (mpvVolume == 100 && change < 0) {
-        changeVolumeTo(currentSystemVolume + change, showUi)
+      if (mpvVolume <= 100 && change < 0) {
+        // Leaving the boost range: drop the system volume, no gain change needed.
+        return changeVolumeTo(currentSystemVolume + change * volumeKeyStep, showUi)
       }
-      val finalMPVVolume = (mpvVolume + change).coerceAtLeast(100)
-      if (finalMPVVolume in 100..absoluteMaxVolume) {
-        return changeMPVVolumeTo(finalMPVVolume)
-      }
+      val finalMPVVolume = (mpvVolume + change * volumeKeyBoostStep).coerceIn(100, absoluteMaxVolume)
+      return changeMPVVolumeTo(finalMPVVolume)
     }
 
-    changeVolumeTo(currentSystemVolume + change, showUi)
+    changeVolumeTo(currentSystemVolume + change * volumeKeyStep, showUi)
   }
 
   fun changeVolumePercentTo(volumePercent: Int) {

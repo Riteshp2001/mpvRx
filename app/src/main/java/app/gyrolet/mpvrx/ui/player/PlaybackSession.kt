@@ -3744,6 +3744,38 @@ object PlaybackSession : MPVLib.EventObserver {
     )
   }
 
+  private var portraitSubtitleOriginals: Map<String, String>? = null
+
+  /**
+   * In portrait the window is far taller than the picture, so mpv's default (size relative to the
+   * window height, placement in the black margins) renders plain-text subtitles huge and far below
+   * the video. Size them from the picture and keep them inside it, then restore on rotation.
+   */
+  internal fun applyPortraitSubtitleLayout(portrait: Boolean) =
+    withCore(Unit) {
+      val props = listOf("sub-scale-with-window", "sub-use-margins")
+      val saved = portraitSubtitleOriginals
+      if (portrait) {
+        if (saved != null) return@withCore
+        val originals = LinkedHashMap<String, String>()
+        for (prop in props) {
+          if (MpvConfigOverridePolicy.isOwnedByMpvConf(prop)) continue
+          val current = MPVLib.getPropertyString(prop) ?: continue
+          if (current != "no") {
+            originals[prop] = current
+            MPVLib.setPropertyString(prop, "no")
+          }
+        }
+        portraitSubtitleOriginals = originals
+      } else if (saved != null) {
+        portraitSubtitleOriginals = null
+        for ((prop, original) in saved) {
+          if (prop == "sub-use-margins" && youTubeAmbientSubtitleMargins != null) continue
+          if (MPVLib.getPropertyString(prop) == "no") MPVLib.setPropertyString(prop, original)
+        }
+      }
+    }
+
   internal fun keepYouTubeAmbientSubtitlesInsidePicture(
     owner: Long,
     active: Boolean,

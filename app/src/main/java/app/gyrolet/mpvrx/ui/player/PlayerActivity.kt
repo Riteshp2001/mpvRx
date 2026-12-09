@@ -5050,6 +5050,7 @@ class PlayerActivity :
     applySystemBarsForPlayback()
     updateOrientationForWindow()
     viewModel.onOrientationChanged()
+    applyPortraitSubtitleLayout()
     if (isReady) {
       handleConfigurationChange()
     }
@@ -5067,6 +5068,14 @@ class PlayerActivity :
   /**
    * Handles configuration changes by updating video aspect ratio.
    */
+  private fun applyPortraitSubtitleLayout() {
+    PlaybackSession.applyPortraitSubtitleLayout(
+      subtitlesPreferences.fitSubtitlesInPortrait.get() &&
+        resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT &&
+        !isInPictureInPictureMode,
+    )
+  }
+
   private fun handleConfigurationChange() {
     if (!isInPictureInPictureMode) {
       // Configuration changes don't affect aspect ratio
@@ -5471,6 +5480,7 @@ class PlayerActivity :
   /** Restore settings and metadata for the file confirmed by this generation's FILE_LOADED. */
   private fun handleFileLoaded(loadGeneration: Long) {
     val loadedPlaybackItem = syncLoadedPlaybackItem(loadGeneration) ?: return
+    applyPortraitSubtitleLayout()
     subtitleAutoloadJob?.cancel()
     val positionRestoreOverride = PlaybackSession.positionRestoreOverride(loadGeneration)
     val initialPositionApplied = PlaybackSession.wasInitialPositionApplied(loadGeneration)

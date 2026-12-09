@@ -402,6 +402,21 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
                 },
               )
 
+              val fitInPortrait by preferences.fitSubtitlesInPortrait.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_fit_in_portrait_title),
+                value = fitInPortrait,
+                enabled = setOf("sub-scale-with-window", "sub-use-margins").none(configOwnedOptions::contains),
+                onValueChange = { preferences.fitSubtitlesInPortrait.set(it) },
+                title = { Text(stringResource(R.string.pref_subtitles_fit_in_portrait_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_subtitles_fit_in_portrait_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
               val secondaryPinchZoom by preferences.secondarySubPinchZoom.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_secondary_pinch_zoom),

@@ -1087,6 +1087,15 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
+          titleRes = R.string.pref_subtitles_fit_in_portrait_title,
+          summaryRes = R.string.pref_subtitles_fit_in_portrait_summary,
+          keywords = listOf("portrait", "subtitles", "size", "margin", "vertical", "scale", "window"),
+          category = "Subtitles",
+          screen = SubtitlesPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
           titleRes = R.string.pref_subtitles_autoload_title,
           summaryRes = R.string.pref_subtitles_autoload_summary,
           keywords = listOf("autoload", "automatic", "subtitles", "external", "load"),
@@ -1412,6 +1421,15 @@ object SearchablePreferences {
         SearchablePreference(
           titleRes = R.string.pref_audio_volume_boost_cap,
           keywords = listOf("volume", "boost", "cap", "maximum", "amplify"),
+          category = "Audio",
+          screen = AudioPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_audio_fast_volume_buttons_title,
+          summaryRes = R.string.pref_audio_fast_volume_buttons_summary,
+          keywords = listOf("volume", "buttons", "rocker", "step", "fast", "presses", "hardware"),
           category = "Audio",
           screen = AudioPreferencesScreen,
         ),
