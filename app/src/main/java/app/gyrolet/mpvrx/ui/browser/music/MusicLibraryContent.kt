@@ -16,7 +16,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -88,6 +87,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -800,24 +800,38 @@ fun MusicLibraryContent(
                         // Watch in the Initial pass so the button's own click handling can't hide the press.
                         awaitEachGesture {
                           val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                          val released =
-                            withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                              waitForUpOrCancellation(pass = PointerEventPass.Initial)
+
+                          // Follow this pointer ourselves instead of using waitForUpOrCancellation: the
+                          // tooltip consumes the press when it opens, which would end that call early.
+                          fun PointerInputChange.onButton() =
+                            position.x in 0f..size.width.toFloat() && position.y in 0f..size.height.toFloat()
+
+                          var endedEarly = false
+                          withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            while (true) {
+                              val change =
+                                awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                              if (change == null || !change.pressed || !change.onButton()) {
+                                endedEarly = true
+                                break
+                              }
                             }
-                          val held = currentEvent.changes.firstOrNull { it.id == down.id }
-                          val stillHeldOnButton =
-                            released == null &&
-                              held != null &&
-                              held.pressed &&
-                              held.position.x in 0f..size.width.toFloat() &&
-                              held.position.y in 0f..size.height.toFloat()
-                          if (stillHeldOnButton) {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            // Resume only when the finger lifts on the button; the release is
-                            // consumed so it isn't also a tap. Lifting elsewhere cancels.
-                            waitForUpOrCancellation(pass = PointerEventPass.Initial)?.let { up ->
-                              up.consume()
-                              resumeLastAudio()
+                          }
+                          if (endedEarly) return@awaitEachGesture
+
+                          haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                          // Resume only when the finger lifts on the button; the release is consumed
+                          // so it isn't also a tap. Lifting elsewhere cancels.
+                          while (true) {
+                            val change =
+                              awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                                ?: break
+                            if (!change.pressed) {
+                              if (change.onButton()) {
+                                change.consume()
+                                resumeLastAudio()
+                              }
+                              break
                             }
                           }
                         }
