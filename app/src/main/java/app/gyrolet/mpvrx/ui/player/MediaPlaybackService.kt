@@ -105,6 +105,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.lang.ref.WeakReference
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Background playback service for mpv, modelled on mpv-android's BackgroundPlaybackService. While
@@ -138,6 +139,10 @@ class MediaPlaybackService :
     private const val POSITION_JUMP_PUBLISH_INTERVAL_MS = 500L
     private const val MEDIA_SESSION_DRIFT_TOLERANCE_SECONDS = 2.0
     private const val MAX_MEDIA_SESSION_QUEUE_ITEMS = 200
+
+    // MediaMetadata.Builder scales a DISPLAY_ICON over this size itself; keep owned artwork at
+    // or under it so that framework scale (which aborts in HWUI on a bad bitmap) never runs.
+    private const val NOTIFICATION_ARTWORK_MAX_PX = 512
     private const val VIDEO_CONTENT_INTENT_REQUEST_CODE = 1100
     private const val AUDIO_CONTENT_INTENT_REQUEST_CODE = 1101
     private const val CLOSE_ACTION_REQUEST_CODE = 1004
@@ -1166,8 +1171,8 @@ class MediaPlaybackService :
     if (source == null && thumbnail == null) return false
     if (source != null && source === lastThumbnailSource?.get() && thumbnail?.isRecycled == false) return false
     val ownedCopy =
-      source?.let { bitmap ->
-        runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+      source?.takeUnless { it.isRecycled }?.let { bitmap ->
+        runCatching { ownedNotificationArtwork(bitmap) }.getOrNull()
       }
     val previous = thumbnail
     lastThumbnailSource = source?.let(::WeakReference)
@@ -1176,6 +1181,24 @@ class MediaPlaybackService :
     // be parcelling it on another thread (mpv END_FILE calls this off the main thread). Pixels live
     // on the Java heap since API 26, so dropping the reference is enough.
     return previous !== ownedCopy
+  }
+
+  /**
+   * A private copy of shared artwork, bounded to what media notifications need. The copy detaches
+   * it from thumbnail caches that own (and may recycle) their instances, and the size bound keeps
+   * MediaMetadata.Builder from scaling the display icon itself: that framework scale draws the
+   * bitmap through HWUI, where a recycled or hardware bitmap aborts the process (toBitmap)
+   * instead of throwing a catchable exception.
+   */
+  private fun ownedNotificationArtwork(source: Bitmap): Bitmap? {
+    val maxDimension = maxOf(source.width, source.height)
+    if (maxDimension > NOTIFICATION_ARTWORK_MAX_PX) {
+      val scale = NOTIFICATION_ARTWORK_MAX_PX.toFloat() / maxDimension
+      val scaledWidth = (source.width * scale).roundToInt().coerceAtLeast(1)
+      val scaledHeight = (source.height * scale).roundToInt().coerceAtLeast(1)
+      return Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true)
+    }
+    return source.copy(Bitmap.Config.ARGB_8888, false)
   }
 
   fun setPlaylistInfo(isAudio: Boolean) {
