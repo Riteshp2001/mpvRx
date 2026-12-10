@@ -692,8 +692,10 @@
   <string name="pref_ignore_audio_focus_summary">Keep audio and video playing alongside other apps without pausing or lowering volume</string>
   <string name="pref_audio_fast_volume_buttons_title">Faster volume buttons</string>
   <string name="pref_audio_fast_volume_buttons_summary">Move the volume in bigger steps with the hardware buttons (about 15 presses for the full range, and finer steps above 100% on video). Off keeps one system step per press for precision</string>
-  <string name="pref_subtitles_fit_in_portrait_title">Fit subtitles to the video in portrait</string>
-  <string name="pref_subtitles_fit_in_portrait_summary">In portrait, size plain-text subtitles from the video and keep them inside the picture instead of the tall window</string>
+  <string name="pref_subtitles_match_size_portrait_title">Match subtitle size in portrait</string>
+  <string name="pref_subtitles_match_size_portrait_summary">In portrait, size subtitles from the video instead of the tall window, so plain-text subtitles are not oversized</string>
+  <string name="pref_subtitles_inside_video_title">Keep subtitles inside the video</string>
+  <string name="pref_subtitles_inside_video_summary">Place subtitles on the picture instead of the black bars, in portrait and landscape. Useful for SRT subtitles</string>
   <string name="pref_audio_keep_on_task_removed_title">Keep music playing when removed from Recents</string>
   <string name="pref_audio_keep_on_task_removed_summary">Music and audiobooks continue in the background after swiping mpvRx away from Recents. Videos still stop</string>
   <string name="pref_video_background_playback_title">Video Player Background Playback</string>

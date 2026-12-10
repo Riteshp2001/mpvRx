@@ -1087,9 +1087,18 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
-          titleRes = R.string.pref_subtitles_fit_in_portrait_title,
-          summaryRes = R.string.pref_subtitles_fit_in_portrait_summary,
-          keywords = listOf("portrait", "subtitles", "size", "margin", "vertical", "scale", "window"),
+          titleRes = R.string.pref_subtitles_match_size_portrait_title,
+          summaryRes = R.string.pref_subtitles_match_size_portrait_summary,
+          keywords = listOf("portrait", "subtitles", "size", "scale", "window", "vertical", "oversized"),
+          category = "Subtitles",
+          screen = SubtitlesPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_subtitles_inside_video_title,
+          summaryRes = R.string.pref_subtitles_inside_video_summary,
+          keywords = listOf("subtitles", "margin", "margins", "inside", "video", "black bars", "srt"),
           category = "Subtitles",
           screen = SubtitlesPreferencesScreen,
         ),

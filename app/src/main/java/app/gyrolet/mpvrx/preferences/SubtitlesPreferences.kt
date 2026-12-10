@@ -63,7 +63,8 @@ class SubtitlesPreferences(
   val imageSubsColor = preferenceStore.getInt("image_subs_color", Color.White.toArgb())
   val secondarySubPinchZoom = preferenceStore.getBoolean("secondary_sub_pinch_zoom", false)
 
-  val fitSubtitlesInPortrait = preferenceStore.getBoolean("sub_fit_in_portrait", false)
+  val matchSubtitleSizeInPortrait = preferenceStore.getBoolean("sub_match_size_portrait", false)
+  val subtitlesInsideVideo = preferenceStore.getBoolean("sub_inside_video", false)
   val overrideAssSubs = preferenceStore.getBoolean("sub_override_ass")
   val forceRtlSubtitles = preferenceStore.getBoolean("sub_force_ltr", false)
   val blendSubtitlesWithVideo = preferenceStore.getBoolean("sub_blend_with_video", false)

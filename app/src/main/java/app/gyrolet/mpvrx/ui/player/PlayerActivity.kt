@@ -5069,10 +5069,11 @@ class PlayerActivity :
    * Handles configuration changes by updating video aspect ratio.
    */
   private fun applyPortraitSubtitleLayout() {
-    PlaybackSession.applyPortraitSubtitleLayout(
-      subtitlesPreferences.fitSubtitlesInPortrait.get() &&
-        resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT &&
-        !isInPictureInPictureMode,
+    val portrait =
+      resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT && !isInPictureInPictureMode
+    PlaybackSession.applySubtitleFitLayout(
+      matchSizeWithVideo = portrait && subtitlesPreferences.matchSubtitleSizeInPortrait.get(),
+      insideVideo = subtitlesPreferences.subtitlesInsideVideo.get(),
     )
   }
 

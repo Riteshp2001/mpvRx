@@ -402,16 +402,31 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
                 },
               )
 
-              val fitInPortrait by preferences.fitSubtitlesInPortrait.collectAsState()
+              val matchSizePortrait by preferences.matchSubtitleSizeInPortrait.collectAsState()
               SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_fit_in_portrait_title),
-                value = fitInPortrait,
-                enabled = setOf("sub-scale-with-window", "sub-use-margins").none(configOwnedOptions::contains),
-                onValueChange = { preferences.fitSubtitlesInPortrait.set(it) },
-                title = { Text(stringResource(R.string.pref_subtitles_fit_in_portrait_title)) },
+                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_match_size_portrait_title),
+                value = matchSizePortrait,
+                enabled = setOf("sub-scale-with-window").none(configOwnedOptions::contains),
+                onValueChange = { preferences.matchSubtitleSizeInPortrait.set(it) },
+                title = { Text(stringResource(R.string.pref_subtitles_match_size_portrait_title)) },
                 summary = {
                   Text(
-                    stringResource(R.string.pref_subtitles_fit_in_portrait_summary),
+                    stringResource(R.string.pref_subtitles_match_size_portrait_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              val insideVideo by preferences.subtitlesInsideVideo.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_inside_video_title),
+                value = insideVideo,
+                enabled = setOf("sub-use-margins").none(configOwnedOptions::contains),
+                onValueChange = { preferences.subtitlesInsideVideo.set(it) },
+                title = { Text(stringResource(R.string.pref_subtitles_inside_video_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_subtitles_inside_video_summary),
                     color = MaterialTheme.colorScheme.outline,
                   )
                 },

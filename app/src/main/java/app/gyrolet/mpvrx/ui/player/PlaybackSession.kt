@@ -3744,37 +3744,42 @@ object PlaybackSession : MPVLib.EventObserver {
     )
   }
 
-  private var portraitSubtitleOriginals: Map<String, String>? = null
+  private val subtitleFitOriginals = HashMap<String, String>()
 
   /**
-   * In portrait the window is far taller than the picture, so mpv's default (size relative to the
-   * window height, placement in the black margins) renders plain-text subtitles huge and far below
-   * the video. Size them from the picture and keep them inside it, then restore on rotation.
+   * Optional subtitle fitting. With [matchSizeWithVideo], subtitle size follows the video instead of
+   * the window (`sub-scale-with-window=no`); with [insideVideo], subtitles are placed on the picture
+   * instead of the black bars (`sub-use-margins=no`). Turning an option off restores mpv's value.
    */
-  internal fun applyPortraitSubtitleLayout(portrait: Boolean) =
-    withCore(Unit) {
-      val props = listOf("sub-scale-with-window", "sub-use-margins")
-      val saved = portraitSubtitleOriginals
-      if (portrait) {
-        if (saved != null) return@withCore
-        val originals = LinkedHashMap<String, String>()
-        for (prop in props) {
-          if (MpvConfigOverridePolicy.isOwnedByMpvConf(prop)) continue
-          val current = MPVLib.getPropertyString(prop) ?: continue
-          if (current != "no") {
-            originals[prop] = current
-            MPVLib.setPropertyString(prop, "no")
-          }
+  internal fun applySubtitleFitLayout(
+    matchSizeWithVideo: Boolean,
+    insideVideo: Boolean,
+  ) = withCore(Unit) {
+    fun apply(
+      prop: String,
+      enabled: Boolean,
+    ) {
+      if (MpvConfigOverridePolicy.isOwnedByMpvConf(prop)) return
+      val original = subtitleFitOriginals[prop]
+      if (enabled) {
+        if (original != null) return
+        val current = MPVLib.getPropertyString(prop) ?: return
+        if (current != "no") {
+          subtitleFitOriginals[prop] = current
+          MPVLib.setPropertyString(prop, "no")
         }
-        portraitSubtitleOriginals = originals
-      } else if (saved != null) {
-        portraitSubtitleOriginals = null
-        for ((prop, original) in saved) {
-          if (prop == "sub-use-margins" && youTubeAmbientSubtitleMargins != null) continue
-          if (MPVLib.getPropertyString(prop) == "no") MPVLib.setPropertyString(prop, original)
+      } else if (original != null) {
+        if (prop == "sub-use-margins" && youTubeAmbientSubtitleMargins != null) {
+          subtitleFitOriginals.remove(prop)
+          return
         }
+        subtitleFitOriginals.remove(prop)
+        if (MPVLib.getPropertyString(prop) == "no") MPVLib.setPropertyString(prop, original)
       }
     }
+    apply("sub-scale-with-window", matchSizeWithVideo)
+    apply("sub-use-margins", insideVideo)
+  }
 
   internal fun keepYouTubeAmbientSubtitlesInsidePicture(
     owner: Long,
