@@ -5886,6 +5886,11 @@ class PlayerViewModel(
       subtitlesPreferences.autoEnableSubtitles.set(true)
     }
 
+    // This pick was made by hand, so it is marked as manual (the resulting pair, with 0 for
+    // an off slot): the persisted record keeps the automatic preferred-language selection
+    // from overriding it on the next open. Subtitle counterpart of the mark in
+    // selectAudioTrack. Automatic changes never mark.
+    markManualSubtitleSelection()
     syncSubtitleLayout()
   }
 
@@ -5895,7 +5900,28 @@ class PlayerViewModel(
     if (!subtitlesPreferences.autoEnableSubtitles.get()) {
       subtitlesPreferences.autoEnableSubtitles.set(true)
     }
+    markManualSubtitleSelection()
     syncSubtitleLayout()
+  }
+
+  /** Turns subtitles off by hand for this file; the next state save records it as manual off. */
+  fun disableSubtitles() {
+    setTrackSelectionId("sid", null)
+    setTrackSelectionId("secondary-sid", null)
+    subtitlesPreferences.autoEnableSubtitles.set(false)
+    markManualSubtitleSelection()
+  }
+
+  private fun markManualSubtitleSelection() {
+    val identifier =
+      PlaybackSession.state.value.currentItem
+        ?.stableId
+        .orEmpty()
+    ManualSubtitleSelectionTracker.mark(
+      identifier,
+      getTrackSelectionId("sid").coerceAtLeast(0),
+      getTrackSelectionId("secondary-sid").coerceAtLeast(0),
+    )
   }
 
   fun isSubtitleSelected(id: Int): Boolean {

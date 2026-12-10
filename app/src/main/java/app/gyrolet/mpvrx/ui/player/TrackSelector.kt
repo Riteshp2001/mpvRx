@@ -30,6 +30,10 @@ import app.gyrolet.mpvrx.utils.media.normalizePlaybackLanguageTag as languageTag
  * 2. A saved manual audio selection is restored earlier, inside the playback-state restore
  *    (see [applySavedAudioSelection]); when it applied, [onFileLoaded] is told through
  *    `audioAlreadyDecided` and the automatic audio step below does not run for this load.
+ *    A saved manual subtitle selection is restored the same way (see
+ *    [applySavedSubtitleSelection]) and closes the subtitle step through
+ *    `subtitlesAlreadyDecided`: the automatic preferred-language pick must never override a
+ *    track the user chose by hand for this file.
  * 3. Otherwise mpv has already picked by preferred language (`alang`). The automatic step
  *    only corrects that result: it keeps mpv's track when it is a clean track (title free of
  *    commentary/description markers) in any preferred language; otherwise it picks among
@@ -62,6 +66,7 @@ class TrackSelector(
     expectedGeneration: Long = PlaybackSession.state.value.generation,
     savedSubtitlesOff: Boolean = false,
     audioAlreadyDecided: Boolean = false,
+    subtitlesAlreadyDecided: Boolean = false,
   ) = withContext(Dispatchers.IO) {
     val tracks = awaitTracks(expectedGeneration) ?: return@withContext
     if (tracks.none { it.type == "video" && !it.image }) return@withContext
@@ -71,7 +76,9 @@ class TrackSelector(
     ) {
       ensureAudioTrackSelected(tracks, expectedGeneration)
     }
-    if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) {
+    if (!subtitlesAlreadyDecided &&
+      !MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)
+    ) {
       ensureSubtitleTrackSelected(tracks, hasState, expectedGeneration, savedSubtitlesOff)
     }
   }
@@ -117,6 +124,64 @@ class TrackSelector(
         return@withContext false
       }
       selectTrack("aid", manualId, expectedGeneration, "Saved manual audio")
+      true
+    }
+
+  /**
+   * Applies a saved manual subtitle selection during the playback-state restore, before
+   * TrackSelector's automatic preferred-language step runs — the subtitle counterpart of
+   * [applySavedAudioSelection]. The caller has already re-added the file's external subtitle
+   * tracks: a manual pick can point at one of them, and it only exists again once re-added.
+   * The legacy sid/secondary-sid restore that runs just before this one already selected the
+   * same pair in the common case; this step exists to mark the load as decided, so the
+   * automatic step cannot override the user's pick with its own preference match.
+   *
+   * Returns true when the manual record decided this load (including subtitles turned off
+   * by hand). Returns false when there is no manual record, when mpv.conf owns subtitle
+   * selection, when automatic subtitles are disabled globally (the global setting wins and
+   * the record is kept), or when the saved primary id is not usable for this load — the
+   * file may have been replaced or re-encoded. That last case is "not applicable this
+   * time", not "record void": the stored record is left untouched and the automatic rules
+   * decide this open.
+   */
+  suspend fun applySavedSubtitleSelection(
+    state: PlaybackStateEntity,
+    expectedGeneration: Long = PlaybackSession.state.value.generation,
+  ): Boolean =
+    withContext(Dispatchers.IO) {
+      if (!state.hasManualSubtitleSelection) return@withContext false
+      if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) {
+        return@withContext false
+      }
+      if (!subtitlesPreferences.autoEnableSubtitles.get()) return@withContext false
+      val manualSid = state.manualSid
+      if (manualSid < 0) return@withContext false
+      if (manualSid == 0) {
+        selectTrack("sid", 0, expectedGeneration, "Saved manual subtitles-off")
+        selectTrack("secondary-sid", 0, expectedGeneration, "Saved manual subtitles-off")
+        return@withContext true
+      }
+      val tracks = awaitTracks(expectedGeneration) ?: return@withContext false
+      // mpv track ids are per type: the search must stay inside the subtitle tracks — the
+      // video track also carries id 1 and would wrongly validate (or reject) a pick.
+      val subTracks = tracks.filter { it.type == "sub" }
+      val target = subTracks.firstOrNull { it.id == manualSid }
+      if (target == null) {
+        Log.d(TAG, "Saved manual subtitle track $manualSid not usable for this load; keeping the record")
+        return@withContext false
+      }
+      selectTrack("sid", manualSid, expectedGeneration, "Saved manual subtitle")
+      // The secondary half of the pick applies only when it still names a usable subtitle
+      // track other than the primary; otherwise the slot stays off for this open.
+      val manualSecondarySid = state.manualSecondarySid
+      if (manualSecondarySid > 0 &&
+        manualSecondarySid != manualSid &&
+        subTracks.any { it.id == manualSecondarySid }
+      ) {
+        selectTrack("secondary-sid", manualSecondarySid, expectedGeneration, "Saved manual secondary subtitle")
+      } else if (getTrackSelectionId("secondary-sid") != 0) {
+        selectTrack("secondary-sid", 0, expectedGeneration, "Saved manual subtitle has no secondary")
+      }
       true
     }
 

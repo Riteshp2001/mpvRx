@@ -5676,6 +5676,9 @@ class PlayerActivity :
         audioAlreadyDecided =
           restored.audioDecidedByRestore ||
             ManualAudioSelectionTracker.hasMarkForGeneration(loadedMediaIdentifier, loadGeneration),
+        subtitlesAlreadyDecided =
+          restored.subtitlesDecidedByRestore ||
+            ManualSubtitleSelectionTracker.hasMarkForGeneration(loadedMediaIdentifier, loadGeneration),
       )
     }
 
@@ -6000,6 +6003,7 @@ class PlayerActivity :
     if (saveIdentifier.isBlank()) return null
 
     return PlaybackSession.readLoadedPlaybackState(saveIdentifier) { position, duration, item ->
+      val sessionManualSubtitles = captureSessionManualSubtitleSelection(saveIdentifier)
       PlaybackStateSnapshot(
         mediaIdentifier = saveIdentifier,
         mediaTitle = mediaTitle,
@@ -6024,6 +6028,8 @@ class PlayerActivity :
         audioDelayMs = ((PlaybackSession.getPropertyDouble("audio-delay") ?: 0.0) * MILLISECONDS_TO_SECONDS).toInt(),
         externalSubtitles = viewModel.externalSubtitles.joinToString("|"),
         sessionManualAudioId = captureSessionManualAudioId(saveIdentifier),
+        sessionManualSid = sessionManualSubtitles?.first,
+        sessionManualSecondarySid = sessionManualSubtitles?.second,
         externalAudio = viewModel.externalAudioTracks.joinToString("|"),
       )
     }
@@ -6042,6 +6048,21 @@ class PlayerActivity :
     if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.AUDIO_TRACK_SELECTION)) return null
     val marked = ManualAudioSelectionTracker.markedTrackId(identifier) ?: return null
     return marked.takeIf { it == getTrackSelectionId("aid") }
+  }
+
+  /**
+   * The manual subtitle decision to persist with this save, or null when this session holds
+   * none. Subtitle counterpart of [captureSessionManualAudioId]: a decision exists only when
+   * the user picked tracks by hand for this file and the pair current now is still that pick
+   * (0 = off slot). While mpv.conf owns subtitle selection the app records no picks either.
+   */
+  private fun captureSessionManualSubtitleSelection(identifier: String): Pair<Int, Int>? {
+    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) return null
+    val marked = ManualSubtitleSelectionTracker.markedPair(identifier) ?: return null
+    val current =
+      getTrackSelectionId("sid").coerceAtLeast(0) to
+        getTrackSelectionId("secondary-sid").coerceAtLeast(0)
+    return marked.takeIf { it == current }
   }
 
   private fun readMpvIntSeconds(
@@ -6090,6 +6111,15 @@ class PlayerActivity :
     // a saved manual selection applied, or a yt-dlp pick resolved after its reload — so
     // TrackSelector's automatic correction must not run for this load.
     val audioDecidedByRestore: Boolean = false,
+    // True when a saved manual subtitle selection decided this load during the restore, so
+    // TrackSelector's automatic preferred-language pick must not run for this load.
+    val subtitlesDecidedByRestore: Boolean = false,
+  )
+
+  /** Which selections [applyPlaybackState] already decided, so no automatic step re-decides them. */
+  private data class PlaybackStateRestoreResult(
+    val audioDecided: Boolean = false,
+    val subtitlesDecided: Boolean = false,
   )
 
   private suspend fun loadVideoPlaybackState(
@@ -6136,8 +6166,8 @@ class PlayerActivity :
       var audioDecided =
         ManualAudioSelectionTracker.resolveReloadPending(identifier, getTrackSelectionId("aid"))
 
-      val manualAudioApplied = applyPlaybackState(state, loadGeneration = loadGeneration)
-      audioDecided = audioDecided || manualAudioApplied
+      val restoreResult = applyPlaybackState(state, loadGeneration = loadGeneration)
+      audioDecided = audioDecided || restoreResult.audioDecided
 
       if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return@runCatching LoadedPlaybackState()
 
@@ -6151,6 +6181,7 @@ class PlayerActivity :
         hasSavedTracks = state != null,
         subtitlesOff = state != null && state.sid <= 0,
         audioDecidedByRestore = audioDecided,
+        subtitlesDecidedByRestore = restoreResult.subtitlesDecided,
       )
     }.onFailure { e ->
       Log.e(TAG, "Error loading playback state", e)
@@ -6167,8 +6198,8 @@ class PlayerActivity :
   private suspend fun applyPlaybackState(
     state: PlaybackStateEntity?,
     loadGeneration: Long,
-  ): Boolean {
-    if (state == null) return false
+  ): PlaybackStateRestoreResult {
+    if (state == null) return PlaybackStateRestoreResult()
 
     val subDelay = state.subDelay / DELAY_DIVISOR
     val audioDelay = state.audioDelay / DELAY_DIVISOR
@@ -6179,11 +6210,11 @@ class PlayerActivity :
       Log.d(TAG, "Restoring ${externalSubUris.size} external subtitle(s)")
 
       for (subUri in externalSubUris) {
-        if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return false
+        if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return PlaybackStateRestoreResult()
         viewModel.addSubtitleSuspend(Uri.parse(subUri), select = false, silent = true)
       }
     }
-    if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return false
+    if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return PlaybackStateRestoreResult()
 
     // Restore external audio tracks next, before the saved selection: a saved manual
     // pick can point at one of these tracks, and it only exists again once re-added.
@@ -6193,11 +6224,11 @@ class PlayerActivity :
       Log.d(TAG, "Restoring ${externalAudioUris.size} external audio track(s)")
 
       for (audioUri in externalAudioUris) {
-        if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return false
+        if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return PlaybackStateRestoreResult()
         viewModel.addAudioSuspend(Uri.parse(audioUri), silent = true, forRestore = true)
       }
     }
-    if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return false
+    if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return PlaybackStateRestoreResult()
 
     if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) {
       val restoredSid = state.sid.takeIf { it > 0 }?.toString() ?: "no"
@@ -6214,6 +6245,15 @@ class PlayerActivity :
       primaryPosition = subtitlesPreferences.subPos.get(),
       forceAssOverride = subtitlesPreferences.overrideAssSubs.get(),
     )
+
+    // A saved manual subtitle selection is validated and applied here too, right after the
+    // legacy sid restore above (and after the external subtitles were re-added, so a pick
+    // pointing at one of them exists again). When it applied, the load reports subtitles as
+    // decided, so TrackSelector's automatic preferred-language pick cannot override the
+    // track the user chose by hand for this file. A manual record that is not usable for
+    // this load leaves the record stored and lets the automatic rules decide this open.
+    val manualSubtitlesApplied = trackSelector.applySavedSubtitleSelection(state, loadGeneration)
+    if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return PlaybackStateRestoreResult()
 
     // The saved manual audio selection is applied here, inside the restore — ahead of the
     // saved position taking effect and ahead of TrackSelector's automatic correction —
@@ -6236,7 +6276,10 @@ class PlayerActivity :
     // Restore video zoom from saved state
     viewModel.setVideoZoom(state.videoZoom)
 
-    return manualAudioApplied
+    return PlaybackStateRestoreResult(
+      audioDecided = manualAudioApplied,
+      subtitlesDecided = manualSubtitlesApplied,
+    )
   }
 
   private suspend fun restorePlaybackPosition(

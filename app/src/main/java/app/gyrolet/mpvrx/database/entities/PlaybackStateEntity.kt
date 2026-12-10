@@ -39,4 +39,16 @@ data class PlaybackStateEntity(
   // Separator-joined ("|") URIs of external audio tracks added by hand, re-added on the
   // next open before the manual selection is restored, mirroring [externalSubtitles].
   val externalAudio: String = "",
+  // Subtitle counterpart of the manual audio record above. [sid]/[secondarySid] hold whatever
+  // tracks were playing at exit (manual or automatic); these columns hold only a choice the
+  // user made by hand for this file, so the automatic preferred-language selection can tell
+  // the two apart and never overrides a hand-made pick on the next open. Rows written before
+  // these columns existed keep the defaults: no manual record, decided automatically again.
+  val hasManualSubtitleSelection: Boolean = false,
+  // The hand-picked primary subtitle track: >0 is an mpv track id, 0 is subtitles turned off
+  // by hand, -1 is no manual record (only meaningful while [hasManualSubtitleSelection]).
+  val manualSid: Int = -1,
+  // The hand-picked secondary subtitle track paired with [manualSid]: >0 is an mpv track id,
+  // 0 is no secondary track in the manual choice, -1 is no manual record.
+  val manualSecondarySid: Int = -1,
 )

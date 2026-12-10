@@ -2775,6 +2775,7 @@ class MediaPlaybackService :
     if (identifier.isBlank()) return null
 
     return PlaybackSession.readLoadedPlaybackState(identifier) { position, duration, item ->
+      val sessionManualSubtitles = captureSessionManualSubtitleSelection(identifier)
       PlaybackStateSnapshot(
         mediaIdentifier = identifier,
         mediaTitle = mediaTitle.ifBlank { identifier },
@@ -2798,6 +2799,8 @@ class MediaPlaybackService :
         subSpeed = readMpvDouble("sub-speed", oldState?.subSpeed ?: DEFAULT_PLAYBACK_STATE_SUB_SPEED),
         aid = readMpvTrackId("aid", oldState?.aid ?: -1),
         sessionManualAudioId = captureSessionManualAudioId(identifier),
+        sessionManualSid = sessionManualSubtitles?.first,
+        sessionManualSecondarySid = sessionManualSubtitles?.second,
         audioDelayMs =
           (
             readMpvDouble(
@@ -2823,6 +2826,19 @@ class MediaPlaybackService :
     val current = readMpvTrackId("aid", -1)
     val currentSelectionId = if (current < 0) 0 else current
     return marked.takeIf { it == currentSelectionId }
+  }
+
+  /**
+   * Subtitle counterpart of [captureSessionManualAudioId]: same rule for the primary and
+   * secondary pair the user picked by hand (readMpvTrackId reports "no" as -1; the manual
+   * convention uses 0 for an off slot).
+   */
+  private fun captureSessionManualSubtitleSelection(identifier: String): Pair<Int, Int>? {
+    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) return null
+    val marked = ManualSubtitleSelectionTracker.markedPair(identifier) ?: return null
+    val primary = readMpvTrackId("sid", -1).coerceAtLeast(0)
+    val secondary = readMpvTrackId("secondary-sid", -1).coerceAtLeast(0)
+    return marked.takeIf { it == (primary to secondary) }
   }
 
   private fun readMpvDouble(

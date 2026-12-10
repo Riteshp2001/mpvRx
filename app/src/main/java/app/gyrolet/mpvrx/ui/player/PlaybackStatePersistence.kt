@@ -34,6 +34,13 @@ internal data class PlaybackStateSnapshot(
   // "no manual decision in this snapshot": buildEntity then keeps the stored manual record
   // untouched, so an automatic track change can never overwrite or erase it.
   val sessionManualAudioId: Int? = null,
+  // Non-null only when the user picked subtitle tracks by hand during this session and the
+  // pair current at capture time is still that pick ((0, 0) = subtitles off by hand). Both
+  // null means "no manual decision in this snapshot": buildEntity then keeps the stored
+  // manual record untouched, so an automatic track change can never overwrite or erase it.
+  // Subtitle counterpart of [sessionManualAudioId].
+  val sessionManualSid: Int? = null,
+  val sessionManualSecondarySid: Int? = null,
   // Separator-joined ("|") external audio URIs known to the capturing side. Blank keeps
   // the stored list, mirroring how the service treats externalSubtitles.
   val externalAudio: String = "",
@@ -77,6 +84,24 @@ internal object PlaybackStatePersistence {
         -1
       }
 
+    // Same carry-over rule for subtitles: a manual record is written only from an explicit
+    // in-session pick. Without one, the stored record is carried over as-is: this save's
+    // sid pair is an automatic result and must neither replace the user's pick nor clear it.
+    val hasManualSubtitleSelection =
+      snapshot.sessionManualSid != null || oldState?.hasManualSubtitleSelection == true
+    val manualSid =
+      if (hasManualSubtitleSelection) {
+        snapshot.sessionManualSid ?: oldState?.manualSid ?: -1
+      } else {
+        -1
+      }
+    val manualSecondarySid =
+      if (hasManualSubtitleSelection) {
+        snapshot.sessionManualSecondarySid ?: oldState?.manualSecondarySid ?: -1
+      } else {
+        -1
+      }
+
     return PlaybackStateEntity(
       mediaTitle = snapshot.mediaIdentifier,
       lastPosition = lastPosition,
@@ -92,6 +117,9 @@ internal object PlaybackStatePersistence {
       externalSubtitles = snapshot.externalSubtitles,
       hasManualAudioSelection = hasManualAudioSelection,
       manualAudioId = manualAudioId,
+      hasManualSubtitleSelection = hasManualSubtitleSelection,
+      manualSid = manualSid,
+      manualSecondarySid = manualSecondarySid,
       externalAudio = snapshot.externalAudio.ifBlank { oldState?.externalAudio.orEmpty() },
       hasBeenWatched =
         !snapshot.isAudio &&
