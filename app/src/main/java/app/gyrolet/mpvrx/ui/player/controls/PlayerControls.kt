@@ -173,8 +173,10 @@ import app.gyrolet.mpvrx.ui.player.controls.components.MultipleSpeedPlayerUpdate
 import app.gyrolet.mpvrx.ui.player.controls.components.PlaybackFormatBadgeRow
 import app.gyrolet.mpvrx.ui.player.controls.components.ResumeAvailablePlayerUpdate
 import app.gyrolet.mpvrx.ui.player.controls.components.ResumedFromPlayerUpdate
+import app.gyrolet.mpvrx.ui.player.controls.components.ScrollInProgressTracker
 import app.gyrolet.mpvrx.ui.player.controls.components.SeekbarWithTimers
 import app.gyrolet.mpvrx.ui.player.controls.components.TextPlayerUpdate
+import app.gyrolet.mpvrx.ui.player.controls.components.TrackScrollInProgress
 import app.gyrolet.mpvrx.ui.player.controls.components.VolumeSlider
 import app.gyrolet.mpvrx.ui.player.controls.components.asPlayerButtonBackground
 import app.gyrolet.mpvrx.ui.player.controls.components.playerButtonContentColor
@@ -543,6 +545,15 @@ fun PlayerControls(
   // a real cache wait stays visible even when the controls have faded out.
   val showBufferingIndicator = bufferingState.visible
   var resetControlsTimestamp by remember { mutableStateOf(0L) }
+  // Scrolling a controls row must hold the auto-hide timer: a drag (and its fling) emits no
+  // click, so it never bumped resetControlsTimestamp and the bar faded out mid-scroll (#1119).
+  val controlsBarScrollTracker = remember { ScrollInProgressTracker() }
+  val leftCustomButtonsScrollState = rememberScrollState()
+  val rightCustomButtonsScrollState = rememberScrollState()
+  val portraitCustomButtonsScrollState = rememberScrollState()
+  TrackScrollInProgress(leftCustomButtonsScrollState, controlsBarScrollTracker)
+  TrackScrollInProgress(rightCustomButtonsScrollState, controlsBarScrollTracker)
+  TrackScrollInProgress(portraitCustomButtonsScrollState, controlsBarScrollTracker)
   val configuredDecoder by PlaybackSession.propString["hwdec"].collectAsStateWithLifecycle()
   val activeDecoder by PlaybackSession.propString["hwdec-current"].collectAsStateWithLifecycle()
   val decoder =
@@ -790,13 +801,15 @@ fun PlayerControls(
     areControlsLocked,
     isAudioOnly,
     isPlayerDrawerShown,
+    controlsBarScrollTracker.isAnyScrollInProgress,
   ) {
     if (!isTelevision &&
       !isAudioOnly &&
       controlsShown &&
       isPlayingForAutoHide &&
       !isSeeking &&
-      !isPlayerDrawerShown
+      !isPlayerDrawerShown &&
+      !controlsBarScrollTracker.isAnyScrollInProgress
     ) {
       // Use 2 second delay when controls are locked, otherwise use user preference
       val delayTime = if (areControlsLocked) 2000L else playerTimeToDisappear.toLong()
@@ -1804,7 +1817,7 @@ fun PlayerControls(
                   verticalAlignment = Alignment.CenterVertically,
                   modifier =
                     Modifier
-                      .horizontalScroll(rememberScrollState())
+                      .horizontalScroll(leftCustomButtonsScrollState)
                       .padding(horizontal = CustomButtonsRowInsetHorizontal, vertical = CustomButtonsRowInsetVertical),
                 ) {
                   leftCustomButtons.forEach { button ->
@@ -1844,7 +1857,7 @@ fun PlayerControls(
                   verticalAlignment = Alignment.CenterVertically,
                   modifier =
                     Modifier
-                      .horizontalScroll(rememberScrollState(), reverseScrolling = true)
+                      .horizontalScroll(rightCustomButtonsScrollState, reverseScrolling = true)
                       .padding(horizontal = CustomButtonsRowInsetHorizontal, vertical = CustomButtonsRowInsetVertical),
                 ) {
                   rightCustomButtons.forEach { button ->
@@ -1885,7 +1898,7 @@ fun PlayerControls(
                   verticalAlignment = Alignment.CenterVertically,
                   modifier =
                     Modifier
-                      .horizontalScroll(rememberScrollState())
+                      .horizontalScroll(portraitCustomButtonsScrollState)
                       .padding(horizontal = CustomButtonsRowInsetHorizontal, vertical = CustomButtonsRowInsetVertical),
                 ) {
                   customButtons.forEach { button ->
@@ -2288,6 +2301,7 @@ fun PlayerControls(
                         playbackWidth = landscapePlaybackWidth,
                         renderButton = renderLandscapeButton,
                         playbackControls = playbackControls,
+                        scrollTracker = controlsBarScrollTracker,
                       )
                     }
                   }
@@ -2535,6 +2549,7 @@ fun PlayerControls(
                     alignToEnd = false,
                     horizontalArrangement = Arrangement.spacedBy(spacing.small, Alignment.CenterHorizontally),
                     modifier = Modifier.onSizeChanged { if (it.height > 0) bottomHeights.rightButtons = it.height },
+                    scrollTracker = controlsBarScrollTracker,
                   )
                 } else {
                   PlayerButtonTheme {
@@ -2550,6 +2565,7 @@ fun PlayerControls(
                       modifier = Modifier.onSizeChanged { if (it.height > 0) bottomHeights.rightButtons = it.height },
                       renderButton = renderLandscapeButton,
                       playbackControls = {},
+                      scrollTracker = controlsBarScrollTracker,
                     )
                   }
                 }

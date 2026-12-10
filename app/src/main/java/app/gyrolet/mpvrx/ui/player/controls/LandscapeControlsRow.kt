@@ -16,6 +16,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.preferences.PlayerButton
+import app.gyrolet.mpvrx.ui.player.controls.components.ScrollInProgressTracker
+import app.gyrolet.mpvrx.ui.player.controls.components.TrackScrollInProgress
 import app.gyrolet.mpvrx.ui.player.controls.components.fadingHorizontalScroll
 
 internal val LandscapeActionSize = 48.dp
@@ -89,8 +91,15 @@ internal fun LandscapeControlsRow(
   rightModifier: Modifier = Modifier,
   renderButton: @Composable (PlayerButton) -> Unit,
   playbackControls: @Composable () -> Unit,
+  scrollTracker: ScrollInProgressTracker? = null,
 ) {
   if (playbackWidth > 0.dp) {
+    val leftScrollState = rememberScrollState()
+    val rightScrollState = rememberScrollState()
+    if (scrollTracker != null) {
+      TrackScrollInProgress(leftScrollState, scrollTracker)
+      TrackScrollInProgress(rightScrollState, scrollTracker)
+    }
     Row(
       modifier = modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(LandscapeActionGap),
@@ -102,7 +111,7 @@ internal fun LandscapeControlsRow(
           Modifier
             .weight(1f)
             .then(leftModifier)
-            .fadingHorizontalScroll(rememberScrollState(), shadowRoom = 0.dp),
+            .fadingHorizontalScroll(leftScrollState, shadowRoom = 0.dp),
         renderButton = renderButton,
       )
       Box(Modifier.width(playbackWidth), contentAlignment = Alignment.Center) { playbackControls() }
@@ -112,7 +121,7 @@ internal fun LandscapeControlsRow(
           Modifier
             .weight(1f)
             .then(rightModifier)
-            .fadingHorizontalScroll(rememberScrollState(), reverseScrolling = true, shadowRoom = 0.dp),
+            .fadingHorizontalScroll(rightScrollState, reverseScrolling = true, shadowRoom = 0.dp),
         endAligned = true,
         renderButton = renderButton,
       )

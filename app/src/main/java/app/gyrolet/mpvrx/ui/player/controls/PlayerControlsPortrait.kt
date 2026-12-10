@@ -42,6 +42,8 @@ import app.gyrolet.mpvrx.ui.player.VideoAspect
 import app.gyrolet.mpvrx.ui.player.controls.components.ControlsButton
 import app.gyrolet.mpvrx.ui.player.controls.components.ControlsGroup
 import app.gyrolet.mpvrx.ui.player.controls.components.PlayerTitlePill
+import app.gyrolet.mpvrx.ui.player.controls.components.ScrollInProgressTracker
+import app.gyrolet.mpvrx.ui.player.controls.components.TrackScrollInProgress
 import app.gyrolet.mpvrx.ui.player.controls.components.fadingHorizontalScroll
 import app.gyrolet.mpvrx.ui.player.controls.components.playerButtonContentColor
 import app.gyrolet.mpvrx.ui.theme.spacing
@@ -162,7 +164,7 @@ fun TopPlayerControlsPortrait(
 }
 
 @Composable
-fun BottomPlayerControlsPortrait(
+internal fun BottomPlayerControlsPortrait(
   buttons: List<PlayerButton>,
   showVideoQualitySelector: Boolean,
   chapters: List<Segment>,
@@ -185,16 +187,21 @@ fun BottomPlayerControlsPortrait(
       Alignment.CenterHorizontally,
     ),
   modifier: Modifier = Modifier,
+  scrollTracker: ScrollInProgressTracker? = null,
 ) {
   PlayerButtonTheme {
     val enableLiquidGlass = liquidGlassActive()
+    val scrollState = rememberScrollState()
+    if (scrollTracker != null) {
+      TrackScrollInProgress(scrollState, scrollTracker)
+    }
     // fillMaxWidth hands the scroll content a minimum width, so a short row still centers.
     Row(
       modifier =
         modifier
           .fillMaxWidth()
           .fadingHorizontalScroll(
-            rememberScrollState(),
+            scrollState,
             shadowRoom = if (enableLiquidGlass) PortraitActionShadowRoom else 0.dp,
           ).padding(horizontal = if (enableLiquidGlass) 8.dp else 0.dp),
       horizontalArrangement =
