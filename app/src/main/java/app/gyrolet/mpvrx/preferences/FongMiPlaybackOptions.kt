@@ -35,6 +35,23 @@ enum class DolbyVisionProfile7(
   Profile81(R.string.pref_decoder_dovi_p7_p81, "p81"),
   ;
 
-  /** Automatic lets mpv match direct output to the phone's decoders and keeps the layer on the GPU. */
-  fun mpvValueFor(directOutput: Boolean): String = mpvValue ?: if (directOutput) "auto" else "preserve"
+  /**
+   * Automatic lets mpv match direct output to the phone's decoders and keeps the layer on the GPU.
+   *
+   * The exception is GPU rendering fed by zero-copy MediaCodec: a Profile 7 enhancement layer
+   * never arrives in those buffers, so `gpu-next`/libplacebo fails every frame ("Required Dolby
+   * Vision enhancement layer is unavailable") and the output thread can crash (#1120). Automatic
+   * then strips the track to its HDR10 base layer, which plays everywhere. Explicit choices are
+   * kept as picked; the session guard copies Profile 7 frames instead (see PlaybackSession).
+   */
+  fun mpvValueFor(
+    directOutput: Boolean,
+    zeroCopyMediaCodec: Boolean = false,
+  ): String =
+    mpvValue
+      ?: when {
+        directOutput -> "auto"
+        zeroCopyMediaCodec -> "hdr10"
+        else -> "preserve"
+      }
 }

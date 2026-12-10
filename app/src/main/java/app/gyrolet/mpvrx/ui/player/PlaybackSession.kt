@@ -520,6 +520,11 @@ object PlaybackSession : MPVLib.EventObserver {
    */
   internal val osdOverlayAttached: StateFlow<Boolean> = osdOverlayAttachedState.asStateFlow()
   private var appliedDolbyVisionOutput: String? = null
+
+  // The hwdec value in effect before the Profile 7 guard downgraded it, and the downgraded value
+  // it applied, so a later file can restore the preferred decoder or adopt a user change (#1120).
+  private var preferredHwdecForDolbyVisionGuard: String? = null
+  private var downgradedHwdecForDolbyVisionGuard: String? = null
   private var defaultUserAgent: String? = null
   private var pendingPositionRestoreGeneration = 0L
   private var pendingPositionRestoreOverride: Pair<Long, PlaybackPositionRestoreOverride>? = null
@@ -1136,7 +1141,94 @@ object PlaybackSession : MPVLib.EventObserver {
   private fun applyDolbyVisionProfile7Locked() {
     if (MpvConfigOverridePolicy.isOwnedByMpvConf("demuxer-dovi-profile7")) return
     val direct = appliedDolbyVisionOutput == "direct"
-    MPVLib.setPropertyString("demuxer-dovi-profile7", decoderPreferences.doviProfile7.get().mpvValueFor(direct))
+    val zeroCopyMediaCodec =
+      !direct && hwdecUsesZeroCopyMediaCodec(MPVLib.getPropertyString("hwdec"))
+    MPVLib.setPropertyString(
+      "demuxer-dovi-profile7",
+      decoderPreferences.doviProfile7.get().mpvValueFor(direct, zeroCopyMediaCodec),
+    )
+  }
+
+  /** Whether an `hwdec` list starts hardware decoding with zero-copy MediaCodec buffers. */
+  private fun hwdecUsesZeroCopyMediaCodec(hwdec: String?): Boolean =
+    hwdec?.split(',')?.any { it.trim() == "mediacodec" } == true
+
+  /** This list without zero-copy MediaCodec, `mediacodec-copy` kept or added; null when absent. */
+  private fun String.downgradeZeroCopyMediaCodec(): String? {
+    val tokens = split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    if (!tokens.contains("mediacodec")) return null
+    val withoutZeroCopy = tokens.filter { it != "mediacodec" }
+    val copyTokens =
+      if (withoutZeroCopy.contains("mediacodec-copy")) {
+        withoutZeroCopy
+      } else {
+        listOf("mediacodec-copy") + withoutZeroCopy
+      }
+    return copyTokens.joinToString(",")
+  }
+
+  /**
+   * Dolby Vision Profile 7 pairs fail on GPU output fed by zero-copy MediaCodec (#1120): the
+   * decoder only produces base-layer buffers, so `gpu-next`/libplacebo reports the required
+   * enhancement layer unavailable on every frame and the Vulkan output thread can fault. Copying
+   * the decoded frames out (`mediacodec-copy`) lets mpv pair the layers and plays the same files
+   * (mpv-player/mpv#18937), so a Profile 7 file loaded on the GPU is downgraded for its duration
+   * and the preferred hardware decoder is restored for the next file. Dolby Vision direct output
+   * and MediaCodec embed hand the track to MediaCodec itself and are left alone, as is an `hwdec`
+   * owned by mpv.conf.
+   */
+  private fun applyDolbyVisionProfile7HwdecGuardLocked() {
+    if (MpvConfigOverridePolicy.isOwnedByMpvConf("hwdec")) return
+    val currentHwdec = MPVLib.getPropertyString("hwdec")?.takeIf { it.isNotBlank() } ?: return
+    val trackedPreferred = preferredHwdecForDolbyVisionGuard
+    if (
+      trackedPreferred != null &&
+      currentHwdec != trackedPreferred &&
+      currentHwdec != downgradedHwdecForDolbyVisionGuard
+    ) {
+      // The decoder changed outside the guard since the last file (settings sheet, mpv.conf):
+      // adopt it as the preferred value instead of fighting the change on this file.
+      downgradedHwdecForDolbyVisionGuard = null
+      preferredHwdecForDolbyVisionGuard = currentHwdec
+    }
+    val preferredHwdec =
+      preferredHwdecForDolbyVisionGuard ?: currentHwdec.also { preferredHwdecForDolbyVisionGuard = it }
+    val downgradedHwdec = preferredHwdec.downgradeZeroCopyMediaCodec()
+    val directOrEmbed = appliedDolbyVisionOutput == "direct" || MediaCodecEmbed.isActive()
+    val wantsCopy =
+      !directOrEmbed && downgradedHwdec != null && selectedVideoTrackIsDolbyVisionProfile7Locked()
+    if (wantsCopy) {
+      if (currentHwdec != downgradedHwdec) {
+        Log.i(
+          TAG,
+          "Dolby Vision Profile 7 on zero-copy MediaCodec: decoding through mediacodec-copy for this file",
+        )
+        MPVLib.setPropertyString("hwdec", downgradedHwdec)
+        downgradedHwdecForDolbyVisionGuard = downgradedHwdec
+      }
+    } else if (
+      downgradedHwdecForDolbyVisionGuard != null &&
+      currentHwdec == downgradedHwdecForDolbyVisionGuard
+    ) {
+      MPVLib.setPropertyString("hwdec", preferredHwdec)
+      downgradedHwdecForDolbyVisionGuard = null
+    }
+  }
+
+  private fun selectedVideoTrackIsDolbyVisionProfile7Locked(): Boolean {
+    val vid = MPVLib.getPropertyString("vid")?.toIntOrNull()?.takeIf { it > 0 } ?: return false
+    val trackCount = MPVLib.getPropertyInt("track-list/count") ?: return false
+    for (index in 0 until trackCount) {
+      if (MPVLib.getPropertyInt("track-list/$index/id") != vid) continue
+      if (MPVLib.getPropertyBoolean("track-list/$index/image") == true) return false
+      val effective = MPVLib.getPropertyInt("track-list/$index/dolby-vision-profile")
+      if (effective == 7) return true
+      // FongMi reports the profile before demuxer conversion separately; trust it only when the
+      // effective profile is not reported at all, so HDR10/Profile 8.1 conversions stay untouched.
+      return effective == null &&
+        MPVLib.getPropertyInt("track-list/$index/source-dolby-vision-profile") == 7
+    }
+    return false
   }
 
   fun isRendererReadyFor(owner: Any): Boolean =
@@ -1535,6 +1627,8 @@ object PlaybackSession : MPVLib.EventObserver {
     attachedOsdOwner = null
     osdOverlayAttachedState.value = false
     appliedDolbyVisionOutput = null
+    preferredHwdecForDolbyVisionGuard = null
+    downgradedHwdecForDolbyVisionGuard = null
     managesUserScripts = false
     loadedUserScripts.clear()
     loadedUserScriptsLocation = null
@@ -3426,6 +3520,7 @@ object PlaybackSession : MPVLib.EventObserver {
               )
             }
             propBoolean.emit("pause", appliedPaused)
+            applyDolbyVisionProfile7HwdecGuardLocked()
             restoreSuspendedVideoTrackLocked()
             applyDeferredVideoSelectionLocked()
             applySpatialAudioLocked()

@@ -530,7 +530,10 @@ class MPVView(
       )
       PlaybackSession.setOptionString(
         "demuxer-dovi-profile7",
-        decoderPreferences.doviProfile7.get().mpvValueFor(directOutput = false),
+        decoderPreferences.doviProfile7.get().mpvValueFor(
+          directOutput = false,
+          zeroCopyMediaCodec = !mediaCodecEmbed && hwdecMode.split(',').any { it.trim() == "mediacodec" },
+        ),
       )
       // postInitOptions loads the user scripts itself, so they can be unloaded again live.
       PlaybackSession.setOptionString("load-scripts", "no")
