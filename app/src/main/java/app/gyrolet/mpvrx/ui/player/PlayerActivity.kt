@@ -893,9 +893,13 @@ class PlayerActivity :
       playerPreferences.shouldBuildAutomaticQueue(isKnownAudioLaunch(intent)) &&
       !hasReusableSavedPlaybackSession
     ) {
-      val path = parsePathFromIntent(intent)
-      if (path != null) {
-        generatePlaylistFromFolder(path)
+      // Last-played FAB resumes carry no browsing list: restore the queue the file was last
+      // played from (snapshot), else the whole library — not just the file's folder (#1127).
+      if (!loadQueueForHistoryResume()) {
+        val path = parsePathFromIntent(intent)
+        if (path != null) {
+          generatePlaylistFromFolder(path)
+        }
       }
     }
 
@@ -971,6 +975,7 @@ class PlayerActivity :
     setupPlayerControls()
     setupAudioPlayerViewObserver()
     setupMotionInterpolationObserver()
+    startCapturingLastPlaybackQueueSnapshot()
     setupLiveRendererSwitch()
     lifecycleScope.launch {
       thumbnailRepository.cacheRevision.drop(1).collect {
@@ -6720,9 +6725,11 @@ class PlayerActivity :
       playlistId == null &&
       playerPreferences.shouldBuildAutomaticQueue(isKnownAudioLaunch(intent))
     ) {
-      val path = parsePathFromIntent(intent)
-      if (path != null) {
-        generatePlaylistFromFolder(path)
+      if (!loadQueueForHistoryResume()) {
+        val path = parsePathFromIntent(intent)
+        if (path != null) {
+          generatePlaylistFromFolder(path)
+        }
       }
     }
 
@@ -9164,6 +9171,115 @@ class PlayerActivity :
     launchSource == "video_list" ||
       launchSource == "recently_played_button" ||
       launchSource == "first_video_button"
+
+  /**
+   * Launches that resume the last-played file from a FAB/menu without any browsing-list context
+   * (Folder list, Files, Recently Played, Music FABs). Their queue is restored from where the
+   * file was actually last played (see [restoreLastPlaybackQueueSnapshot]), falling back to
+   * the whole media library of its media type — not the file's own folder, which
+   * [generatePlaylistFromFolder] would otherwise build (#1127).
+   * Mirrors `MediaUtils.isHistoryResumeLaunch`.
+   */
+  private fun isHistoryResumeLaunchSource(launchSource: String?): Boolean =
+    launchSource == "recently_played" ||
+      launchSource == "recently_played_button" ||
+      launchSource == "quick_play_fab"
+
+  /**
+   * Keeps [PlayerPreferences.lastPlaybackQueueSnapshot] in step with the queue that is actually
+   * playing, so a later last-played FAB resume can restore exactly where the song was last
+   * played from — its folder queue, the all-songs list, a user playlist, a search result (#1127).
+   * Only READY/BACKGROUND playback counts, so the temporary one-item launch queue never
+   * overwrites a real snapshot; network/torrent/audiobook queues are not snapshot (their items
+   * need live sources/headers a URI list cannot restore).
+   */
+  private fun startCapturingLastPlaybackQueueSnapshot() {
+    lifecycleScope.launch {
+      combine(PlaybackSession.queue, PlaybackSession.state) { queue, state -> queue to state }
+        .map { (queue, state) ->
+          val current = queue.currentItem
+          if (state.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) ||
+            queue.items.size <= 1 ||
+            current == null ||
+            current.audiobook != null ||
+            queue.items.any { it.networkSource != null || it.torrentFileIndex != null }
+          ) {
+            null
+          } else {
+            (listOf(queue.currentIndex.toString()) + queue.items.map { it.originalUri })
+              .joinToString("\n")
+          }
+        }.distinctUntilChanged()
+        .collect { encoded ->
+          if (!encoded.isNullOrBlank() && playerPreferences.lastPlaybackQueueSnapshot.get() != encoded) {
+            playerPreferences.lastPlaybackQueueSnapshot.set(encoded)
+          }
+        }
+    }
+  }
+
+  /**
+   * Restores the snapshot queue when it contains the file being resumed. The resumed position
+   * prefers the saved index when that entry is the resumed file, else the first matching entry.
+   */
+  private fun restoreLastPlaybackQueueSnapshot(): Boolean {
+    val encoded = playerPreferences.lastPlaybackQueueSnapshot.get()
+    if (encoded.isBlank()) return false
+    val lines = encoded.lines().filter { it.isNotBlank() }
+    val savedIndex = lines.firstOrNull()?.toIntOrNull() ?: return false
+    val uris = lines.drop(1).mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+    if (uris.size <= 1) return false
+    val intentUriString = intent.dataString
+    val intentPath = parsePathFromIntent(intent)?.let(::normalizePlaylistFilePath)
+    fun matchesResumedFile(uri: Uri): Boolean =
+      uri.toString() == intentUriString ||
+        (intentPath != null &&
+          uri.resolveLocalPath(this)?.let(::normalizePlaylistFilePath) == intentPath)
+    val savedEntry = uris.getOrNull(savedIndex)
+    val index =
+      if (savedEntry != null && matchesResumedFile(savedEntry)) {
+        savedIndex
+      } else {
+        uris.indexOfFirst(::matchesResumedFile)
+      }
+    if (index < 0) return false
+
+    playlistEntity = null
+    playlistItems = emptyList()
+    isM3uPlaylist = false
+    playlist = uris
+    networkPlaylistPaths = emptyList()
+    networkPlaylistTitles = emptyList()
+    networkPlaylistArtworkUrls = emptyList()
+    networkPlaylistHeaders = emptyList()
+    networkPlaylistConnectionId = -1L
+    playlistIndex = index
+    publishPlaylistToSession()
+    viewModel.refreshPlaylistItems()
+    Log.d(TAG, "Restored last-played queue snapshot: ${uris.size} items at $index")
+    return true
+  }
+
+  /**
+   * Queue for a history-resume launch: the exact queue the file was last played from when a
+   * snapshot of it survives, otherwise the full (type-filtered) media library.
+   */
+  private fun loadQueueForHistoryResume(): Boolean {
+    if (!isHistoryResumeLaunchSource(intent.getStringExtra("launch_source"))) return false
+    if (restoreLastPlaybackQueueSnapshot()) return true
+    lifecycleScope.launch(Dispatchers.IO) {
+      try {
+        loadPlaylistById(
+          pid = ALL_VIDEOS_PLAYLIST_ID,
+          sourceIntent = intent,
+          logPrefix = "Loaded all-media queue for last-played resume",
+        )
+      } catch (e: Exception) {
+        Log.e(TAG, "Failed to load all-media queue for last-played resume", e)
+      }
+    }
+    return true
+  }
 
   private fun normalizePlaylistFilePath(path: String): String = path.replace("\\", "/")
 

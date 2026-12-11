@@ -168,6 +168,14 @@ class PlayerPreferences(
   val displayFrameRateMode =
     preferenceStore.getEnum("display_frame_rate_mode", DisplayFrameRateMode.MatchContentSeamless)
 
+  /**
+   * Snapshot of the queue that was actually playing most recently (first line = current index,
+   * then one item URI per line). The last-played FAB resume restores its queue from here, so a
+   * song last played from a folder resumes with that folder's queue and one played from the
+   * all-songs list resumes with the full list (#1127), instead of always guessing.
+   */
+  val lastPlaybackQueueSnapshot = preferenceStore.getString("last_playback_queue_snapshot", "")
+
   val showSystemStatusBar = preferenceStore.getBoolean("show_system_status_bar")
   val showSystemNavigationBar = preferenceStore.getBoolean("show_system_navigation_bar")
   val safeAreaWindow = preferenceStore.getBoolean("safe_area_window", false)
