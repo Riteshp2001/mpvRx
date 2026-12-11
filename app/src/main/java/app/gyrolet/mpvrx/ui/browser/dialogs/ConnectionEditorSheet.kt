@@ -139,14 +139,6 @@ internal fun ConnectionEditorSheet(
           ).normalizedAddress()
       }.getOrNull()
     }
-  val originalAddress =
-    remember(initialConnection) { runCatching { initialConnection.normalizedAddress() }.getOrNull() }
-  val destinationChanged =
-    resolvedConnection?.host?.lowercase() != originalAddress?.host?.lowercase() ||
-      resolvedConnection?.protocol != originalAddress?.protocol ||
-      resolvedConnection?.port != originalAddress?.port ||
-      resolvedConnection?.useHttps != originalAddress?.useHttps
-
   val dismiss = {
     focusManager.clearFocus()
     onDismiss()
@@ -167,7 +159,10 @@ internal fun ConnectionEditorSheet(
           isAnonymous = anonymous,
           useHttps = resolvedAddress.useHttps,
         ),
-        anonymous || clearPassword || (destinationChanged && password.isEmpty()),
+        // Blank password keeps the saved one (see NetworkRepository.updateConnection), even when
+        // the host/IP/port changes: the connection is the same saved entry (#1126). Clearing
+        // stays possible via the explicit clear-password toggle in the form.
+        anonymous || clearPassword,
       )
     }
   }
@@ -348,9 +343,7 @@ internal fun ConnectionEditorSheet(
           },
           label = {
             FieldLabel(
-              if (isEditing &&
-                !destinationChanged
-              ) {
+              if (isEditing) {
                 R.string.ui_new_password_keep_existing
               } else {
                 R.string.ui_password

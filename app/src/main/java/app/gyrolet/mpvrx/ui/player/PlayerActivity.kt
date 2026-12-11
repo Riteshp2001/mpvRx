@@ -152,6 +152,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -895,7 +896,8 @@ class PlayerActivity :
     ) {
       // Last-played FAB resumes carry no browsing list: restore the queue the file was last
       // played from (snapshot), else the whole library — not just the file's folder (#1127).
-      if (!loadQueueForHistoryResume()) {
+      // Not published here: the publish below (once the playlist is known) is the single one.
+      if (!loadQueueForHistoryResume(publishRestoredQueue = false)) {
         val path = parsePathFromIntent(intent)
         if (path != null) {
           generatePlaylistFromFolder(path)
@@ -8749,7 +8751,11 @@ class PlayerActivity :
    * Get file name from URI (used for playlist items)
    */
   private fun getFileNameFromUri(uri: Uri): String {
-    getDisplayNameFromUri(uri)?.let { return it }
+    // Only content:// URIs can answer a display-name query; asking the resolver about
+    // file:// or http(s):// URIs just wastes a binder round-trip per playlist item.
+    if (uri.scheme == "content") {
+      getDisplayNameFromUri(uri)?.let { return it }
+    }
     return extractFileNameFromUri(uri)
   }
 
@@ -9052,9 +9058,41 @@ class PlayerActivity :
     return saved.originalUri == uri || saved.stableId == getMediaIdentifierFromUri(this, "")
   }
 
+  private var uriMetadataWarmJob: Job? = null
+  private var uriMetadataWarmGeneration = 0
+
   private fun publishPlaylistToSession() {
     if (!ownsPlaybackSession()) return
+    val items = buildPlaybackQueueItems()
+
+    PlaybackSession.replaceQueue(
+      items = items,
+      currentIndex = playlistIndex,
+      isExplicitQueue = true,
+      isM3u = isM3uPlaylist,
+    )
+    PlaybackSession.setRepeatMode(viewModel.repeatMode.value)
+    PlaybackSession.setShuffleEnabled(viewModel.shuffleEnabled.value)
+    warmMissingUriMetadata()
+  }
+
+  /**
+   * Builds queue items from [MediaUriResolutionCache] only: no MediaStore queries on this
+   * thread except for the item about to play. Unresolved content items get a placeholder
+   * title and keep the stable id they already had in the session (or the URI digest on a
+   * first publish); [warmMissingUriMetadata] backfills them in the background.
+   */
+  private fun buildPlaybackQueueItems(): List<PlaybackItem> {
     val existingQueueItems = PlaybackSession.queue.value.items
+    // Index the current queue once instead of scanning it per playlist item: publishing the
+    // whole library (last-played FAB resume, #1128) was O(N*M) on the main thread.
+    val existingByUri =
+      HashMap<String, PlaybackItem>(existingQueueItems.size * 2).apply {
+        for (item in existingQueueItems) {
+          putIfAbsent(item.originalUri, item)
+          putIfAbsent(item.playableUri, item)
+        }
+      }
     val launchPosterUrl = intent.getStringExtra(MediaUtils.EXTRA_MEDIA_POSTER_URL)
     val launchMimeType = intent.type ?: "audio/*".takeIf { isKnownAudioLaunch(intent) }
     val items =
@@ -9073,10 +9111,41 @@ class PlayerActivity :
           } else {
             null
           }
+        val scopedDocumentUri =
+          networkSource == null &&
+            app.gyrolet.mpvrx.BuildConfig.SCOPED_STORAGE_ONLY &&
+            uri.scheme == "content" &&
+            DocumentsContract.isDocumentUri(this, uri)
+        val uriString = uri.toString()
+        val cachedMetadata = MediaUriResolutionCache.get(uriString)
+        val isCurrentItem = index == playlistIndex
+        // Lazy resolution: cache and file:// paths are free; only the item about to play
+        // is resolved synchronously on a cache miss. Everything else waits for the
+        // background bulk warm-up instead of querying MediaStore per item here.
+        val localPath =
+          when {
+            networkSource != null || scopedDocumentUri -> null
+            uri.scheme == "file" -> uri.path
+            uri.scheme != "content" -> null
+            cachedMetadata?.localPath != null -> cachedMetadata.localPath
+            isCurrentItem -> {
+              uri.resolveLocalPath(this)?.also { resolved ->
+                MediaUriResolutionCache.put(
+                  uriString,
+                  ResolvedUriMetadata(localPath = resolved, title = cachedMetadata?.title),
+                )
+              }
+            }
+            else -> null
+          }
+        val existingItem = existingByUri[uriString]
         val title =
           databaseItem?.fileName?.takeIf { it.isNotBlank() }
             ?: networkPlaylistTitles.getOrNull(index)?.takeIf { it.isNotBlank() }
-            ?: getFileNameFromUri(uri)
+            ?: cachedMetadata?.title?.takeIf { it.isNotBlank() }
+            ?: localPath?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            ?: existingItem?.title?.takeIf { it.isNotBlank() }
+            ?: if (isCurrentItem) getFileNameFromUri(uri) else null
         val storedHeaders =
           databaseItem
             ?.userAgent
@@ -9084,22 +9153,17 @@ class PlayerActivity :
             ?.let { userAgent -> mapOf("User-Agent" to userAgent) }
             .orEmpty()
         val headers = buildMediaHeaders(uri, networkPlaylistHeaders.getOrNull(index).orEmpty(), storedHeaders)
-        val existingItem =
-          existingQueueItems.firstOrNull { it.originalUri == uri.toString() || it.playableUri == uri.toString() }
 
         PlaybackItem.fromUri(
-          uri = uri.toString(),
+          uri = uriString,
           stableId =
-            if (networkSource == null &&
-              app.gyrolet.mpvrx.BuildConfig.SCOPED_STORAGE_ONLY &&
-              uri.scheme == "content" &&
-              DocumentsContract.isDocumentUri(this, uri)
-            ) {
-              PlaybackIdentity.forUri(uri.toString())
-            } else if (networkSource == null) {
-              uri.resolveLocalPath(this)?.let(PlaybackIdentity::forLocalPath)
-            } else {
-              null
+            when {
+              scopedDocumentUri -> PlaybackIdentity.forUri(uriString)
+              networkSource != null -> null
+              localPath != null -> PlaybackIdentity.forLocalPath(localPath)
+              // Keep the identity an item already in the session was published with;
+              // a first-time unresolved item falls back to the URI digest in fromUri.
+              else -> existingItem?.stableId
             },
           title = title,
           artist = existingItem?.artist,
@@ -9116,21 +9180,145 @@ class PlayerActivity :
             databaseItem?.tvgLogo?.takeIf { it.isNotBlank() }
               ?: networkPlaylistArtworkUrls.getOrNull(index)?.takeIf { it.isNotBlank() }
               ?: existingItem?.artworkUri
-              ?: (if (index == playlistIndex) launchPosterUrl else null),
+              ?: (if (isCurrentItem) launchPosterUrl else null),
           durationSeconds = existingItem?.durationSeconds,
           videoWidth = existingItem?.videoWidth ?: 0,
           videoHeight = existingItem?.videoHeight ?: 0,
         )
       }
+    return items
+  }
 
-    PlaybackSession.replaceQueue(
-      items = items,
-      currentIndex = playlistIndex,
-      isExplicitQueue = true,
-      isM3u = isM3uPlaylist,
-    )
-    PlaybackSession.setRepeatMode(viewModel.repeatMode.value)
-    PlaybackSession.setShuffleEnabled(viewModel.shuffleEnabled.value)
+  /**
+   * Bulk-prefetches MediaStore metadata for content URIs the cache does not know yet, off
+   * the main thread, and keeps it in [MediaUriResolutionCache] for future publishes. The
+   * just-published queue is then title-enriched in place (no queue rebuild, no identity
+   * or shuffle churn); a newer publish supersedes this warm-up via the generation counter.
+   */
+  private fun warmMissingUriMetadata() {
+    val missing =
+      playlist
+        .mapNotNull { uri ->
+          uri
+            .takeIf { it.scheme == "content" }
+            ?.toString()
+            ?.takeUnless(MediaUriResolutionCache::contains)
+        }
+        .distinct()
+    if (missing.isEmpty()) return
+    uriMetadataWarmJob?.cancel()
+    val generation = ++uriMetadataWarmGeneration
+    uriMetadataWarmJob =
+      lifecycleScope.launch(Dispatchers.IO) {
+        val resolved = resolveUriMetadata(missing)
+        if (resolved.isEmpty() || generation != uriMetadataWarmGeneration) return@launch
+        withContext(Dispatchers.Main) {
+          if (generation != uriMetadataWarmGeneration) return@withContext
+          PlaybackSession.enrichQueueItemTitles(resolved)
+        }
+      }
+  }
+
+  /**
+   * Resolves [uris] into the cache and returns the metadata worth enriching queued items
+   * with. MediaStore URIs are resolved with chunked `_ID IN (…)` queries (a few queries
+   * for a whole library instead of one per item); anything else falls back to the
+   * per-URI resolution, still off the main thread.
+   */
+  private suspend fun resolveUriMetadata(uris: List<String>): Map<String, ResolvedUriMetadata> {
+    val resolvedMetadata = HashMap<String, ResolvedUriMetadata>()
+    val parsed =
+      uris.mapNotNull { uriString ->
+        runCatching { Uri.parse(uriString) }.getOrNull()?.let { uriString to it }
+      }
+    if (parsed.isEmpty()) return resolvedMetadata
+
+    data class MediaUriRef(val uriString: String, val id: String, val collection: Uri)
+
+    val mediaRefs =
+      parsed.mapNotNull { (uriString, uri) ->
+        val id =
+          uri.lastPathSegment?.takeIf { segment -> segment.all(Char::isDigit) }
+            ?: return@mapNotNull null
+        val collection =
+          when (uri.pathSegments.getOrNull(1)) {
+            "audio" -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            "video" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            "image", "images" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            else -> return@mapNotNull null
+          }
+        MediaUriRef(uriString, id, collection)
+      }
+    val attemptedMediaUris = mediaRefs.mapTo(HashSet()) { it.uriString }
+
+    mediaRefs.groupBy { it.collection }.forEach { (collection, refs) ->
+      refs.chunked(MEDIA_BULK_QUERY_CHUNK).forEach { chunk ->
+        currentCoroutineContext().ensureActive()
+        val refsById = chunk.groupBy { it.id }
+        val selection = "_ID IN (${chunk.joinToString(",") { "?" }})"
+        runCatching {
+          contentResolver.query(
+            collection,
+            arrayOf(
+              MediaStore.MediaColumns._ID,
+              MediaStore.MediaColumns.DATA,
+              MediaStore.MediaColumns.DISPLAY_NAME,
+            ),
+            selection,
+            chunk.map { it.id }.toTypedArray(),
+            null,
+          )?.use { cursor ->
+            val idColumn = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
+            val dataColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+            val nameColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+            if (idColumn < 0) return@use
+            while (cursor.moveToNext()) {
+              val matchingRefs = refsById[cursor.getString(idColumn)] ?: continue
+              val localPath =
+                if (dataColumn >= 0) {
+                  cursor.getString(dataColumn)?.takeIf { it.isNotBlank() }
+                } else {
+                  null
+                }
+              val displayName =
+                if (nameColumn >= 0) {
+                  cursor.getString(nameColumn)?.takeIf { it.isNotBlank() }
+                } else {
+                  null
+                }
+              matchingRefs.forEach { ref ->
+                val metadata = ResolvedUriMetadata(localPath = localPath, title = displayName)
+                MediaUriResolutionCache.put(ref.uriString, metadata)
+                if (localPath != null || displayName != null) {
+                  resolvedMetadata[ref.uriString] = metadata
+                }
+              }
+            }
+          }
+        }.onFailure { error ->
+          Log.d(TAG, "Bulk MediaStore warm-up failed: ${error.message}")
+        }
+      }
+    }
+
+    // Non-MediaStore content URIs (documents, custom providers): resolve one by one.
+    // URIs the bulk query already attempted are skipped: a miss there means the row is
+    // gone or unindexed, and a per-item query would only repeat the same answer.
+    for ((uriString, uri) in parsed) {
+      if (uriString in attemptedMediaUris) continue
+      currentCoroutineContext().ensureActive()
+      val localPath = uri.resolveLocalPath(this)
+      val displayName = getDisplayNameFromUri(uri)
+      val title =
+        displayName?.takeIf { it.isNotBlank() }
+          ?: localPath?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+      if (localPath != null || title != null) {
+        val metadata = ResolvedUriMetadata(localPath = localPath, title = title)
+        MediaUriResolutionCache.put(uriString, metadata)
+        resolvedMetadata[uriString] = metadata
+      }
+    }
+    return resolvedMetadata
   }
 
   private fun buildNetworkMediaIdentifier(
@@ -9194,12 +9382,15 @@ class PlayerActivity :
    * need live sources/headers a URI list cannot restore).
    */
   private fun startCapturingLastPlaybackQueueSnapshot() {
-    lifecycleScope.launch {
+    // Encoding the whole queue to one string is O(queue bytes); keep that (and the
+    // preference write) off the main thread instead of rebuilding it on every emission.
+    lifecycleScope.launch(Dispatchers.Default) {
       combine(PlaybackSession.queue, PlaybackSession.state) { queue, state -> queue to state }
         .map { (queue, state) ->
           val current = queue.currentItem
           if (state.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) ||
             queue.items.size <= 1 ||
+            queue.items.size > MAX_LAST_PLAYBACK_QUEUE_SNAPSHOT_ITEMS ||
             current == null ||
             current.audiobook != null ||
             queue.items.any { it.networkSource != null || it.torrentFileIndex != null }
@@ -9222,7 +9413,7 @@ class PlayerActivity :
    * Restores the snapshot queue when it contains the file being resumed. The resumed position
    * prefers the saved index when that entry is the resumed file, else the first matching entry.
    */
-  private fun restoreLastPlaybackQueueSnapshot(): Boolean {
+  private fun restoreLastPlaybackQueueSnapshot(publish: Boolean = true): Boolean {
     val encoded = playerPreferences.lastPlaybackQueueSnapshot.get()
     if (encoded.isBlank()) return false
     val lines = encoded.lines().filter { it.isNotBlank() }
@@ -9231,16 +9422,35 @@ class PlayerActivity :
     if (uris.size <= 1) return false
     val intentUriString = intent.dataString
     val intentPath = parsePathFromIntent(intent)?.let(::normalizePlaylistFilePath)
-    fun matchesResumedFile(uri: Uri): Boolean =
+    // Match without a resolver query per queue item: this runs on the main thread during
+    // launch, and a full-library snapshot made it one MediaStore query per song (#1128).
+    // Exact-URI and file-path comparisons are pure string work; content URIs are matched
+    // by MediaStore id looked up once for the resumed file's path.
+    val mediaStoreId = intentPath?.let(::mediaStoreIdForPath)
+    fun matchesCheaply(uri: Uri): Boolean =
       uri.toString() == intentUriString ||
+        (intentPath != null &&
+          uri.scheme in setOf("file", null) &&
+          uri.path?.let(::normalizePlaylistFilePath) == intentPath) ||
+        (mediaStoreId != null && uri.lastPathSegment == mediaStoreId)
+    fun matchesByResolution(uri: Uri): Boolean =
+      matchesCheaply(uri) ||
         (intentPath != null &&
           uri.resolveLocalPath(this)?.let(::normalizePlaylistFilePath) == intentPath)
     val savedEntry = uris.getOrNull(savedIndex)
     val index =
-      if (savedEntry != null && matchesResumedFile(savedEntry)) {
-        savedIndex
-      } else {
-        uris.indexOfFirst(::matchesResumedFile)
+      when {
+        savedEntry != null && matchesCheaply(savedEntry) -> savedIndex
+        else ->
+          uris.indexOfFirst(::matchesCheaply).takeIf { it >= 0 }
+            // Legacy per-item resolution, kept only for small queues where its cost is
+            // bounded; large snapshots rely on the cheap matches above plus the
+            // full-library fallback in loadQueueForHistoryResume.
+            ?: if (uris.size <= MAX_SNAPSHOT_MATCH_RESOLUTION_SCAN) {
+              uris.indexOfFirst(::matchesByResolution)
+            } else {
+              -1
+            }
       }
     if (index < 0) return false
 
@@ -9254,19 +9464,35 @@ class PlayerActivity :
     networkPlaylistHeaders = emptyList()
     networkPlaylistConnectionId = -1L
     playlistIndex = index
-    publishPlaylistToSession()
+    // The onCreate path publishes right after this (completePlayerCreation) and publishing
+    // twice put two full-library builds on the main thread before the player could respond.
+    if (publish) {
+      publishPlaylistToSession()
+    }
     viewModel.refreshPlaylistItems()
     Log.d(TAG, "Restored last-played queue snapshot: ${uris.size} items at $index")
     return true
   }
 
+  /** The MediaStore id of the file at [path], or null when it is not indexed. One query. */
+  private fun mediaStoreIdForPath(path: String): String? = runCatching {
+    contentResolver
+      .query(
+        MediaStore.Files.getContentUri("external"),
+        arrayOf(MediaStore.MediaColumns._ID),
+        "${MediaStore.MediaColumns.DATA} = ?",
+        arrayOf(path),
+        null,
+      )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+  }.getOrNull()
+
   /**
    * Queue for a history-resume launch: the exact queue the file was last played from when a
    * snapshot of it survives, otherwise the full (type-filtered) media library.
    */
-  private fun loadQueueForHistoryResume(): Boolean {
+  private fun loadQueueForHistoryResume(publishRestoredQueue: Boolean = true): Boolean {
     if (!isHistoryResumeLaunchSource(intent.getStringExtra("launch_source"))) return false
-    if (restoreLastPlaybackQueueSnapshot()) return true
+    if (restoreLastPlaybackQueueSnapshot(publish = publishRestoredQueue)) return true
     lifecycleScope.launch(Dispatchers.IO) {
       try {
         loadPlaylistById(
@@ -9422,6 +9648,17 @@ class PlayerActivity :
       val updatedAt =
         allVideos.maxOfOrNull { it.dateModified * 1000L } ?: System.currentTimeMillis()
       if (!isCurrentMediaRequest(expectedGeneration)) return
+      // The library scan already resolved every path/title above; seed the cache with it
+      // so publishing this queue needs no MediaStore queries at all.
+      allVideos.forEach { video ->
+        MediaUriResolutionCache.put(
+          video.uri.toString(),
+          ResolvedUriMetadata(
+            localPath = video.path.takeIf { it.isNotBlank() },
+            title = video.displayName.takeIf { it.isNotBlank() },
+          ),
+        )
+      }
 
       withContext(Dispatchers.Main) {
         if (!isCurrentMediaRequest(expectedGeneration)) return@withContext
@@ -9787,6 +10024,18 @@ class PlayerActivity :
 
     // The browser starts the container probe on tap, so this mostly finds it finished already.
     private const val PREFETCHED_GEOMETRY_WAIT_MS = 200L
+
+    // Snapshot queues larger than this are not persisted for FAB resume (#1128): the encoded
+    // string lives in the shared preferences file, and past this size restoring falls back
+    // to the full media library queue instead.
+    private const val MAX_LAST_PLAYBACK_QUEUE_SNAPSHOT_ITEMS = 4_096
+
+    // Bound for the legacy per-item MediaStore resolution scan when matching a restored
+    // snapshot queue on the main thread; larger queues use string/id matching only.
+    private const val MAX_SNAPSHOT_MATCH_RESOLUTION_SCAN = 300
+
+    // Ids per bulk MediaStore warm-up query, kept under the SQLite variable limit.
+    private const val MEDIA_BULK_QUERY_CHUNK = 500
     private const val UNPREFETCHED_GEOMETRY_WAIT_MS = 80L
     private const val LATE_GEOMETRY_WAIT_MS = 2_000L
 

@@ -31,14 +31,18 @@ internal data class TimedLine(
 )
 
 /** Wraps lines fetched from a provider into a valid [Lyrics], or null when there is nothing to show. */
-internal fun lyricsFromSynced(lines: List<SyncedLine>): Lyrics? {
+internal fun lyricsFromSynced(
+  lines: List<SyncedLine>,
+  sourceType: LyricsSourceType = LyricsSourceType.ONLINE,
+  areFromRemote: Boolean = true,
+): Lyrics? {
   if (lines.none { it.line.isNotBlank() }) return null
   val sorted = lines.sortedBy { it.time }
   return Lyrics(
     plain = sorted.map { it.line },
     synced = sorted,
-    areFromRemote = true,
-    sourceType = LyricsSourceType.ONLINE,
+    areFromRemote = areFromRemote,
+    sourceType = sourceType,
   )
 }
 

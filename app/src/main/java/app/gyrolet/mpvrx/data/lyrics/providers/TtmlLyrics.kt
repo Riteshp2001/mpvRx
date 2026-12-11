@@ -12,6 +12,7 @@ import app.gyrolet.mpvrx.domain.lyrics.SyncedLine
 import app.gyrolet.mpvrx.domain.lyrics.SyncedWord
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import org.w3c.dom.NodeList
 import org.xml.sax.InputSource
 import java.io.StringReader
 import javax.xml.XMLConstants
@@ -47,9 +48,12 @@ internal object TtmlLyrics {
 
   fun parse(ttml: String): List<SyncedLine>? =
     runCatching {
-      val content = unescapeTtml(ttml)
-      // Android parsers do not all implement the optional hardening features below.
-      require(!content.contains("<!DOCTYPE", ignoreCase = true) && !content.contains("<!ENTITY", ignoreCase = true))
+      // A DOCTYPE alone declares nothing we resolve (the entity resolver below answers
+      // every fetch with empty input), and generic TTML writers commonly emit one, so
+      // strip it rather than rejecting the whole file. A document that actually
+      // defines entities is still refused outright.
+      require(!ttml.contains("<!ENTITY", ignoreCase = true))
+      val content = stripDoctype(unescapeTtml(ttml))
       val factory =
         DocumentBuilderFactory.newInstance().apply {
           // The document declares four namespaces and attributes are addressed by
@@ -70,14 +74,49 @@ internal object TtmlLyrics {
           setEntityResolver { _, _ -> InputSource(StringReader("")) }
         }
       val document = builder.parse(InputSource(StringReader(content)))
-      val paragraphs = document.getElementsByTagName("p")
-      val lines = ArrayList<TimedLine>(paragraphs.length)
-      for (i in 0 until paragraphs.length) {
-        val paragraph = paragraphs.item(i) as? Element ?: continue
+      val paragraphs = timedParagraphs(document)
+      val lines = ArrayList<TimedLine>(paragraphs.size)
+      for (paragraph in paragraphs) {
         lineFrom(paragraph)?.let(lines::add)
       }
       lines.withDuetAlignment().withInstrumentalGaps()
     }.getOrNull()?.takeIf { lines -> lines.any { it.line.isNotBlank() } }
+
+  /** Removes a `<!DOCTYPE ...>` declaration, honouring quoted strings and an internal subset. */
+  private fun stripDoctype(content: String): String {
+    val start = content.indexOf("<!DOCTYPE", ignoreCase = true)
+    if (start < 0) return content
+    var inSubset = false
+    var quote: Char? = null
+    var i = start
+    while (i < content.length) {
+      val c = content[i]
+      val activeQuote = quote
+      when {
+        activeQuote != null -> if (c == activeQuote) quote = null
+        c == '"' || c == '\'' -> quote = c
+        c == '[' -> inSubset = true
+        c == ']' -> inSubset = false
+        c == '>' && !inSubset -> return content.removeRange(start, i + 1)
+      }
+      i++
+    }
+    return content
+  }
+
+  /**
+   * The line paragraphs of the document. Apple writes bare `<p>`; some writers
+   * prefix every tag (`<tt:p>`), which the literal tag search would miss entirely.
+   */
+  private fun timedParagraphs(document: org.w3c.dom.Document): List<Element> {
+    fun NodeList.elements(): List<Element> = (0 until length).mapNotNull { item(it) as? Element }
+    val plain = document.getElementsByTagName("p").elements()
+    if (plain.isNotEmpty()) return plain
+    return document
+      .getElementsByTagName("*")
+      .elements()
+      .filter { it.tagName.equals("p", ignoreCase = true) || it.tagName.endsWith(":p", ignoreCase = true) }
+  }
 
   /** One optional parser feature, set if this parser has it. */
   private fun DocumentBuilderFactory.harden(
@@ -202,7 +241,10 @@ internal object TtmlLyrics {
           val role = child.qualified("ttm:role")
           if (role in SKIPPED_ROLES) continue
           val begin = time(child.getAttribute("begin"))
-          val end = time(child.getAttribute("end"))
+          // Some writers give a span `begin` + `dur` instead of an explicit end.
+          val end =
+            time(child.getAttribute("end"))
+              ?: begin?.let { start -> time(child.getAttribute("dur"))?.let { start + it } }
           if (role == BACKGROUND_ROLE) {
             // The backing voice keeps its own timings rather than being folded
             // into the lead, so the two can overlap.

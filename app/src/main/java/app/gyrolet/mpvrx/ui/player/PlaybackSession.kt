@@ -1692,6 +1692,48 @@ object PlaybackSession : MPVLib.EventObserver {
     replaceQueue(emptyList(), -1)
   }
 
+  /**
+   * Upgrades queued items in place (matched by original URI) with backfilled metadata:
+   * titles for every item, and the canonical local-path stable id for items that are not
+   * current. Queue entry ids, current index, and shuffle order stay as they are, so the
+   * backfill cannot reshuffle the queue; the current item's stable id is never touched,
+   * so it cannot look like an item change to playback observers either. Returns true when
+   * at least one item changed.
+   */
+  internal fun enrichQueueItemTitles(resolvedByUri: Map<String, ResolvedUriMetadata>): Boolean =
+    nativeLock.withLock {
+      val queue = _queue.value
+      if (queue.items.isEmpty() || resolvedByUri.isEmpty()) return@withLock false
+      var changed = false
+      val items =
+        queue.items.mapIndexed { index, item ->
+          val metadata = resolvedByUri[item.originalUri]
+          if (metadata == null) {
+            item
+          } else {
+            val title =
+              metadata.title?.takeIf { it.isNotBlank() }
+                ?: metadata.localPath?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            val stableId =
+              if (index != queue.currentIndex) {
+                metadata.localPath?.let(PlaybackIdentity::forLocalPath) ?: item.stableId
+              } else {
+                item.stableId
+              }
+            if ((title != null && title != item.title) || stableId != item.stableId) {
+              changed = true
+              item.copy(title = title ?: item.title, stableId = stableId)
+            } else {
+              item
+            }
+          }
+        }
+      if (!changed) return@withLock false
+      _queue.value = queue.copy(items = items)
+      updateState { it.copy(currentItem = _queue.value.currentItem) }
+      true
+    }
+
   fun moveQueueItem(
     from: Int,
     to: Int,

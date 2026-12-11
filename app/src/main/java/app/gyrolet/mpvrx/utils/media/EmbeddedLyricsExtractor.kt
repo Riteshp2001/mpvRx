@@ -7,8 +7,11 @@ package app.gyrolet.mpvrx.utils.media
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import app.gyrolet.mpvrx.data.lyrics.providers.TtmlLyrics
+import app.gyrolet.mpvrx.data.lyrics.providers.lyricsFromSynced
 import app.gyrolet.mpvrx.domain.lyrics.Lyrics
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
+import app.gyrolet.mpvrx.domain.lyrics.LyricsTiming
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.utils.logging.Log
 import kotlinx.coroutines.Dispatchers
@@ -35,18 +38,18 @@ object EmbeddedLyricsExtractor {
           scheme.equals("content", ignoreCase = true) ||
           scheme.equals("android.resource", ignoreCase = true)
 
-      // 1. Try reading local .lrc file next to audio file first
-      val localLrcLyrics = if (isLocalSource) findLocalLrcFile(mediaPath) else null
-      if (localLrcLyrics != null && localLrcLyrics.isValid()) {
-        Log.d(TAG, "Found local .lrc file for: $mediaPath")
-        return@withContext localLrcLyrics
+      // 1. Try reading a local sidecar (.ttml/.dfxp/.xml/.lrc) next to the audio file first
+      val localLyrics = if (isLocalSource) findLocalLyricsFile(mediaPath) else null
+      if (localLyrics != null && localLyrics.isValid()) {
+        Log.d(TAG, "Found local lyrics file for: $mediaPath")
+        return@withContext localLyrics
       }
 
       // 2. Try MPV tag properties for embedded lyrics
       val mpvLyrics = findLyricsInMpvMetadata()
       if (mpvLyrics != null) {
-        val parsed = LyricsUtils.parseLyrics(mpvLyrics, sourceType = LyricsSourceType.EMBEDDED)
-        if (parsed.isValid()) {
+        val parsed = parseLyricsText(mpvLyrics, LyricsSourceType.EMBEDDED)
+        if (parsed != null) {
           Log.d(TAG, "Extracted embedded lyrics via MPV metadata tags")
           return@withContext parsed
         }
@@ -58,8 +61,8 @@ object EmbeddedLyricsExtractor {
       // 3. Fallback: Direct ID3v2 parser from media file / content stream
       val id3Lyrics = findLyricsDirectlyFromMedia(context, mediaPath)
       if (id3Lyrics != null) {
-        val parsed = LyricsUtils.parseLyrics(id3Lyrics, sourceType = LyricsSourceType.EMBEDDED)
-        if (parsed.isValid()) {
+        val parsed = parseLyricsText(id3Lyrics, LyricsSourceType.EMBEDDED)
+        if (parsed != null) {
           Log.d(TAG, "Extracted embedded lyrics via direct ID3 stream parser")
           return@withContext parsed
         }
@@ -83,8 +86,8 @@ object EmbeddedLyricsExtractor {
           }
 
         if (!rawLyrics.isNullOrBlank()) {
-          val parsed = LyricsUtils.parseLyrics(rawLyrics, sourceType = LyricsSourceType.EMBEDDED)
-          if (parsed.isValid()) {
+          val parsed = parseLyricsText(rawLyrics, LyricsSourceType.EMBEDDED)
+          if (parsed != null) {
             Log.d(TAG, "Extracted embedded lyrics via MediaMetadataRetriever")
             return@withContext parsed
           }
@@ -295,7 +298,27 @@ object EmbeddedLyricsExtractor {
     return null
   }
 
-  private fun findLocalLrcFile(mediaPath: String): Lyrics? {
+  /**
+   * Reads lyrics text in whichever shape it arrives: TTML (word-timed spans, as downloaded
+   * from Apple Music by other players) goes through the TTML parser the online providers
+   * use, everything else through the LRC/plain reader. A TTML blob in an `USLT` tag used
+   * to render as raw XML lines; now it renders as synced lyrics like any sidecar.
+   */
+  private fun parseLyricsText(content: String, sourceType: LyricsSourceType): Lyrics? {
+    if (TtmlLyrics.looksLike(content)) {
+      val lines = TtmlLyrics.parse(content) ?: return null
+      return lyricsFromSynced(lines, sourceType = sourceType, areFromRemote = false)
+    }
+    return LyricsUtils.parseLyrics(content, sourceType = sourceType).takeIf { it.isValid() }
+  }
+
+  /**
+   * Finds a lyrics sidecar next to the audio file: `<name>.ttml` (word-synced, the format
+   * other music players download), `.dfxp`/`.xml` TTML, or `<name>.lrc`, including
+   * language-suffixed variants (`<name>.en.ttml`). When several sidecars exist the one
+   * with the best timing grade wins, so a word-timed TTML beats a line-only LRC (#1129).
+   */
+  private fun findLocalLyricsFile(mediaPath: String): Lyrics? {
     return try {
       val cleanPath = mediaPath.removePrefix("file://")
       val audioFile = File(cleanPath)
@@ -304,19 +327,71 @@ object EmbeddedLyricsExtractor {
       val parentDir = audioFile.parentFile ?: return null
       val nameWithoutExt = audioFile.nameWithoutExtension
 
-      val lrcFile = File(parentDir, "$nameWithoutExt.lrc")
-      if (lrcFile.exists() && lrcFile.canRead()) {
-        val content = lrcFile.readText()
-        if (content.isNotBlank()) {
-          val parsed = LyricsUtils.parseLyrics(content, sourceType = LyricsSourceType.LOCAL)
-          if (parsed.isValid()) return parsed
+      val candidates =
+        parentDir
+          .listFiles()
+          .orEmpty()
+          .filter { file ->
+            file.isFile &&
+              file.canRead() &&
+              file.length() in 1..MAX_LOCAL_LYRICS_BYTES &&
+              file.extension.lowercase() in LOCAL_LYRICS_EXTENSION_PRIORITY &&
+              file.nameWithoutExtension.matchesLyricsBase(nameWithoutExt)
+          }
+          .sortedWith(
+            compareBy<File>(
+              { !it.nameWithoutExtension.equals(nameWithoutExt, ignoreCase = true) },
+              { LOCAL_LYRICS_EXTENSION_PRIORITY.indexOf(it.extension.lowercase()) },
+              { it.name.lowercase() },
+            )
+          )
+      if (candidates.isEmpty()) return null
+
+      var best: Lyrics? = null
+      var bestFile: File? = null
+      for (file in candidates) {
+        val content = file.readText()
+        if (content.isBlank()) continue
+        // A .ttml/.dfxp/.xml sidecar only counts as lyrics when it really holds TTML;
+        // anything else in those containers is some other program's data file.
+        if (file.extension.lowercase() != "lrc" && !TtmlLyrics.looksLike(content)) continue
+        val parsed = parseLyricsText(content, LyricsSourceType.LOCAL) ?: continue
+        if (best == null || parsed.timing() > best.timing()) {
+          best = parsed
+          bestFile = file
+          // Candidates are priority-ordered; the first word-timed hit is the best available.
+          if (parsed.timing() == LyricsTiming.WORD) break
         }
       }
-
-      null
+      if (best != null) {
+        Log.d(TAG, "Local lyrics sidecar ${bestFile?.name} for: $mediaPath")
+      }
+      best
     } catch (e: Exception) {
-      Log.d(TAG, "Error checking local .lrc file: ${e.message}")
+      Log.d(TAG, "Error checking local lyrics file: ${e.message}")
       null
     }
   }
+
+  /**
+   * Whether a sidecar's base name belongs to this media file: the exact base name, a
+   * single-token language suffix (`Song.en`, `Song.en-US`), or a space-separated label
+   * (`Song English`). A dotted suffix with more dots is not claimed, so `my.song.ttml`
+   * is never taken for the lyrics of `my.mp3`.
+   */
+  private fun String.matchesLyricsBase(base: String): Boolean {
+    if (equals(base, ignoreCase = true)) return true
+    if (!startsWith(base, ignoreCase = true)) return false
+    val suffix = substring(base.length)
+    return when (suffix.firstOrNull()) {
+      '.' -> suffix.substring(1).none { it == '.' }
+      ' ' -> suffix.length > 1
+      else -> false
+    }
+  }
+
+  /** Sidecar extensions in preference order; TTML first because it carries word timings. */
+  private val LOCAL_LYRICS_EXTENSION_PRIORITY = listOf("ttml", "dfxp", "xml", "lrc")
+
+  private const val MAX_LOCAL_LYRICS_BYTES = 5L * 1024 * 1024
 }

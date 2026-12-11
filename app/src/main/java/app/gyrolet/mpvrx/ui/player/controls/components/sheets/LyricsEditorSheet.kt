@@ -60,6 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.data.lyrics.providers.TtmlLyrics
+import app.gyrolet.mpvrx.data.lyrics.providers.lyricsFromSynced
 import app.gyrolet.mpvrx.domain.lyrics.LyricsDraft
 import app.gyrolet.mpvrx.domain.lyrics.LyricsDraftError
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
@@ -712,8 +714,16 @@ fun LyricsEditorSheet(
       confirmButton = {
         AppDialogTextButton(
           onClick = {
-            val imported = LyricsUtils.parseLyrics(pasteText, LyricsSourceType.LOCAL)
-            if (!imported.isValid()) {
+            // A pasted TTML document keeps its word timings instead of importing as raw XML text.
+            val imported =
+              if (TtmlLyrics.looksLike(pasteText)) {
+                TtmlLyrics.parse(pasteText)?.let { lines ->
+                  lyricsFromSynced(lines, sourceType = LyricsSourceType.LOCAL, areFromRemote = false)
+                }
+              } else {
+                LyricsUtils.parseLyrics(pasteText, LyricsSourceType.LOCAL)
+              }
+            if (imported == null || !imported.isValid()) {
               pasteError = true
             } else {
               viewModel.lyricsEditDraft.value = LyricsDraft.from(imported)

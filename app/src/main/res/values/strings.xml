@@ -2419,7 +2419,7 @@
   <string name="instrumental">Instrumental</string>
   <string name="lyrics_source_embedded">Embedded</string>
   <string name="lyrics_source_online">Online</string>
-  <string name="lyrics_source_local">Local (.lrc)</string>
+  <string name="lyrics_source_local">Local (.lrc/.ttml)</string>
   <string name="lyrics_source_edited">Saved edits</string>
   <string name="lyrics_editor_title">Edit lyrics</string>
   <string name="lyrics_sync_timing">Sync timing</string>
