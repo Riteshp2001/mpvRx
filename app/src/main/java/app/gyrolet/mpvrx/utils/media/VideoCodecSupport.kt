@@ -42,6 +42,8 @@ object VideoCodecSupportInspector {
   private data class DecoderCapability(
     val isHardware: Boolean,
     val videoCapabilities: MediaCodecInfo.VideoCapabilities?,
+    /** Guaranteed render points, or null when the vendor HAL reports none (pre-Android-10 HALs). */
+    val performancePoints: List<MediaCodecInfo.VideoCapabilities.PerformancePoint>?,
   )
 
   private val hardwareDecoderMimeTypes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -75,6 +77,12 @@ object VideoCodecSupportInspector {
                 DecoderCapability(
                   isHardware = isHardware,
                   videoCapabilities = videoCapabilities,
+                  performancePoints =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      runCatching { videoCapabilities?.supportedPerformancePoints?.toList() }.getOrNull()
+                    } else {
+                      null
+                    },
                 ),
               )
             }
@@ -149,12 +157,86 @@ object VideoCodecSupportInspector {
     return VideoCodecSupport(codecLabel, support)
   }
 
+  /**
+   * Whether some hardware decoder for [mimeType] guarantees [width]x[height]@[frameRate] through
+   * its supported performance points (https://developer.android.com/media/optimize/performance/codec):
+   * a point at or above the target in every dimension means the platform guarantees that rate
+   * without frame drops. Null when no hardware decoder reports points at all (software-only
+   * codec, or a vendor HAL old enough to predate the data), so callers can fall back to the
+   * codec's own size/rate claims.
+   */
+  fun hardwareCoversPerformancePoint(
+    mimeType: String,
+    width: Int,
+    height: Int,
+    frameRate: Float,
+  ): Boolean? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || width <= 0 || height <= 0 || frameRate <= 0f) return null
+    val hardware = decoderCapabilities[mimeType.lowercase()].orEmpty().filter { it.isHardware }
+    if (hardware.none { it.performancePoints != null }) return null
+    // PerformancePoint's rate is an integer count; truncating 59.94 to 59 keeps a 60 fps
+    // point covering 59.94 content, which is the intent of the guarantee.
+    val target =
+      runCatching {
+        MediaCodecInfo.VideoCapabilities.PerformancePoint(width, height, frameRate.toInt())
+      }.getOrNull() ?: return null
+    return hardware.any { decoder ->
+      decoder.performancePoints.orEmpty().any { it.covers(target) }
+    }
+  }
+
+  /** This device's best guaranteed hardware-decoding point for [mimeType], formatted for display. */
+  fun bestHardwarePerformancePoint(mimeType: String): String? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    val points =
+      decoderCapabilities[mimeType.lowercase()]
+        .orEmpty()
+        .filter { it.isHardware }
+        .flatMap { it.performancePoints.orEmpty() }
+    val best =
+      points.maxByOrNull { point ->
+        val (w, h, fps) = parsePerformancePoint(point)
+        w.toLong() * h.toLong() * fps.toLong()
+      } ?: return null
+    return formatPerformancePoint(best)
+  }
+
+  /**
+   * Formats a point as "3840x2160@60fps". The framework class exposes no dimension accessors,
+   * only `toString()` ("WxH@F"), so the label is rebuilt from that string when it parses.
+   */
+  fun formatPerformancePoint(point: MediaCodecInfo.VideoCapabilities.PerformancePoint): String {
+    val (width, height, fps) = parsePerformancePoint(point)
+    return if (width > 0 && height > 0 && fps > 0) {
+      "%dx%d@%dfps".format(width, height, fps)
+    } else {
+      point.toString()
+    }
+  }
+
+  private fun parsePerformancePoint(point: MediaCodecInfo.VideoCapabilities.PerformancePoint): Triple<Int, Int, Int> {
+    val text = point.toString()
+    val width = text.substringBefore('x').toIntOrNull() ?: 0
+    val height = text.substringAfter('x').substringBefore('@').toIntOrNull() ?: 0
+    val fps = text.substringAfter('@').toIntOrNull() ?: 0
+    return Triple(width, height, fps)
+  }
+
   private fun DecoderCapability.supports(
     width: Int,
     height: Int,
     frameRate: Float,
   ): Boolean {
     if (width <= 0 || height <= 0) return true
+    // A guaranteed performance point is positive evidence even when the codec's own
+    // size/rate claim (from the vendor XML) is narrower than what it actually renders.
+    if (frameRate > 0f && performancePoints != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      val target =
+        runCatching {
+          MediaCodecInfo.VideoCapabilities.PerformancePoint(width, height, frameRate.toInt())
+        }.getOrNull()
+      if (target != null && performancePoints.any { it.covers(target) }) return true
+    }
     val capabilities = videoCapabilities ?: return true
     return runCatching {
       if (frameRate > 0f) {

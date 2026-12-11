@@ -254,6 +254,16 @@
   <string name="pref_player_orientation_landscape">Landscape</string>
   <string name="pref_player_orientation_reverse_landscape">Reverse landscape</string>
   <string name="pref_player_orientation_sensor_landscape">Sensor landscape</string>
+  <string name="pref_player_display_frame_rate_title">Display frame rate</string>
+  <string name="pref_player_display_frame_rate_off">Off</string>
+  <string name="pref_player_display_frame_rate_off_summary">Never ask the display to change its refresh rate</string>
+  <string name="pref_player_display_frame_rate_match_seamless">Match content (seamless only)</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">Switch refresh rate only when the change is seamless, so the screen never blanks</string>
+  <string name="pref_player_display_frame_rate_match_always">Match content always</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">Allow a brief black screen when the refresh rate changes, for judder-free movies. Also needs the system Match content frame rate setting</string>
+  <string name="pref_player_display_frame_rate_highest">Highest display rate</string>
+  <string name="pref_player_display_frame_rate_highest_summary">Always prefer the highest refresh rate this display supports, in playback and browsing</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · Display up to %2$s Hz</string>
   <string name="pref_player_save_position_on_quit">Save position on quit</string>
   <string name="pref_player_watched_threshold_title">Watched threshold</string>
   <string name="pref_player_watched_threshold_summary">Mark video as watched when playback reaches %d%%</string>
@@ -2372,6 +2382,10 @@
   <string name="pref_codecs_decoders_summary">%1$d Hardware • %2$d Software Decoders</string>
   <string name="pref_codecs_banner_title">Hardware vs. Software Decoding</string>
   <string name="pref_codecs_banner_desc">Hardware decoding uses less power. Software decoding can increase heat and battery use.</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · Display up to %2$s Hz</string>
+  <string name="pref_codecs_guaranteed_point">Guaranteed: %s</string>
+  <string name="pref_codecs_performance_points">Guaranteed performance points:</string>
+  <string name="pref_codecs_no_performance_points">Not reported by this device</string>
   <string name="pref_codecs_core_title">Core Video Codecs Status</string>
   <string name="pref_codecs_search_placeholder">Search codec name, format, or MIME...</string>
   <string name="pref_codecs_filter_all">All (%d)</string>

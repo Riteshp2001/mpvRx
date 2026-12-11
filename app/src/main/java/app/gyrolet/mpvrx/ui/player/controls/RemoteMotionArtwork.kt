@@ -47,7 +47,9 @@ import app.gyrolet.mpvrx.data.artwork.MotionArtworkRendition
 import app.gyrolet.mpvrx.data.artwork.MotionArtworkResolver
 import app.gyrolet.mpvrx.data.artwork.MotionArtworkSource
 import app.gyrolet.mpvrx.preferences.AudioPreferences
+import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.utils.device.FrameRatePolicy
 import app.gyrolet.mpvrx.utils.logging.Log
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
@@ -130,6 +132,7 @@ private fun MotionArtworkVideo(
 ) {
   var sourceIndex by remember { mutableIntStateOf(0) }
   var failed by remember { mutableStateOf(false) }
+  val playerPreferences = koinInject<PlayerPreferences>()
   if (failed) return
 
   key(sourceIndex) {
@@ -159,6 +162,7 @@ private fun MotionArtworkVideo(
           context = context,
           rendition = renditions[sourceIndex],
           source = source,
+          playerPreferences = playerPreferences,
           onFrameReady = { firstFrame = it },
           onFailure = retryOrFallBack,
         )
@@ -180,6 +184,7 @@ internal fun LocalFolderMotionArtworkVideo(
 ) {
   val lifecycleOwner = LocalLifecycleOwner.current
   val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+  val playerPreferences = koinInject<PlayerPreferences>()
   if (lifecycleState.isAtLeast(Lifecycle.State.STARTED)) {
     key(uri) {
       AndroidView(
@@ -189,6 +194,7 @@ internal fun LocalFolderMotionArtworkVideo(
             context = context,
             rendition = MotionArtworkRendition(uri, hls = false),
             source = null,
+            playerPreferences = playerPreferences,
             onFrameReady = {},
             onFailure = { Log.w("MotionArtworkVideo", "Local folder cover.mp4 could not be played") },
           )
@@ -238,6 +244,7 @@ private class MotionArtworkTextureView(
   context: Context,
   private val rendition: MotionArtworkRendition,
   private val source: MotionArtworkSource?,
+  private val playerPreferences: PlayerPreferences,
   private val onFrameReady: (Boolean) -> Unit,
   private val onFailure: () -> Unit,
 ) : TextureView(context) {
@@ -246,6 +253,8 @@ private class MotionArtworkTextureView(
   private var failed = false
   private var frameReady = false
   private var videoAspect = 1f
+  private var videoFrameRate: Float? = null
+  private var playing = false
 
   init {
     isOpaque = false
@@ -258,6 +267,31 @@ private class MotionArtworkTextureView(
 
   fun setPlaying(value: Boolean) {
     player?.playWhenReady = value
+    if (playing != value) {
+      playing = value
+      if (value) applyWindowHint() else restoreWindowHint()
+    }
+  }
+
+  /**
+   * A TextureView's Surface belongs to ExoPlayer, so the artwork clip cannot vote with
+   * `Surface.setFrameRate()`; it votes at window level instead. The window vote is ignored by
+   * surfaces with their own vote, and the global hint is restored when the clip goes away.
+   */
+  private fun applyWindowHint() {
+    val activity = FrameRatePolicy.findActivity(context) ?: return
+    val mode = FrameRatePolicy.resolvedMode(context, playerPreferences)
+    val display = FrameRatePolicy.defaultDisplay(context)
+    FrameRatePolicy.applyWindowRefreshRate(
+      activity,
+      FrameRatePolicy.windowRateForContent(mode, videoFrameRate, display),
+    )
+  }
+
+  private fun restoreWindowHint() {
+    val activity = FrameRatePolicy.findActivity(context) ?: return
+    val mode = FrameRatePolicy.resolvedMode(context, playerPreferences)
+    FrameRatePolicy.applyWindowFrameRateHint(activity, mode)
   }
 
   private fun preparePlayer() {
@@ -305,6 +339,9 @@ private class MotionArtworkTextureView(
             if (videoSize.width > 0 && videoSize.height > 0 && player === current) {
               videoAspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
               updateCrop()
+              videoFrameRate =
+                current.videoFormat?.frameRate?.takeIf { it.isFinite() && it > 0f }
+              if (playing) applyWindowHint()
             }
           }
 
@@ -348,6 +385,7 @@ private class MotionArtworkTextureView(
             replacing = true
             animate().cancel()
             alpha = 0f
+            restoreWindowHint()
             if (frameReady && !released) {
               frameReady = false
               onFrameReady(false)
@@ -404,6 +442,7 @@ private class MotionArtworkTextureView(
   fun releasePlayer() {
     if (released) return
     released = true
+    restoreWindowHint()
     val current = player
     player = null
     current?.clearVideoTextureView(this)

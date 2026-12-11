@@ -188,6 +188,16 @@
   <string name="pref_player_orientation_landscape">Paisagem</string>
   <string name="pref_player_orientation_reverse_landscape">Paisagem invertida</string>
   <string name="pref_player_orientation_sensor_landscape">Paisagem por sensor</string>
+  <string name="pref_player_display_frame_rate_title">Taxa de atualização da tela</string>
+  <string name="pref_player_display_frame_rate_off">Desativado</string>
+  <string name="pref_player_display_frame_rate_off_summary">Nunca solicitar mudança da taxa de atualização</string>
+  <string name="pref_player_display_frame_rate_match_seamless">Combinar com o conteúdo (somente sem interrupção)</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">Trocar a taxa apenas quando a mudança for contínua, sem tela preta</string>
+  <string name="pref_player_display_frame_rate_match_always">Sempre combinar com o conteúdo</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">Permitir uma tela preta breve ao trocar a taxa, para filmes sem travamentos. Também requer a configuração do sistema “Combinar taxa ao conteúdo”</string>
+  <string name="pref_player_display_frame_rate_highest">Maior taxa da tela</string>
+  <string name="pref_player_display_frame_rate_highest_summary">Sempre preferir a maior taxa de atualização compatível, na reprodução e na navegação</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · Tela até %2$s Hz</string>
   <string name="pref_player_save_position_on_quit">Salvar posição ao sair</string>
   <string name="pref_player_watched_threshold_title">Limite de assistido</string>
   <string name="pref_player_watched_threshold_summary">Marcar o vídeo como assistido quando a reprodução atingir %d%%</string>
@@ -1733,6 +1743,10 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="pref_codecs_decoders_summary">%1$d Hardware • %2$d Decodificadores por Software</string>
   <string name="pref_codecs_banner_title">Decodificação por Hardware vs. Software</string>
   <string name="pref_codecs_banner_desc">A decodificação por hardware economiza energia. Por software pode aumentar o calor e o consumo.</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · Tela até %2$s Hz</string>
+  <string name="pref_codecs_guaranteed_point">Garantido: %s</string>
+  <string name="pref_codecs_performance_points">Pontos de desempenho garantidos:</string>
+  <string name="pref_codecs_no_performance_points">Não informado por este dispositivo</string>
   <string name="pref_codecs_core_title">Status dos Principais Codecs de Vídeo</string>
   <string name="pref_codecs_search_placeholder">Pesquisar nome do codec, formato ou MIME...</string>
   <string name="pref_codecs_filter_all">Todos (%d)</string>

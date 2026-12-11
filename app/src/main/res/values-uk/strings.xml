@@ -217,6 +217,16 @@
   <string name="pref_player_orientation_landscape">Альбомна</string>
   <string name="pref_player_orientation_reverse_landscape">Зворотна альбомна</string>
   <string name="pref_player_orientation_sensor_landscape">Альбомна за датчиком</string>
+  <string name="pref_player_display_frame_rate_title">Частота оновлення екрана</string>
+  <string name="pref_player_display_frame_rate_off">Вимкнено</string>
+  <string name="pref_player_display_frame_rate_off_summary">Ніколи не запитувати зміну частоти оновлення</string>
+  <string name="pref_player_display_frame_rate_match_seamless">Відповідати вмісту (лише безшовно)</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">Змінювати частоту лише за безшовного перемикання, без затемнення екрана</string>
+  <string name="pref_player_display_frame_rate_match_always">Завжди відповідати вмісту</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">Дозволяти коротке затемнення під час зміни частоти для плавного кіно. Також потрібне системне налаштування «Частота кадрів за вмістом»</string>
+  <string name="pref_player_display_frame_rate_highest">Найвища частота екрана</string>
+  <string name="pref_player_display_frame_rate_highest_summary">Завжди надавати перевагу найвищій підтримуваній частоті — під час відтворення та перегляду</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · Екран до %2$s Hz</string>
   <string name="pref_player_save_position_on_quit">Зберігати позицію під час виходу</string>
   <string name="pref_player_watched_threshold_title">Поріг перегляду</string>
   <string name="pref_player_watched_threshold_summary">Позначати відео як переглянуте, коли відтворено %d%%</string>
@@ -1973,6 +1983,10 @@
   <string name="pref_codecs_decoders_summary">Апаратних: %1$d • Програмних декодерів: %2$d</string>
   <string name="pref_codecs_banner_title">Апаратне та програмне декодування</string>
   <string name="pref_codecs_banner_desc">Апаратне декодування заощаджує енергію. Програмне може збільшити нагрів і витрату батареї.</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · Екран до %2$s Hz</string>
+  <string name="pref_codecs_guaranteed_point">Гарантується: %s</string>
+  <string name="pref_codecs_performance_points">Гарантовані точки продуктивності:</string>
+  <string name="pref_codecs_no_performance_points">Цей пристрій не повідомляє</string>
   <string name="pref_codecs_core_title">Стан основних відеокодеків</string>
   <string name="pref_codecs_search_placeholder">Пошук назви кодека, формату або MIME…</string>
   <string name="pref_codecs_filter_all">Усі (%d)</string>

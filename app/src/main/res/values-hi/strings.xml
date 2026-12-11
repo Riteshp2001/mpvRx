@@ -182,6 +182,16 @@
   <string name="pref_player_orientation_landscape">लैंडस्केप</string>
   <string name="pref_player_orientation_reverse_landscape">रिवर्स लैंडस्केप</string>
   <string name="pref_player_orientation_sensor_landscape">सेंसर लैंडस्केप</string>
+  <string name="pref_player_display_frame_rate_title">डिस्प्ले रिफ़्रेश दर</string>
+  <string name="pref_player_display_frame_rate_off">बंद</string>
+  <string name="pref_player_display_frame_rate_off_summary">डिस्प्ले रिफ़्रेश दर बदलने का अनुरोध कभी न करें</string>
+  <string name="pref_player_display_frame_rate_match_seamless">सामग्री से मेल (केवल निर्बाध)</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">रिफ़्रेश दर तभी बदलें जब बदलाव निर्बाध हो, ताकि स्क्रीन कभी काली न हो</string>
+  <string name="pref_player_display_frame_rate_match_always">हमेशा सामग्री से मेल करें</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">झटके-मुक्त फ़िल्मों के लिए रिफ़्रेश दर बदलते समय संक्षिप्त काली स्क्रीन की अनुमति दें। सिस्टम सेटिंग «सामग्री से फ़्रेम दर मिलाएँ» भी आवश्यक है</string>
+  <string name="pref_player_display_frame_rate_highest">सबसे अधिक डिस्प्ले दर</string>
+  <string name="pref_player_display_frame_rate_highest_summary">प्लेबैक और ब्राउज़िंग में हमेशा समर्थित सबसे अधिक रिफ़्रेश दर चुनें</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · डिस्प्ले %2$s Hz तक</string>
   <string name="pref_player_save_position_on_quit">बंद करते समय पोजीशन सेव करें</string>
   <string name="pref_player_watched_threshold_title">देखा गया थ्रेशोल्ड</string>
   <string name="pref_player_watched_threshold_summary">प्लेबैक %d%% तक पहुंचने पर वीडियो को देखा गया मार्क करें</string>
@@ -1653,6 +1663,10 @@
   <string name="pref_codecs_decoders_summary">%1$d हार्डवेयर • %2$d सॉफ्टवेयर डिकोडर</string>
   <string name="pref_codecs_banner_title">हार्डवेयर बनाम सॉफ्टवेयर डिकोडिंग</string>
   <string name="pref_codecs_banner_desc">हार्डवेयर डिकोडिंग कम बिजली लेती है। सॉफ़्टवेयर डिकोडिंग से गर्मी और बैटरी खपत बढ़ सकती है।</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · डिस्प्ले %2$s Hz तक</string>
+  <string name="pref_codecs_guaranteed_point">गारंटीड: %s</string>
+  <string name="pref_codecs_performance_points">गारंटीकृत प्रदर्शन बिंदु:</string>
+  <string name="pref_codecs_no_performance_points">इस डिवाइस द्वारा रिपोर्ट नहीं किया गया</string>
   <string name="pref_codecs_core_title">मुख्य वीडियो कोडेक स्टेटस</string>
   <string name="pref_codecs_search_placeholder">कोडेक नाम, फॉर्मेट या MIME खोजें...</string>
   <string name="pref_codecs_filter_all">सभी (%d)</string>

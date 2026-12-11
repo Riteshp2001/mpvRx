@@ -409,6 +409,9 @@ dependencies {
   implementation(libs.bundles.compose.navigation3)
   implementation(libs.androidx.appcompat)
   implementation(libs.androidx.core.ktx)
+  // Media Performance Class queries (framework value with Play services data where available).
+  implementation(libs.androidx.core.performance)
+  implementation(libs.androidx.core.performance.play.services)
   implementation(libs.androidx.work.runtime)
   implementation(libs.androidx.core.splashscreen)
   implementation(libs.kmp.vibrate)

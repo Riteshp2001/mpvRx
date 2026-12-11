@@ -49,6 +49,7 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.theme.AppTheme
 import app.gyrolet.mpvrx.ui.theme.DarkMode
+import app.gyrolet.mpvrx.utils.device.FrameRatePolicy
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.memory.BitmapMemoryCaches
 import `is`.xyz.mpv.FastThumbnails
@@ -93,6 +94,23 @@ class App :
   private val mediaStoreLiveMonitor by lazy {
     app.gyrolet.mpvrx.utils.media
       .MediaStoreLiveMonitor(this, applicationScope)
+  }
+
+  /** The resumed activity receiving the app-wide window frame-rate hint, if any. */
+  @Volatile private var resumedActivity: java.lang.ref.WeakReference<Activity>? = null
+
+  private val frameRatePreferences: PlayerPreferences?
+    get() = runCatching { getKoin().get<PlayerPreferences>() }.getOrNull()
+
+  /**
+   * Applies the "highest display rate" window vote to the resumed activity. Playback surfaces
+   * negotiate their own rate through `Surface.setFrameRate()` (which ignores the window vote);
+   * this hint covers browsing, visualizers and every other window across the app.
+   */
+  private fun applyWindowFrameRateHintToResumed() {
+    val activity = resumedActivity?.get() ?: return
+    val preferences = frameRatePreferences ?: return
+    FrameRatePolicy.applyWindowFrameRateHint(activity, FrameRatePolicy.resolvedMode(activity, preferences))
   }
 
   private data class WidgetAppearanceState(
@@ -206,6 +224,14 @@ class App :
         .collect { LogcatTap.setEnabled(it) }
     }
     registerActivityLifecycleCallbacks(this)
+    // Keep the window frame-rate hint in step with the preference for the rest of the process.
+    applicationScope.launch {
+      val frameRatePreferences = getKoin().get<PlayerPreferences>()
+      frameRatePreferences.displayFrameRateMode
+        .changes()
+        .distinctUntilChanged()
+        .collect { applyWindowFrameRateHintToResumed() }
+    }
     if (BuildConfig.ENABLE_UPDATE_FEATURE) {
       applicationScope.launch(Dispatchers.IO) {
         delay(1_500L)
@@ -451,6 +477,8 @@ class App :
   }
 
   override fun onActivityResumed(activity: Activity) {
+    resumedActivity = java.lang.ref.WeakReference(activity)
+    applyWindowFrameRateHintToResumed()
     TvInputDispatcher.onActivityResumed(activity)
     if (BuildConfig.ENABLE_UPDATE_FEATURE) {
       applicationScope.launch(Dispatchers.IO) {
@@ -483,6 +511,7 @@ class App :
   }
 
   override fun onActivityPaused(activity: Activity) {
+    if (resumedActivity?.get() === activity) resumedActivity = null
     TvInputDispatcher.onActivityPaused(activity)
   }
 

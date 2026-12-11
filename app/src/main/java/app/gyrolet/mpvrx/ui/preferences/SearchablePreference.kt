@@ -341,6 +341,28 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
+          titleRes = R.string.pref_player_display_frame_rate_title,
+          keywords =
+            listOf(
+              "frame rate",
+              "refresh rate",
+              "high frame rate",
+              "hfr",
+              "90hz",
+              "120hz",
+              "144hz",
+              "240hz",
+              "match content",
+              "display",
+              "fps",
+              "performance class",
+            ),
+          category = "Player",
+          screen = PlayerPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
           titleRes = R.string.pref_player_save_position_on_quit,
           keywords = listOf("save", "position", "resume", "remember", "progress"),
           category = "Player",

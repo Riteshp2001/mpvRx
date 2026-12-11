@@ -26,6 +26,7 @@ sardineAndroid = "0.9"
 reorderable = "3.1.0"
 googleMaterial = "1.14.0"
 androidxCore = "1.20.0-rc01"
+androidxCorePerformance = "1.0.0"
 androidxCoreSplashScreen = "1.2.0"
 androidxConstraintLayout = "2.2.2"
 media3 = "1.12.0-rc01"
@@ -94,6 +95,8 @@ mpvlib-fongmi = { module = "app.gyrolet.mpvlib:mpvlib-fongmi", version.ref = "mp
 
 google-material = { module = "com.google.android.material:material", version.ref = "googleMaterial" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-core-performance = { group = "androidx.core", name = "core-performance", version.ref = "androidxCorePerformance" }
+androidx-core-performance-play-services = { group = "androidx.core", name = "core-performance-play-services", version.ref = "androidxCorePerformance" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "androidxCoreSplashScreen" }
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "androidxConstraintLayout" }
 androidx-media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }

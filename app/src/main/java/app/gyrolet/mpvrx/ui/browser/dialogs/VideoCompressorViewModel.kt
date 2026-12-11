@@ -1730,6 +1730,26 @@ class VideoCompressorViewModel(
     )
   }
 
+  /**
+   * Whether [videoCaps] guarantees [width]x[height]@[fps] through a supported performance
+   * point: some point covering the target in every dimension renders it without frame drops.
+   */
+  private fun coversPerformancePoint(
+    videoCaps: MediaCodecInfo.VideoCapabilities,
+    width: Int,
+    height: Int,
+    fps: Double,
+  ): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    val points = runCatching { videoCaps.supportedPerformancePoints }.getOrNull() ?: return false
+    if (points.isEmpty()) return false
+    val target =
+      runCatching {
+        MediaCodecInfo.VideoCapabilities.PerformancePoint(width, height, fps.toInt())
+      }.getOrNull() ?: return false
+    return points.any { it.covers(target) }
+  }
+
   private fun isCodecConfigurationSupported(
     mimeType: String,
     width: Int,
@@ -1749,7 +1769,10 @@ class VideoCompressorViewModel(
             val capabilities = info.getCapabilitiesForType(mimeType)
             val videoCaps = capabilities.videoCapabilities ?: return@any false
             videoCaps.areSizeAndRateSupported(width, height, safeFps) ||
-              videoCaps.areSizeAndRateSupported(height, width, safeFps)
+              videoCaps.areSizeAndRateSupported(height, width, safeFps) ||
+              // A guaranteed performance point (Android 10+) counts even when the codec's own
+              // size/rate claim is narrower than the rate the platform guarantees for it.
+              coversPerformancePoint(videoCaps, width, height, safeFps)
           } catch (error: Exception) {
             false
           }

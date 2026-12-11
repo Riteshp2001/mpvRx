@@ -188,6 +188,16 @@
   <string name="pref_player_orientation_landscape">横屏</string>
   <string name="pref_player_orientation_reverse_landscape">反向横屏</string>
   <string name="pref_player_orientation_sensor_landscape">传感器横屏</string>
+  <string name="pref_player_display_frame_rate_title">显示器刷新率</string>
+  <string name="pref_player_display_frame_rate_off">关</string>
+  <string name="pref_player_display_frame_rate_off_summary">永不请求更改刷新率</string>
+  <string name="pref_player_display_frame_rate_match_seamless">与内容匹配（仅无缝切换）</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">仅在无缝切换时更改刷新率，避免黑屏</string>
+  <string name="pref_player_display_frame_rate_match_always">始终与内容匹配</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">允许切换刷新率时短暂黑屏，以获得流畅的电影播放。还需要系统设置“按内容匹配帧率”</string>
+  <string name="pref_player_display_frame_rate_highest">显示器最高刷新率</string>
+  <string name="pref_player_display_frame_rate_highest_summary">播放和浏览时始终优先支持的最高刷新率</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · 显示器最高 %2$s Hz</string>
   <string name="pref_player_save_position_on_quit">退出时保存位置</string>
   <string name="pref_player_watched_threshold_title">已观看阈值</string>
   <string name="pref_player_watched_threshold_summary">播放进度达到 %d%% 时将视频标记为已观看</string>
@@ -1749,6 +1759,10 @@
   <string name="pref_codecs_decoders_summary">%1$d 个硬件解码器 • %2$d 个软件解码器</string>
   <string name="pref_codecs_banner_title">硬件解码与软件解码</string>
   <string name="pref_codecs_banner_desc">硬件解码更省电；软件解码可能增加发热和耗电。</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · 显示器最高 %2$s Hz</string>
+  <string name="pref_codecs_guaranteed_point">保证支持: %s</string>
+  <string name="pref_codecs_performance_points">保证的性能点:</string>
+  <string name="pref_codecs_no_performance_points">此设备未报告</string>
   <string name="pref_codecs_core_title">核心视频编解码器状态</string>
   <string name="pref_codecs_search_placeholder">搜索编解码器名称、格式或 MIME...</string>
   <string name="pref_codecs_filter_all">全部 (%d)</string>

@@ -188,6 +188,16 @@
   <string name="pref_player_orientation_landscape">أفقي</string>
   <string name="pref_player_orientation_reverse_landscape">أفقي معكوس</string>
   <string name="pref_player_orientation_sensor_landscape">أفقي حسب المستشعر</string>
+  <string name="pref_player_display_frame_rate_title">معدل تحديث الشاشة</string>
+  <string name="pref_player_display_frame_rate_off">إيقاف</string>
+  <string name="pref_player_display_frame_rate_off_summary">عدم طلب تغيير معدل التحديث أبدًا</string>
+  <string name="pref_player_display_frame_rate_match_seamless">مطابقة المحتوى (بدون انقطاع فقط)</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">تغيير معدل التحديث فقط عندما يكون التغيير سلسًا، دون إظلام الشاشة</string>
+  <string name="pref_player_display_frame_rate_match_always">مطابقة المحتوى دائمًا</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">السماح بظلام قصير عند تغيير معدل التحديث لأفلام سلسة دون اهتزاز. يتطلب أيضًا إعداد النظام «مطابقة معدل الإطارات للمحتوى»</string>
+  <string name="pref_player_display_frame_rate_highest">أعلى معدل تحديث للشاشة</string>
+  <string name="pref_player_display_frame_rate_highest_summary">تفضيل أعلى معدل تحديث مدعوم دائمًا، في التشغيل والتصفح</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · الشاشة حتى %2$s Hz</string>
   <string name="pref_player_save_position_on_quit">حفظ الموضع عند الخروج</string>
   <string name="pref_player_watched_threshold_title">حد المشاهدة</string>
   <string name="pref_player_watched_threshold_summary">وضع علامة تمت المشاهدة عند وصول التشغيل إلى %d%%</string>
@@ -1777,6 +1787,10 @@
   <string name="pref_codecs_decoders_summary">%1$d عتادي • %2$d فك تشفير برمجي</string>
   <string name="pref_codecs_banner_title">فك التشفير العتادي مقابل البرمجي</string>
   <string name="pref_codecs_banner_desc">فك الترميز العتادي أقل استهلاكًا للطاقة. البرمجي قد يزيد الحرارة واستهلاك البطارية.</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · الشاشة حتى %2$s Hz</string>
+  <string name="pref_codecs_guaranteed_point">مضمون: %s</string>
+  <string name="pref_codecs_performance_points">نقاط الأداء المضمونة:</string>
+  <string name="pref_codecs_no_performance_points">لا يبلغ عنها هذا الجهاز</string>
   <string name="pref_codecs_core_title">حالة ترميزات الفيديو الأساسية</string>
   <string name="pref_codecs_search_placeholder">البحث عن اسم الترميز أو التنسيق أو MIME...</string>
   <string name="pref_codecs_filter_all">الكل (%d)</string>

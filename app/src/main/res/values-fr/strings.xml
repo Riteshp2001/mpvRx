@@ -188,6 +188,16 @@
   <string name="pref_player_orientation_landscape">Paysage</string>
   <string name="pref_player_orientation_reverse_landscape">Paysage inversé</string>
   <string name="pref_player_orientation_sensor_landscape">Paysage par capteur</string>
+  <string name="pref_player_display_frame_rate_title">Fréquence de rafraîchissement</string>
+  <string name="pref_player_display_frame_rate_off">Désactivé</string>
+  <string name="pref_player_display_frame_rate_off_summary">Ne jamais demander de changement de fréquence de rafraîchissement</string>
+  <string name="pref_player_display_frame_rate_match_seamless">Correspondre au contenu (sans interruption)</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">Changer de fréquence uniquement si le changement est fluide, sans écran noir</string>
+  <string name="pref_player_display_frame_rate_match_always">Toujours correspondre au contenu</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">Autoriser un bref écran noir lors du changement de fréquence, pour des films sans saccades. Nécessite aussi le réglage système « Correspondre au contenu »</string>
+  <string name="pref_player_display_frame_rate_highest">Fréquence la plus élevée</string>
+  <string name="pref_player_display_frame_rate_highest_summary">Toujours préférer la fréquence maximale prise en charge, en lecture comme en navigation</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · Écran jusqu\'à %2$s Hz</string>
   <string name="pref_player_save_position_on_quit">Enregistrer la position en quittant</string>
   <string name="pref_player_watched_threshold_title">Seuil de visionnage</string>
   <string name="pref_player_watched_threshold_summary">Marquer la vidéo comme vue lorsque la lecture atteint %d%%</string>
@@ -1733,6 +1743,10 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="pref_codecs_decoders_summary">%1$d matériels • %2$d décodeurs logiciels</string>
   <string name="pref_codecs_banner_title">Décodage matériel ou logiciel</string>
   <string name="pref_codecs_banner_desc">Le décodage matériel consomme moins. Le décodage logiciel peut accroître la chauffe et la consommation.</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · Écran jusqu\'à %2$s Hz</string>
+  <string name="pref_codecs_guaranteed_point">Garanti : %s</string>
+  <string name="pref_codecs_performance_points">Points de performance garantis :</string>
+  <string name="pref_codecs_no_performance_points">Non signalé par cet appareil</string>
   <string name="pref_codecs_core_title">Statut des codecs vidéo principaux</string>
   <string name="pref_codecs_search_placeholder">Rechercher nom de codec, format ou MIME...</string>
   <string name="pref_codecs_filter_all">Tous (%d)</string>

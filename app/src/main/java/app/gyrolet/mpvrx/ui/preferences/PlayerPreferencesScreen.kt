@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.BrowserPreferences
+import app.gyrolet.mpvrx.preferences.DisplayFrameRateMode
 import app.gyrolet.mpvrx.preferences.GesturePreferences
 import app.gyrolet.mpvrx.preferences.IntroSegmentProvider
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
@@ -50,6 +51,8 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
+import app.gyrolet.mpvrx.utils.device.DevicePerformance
+import app.gyrolet.mpvrx.utils.device.FrameRatePolicy
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
@@ -125,9 +128,38 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                     summary = { Text(stringResource(orientation.titleRes), color = MaterialTheme.colorScheme.outline) },
                   )
                 }
-
-                PreferenceDivider()
               }
+
+              PreferenceDivider()
+
+              val displayFrameRateMode by preferences.displayFrameRateMode.collectAsState()
+              val mediaPerformanceClass = remember { DevicePerformance.mediaPerformanceClass }
+              val maxDisplayRefreshRate =
+                remember { FrameRatePolicy.maxRefreshRate(FrameRatePolicy.defaultDisplay(context)) }
+              val deviceFrameRateSummary =
+                stringResource(
+                  R.string.pref_player_display_frame_rate_device_summary,
+                  if (mediaPerformanceClass > 0) mediaPerformanceClass.toString() else "—",
+                  maxDisplayRefreshRate?.toInt()?.toString() ?: "—",
+                )
+              ExpressivePreferenceItem {
+                ListPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_player_display_frame_rate_title),
+                  value = displayFrameRateMode,
+                  onValueChange = preferences.displayFrameRateMode::set,
+                  values = DisplayFrameRateMode.entries,
+                  valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
+                  title = { Text(stringResource(R.string.pref_player_display_frame_rate_title)) },
+                  summary = {
+                    Text(
+                      stringResource(displayFrameRateMode.summaryRes) + "\n" + deviceFrameRateSummary,
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                )
+              }
+
+              PreferenceDivider()
 
               val resumePlaybackMode by preferences.resumePlaybackMode.collectAsState()
               ExpressivePreferenceItem {

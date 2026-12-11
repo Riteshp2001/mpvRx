@@ -188,6 +188,16 @@
   <string name="pref_player_orientation_landscape">Альбомная</string>
   <string name="pref_player_orientation_reverse_landscape">Обратная альбомная</string>
   <string name="pref_player_orientation_sensor_landscape">Альбомная по датчику</string>
+  <string name="pref_player_display_frame_rate_title">Частота обновления экрана</string>
+  <string name="pref_player_display_frame_rate_off">Выключено</string>
+  <string name="pref_player_display_frame_rate_off_summary">Никогда не запрашивать смену частоты обновления</string>
+  <string name="pref_player_display_frame_rate_match_seamless">Подгонять под контент (только бесшовно)</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">Менять частоту только при бесшовном переключении, без затемнения экрана</string>
+  <string name="pref_player_display_frame_rate_match_always">Всегда подгонять под контент</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">Допускать краткое затемнение при смене частоты ради плавного кино. Также нужна системная настройка «Частота кадров по содержимому»</string>
+  <string name="pref_player_display_frame_rate_highest">Максимальная частота экрана</string>
+  <string name="pref_player_display_frame_rate_highest_summary">Всегда предпочитать максимальную поддерживаемую частоту — при воспроизведении и просмотре</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · Экран до %2$s Hz</string>
   <string name="pref_player_save_position_on_quit">Сохранять позицию при выходе</string>
   <string name="pref_player_watched_threshold_title">Порог просмотра</string>
   <string name="pref_player_watched_threshold_summary">Отмечать видео как просмотренное при достижении %d%% воспроизведения</string>
@@ -1755,6 +1765,10 @@
   <string name="pref_codecs_decoders_summary">%1$d аппаратных • %2$d программных декодеров</string>
   <string name="pref_codecs_banner_title">Аппаратное и программное декодирование</string>
   <string name="pref_codecs_banner_desc">Аппаратное декодирование экономит энергию. Программное может увеличить нагрев и расход батареи.</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · Экран до %2$s Hz</string>
+  <string name="pref_codecs_guaranteed_point">Гарантируется: %s</string>
+  <string name="pref_codecs_performance_points">Гарантированные точки производительности:</string>
+  <string name="pref_codecs_no_performance_points">Не сообщается этим устройством</string>
   <string name="pref_codecs_core_title">Статус основных видеокодеков</string>
   <string name="pref_codecs_search_placeholder">Поиск кодека, формата или MIME...</string>
   <string name="pref_codecs_filter_all">Все (%d)</string>

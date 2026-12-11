@@ -78,6 +78,8 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.LocalShowSettingsBackArrow
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
+import app.gyrolet.mpvrx.utils.device.DevicePerformance
+import app.gyrolet.mpvrx.utils.device.FrameRatePolicy
 import kotlinx.serialization.Serializable
 
 enum class CodecFilter {
@@ -114,6 +116,8 @@ data class CodecCapabilitiesInfo(
   val maxInstances: Int? = null,
   val isHdrSupported: Boolean = false,
   val alignment: String? = null,
+  /** Guaranteed render points ("3840x2160@60fps"), empty when the HAL reports none. */
+  val performancePoints: List<String> = emptyList(),
 )
 
 data class KeyCodecStatus(
@@ -125,6 +129,8 @@ data class KeyCodecStatus(
   val systemDefaultDecoder: String? = null,
   val maxResolution: String? = null,
   val isHdrSupported: Boolean = false,
+  /** Best guaranteed performance point of the hardware decoder, e.g. "3840x2160@60fps". */
+  val bestPerformancePoint: String? = null,
 )
 
 object CodecInspector {
@@ -162,6 +168,7 @@ object CodecInspector {
           var alignStr: String? = null
           var isHdr = false
           var maxChan: Int? = null
+          var perfPoints: List<String> = emptyList()
 
           val profLevelList = mutableListOf<String>()
           val colorList = mutableListOf<String>()
@@ -208,6 +215,34 @@ object CodecInspector {
                 val bitRange = videoCaps.bitrateRange
                 if (bitRange != null) {
                   bitrateStr = "${formatBitrate(bitRange.lower)} - ${formatBitrate(bitRange.upper)}"
+                }
+
+                // Guaranteed performance points (Android 10+): the rates this codec renders
+                // without frame drops, which may be below its headline size/rate claim.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                  val points = runCatching { videoCaps.supportedPerformancePoints }.getOrNull()
+                  if (!points.isNullOrEmpty()) {
+                    perfPoints =
+                      points
+                        // PerformancePoint has no dimension accessors; its toString is "WxH@F".
+                        .map { point ->
+                          val text = point.toString()
+                          val w = text.substringBefore('x')
+                          val h = text.substringAfter('x').substringBefore('@')
+                          val f = text.substringAfter('@')
+                          if (w.toIntOrNull() != null && h.toIntOrNull() != null && f.toIntOrNull() != null) {
+                            "%sx%s@%sfps".format(w, h, f)
+                          } else {
+                            text
+                          }
+                        }.distinct()
+                        .sortedByDescending { label ->
+                          label.substringBefore('@').split('x').let { parts ->
+                            (parts.getOrNull(0)?.toLongOrNull() ?: 0L) *
+                              (parts.getOrNull(1)?.toLongOrNull() ?: 0L)
+                          } * (label.substringAfter('@').removeSuffix("fps").toLongOrNull() ?: 0L)
+                        }
+                  }
                 }
               }
 
@@ -285,6 +320,7 @@ object CodecInspector {
               maxInstances = maxInst,
               isHdrSupported = isHdr,
               alignment = alignStr,
+              performancePoints = perfPoints,
             ),
           )
         }
@@ -322,6 +358,7 @@ object CodecInspector {
         systemDefaultDecoder = sysDefault,
         maxResolution = hwMatch?.maxResolution ?: anyMatch?.maxResolution,
         isHdrSupported = matching.any { it.isHdrSupported },
+        bestPerformancePoint = hwMatch?.performancePoints?.firstOrNull(),
       )
     }
   }
@@ -607,6 +644,12 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
       sb.appendLine(
         "Decoders: $hwCount Hardware Accelerated, $swCount Software Fallback ($videoCount Video, $audioCount Audio)",
       )
+      val mediaPerformanceClass = DevicePerformance.mediaPerformanceClass
+      val maxRefreshRate = FrameRatePolicy.maxRefreshRate(FrameRatePolicy.defaultDisplay(context))
+      sb.appendLine(
+        "Media Performance Class: ${if (mediaPerformanceClass > 0) mediaPerformanceClass else "undefined"}; " +
+          "Display up to ${maxRefreshRate?.toInt() ?: "?"} Hz",
+      )
       sb.appendLine()
       sb.appendLine("--- Core Video Formats ---")
       for (k in keyVideoCodecs) {
@@ -620,7 +663,8 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
         val sysDefText = if (k.systemDefaultDecoder != null) " [Sys Default: ${k.systemDefaultDecoder}]" else ""
         val resText = if (k.maxResolution != null) " [Max: ${k.maxResolution}]" else ""
         val hdrText = if (k.isHdrSupported) " [10-Bit HDR Supported]" else ""
-        sb.appendLine("${k.formatName}: $decoderText$sysDefText$resText$hdrText")
+        val pointText = k.bestPerformancePoint?.let { " [Guaranteed: $it]" } ?: ""
+        sb.appendLine("${k.formatName}: $decoderText$sysDefText$resText$pointText$hdrText")
       }
       sb.appendLine()
       sb.appendLine("--- Full Decoder Registry ---")
@@ -629,7 +673,9 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
         val resStr = c.maxResolution?.let { " ($it)" } ?: ""
         val bitStr = c.bitrateRange?.let { " Bitrate: $it" } ?: ""
         val featStr = if (c.features.isNotEmpty()) " Features: ${c.features.joinToString(", ")}" else ""
-        sb.appendLine("$hwTag ${c.formatName} (${c.mimeType}) -> ${c.name}$resStr$bitStr$featStr")
+        val pointStr =
+          if (c.performancePoints.isNotEmpty()) " Points: ${c.performancePoints.joinToString(", ")}" else ""
+        sb.appendLine("$hwTag ${c.formatName} (${c.mimeType}) -> ${c.name}$resStr$bitStr$pointStr$featStr")
       }
 
       SafeClipboard.copyPlainText(context, "Codec Report", sb.toString())
@@ -791,6 +837,24 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
                 text = stringResource(R.string.pref_codecs_banner_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 18.sp,
+              )
+
+              Spacer(modifier = Modifier.height(8.dp))
+
+              val mediaPerformanceClass = remember { DevicePerformance.mediaPerformanceClass }
+              val maxRefreshRate =
+                remember { FrameRatePolicy.maxRefreshRate(FrameRatePolicy.defaultDisplay(context)) }
+              Text(
+                text =
+                  stringResource(
+                    R.string.pref_codecs_perf_class_summary,
+                    if (mediaPerformanceClass > 0) mediaPerformanceClass.toString() else "—",
+                    maxRefreshRate?.toInt()?.toString() ?: "—",
+                  ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
                 lineHeight = 18.sp,
               )
             }
@@ -1137,6 +1201,18 @@ private fun KeyCodecStatusCard(
           )
         }
       }
+
+      if (status.bestPerformancePoint != null) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(
+            text = stringResource(R.string.pref_codecs_guaranteed_point, status.bestPerformancePoint),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
     }
   }
 }
@@ -1347,6 +1423,20 @@ private fun CodecDetailCard(
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
+
+          Spacer(modifier = Modifier.height(10.dp))
+          Text(
+            text = stringResource(R.string.pref_codecs_performance_points),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Text(
+            text =
+              codec.performancePoints.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                ?: stringResource(R.string.pref_codecs_no_performance_points),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
 
           if (codec.features.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))

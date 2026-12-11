@@ -188,6 +188,16 @@
   <string name="pref_player_orientation_landscape">Querformat</string>
   <string name="pref_player_orientation_reverse_landscape">Umgekehrtes Querformat</string>
   <string name="pref_player_orientation_sensor_landscape">Querformat per Sensor</string>
+  <string name="pref_player_display_frame_rate_title">Bildwiederholrate</string>
+  <string name="pref_player_display_frame_rate_off">Aus</string>
+  <string name="pref_player_display_frame_rate_off_summary">Nie einen Wechsel der Bildwiederholrate anfordern</string>
+  <string name="pref_player_display_frame_rate_match_seamless">An Inhalt anpassen (nur nahtlos)</string>
+  <string name="pref_player_display_frame_rate_match_seamless_summary">Bildwiederholrate nur wechseln, wenn der Wechsel nahtlos ist, damit der Bildschirm nie dunkel wird</string>
+  <string name="pref_player_display_frame_rate_match_always">Immer an Inhalt anpassen</string>
+  <string name="pref_player_display_frame_rate_match_always_summary">Kurzes Schwarzbild beim Wechsel der Bildwiederholrate zulassen, für ruckelfreie Filme. Erfordert außerdem die Systemeinstellung „Bildrate an Inhalt anpassen“</string>
+  <string name="pref_player_display_frame_rate_highest">Höchste Anzeigerate</string>
+  <string name="pref_player_display_frame_rate_highest_summary">Immer die höchste unterstützte Bildwiederholrate bevorzugen, bei Wiedergabe und Navigation</string>
+  <string name="pref_player_display_frame_rate_device_summary">Media Performance Class %1$s · Anzeige bis %2$s Hz</string>
   <string name="pref_player_save_position_on_quit">Position beim Beenden speichern</string>
   <string name="pref_player_watched_threshold_title">Gesehen-Schwellenwert</string>
   <string name="pref_player_watched_threshold_summary">Video als gesehen markieren, wenn die Wiedergabe %d%% erreicht</string>
@@ -1733,6 +1743,10 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="pref_codecs_decoders_summary">%1$d Hardware • %2$d Software-Decoder</string>
   <string name="pref_codecs_banner_title">Hardware- vs. Software-Dekodierung</string>
   <string name="pref_codecs_banner_desc">Hardware-Decodierung spart Strom. Software-Decodierung kann Wärme und Akkuverbrauch erhöhen.</string>
+  <string name="pref_codecs_perf_class_summary">Media Performance Class %1$s · Anzeige bis %2$s Hz</string>
+  <string name="pref_codecs_guaranteed_point">Garantiert: %s</string>
+  <string name="pref_codecs_performance_points">Garantierte Performance-Punkte:</string>
+  <string name="pref_codecs_no_performance_points">Von diesem Gerät nicht gemeldet</string>
   <string name="pref_codecs_core_title">Status der Haupt-Videocodecs</string>
   <string name="pref_codecs_search_placeholder">Codec-Name, Format oder MIME suchen...</string>
   <string name="pref_codecs_filter_all">Alle (%d)</string>

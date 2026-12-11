@@ -5128,6 +5128,9 @@ class PlayerActivity :
   private fun handlePauseStateChange(isPaused: Boolean) {
     if (!isPaused) ensureAudioFocusWhilePlaying()
     updateKeepScreenOn(isPaused)
+    // A paused surface stays visible without submitting frames, so its frame-rate vote is
+    // withdrawn while paused and re-requested on resume (see MPVView.updateFrameRate).
+    if (mpvInitialized && !player.isExiting && !isFinishing) player.updateFrameRate()
     runCatching {
       if (isInPictureInPictureMode) {
         pipHelper.updatePictureInPictureParams()
@@ -5150,6 +5153,9 @@ class PlayerActivity :
    * @param isEof true if end of file reached
    */
   private fun handleEndOfFile(isEof: Boolean) {
+    // At EOF the surface keeps showing the last frame; withdraw its frame-rate vote. A new
+    // file (isEof == false) renegotiates through its container-fps event.
+    if (mpvInitialized && !player.isExiting && !isFinishing) player.updateFrameRate()
     if (!isEof) {
       eofAdvanceJob?.cancel()
       eofAdvanceJob = null

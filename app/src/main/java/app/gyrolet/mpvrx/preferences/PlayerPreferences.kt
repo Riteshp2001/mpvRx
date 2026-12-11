@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.annotation.StringRes
+import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
 import app.gyrolet.mpvrx.ui.player.AmbientStyle
@@ -43,6 +45,46 @@ enum class PersistentStatusSlot {
 }
 
 enum class PersistentStatusPosition { Top, Bottom }
+
+/**
+ * How playback asks the display to change its refresh rate, following Android's frame-rate API
+ * guidance (https://developer.android.com/media/optimize/performance/frame-rate). The stored
+ * default is only a placeholder: when the user has never chosen, FrameRatePolicy resolves a
+ * device-appropriate default from the Media Performance Class, the display's supported rates and
+ * the system "Match content frame rate" preference.
+ */
+enum class DisplayFrameRateMode(
+  @StringRes val titleRes: Int,
+  @StringRes val summaryRes: Int,
+) {
+  /** Never request a refresh-rate change; playback runs at whatever rate the display is on. */
+  Off(
+    R.string.pref_player_display_frame_rate_off,
+    R.string.pref_player_display_frame_rate_off_summary,
+  ),
+
+  /** Ask for the content rate, but only switch when the change is seamless (no black screen). */
+  MatchContentSeamless(
+    R.string.pref_player_display_frame_rate_match_seamless,
+    R.string.pref_player_display_frame_rate_match_seamless_summary,
+  ),
+
+  /**
+   * Ask for the content rate even when the switch is not seamless, so movies can play judder-free
+   * on displays whose rate change briefly blanks the screen. The platform only performs such a
+   * switch when the user also enabled the system match-content-frame-rate preference.
+   */
+  MatchContentAlways(
+    R.string.pref_player_display_frame_rate_match_always,
+    R.string.pref_player_display_frame_rate_match_always_summary,
+  ),
+
+  /** Always prefer the highest refresh rate the display supports, for playback and browsing. */
+  Highest(
+    R.string.pref_player_display_frame_rate_highest,
+    R.string.pref_player_display_frame_rate_highest_summary,
+  ),
+}
 
 enum class PlayerClockFormat(
   val displayName: String,
@@ -118,6 +160,14 @@ class PlayerPreferences(
   val persistentStatusShowSpeed = preferenceStore.getBoolean("persistent_status_show_speed", true)
   val persistentStatusMicroBattery = preferenceStore.getBoolean("persistent_status_micro_battery", true)
   val persistentStatusProgressLine = preferenceStore.getBoolean("persistent_status_progress_line", false)
+
+  /**
+   * Display refresh-rate strategy for playback surfaces and (in [DisplayFrameRateMode.Highest])
+   * the browsing windows. Unset until the user picks one, so the device-aware default applies.
+   */
+  val displayFrameRateMode =
+    preferenceStore.getEnum("display_frame_rate_mode", DisplayFrameRateMode.MatchContentSeamless)
+
   val showSystemStatusBar = preferenceStore.getBoolean("show_system_status_bar")
   val showSystemNavigationBar = preferenceStore.getBoolean("show_system_navigation_bar")
   val safeAreaWindow = preferenceStore.getBoolean("safe_area_window", false)

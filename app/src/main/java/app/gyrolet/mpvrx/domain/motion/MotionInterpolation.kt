@@ -16,6 +16,8 @@ import androidx.annotation.StringRes
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
+import app.gyrolet.mpvrx.utils.device.DevicePerformance
+import app.gyrolet.mpvrx.utils.device.DeviceTier
 import app.gyrolet.mpvrx.utils.device.VulkanCapabilities
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -180,13 +182,27 @@ object MotionInterpolation {
       ?: currentDisplayRefreshRate(context)
   }
 
+  /**
+   * Ceiling for the Auto target by device tier (Media Performance Class + RAM): synthesizing
+   * frames is per-frame GPU work, so a low-end device caps at 60 fps instead of hunting for the
+   * display's 120/144 Hz mode, while premium (MPC 34+) devices may use the full panel rate.
+   * An explicit fixed target is never capped; the user asked for that rate.
+   */
+  fun autoTargetCapFps(): Int =
+    when (DevicePerformance.tier) {
+      DeviceTier.LOW -> 60
+      DeviceTier.MEDIUM -> 120
+      DeviceTier.HIGH -> MAX_TARGET_FPS
+    }
+
   /** The value for `--motion-interpolation`. */
   fun mpvTargetFps(
     config: MotionConfig,
     context: Context,
   ): Int =
     when (config.mode) {
-      MotionTargetMode.AUTO -> maxDisplayRefreshRate(context)?.roundToInt() ?: DEFAULT_TARGET_FPS
+      MotionTargetMode.AUTO ->
+        (maxDisplayRefreshRate(context)?.roundToInt() ?: DEFAULT_TARGET_FPS).coerceAtMost(autoTargetCapFps())
       MotionTargetMode.FIXED -> config.targetFps
     }.coerceIn(MIN_TARGET_FPS, MAX_TARGET_FPS)
 
@@ -211,7 +227,8 @@ object MotionInterpolation {
     context: Context,
   ): Float? =
     when (config.mode) {
-      MotionTargetMode.AUTO -> maxDisplayRefreshRate(context)
+      MotionTargetMode.AUTO ->
+        maxDisplayRefreshRate(context)?.let { minOf(it, autoTargetCapFps().toFloat()) }
       MotionTargetMode.FIXED -> config.targetFps.toFloat()
     }
 
