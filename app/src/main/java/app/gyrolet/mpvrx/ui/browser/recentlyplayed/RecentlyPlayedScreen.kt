@@ -48,6 +48,7 @@ import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -111,6 +112,8 @@ import app.gyrolet.mpvrx.ui.utils.rememberTabNavigation
 import app.gyrolet.mpvrx.utils.media.MediaUtils
 import app.gyrolet.mpvrx.utils.sort.SortUtils
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
@@ -838,20 +841,38 @@ private fun RecentItemsContent(
     thumbWidthPx,
     thumbHeightPx,
     recentItems.size,
+    mediaLayoutMode,
   ) {
     if (showVideoThumbnails && recentVideos.isNotEmpty()) {
-      // Start with all videos - the ThumbnailRepository will handle batching internally
-      // This avoids redundant job restarts when scrolling
       val allVideos =
         recentItems
           .filterIsInstance<RecentlyPlayedItem.VideoItem>()
           .map { it.video }
-      thumbnailRepository.startFolderThumbnailGeneration(
-        folderId = "recently_played",
-        videos = allVideos,
-        widthPx = thumbWidthPx,
-        heightPx = thumbHeightPx,
-      )
+      try {
+        snapshotFlow {
+          if (mediaLayoutMode == MediaLayoutMode.GRID) {
+            gridState.isScrollInProgress
+          } else {
+            listState.isScrollInProgress
+          }
+        }.collectLatest { scrolling ->
+          // Visible cards have priority: bulk generation resumes only after the scroll
+          // settles (same pattern as VideoListScreen) instead of competing with the fling.
+          // The ThumbnailRepository still batches internally.
+          thumbnailRepository.pauseFolderThumbnailGeneration("recently_played")
+          if (!scrolling) {
+            delay(1_500L)
+            thumbnailRepository.startFolderThumbnailGeneration(
+              folderId = "recently_played",
+              videos = allVideos,
+              widthPx = thumbWidthPx,
+              heightPx = thumbHeightPx,
+            )
+          }
+        }
+      } finally {
+        thumbnailRepository.cancelFolderThumbnailGeneration("recently_played")
+      }
     }
   }
 

@@ -2495,17 +2495,24 @@ fun HotstarDownloadProgressCircle(
     label = "download_progress",
   )
 
-  val infiniteTransition = rememberInfiniteTransition(label = "indeterminate_spin")
-  val indeterminateRotation by infiniteTransition.animateFloat(
-    initialValue = 0f,
-    targetValue = 360f,
-    animationSpec =
-      infiniteRepeatable(
-        animation = tween(1200, easing = LinearEasing),
-        repeatMode = RepeatMode.Restart,
-      ),
-    label = "spin_angle",
-  )
+  // The spin only drives the indeterminate (progress <= 0) arc; don't keep a perpetual frame
+  // clock alive for every card that already has a determinate progress value.
+  val indeterminateRotation: androidx.compose.runtime.State<Float> =
+    if (progress <= 0f) {
+      rememberInfiniteTransition(label = "indeterminate_spin")
+        .animateFloat(
+          initialValue = 0f,
+          targetValue = 360f,
+          animationSpec =
+            infiniteRepeatable(
+              animation = tween(1200, easing = LinearEasing),
+              repeatMode = RepeatMode.Restart,
+            ),
+          label = "spin_angle",
+        )
+    } else {
+      remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    }
 
   Box(
     modifier = modifier,
@@ -2544,7 +2551,7 @@ fun HotstarDownloadProgressCircle(
         // Queued / initial state: smoothly spinning arc
         drawArc(
           color = progressColor,
-          startAngle = -90f + indeterminateRotation,
+          startAngle = -90f + indeterminateRotation.value,
           sweepAngle = 70f,
           useCenter = false,
           topLeft = topLeft,

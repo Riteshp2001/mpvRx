@@ -288,7 +288,8 @@ fun FileSystemBrowserScreen(path: String? = null) {
   // Animation duration for responsive slide animations
   val animationDuration = 200
 
-  val videos = items.filterIsInstance<FileSystemItem.VideoFile>().map { it.video }
+  val videos =
+    remember(items) { items.filterIsInstance<FileSystemItem.VideoFile>().map { it.video } }
 
   val selectionManager =
     rememberSelectionManager(
@@ -312,9 +313,14 @@ fun FileSystemBrowserScreen(path: String? = null) {
       onOperationComplete = { viewModel.refreshAfterOperation() },
     )
 
-  val selectedItems = selectionManager.getSelectedItems()
-  val selectedFolders = selectedItems.filterIsInstance<FileSystemItem.Folder>()
-  val selectedVideos = selectedItems.filterIsInstance<FileSystemItem.VideoFile>().map { it.video }
+  val selectedItems =
+    remember(selectionManager.state, items) { selectionManager.getSelectedItems() }
+  val selectedFolders =
+    remember(selectedItems) { selectedItems.filterIsInstance<FileSystemItem.Folder>() }
+  val selectedVideos =
+    remember(selectedItems) {
+      selectedItems.filterIsInstance<FileSystemItem.VideoFile>().map { it.video }
+    }
   val isInSelectionMode = selectionManager.isInSelectionMode
   val selectedCount = selectionManager.selectedCount
   val totalCount = items.size
@@ -1590,9 +1596,9 @@ private fun FileSystemBrowserContent(
   val thumbWidthPx = with(density) { thumbWidthDp.roundToPx() }
   val thumbHeightPx = ((thumbWidthPx.toFloat() / aspect).toInt())
 
-  val folders = items.filterIsInstance<FileSystemItem.Folder>()
-  val videoFiles = items.filterIsInstance<FileSystemItem.VideoFile>()
-  val videos = videoFiles.map { it.video }
+  val folders = remember(items) { items.filterIsInstance<FileSystemItem.Folder>() }
+  val videoFiles = remember(items) { items.filterIsInstance<FileSystemItem.VideoFile>() }
+  val videos = remember(videoFiles) { videoFiles.map { it.video } }
 
   // Create a unique folderId based on the current directories
   val folderId =

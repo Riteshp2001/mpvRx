@@ -156,6 +156,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.data.artwork.MotionArtworkQuery
 import app.gyrolet.mpvrx.domain.media.model.Video
 import app.gyrolet.mpvrx.domain.thumbnail.EmbeddedArtworkResolver
+import app.gyrolet.mpvrx.domain.thumbnail.calculateThumbnailSampleSize
 import app.gyrolet.mpvrx.domain.thumbnail.getArtwork
 import app.gyrolet.mpvrx.domain.thumbnail.isLocalArtworkSource
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
@@ -516,7 +517,27 @@ internal fun rememberMpvAlbumArt(
       } else {
         withContext(Dispatchers.IO) {
           PlaybackSession.albumArtBytes()?.let { bytes ->
-            runCatching { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+            runCatching {
+              // mpv album art can be a multi-megapixel embedded cover; sample it down instead of
+              // allocating the full decode (same bounds-first pattern as decodeRetrieverArtwork).
+              val bounds =
+                android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+              android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+              if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                null
+              } else {
+                android.graphics.BitmapFactory.decodeByteArray(
+                  bytes,
+                  0,
+                  bytes.size,
+                  android.graphics.BitmapFactory.Options().apply {
+                    inSampleSize =
+                      calculateThumbnailSampleSize(bounds.outWidth, bounds.outHeight, 1024)
+                    inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                  },
+                )
+              }
+            }.getOrNull()
           }
         }
       }
@@ -1135,10 +1156,10 @@ fun AudioPlayerControls(
   var restoreInPlaceLyrics by rememberSaveable { mutableStateOf(false) }
   var tabletDualPaneTab by rememberSaveable { mutableIntStateOf(0) }
   var isLyricsFullscreen by remember { mutableStateOf(false) }
-  var lastUserInteractionTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+  val lastUserInteractionTime = remember { mutableLongStateOf(System.currentTimeMillis()) }
 
   val resetInactivityTimer = {
-    lastUserInteractionTime = System.currentTimeMillis()
+    lastUserInteractionTime.value = System.currentTimeMillis()
     if (isLyricsFullscreen) {
       isLyricsFullscreen = false
     }
@@ -1450,14 +1471,14 @@ fun AudioPlayerControls(
     }
   }
 
-  LaunchedEffect(showInPlaceLyrics, isPlaying, useDualPane, lastUserInteractionTime) {
-    if (showInPlaceLyrics && !useDualPane && isPlaying) {
-      kotlinx.coroutines.delay(5000L)
-      isLyricsFullscreen = true
-    } else {
-      isLyricsFullscreen = false
-    }
-  }
+  LyricsAutoFullscreenEffect(
+    showInPlaceLyrics = showInPlaceLyrics,
+    isPlaying = isPlaying,
+    useDualPane = useDualPane,
+    lastUserInteractionTime = lastUserInteractionTime,
+    onEnterFullscreen = { isLyricsFullscreen = true },
+    onExitFullscreen = { isLyricsFullscreen = false },
+  )
 
   val ambientModeEnabled by audioPreferences.audioAmbientMode.collectAsState()
 
@@ -4469,5 +4490,29 @@ private class ArtworkSwipeHandoff {
     inFlight = false
     outgoingArtwork = null
     return true
+  }
+}
+
+/**
+ * Lyrics auto-fullscreen timer, isolated so interaction-timestamp writes (every tap/scroll in
+ * the audio player) restart only this effect instead of recomposing the whole audio controls
+ * tree. [lastUserInteractionTime] is passed as a State object and read only here.
+ */
+@Composable
+private fun LyricsAutoFullscreenEffect(
+  showInPlaceLyrics: Boolean,
+  isPlaying: Boolean,
+  useDualPane: Boolean,
+  lastUserInteractionTime: androidx.compose.runtime.State<Long>,
+  onEnterFullscreen: () -> Unit,
+  onExitFullscreen: () -> Unit,
+) {
+  LaunchedEffect(showInPlaceLyrics, isPlaying, useDualPane, lastUserInteractionTime.value) {
+    if (showInPlaceLyrics && !useDualPane && isPlaying) {
+      kotlinx.coroutines.delay(5000L)
+      onEnterFullscreen()
+    } else {
+      onExitFullscreen()
+    }
   }
 }

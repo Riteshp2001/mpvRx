@@ -145,17 +145,18 @@ object AboutScreen : ScrollableSettingsScreen {
             modifier =
               Modifier
                 .drawWithCache {
-                  val cx = size.width - size.width * fraction
-                  val cy = size.height * fraction
-
-                  val gradient =
-                    Brush.radialGradient(
-                      colors = listOf(colorPrimary, colorTertiary),
-                      center = Offset(cx, cy),
-                      radius = 800f,
-                    )
-
                   onDrawBehind {
+                    // Read `fraction` here, in the draw phase: reading it in the cache block
+                    // invalidated the cache (and rebuilt this gradient) on every animation
+                    // frame of the infinite transition.
+                    val cx = size.width - size.width * fraction
+                    val cy = size.height * fraction
+                    val gradient =
+                      Brush.radialGradient(
+                        colors = listOf(colorPrimary, colorTertiary),
+                        center = Offset(cx, cy),
+                        radius = 800f,
+                      )
                     drawRoundRect(
                       brush = gradient,
                       cornerRadius =
@@ -165,7 +166,8 @@ object AboutScreen : ScrollableSettingsScreen {
                         ),
                     )
                   }
-                }.padding(16.dp),
+                }
+                .padding(16.dp),
           ) {
             Column {
               Row(verticalAlignment = Alignment.CenterVertically) {

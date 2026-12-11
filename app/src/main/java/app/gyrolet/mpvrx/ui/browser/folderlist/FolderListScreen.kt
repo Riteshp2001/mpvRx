@@ -1967,18 +1967,23 @@ private fun SearchResultsContent(
 ) {
   val swipeActions = rememberVideoSwipeActions(audioOnly = audioOnly, onChanged = onChanged)
   val folders =
-    searchResults.filterIsInstance<FileSystemItem.Folder>().map { folder ->
-      app.gyrolet.mpvrx.domain.media.model.VideoFolder(
-        bucketId = folder.path, // Use path as bucketId since FileSystemItem.Folder doesn't have bucketId
-        name = folder.name,
-        path = folder.path,
-        videoCount = folder.videoCount,
-        totalSize = folder.totalSize,
-        totalDuration = folder.totalDuration,
-        lastModified = folder.lastModified,
-      )
+    remember(searchResults) {
+      searchResults.filterIsInstance<FileSystemItem.Folder>().map { folder ->
+        app.gyrolet.mpvrx.domain.media.model.VideoFolder(
+          bucketId = folder.path, // Use path as bucketId since FileSystemItem.Folder doesn't have bucketId
+          name = folder.name,
+          path = folder.path,
+          videoCount = folder.videoCount,
+          totalSize = folder.totalSize,
+          totalDuration = folder.totalDuration,
+          lastModified = folder.lastModified,
+        )
+      }
     }
-  val videos = searchResults.filterIsInstance<FileSystemItem.VideoFile>().map { it.video }
+  val videos =
+    remember(searchResults) {
+      searchResults.filterIsInstance<FileSystemItem.VideoFile>().map { it.video }
+    }
   val swipePlaybackInfo = rememberSwipePlaybackInfo(videos)
   val browserPreferences = koinInject<BrowserPreferences>()
   val appearancePreferences = koinInject<AppearancePreferences>()

@@ -149,7 +149,7 @@ fun JellyfinMusicView(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
               ) {
-                items(sortedTracks, key = { it.id }) { track ->
+                items(sortedTracks, key = { it.id }, contentType = { "jellyfin_track" }) { track ->
                   val imageUrl =
                     remember(server.serverUrl, track.id, track.primaryImageTag, server.accessToken) {
                       if (!track.primaryImageTag.isNullOrBlank()) {
@@ -199,7 +199,7 @@ fun JellyfinMusicView(
                       navigationBarHeight + 84.dp,
                   ),
               ) {
-                items(sortedTracks, key = { it.id }) { track ->
+                items(sortedTracks, key = { it.id }, contentType = { "jellyfin_track" }) { track ->
                   val imageUrl =
                     remember(server.serverUrl, track.id, track.primaryImageTag, server.accessToken) {
                       if (!track.primaryImageTag.isNullOrBlank()) {
@@ -282,7 +282,7 @@ fun JellyfinMusicView(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
               ) {
-                items(sortedAlbums, key = { it.id }) { album ->
+                items(sortedAlbums, key = { it.id }, contentType = { "jellyfin_album" }) { album ->
                   val imageUrl =
                     remember(server.serverUrl, album.id, album.primaryImageTag, server.accessToken) {
                       if (!album.primaryImageTag.isNullOrBlank()) {
@@ -321,7 +321,7 @@ fun JellyfinMusicView(
                       navigationBarHeight + 84.dp,
                   ),
               ) {
-                items(sortedAlbums, key = { it.id }) { album ->
+                items(sortedAlbums, key = { it.id }, contentType = { "jellyfin_album" }) { album ->
                   val imageUrl =
                     remember(server.serverUrl, album.id, album.primaryImageTag, server.accessToken) {
                       if (!album.primaryImageTag.isNullOrBlank()) {
@@ -386,7 +386,7 @@ fun JellyfinMusicView(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
               ) {
-                items(sortedArtists, key = { it.id }) { artist ->
+                items(sortedArtists, key = { it.id }, contentType = { "jellyfin_artist" }) { artist ->
                   val imageUrl =
                     remember(server.serverUrl, artist.id, artist.primaryImageTag, server.accessToken) {
                       if (!artist.primaryImageTag.isNullOrBlank()) {
@@ -425,7 +425,7 @@ fun JellyfinMusicView(
                       navigationBarHeight + 84.dp,
                   ),
               ) {
-                items(sortedArtists, key = { it.id }) { artist ->
+                items(sortedArtists, key = { it.id }, contentType = { "jellyfin_artist" }) { artist ->
                   val imageUrl =
                     remember(server.serverUrl, artist.id, artist.primaryImageTag, server.accessToken) {
                       if (!artist.primaryImageTag.isNullOrBlank()) {
@@ -501,7 +501,7 @@ fun JellyfinMusicView(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
               ) {
-                items(sortedPlaylists, key = { it.id }) { playlist ->
+                items(sortedPlaylists, key = { it.id }, contentType = { "jellyfin_playlist" }) { playlist ->
                   val imageUrl =
                     remember(server.serverUrl, playlist.id, playlist.primaryImageTag, server.accessToken) {
                       if (!playlist.primaryImageTag.isNullOrBlank()) {
@@ -546,7 +546,7 @@ fun JellyfinMusicView(
                       navigationBarHeight + 84.dp,
                   ),
               ) {
-                items(sortedPlaylists, key = { it.id }) { playlist ->
+                items(sortedPlaylists, key = { it.id }, contentType = { "jellyfin_playlist" }) { playlist ->
                   val imageUrl =
                     remember(server.serverUrl, playlist.id, playlist.primaryImageTag, server.accessToken) {
                       if (!playlist.primaryImageTag.isNullOrBlank()) {

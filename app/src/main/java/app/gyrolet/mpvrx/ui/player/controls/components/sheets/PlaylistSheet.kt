@@ -461,7 +461,11 @@ fun PlaylistSheet(
           contentPadding = PaddingValues(top = MaterialTheme.spacing.smaller, bottom = 16.dp),
           verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
         ) {
-          items(displayPlaylist.size, key = { index -> displayPlaylist[index].queueEntryId }) { index ->
+          items(
+            displayPlaylist.size,
+            key = { index -> displayPlaylist[index].queueEntryId },
+            contentType = { "playlist_row" },
+          ) { index ->
             val item = displayPlaylist[index]
             val rowShape = connectedShape(index, displayPlaylist.size, ConnectedLayout.Vertical)
             if (showDragHandle) {
@@ -535,7 +539,11 @@ fun PlaylistSheet(
             contentPadding = PaddingValues(vertical = MaterialTheme.spacing.small),
             horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
           ) {
-            items(playlist.size, key = { playlist[it].queueEntryId }) { index ->
+            items(
+              playlist.size,
+              key = { playlist[it].queueEntryId },
+              contentType = { "playlist_grid_item" },
+            ) { index ->
               val item = playlist[index]
               PlaylistTrackGridItem(
                 item = item,

@@ -203,6 +203,9 @@ fun FolderCard(
   // four video previews remain readable at the current grid column count.
   val showPreviewCollage = with(LocalDensity.current) { thumbnailSize.width >= 148.dp.roundToPx() }
 
+  // Keyed on "has a measured size" rather than the size itself: pixel changes (rotation,
+  // dual-pane resize, column-count change) must not restart this card's MediaStore query and
+  // thumbnail decodes. The effect body reads the latest thumbnailSize when it runs.
   LaunchedEffect(
     folder.bucketId,
     folder.path,
@@ -210,7 +213,7 @@ fun FolderCard(
     thumbnailGenerator,
     thumbnailCacheRevision,
     isGridMode,
-    thumbnailSize,
+    thumbnailSize.width > 0,
     showPreviewCollage,
     allowThumbnailGeneration,
   ) {

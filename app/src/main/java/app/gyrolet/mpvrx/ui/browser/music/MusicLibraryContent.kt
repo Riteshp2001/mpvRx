@@ -1687,7 +1687,7 @@ private fun SongsTabContent(
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
-        items(count = songs.size, key = { index -> songs[index].id }) { index ->
+        items(count = songs.size, key = { index -> songs[index].id }, contentType = { "song_grid" }) { index ->
           val song = songs[index]
           SongGridCard(
             song = song,
@@ -1712,7 +1712,7 @@ private fun SongsTabContent(
         contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
-        items(count = songs.size, key = { index -> songs[index].id }) { index ->
+        items(count = songs.size, key = { index -> songs[index].id }, contentType = { "song_list" }) { index ->
           val song = songs[index]
           val video = remember(song) { song.toVideo() }
           SongListItem(
@@ -1942,7 +1942,7 @@ private fun AlbumsTabContent(
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
-        items(count = albums.size, key = { index -> albums[index].id }) { index ->
+        items(count = albums.size, key = { index -> albums[index].id }, contentType = { "album_grid" }) { index ->
           val album = albums[index]
           AlbumGridCard(
             album = album,
@@ -1964,7 +1964,7 @@ private fun AlbumsTabContent(
         contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
-        items(count = albums.size, key = { index -> albums[index].id }) { index ->
+        items(count = albums.size, key = { index -> albums[index].id }, contentType = { "album_list" }) { index ->
           val album = albums[index]
           AlbumListCard(
             album = album,
@@ -2198,7 +2198,7 @@ private fun ArtistsTabContent(
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
-        items(count = artists.size, key = { index -> artists[index].id }) { index ->
+        items(count = artists.size, key = { index -> artists[index].id }, contentType = { "artist_grid" }) { index ->
           val artist = artists[index]
           ArtistGridCard(
             artist = artist,
@@ -2220,7 +2220,7 @@ private fun ArtistsTabContent(
         contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
-        items(count = artists.size, key = { index -> artists[index].id }) { index ->
+        items(count = artists.size, key = { index -> artists[index].id }, contentType = { "artist_list" }) { index ->
           val artist = artists[index]
           ArtistListCard(
             artist = artist,
@@ -2782,7 +2782,7 @@ private fun PlaylistsTabContent(
             verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
             horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
           ) {
-            items(count = playlists.size, key = { index -> playlists[index].id }) { index ->
+            items(count = playlists.size, key = { index -> playlists[index].id }, contentType = { "playlist_grid" }) { index ->
               val playlist = playlists[index]
               val details = playlistDetails[playlist.id]
               val itemCount = details?.first ?: 0
@@ -2810,7 +2810,7 @@ private fun PlaylistsTabContent(
             contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
             verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
           ) {
-            items(count = playlists.size, key = { index -> playlists[index].id }) { index ->
+            items(count = playlists.size, key = { index -> playlists[index].id }, contentType = { "playlist_list" }) { index ->
               val playlist = playlists[index]
               val details = playlistDetails[playlist.id]
               val itemCount = details?.first ?: 0

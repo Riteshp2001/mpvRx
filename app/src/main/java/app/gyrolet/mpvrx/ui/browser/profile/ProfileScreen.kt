@@ -1518,12 +1518,24 @@ private fun ProfileEditDialog(
           if (showsPhoto) {
             OutlinedButton(
               onClick = {
-                val toCrop =
-                  pendingPhoto ?: currentPath.takeIf { it.isNotBlank() }?.let {
-                    BitmapFactory.decodeFile(it)
+                val cropped = pendingPhoto
+                if (cropped != null) {
+                  rawCropBitmap = cropped
+                } else {
+                  // Decode off the main thread: a full-size avatar PNG decode in onClick froze
+                  // the UI on tap (the picker path at the top of this screen already uses IO).
+                  val path = currentPath.takeIf { it.isNotBlank() }
+                  if (path != null) {
+                    scope.launch {
+                      val decoded =
+                        withContext(Dispatchers.IO) {
+                          runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+                        }
+                      if (decoded != null) {
+                        rawCropBitmap = decoded
+                      }
+                    }
                   }
-                if (toCrop != null) {
-                  rawCropBitmap = toCrop
                 }
               },
             ) {

@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -118,16 +118,21 @@ fun DeleteConfirmationDialog(
             shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth(),
           ) {
-            Column(
+            // Lazy: a select-all delete can name thousands of files, and only ~6 rows fit the
+            // 200 dp viewport; composing every row up front froze the dialog on open.
+            LazyColumn(
               modifier =
                 Modifier
                   .padding(14.dp)
                   .fillMaxWidth()
-                  .heightIn(max = 200.dp)
-                  .verticalScroll(rememberScrollState()),
+                  .heightIn(max = 200.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              itemNames.forEachIndexed { index, name ->
+              itemsIndexed(
+                itemNames,
+                key = { index, name -> "$index:$name" },
+                contentType = { _, _ -> "deleted_item_name" },
+              ) { index, name ->
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   verticalAlignment = Alignment.Top,

@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1248,13 +1249,16 @@ private fun SquigglySeekbar(
   LaunchedEffect(isPaused, useWavySeekbar) {
     if (isPaused || !useWavySeekbar) return@LaunchedEffect
 
-    var lastFrameTime = withFrameMillis { it }
+    var lastAppliedTime = withFrameMillis { it }
     while (isActive) {
       withFrameMillis { frameTimeMillis ->
-        val deltaTime = (frameTimeMillis - lastFrameTime) / 1000f
-        phaseOffset += deltaTime * phaseSpeed
-        phaseOffset %= waveLength
-        lastFrameTime = frameTimeMillis
+        // ~30 Hz is plenty for a wave drifting this slowly; applying every display frame
+        // forced a full-width path rebuild + PathMeasure at panel refresh rate.
+        if (frameTimeMillis - lastAppliedTime >= 33L) {
+          val deltaTime = (frameTimeMillis - lastAppliedTime) / 1000f
+          phaseOffset = (phaseOffset + deltaTime * phaseSpeed) % waveLength
+          lastAppliedTime = frameTimeMillis
+        }
       }
     }
   }
@@ -1700,15 +1704,18 @@ private fun LiquidSeekbar(
         onDrag = { _, _ -> },
       )
     }
-  val currentPosition = positionProvider()
-  LaunchedEffect(currentPosition) {
-    if (currentPosition.isFinite()) {
-      if (!isThumbInteracting &&
-        kotlin.math.abs(currentPosition - dampedDragAnimation.value) > SEEK_POSITION_SNAP_THRESHOLD_SECONDS
-      ) {
-        dampedDragAnimation.snapToValue(currentPosition)
-      } else {
-        dampedDragAnimation.updateValue(currentPosition)
+  // Position sync runs off a snapshotFlow instead of a composition read: reading the provider
+  // here recomposed this whole seekbar (BoxWithConstraints + backdrop) on every spring frame.
+  LaunchedEffect(Unit) {
+    snapshotFlow { positionProvider() }.collect { currentPosition ->
+      if (currentPosition.isFinite()) {
+        if (!isThumbInteracting &&
+          kotlin.math.abs(currentPosition - dampedDragAnimation.value) > SEEK_POSITION_SNAP_THRESHOLD_SECONDS
+        ) {
+          dampedDragAnimation.snapToValue(currentPosition)
+        } else {
+          dampedDragAnimation.updateValue(currentPosition)
+        }
       }
     }
   }
@@ -1725,8 +1732,12 @@ private fun LiquidSeekbar(
     contentAlignment = Alignment.CenterStart,
   ) {
     val trackWidthPx = constraints.maxWidth.toFloat()
-    val playedFraction =
-      if (safeDuration > 0f) {
+
+    // Played fraction, computed only when called from draw/layer phases below (never during
+    // composition, where the provider read used to recompose this whole seekbar per frame).
+    fun playedFractionNow(): Float {
+      val currentPosition = positionProvider()
+      return if (safeDuration > 0f) {
         if (!isThumbInteracting &&
           kotlin.math.abs(currentPosition - dampedDragAnimation.value) > SEEK_POSITION_SNAP_THRESHOLD_SECONDS
         ) {
@@ -1737,6 +1748,7 @@ private fun LiquidSeekbar(
       } else {
         0f
       }
+    }
 
     // 1. The Track Layer with its own LayerBackdrop for refraction sampling
     Box(
@@ -1748,7 +1760,7 @@ private fun LiquidSeekbar(
       contentAlignment = Alignment.Center,
     ) {
       Canvas(modifier = Modifier.fillMaxWidth().height(48.dp)) {
-        val playedPx = size.width * playedFraction
+        val playedPx = size.width * playedFractionNow()
         val bufferPx = bufferedEndPx(bufferDuration, safeDuration, size.width, playedPx)
         val centerY = size.height / 2f
         val heightPx = trackHeight.toPx()
@@ -1824,7 +1836,7 @@ private fun LiquidSeekbar(
             val thumbWidthPx = with(density) { thumbWidthDp.toPx() }
             val minCenterPx = (thumbWidthPx / 2f).coerceAtMost(trackWidthPx / 2f)
             val safeCenterPx =
-              (trackWidthPx * playedFraction)
+              (trackWidthPx * playedFractionNow())
                 .coerceIn(minCenterPx, trackWidthPx - minCenterPx)
             translationX = (safeCenterPx - thumbWidthPx / 2f) * if (isLtr) 1f else -1f
           }.drawBackdrop(
