@@ -8,6 +8,7 @@ import app.gyrolet.mpvrx.domain.lyrics.Lyrics
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
 import app.gyrolet.mpvrx.domain.lyrics.SyncedLine
 import app.gyrolet.mpvrx.domain.lyrics.SyncedWord
+import app.gyrolet.mpvrx.data.lyrics.providers.TtmlLyrics
 import java.util.regex.Pattern
 
 object LyricsUtils {
@@ -29,6 +30,19 @@ object LyricsUtils {
   ): Lyrics {
     if (lyricsText.isNullOrBlank()) {
       return Lyrics(plain = emptyList(), synced = emptyList(), sourceType = sourceType)
+    }
+
+    // Keep TTML handling in the shared parser so every caller (providers, imports,
+    // embedded metadata and future sources) gets the same millisecond-accurate line
+    // and word timeline instead of accidentally displaying XML as plain lyrics.
+    if (TtmlLyrics.looksLike(lyricsText)) {
+      val timedLines = TtmlLyrics.parse(lyricsText).orEmpty()
+      return Lyrics(
+        plain = timedLines.map { it.line },
+        synced = timedLines.takeIf { it.isNotEmpty() },
+        areFromRemote = sourceType == LyricsSourceType.ONLINE,
+        sourceType = sourceType,
+      )
     }
 
     val syncedLines = mutableListOf<SyncedLine>()
