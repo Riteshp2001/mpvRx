@@ -336,6 +336,8 @@
   <string name="pref_audio_ambient_mode_summary">Colores de fondo de la carátula. Se ocultan al usar el visualizador.</string>
   <string name="pref_audio_wavy_seekbar_title">Barra de búsqueda ondulada</string>
   <string name="pref_audio_wavy_seekbar_summary">Mostrar una animación de visualizador ondulado fluido de múltiples capas sobre la barra de búsqueda</string>
+  <string name="pref_audio_volume_slider_title">Control deslizante de volumen</string>
+  <string name="pref_audio_volume_slider_summary">Mostrar un control deslizante de volumen del sistema en los controles del reproductor de música</string>
   <string name="pref_audio_channels">Canales de audio</string>
   <string name="pref_audio_channels_auto">Automático</string>
   <string name="pref_audio_channels_auto_safe">Automático seguro</string>

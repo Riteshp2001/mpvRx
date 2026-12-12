@@ -45,6 +45,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -101,6 +103,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -135,9 +138,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1367,17 +1373,18 @@ fun AudioPlayerControls(
       currentItem?.durationSeconds?.takeIf { it > 0 }?.toFloat() ?: 0f
     }
   val currentVolumePercent by viewModel.currentVolumePercent.collectAsState()
+  val showVolumeSlider by audioPreferences.showVolumeSlider.collectAsState()
   val volumeScale = currentVolumePercent / 100f
   val visualizerFeatures = rememberAudioVisualizerFeatures(isPlaying, volumeScale)
 
   // Hardware buttons, Bluetooth devices and system panels can change STREAM_MUSIC without
-  // going through the player's volume callbacks. Keep the visualizer's gain synchronized while
-  // the player is on screen; nothing draws that gain during background playback.
-  LaunchedEffect(viewModel, isPlaying, lifecycleOwner) {
+  // going through the player's volume callbacks. Keep the visualizer's gain and volume slider
+  // synchronized while the player is on screen; nothing draws that gain during background playback.
+  LaunchedEffect(viewModel, isPlaying, showVolumeSlider, lifecycleOwner) {
     lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
       viewModel.syncCurrentVolumeState()
-      while (isPlaying && isActive) {
-        kotlinx.coroutines.delay(200L)
+      while ((isPlaying || showVolumeSlider) && isActive) {
+        kotlinx.coroutines.delay(if (isPlaying) 200L else 400L)
         viewModel.syncCurrentVolumeState()
       }
     }
@@ -2605,7 +2612,17 @@ fun AudioPlayerControls(
               .height(with(LocalDensity.current) { 36.sp.toDp() })
               .clip(RoundedCornerShape(8.dp))
               .clickable {
-                if (useDualPane) {
+                val volumeSliderView = @Composable { sliderModifier: Modifier ->
+        AudioVolumeSlider(
+          volumePercent = currentVolumePercent,
+          onVolumePercentChange = { percent ->
+            viewModel.changeVolumePercentTo(percent, showUi = false)
+          },
+          modifier = sliderModifier,
+        )
+      }
+
+      if (useDualPane) {
                   tabletDualPaneTab = 1
                 } else {
                   showInPlaceLyrics = true
@@ -3336,6 +3353,16 @@ fun AudioPlayerControls(
         }
       }
 
+      val volumeSliderView = @Composable { sliderModifier: Modifier ->
+        AudioVolumeSlider(
+          volumePercent = currentVolumePercent,
+          onVolumePercentChange = { percent ->
+            viewModel.changeVolumePercentTo(percent, showUi = false)
+          },
+          modifier = sliderModifier,
+        )
+      }
+
       if (useDualPane) {
         Row(
           modifier = Modifier.fillMaxSize(),
@@ -3401,7 +3428,13 @@ fun AudioPlayerControls(
               seekbarView()
               Spacer(modifier = Modifier.height(if (dualPanePortrait) 18.dp else 12.dp))
               playbackControlsRow()
-              Spacer(modifier = Modifier.height(if (dualPanePortrait) 18.dp else 14.dp))
+              if (showVolumeSlider) {
+                Spacer(modifier = Modifier.height(if (dualPanePortrait) 8.dp else 4.dp))
+                volumeSliderView(Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(if (dualPanePortrait) 10.dp else 6.dp))
+              } else {
+                Spacer(modifier = Modifier.height(if (dualPanePortrait) 18.dp else 14.dp))
+              }
               bottomActionRow()
             }
           }
@@ -3512,7 +3545,13 @@ fun AudioPlayerControls(
               seekbarView()
               Spacer(modifier = Modifier.height(22.dp))
               playbackControlsRow()
-              Spacer(modifier = Modifier.height(18.dp))
+              if (showVolumeSlider) {
+                Spacer(modifier = Modifier.height(8.dp))
+                volumeSliderView(Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(10.dp))
+              } else {
+                Spacer(modifier = Modifier.height(18.dp))
+              }
               bottomActionRow()
             }
           }
@@ -3554,6 +3593,9 @@ fun AudioPlayerControls(
               }
               seekbarView()
               playbackControlsRow()
+              if (showVolumeSlider && !isShortLandscape) {
+                volumeSliderView(Modifier.fillMaxWidth().height(36.dp))
+              }
               bottomActionRow()
             }
             // Rows keep their natural, content-independent heights and share the spare height evenly;
@@ -4546,6 +4588,139 @@ private class ArtworkSwipeHandoff {
     inFlight = false
     outgoingArtwork = null
     return true
+  }
+}
+
+@Composable
+private fun AudioVolumeSlider(
+  volumePercent: Int,
+  onVolumePercentChange: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var sliderPercent by remember { mutableFloatStateOf(volumePercent.toFloat()) }
+  var isInteracting by remember { mutableStateOf(false) }
+  val latestOnVolumePercentChange by rememberUpdatedState(onVolumePercentChange)
+  val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val reducedMotion = AppMotion.playerReducedMotion()
+
+  LaunchedEffect(volumePercent) {
+    if (!isInteracting) {
+      sliderPercent = volumePercent.toFloat()
+    }
+  }
+
+  val iconTint = MaterialTheme.colorScheme.onSurfaceVariant
+  val activeColor = MaterialTheme.colorScheme.primary
+  val inactiveColor = MaterialTheme.colorScheme.secondaryContainer
+  val handleWidth by animateDpAsState(
+    targetValue = if (isInteracting) 5.dp else 4.dp,
+    animationSpec = if (reducedMotion) tween(0) else spring(stiffness = Spring.StiffnessMediumLow),
+    label = "volume_handle_width",
+  )
+  val handleHeight by animateDpAsState(
+    targetValue = if (isInteracting) 22.dp else 18.dp,
+    animationSpec = if (reducedMotion) tween(0) else spring(stiffness = Spring.StiffnessMediumLow),
+    label = "volume_handle_height",
+  )
+
+  Row(
+    modifier = modifier,
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Icon(
+      imageVector = if (sliderPercent <= 0f) Icons.RoundedFilled.VolumeOff else Icons.RoundedFilled.VolumeDown,
+      contentDescription = null,
+      tint = iconTint,
+      modifier = Modifier.size(20.dp),
+    )
+    BoxWithConstraints(
+      modifier =
+        Modifier
+          .weight(1f)
+          .height(32.dp)
+          .semantics {
+            progressBarRangeInfo = ProgressBarRangeInfo(sliderPercent, 0f..100f)
+            setProgress { targetValue ->
+              val clamped = targetValue.coerceIn(0f, 100f)
+              sliderPercent = clamped
+              latestOnVolumePercentChange(clamped.roundToInt())
+              true
+            }
+          }.pointerInput(isRtl) {
+            awaitEachGesture {
+              val down = awaitFirstDown(requireUnconsumed = false)
+              down.consume()
+              isInteracting = true
+              fun updateFromX(x: Float) {
+                val width = size.width.toFloat().coerceAtLeast(1f)
+                val rawFraction = (x / width).coerceIn(0f, 1f)
+                val fraction = if (isRtl) 1f - rawFraction else rawFraction
+                val percent = fraction * 100f
+                sliderPercent = percent
+                latestOnVolumePercentChange(percent.roundToInt())
+              }
+              updateFromX(down.position.x)
+              try {
+                while (true) {
+                  val event = awaitPointerEvent()
+                  val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                  if (!change.pressed) break
+                  change.consume()
+                  updateFromX(change.position.x)
+                }
+              } finally {
+                isInteracting = false
+              }
+            }
+          },
+      contentAlignment = Alignment.CenterStart,
+    ) {
+      val fraction = (sliderPercent / 100f).coerceIn(0f, 1f)
+      val visualFraction = if (isRtl) 1f - fraction else fraction
+      val gap = 4.dp
+      val usableWidth = (maxWidth - handleWidth).coerceAtLeast(0.dp)
+      val handleOffsetX = usableWidth * visualFraction
+      val leftTrackWidth = (handleOffsetX - gap).coerceAtLeast(0.dp)
+      val rightTrackStart = (handleOffsetX + handleWidth + gap).coerceAtMost(maxWidth)
+      val rightTrackWidth = (maxWidth - rightTrackStart).coerceAtLeast(0.dp)
+
+      if (leftTrackWidth > 0.dp) {
+        Box(
+          modifier =
+            Modifier
+              .width(leftTrackWidth)
+              .height(4.dp)
+              .clip(CircleShape)
+              .background(if (isRtl) inactiveColor else activeColor),
+        )
+      }
+      if (rightTrackWidth > 0.dp) {
+        Box(
+          modifier =
+            Modifier
+              .offset(x = rightTrackStart)
+              .width(rightTrackWidth)
+              .height(4.dp)
+              .clip(CircleShape)
+              .background(if (isRtl) activeColor else inactiveColor),
+        )
+      }
+      Box(
+        modifier =
+          Modifier
+            .offset(x = handleOffsetX)
+            .size(width = handleWidth, height = handleHeight)
+            .clip(CircleShape)
+            .background(activeColor),
+      )
+    }
+    Icon(
+      imageVector = Icons.RoundedFilled.VolumeUp,
+      contentDescription = null,
+      tint = iconTint,
+      modifier = Modifier.size(20.dp),
+    )
   }
 }
 

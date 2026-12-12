@@ -336,6 +336,8 @@
   <string name="pref_audio_ambient_mode_summary">Фон в цвет обложки. Скрыт при работающем визуализаторе.</string>
   <string name="pref_audio_wavy_seekbar_title">Волнообразная шкала перемотки</string>
   <string name="pref_audio_wavy_seekbar_summary">Отображать плавную многослойную волновую анимацию визуализатора над шкалой перемотки</string>
+  <string name="pref_audio_volume_slider_title">Ползунок громкости</string>
+  <string name="pref_audio_volume_slider_summary">Показывать системный ползунок громкости в элементах управления музыкальным плеером</string>
   <string name="pref_audio_channels">Аудиоканалы</string>
   <string name="pref_audio_channels_auto">Авто</string>
   <string name="pref_audio_channels_auto_safe">Безопасный авто</string>
