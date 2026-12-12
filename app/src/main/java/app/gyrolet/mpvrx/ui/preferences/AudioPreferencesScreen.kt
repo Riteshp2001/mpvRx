@@ -797,6 +797,21 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
               }
 
               PreferenceDivider()
+              val fastVolumeButtons by preferences.fastVolumeButtons.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_fast_volume_buttons_title),
+                value = fastVolumeButtons,
+                onValueChange = preferences.fastVolumeButtons::set,
+                title = { Text(stringResource(R.string.pref_audio_fast_volume_buttons_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_audio_fast_volume_buttons_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
               val audioOutput by preferences.audioOutput.collectAsState()
               val audioPassthrough by preferences.audioPassthrough.collectAsState()
               // Passthrough needs AudioTrack, so it overrides this choice while it's on.

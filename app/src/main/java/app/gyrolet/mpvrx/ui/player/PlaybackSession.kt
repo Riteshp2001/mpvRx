@@ -3881,6 +3881,43 @@ object PlaybackSession : MPVLib.EventObserver {
     )
   }
 
+  private val subtitleFitOriginals = HashMap<String, String>()
+
+  /**
+   * Optional subtitle fitting. With [matchSizeWithVideo], subtitle size follows the video instead of
+   * the window (`sub-scale-with-window=no`); with [insideVideo], subtitles are placed on the picture
+   * instead of the black bars (`sub-use-margins=no`). Turning an option off restores mpv's value.
+   */
+  internal fun applySubtitleFitLayout(
+    matchSizeWithVideo: Boolean,
+    insideVideo: Boolean,
+  ) = withCore(Unit) {
+    fun apply(
+      prop: String,
+      enabled: Boolean,
+    ) {
+      if (MpvConfigOverridePolicy.isOwnedByMpvConf(prop)) return
+      val original = subtitleFitOriginals[prop]
+      if (enabled) {
+        if (original != null) return
+        val current = MPVLib.getPropertyString(prop) ?: return
+        if (current != "no") {
+          subtitleFitOriginals[prop] = current
+          MPVLib.setPropertyString(prop, "no")
+        }
+      } else if (original != null) {
+        if (prop == "sub-use-margins" && youTubeAmbientSubtitleMargins != null) {
+          subtitleFitOriginals.remove(prop)
+          return
+        }
+        subtitleFitOriginals.remove(prop)
+        if (MPVLib.getPropertyString(prop) == "no") MPVLib.setPropertyString(prop, original)
+      }
+    }
+    apply("sub-scale-with-window", matchSizeWithVideo)
+    apply("sub-use-margins", insideVideo)
+  }
+
   internal fun keepYouTubeAmbientSubtitlesInsidePicture(
     owner: Long,
     active: Boolean,
