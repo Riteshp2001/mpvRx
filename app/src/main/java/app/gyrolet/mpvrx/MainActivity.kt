@@ -55,6 +55,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -501,11 +502,18 @@ open class MainActivity : AppCompatActivity() {
           val isDualPane = isMainScreen && !legacyNavigationBar && NavigationBarState.isDualPaneLayout
           val isNavBarVisible = isMainScreen && NavigationBarState.isNavBarVisible
           val spacing = NavigationBarState.floatingBarSpacing
+          val canPlaceBeside =
+            isNavBarVisible &&
+              !legacyNavigationBar &&
+              !isDualPane &&
+              !DeviceFormFactor.isTelevision(context) &&
+              NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth - leftInset - rightInset)
           val dockedPlayer =
             connectedMiniPlayerNavigation &&
               isNavBarVisible &&
               !legacyNavigationBar &&
               !isDualPane &&
+              !canPlaceBeside &&
               !DeviceFormFactor.isTelevision(context) &&
               NavigationBarState.isMiniPlayerVisible &&
               NavigationBarState.miniPlayerConnectionEnabled
@@ -528,14 +536,15 @@ open class MainActivity : AppCompatActivity() {
             } else {
               maxWidth - dockLeft - NavigationBarState.navbarWidth
             }
-          val besideStartSpacing = (navigationStart + NavigationBarState.navbarWidth + spacing).coerceAtLeast(spacing)
-          val besideNavigation =
-            !dockedPlayer &&
-              isNavBarVisible &&
-              !legacyNavigationBar &&
-              !isDualPane &&
-              NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth - leftInset - rightInset) &&
-              maxWidth - leftInset - rightInset - besideStartSpacing - spacing >= NavigationBarState.miniPlayerMinWidth
+          val targetBesideStartSpacing = spacing + NavigationBarState.navbarWidth + spacing
+          val currentBesideStartSpacing = (navigationStart + NavigationBarState.navbarWidth + spacing).coerceAtLeast(spacing)
+          val besideSlideOffset =
+            if (canPlaceBeside) {
+              (currentBesideStartSpacing - targetBesideStartSpacing).coerceAtLeast(0.dp)
+            } else {
+              0.dp
+            }
+          val besideNavigation = canPlaceBeside
           SideEffect {
             NavigationBarState.isMiniPlayerBesideNavigation = besideNavigation
             NavigationBarState.isMiniPlayerDocked = dockedPlayer
@@ -617,7 +626,7 @@ open class MainActivity : AppCompatActivity() {
             } else {
               leftInset
             }
-          val standaloneStart = startInset + if (besideNavigation) besideStartSpacing else spacing
+          val standaloneStart = startInset + if (besideNavigation) targetBesideStartSpacing else spacing
           val standaloneEnd = endInset + spacing
           val dockEnd = (maxWidth - dockStart - NavigationBarState.navbarWidth).coerceAtLeast(0.dp)
           val startSpacing = standaloneStart * (1f - dockFraction) + dockStart.coerceAtLeast(0.dp) * dockFraction
@@ -647,7 +656,10 @@ open class MainActivity : AppCompatActivity() {
                     safeInsets.only(WindowInsetsSides.Bottom)
                   },
                 ).padding(start = startSpacing, end = endSpacing, bottom = spacing)
-                .offset(y = -miniPlayerLift)
+                .graphicsLayer {
+                  val offsetPx = besideSlideOffset.toPx()
+                  translationX = if (layoutDirection == LayoutDirection.Ltr) offsetPx else -offsetPx
+                }.offset(y = -miniPlayerLift)
             }
 
           Box(

@@ -126,7 +126,7 @@ object NavigationBarState {
 
   internal fun canPlaceMiniPlayerBesideNavigation(availableWidth: Dp): Boolean =
     availableWidth >=
-      navigationPillMaxMargin + navigationPillMaxWidth + floatingBarSpacing + miniPlayerMinWidth + floatingBarSpacing
+      floatingBarSpacing + navigationPillMaxWidth + floatingBarSpacing + miniPlayerMinWidth + floatingBarSpacing
 
   var shouldHideNavigationBar: Boolean by mutableStateOf(false)
     private set

@@ -1032,14 +1032,18 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                     modifier = Modifier.fillMaxWidth(),
                   )
                 } else {
+                  val canPlaceMiniPlayerBeside =
+                    isMiniPlayerVisible &&
+                      !(isDualPaneFolderSelected && selectedTab == MainTab.HOME) &&
+                      NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth)
                   val horizontalMargin by animateDpAsState(
                     targetValue =
-                      if (NavigationBarState.isMiniPlayerDocked) {
+                      if (NavigationBarState.isMiniPlayerDocked || canPlaceMiniPlayerBeside) {
                         NavigationBarState.floatingBarSpacing
                       } else {
                         NavigationBarState.navigationPillMaxMargin - 30.dp * NavigationBarState.navLabelVisibility
                       },
-                    animationSpec = tween(300, easing = NavigationBarEasing),
+                    animationSpec = if (reduceMotion) snap() else tween(300, easing = NavigationBarEasing),
                     label = "navigation_margin",
                   )
                   val centerFraction =
@@ -1048,10 +1052,15 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                         when {
                           isDualPaneFolderSelected && selectedTab == MainTab.HOME -> 0.2f
                           NavigationBarState.isMiniPlayerDocked -> 0.5f
-                          isMiniPlayerVisible && NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth) -> 0f
+                          canPlaceMiniPlayerBeside -> 0f
                           else -> 0.5f
                         },
-                      animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                      animationSpec =
+                        if (reduceMotion) {
+                          snap()
+                        } else {
+                          tween(navigationDurationMillis(animSpeed, 320), easing = NavigationBarEasing)
+                        },
                       label = "pill_alignment",
                     )
 
