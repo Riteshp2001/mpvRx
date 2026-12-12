@@ -29,14 +29,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
@@ -495,7 +497,10 @@ open class MainActivity : AppCompatActivity() {
         ) {
           val density = LocalDensity.current
           val layoutDirection = LocalLayoutDirection.current
-          val safeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+          val safeInsets =
+            WindowInsets.systemBars
+              .union(WindowInsets.displayCutout)
+              .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
           val leftInset = with(density) { safeInsets.getLeft(density, layoutDirection).toDp() }
           val rightInset = with(density) { safeInsets.getRight(density, layoutDirection).toDp() }
           val isMainScreen = typedBackstack.lastOrNull() == MainScreen

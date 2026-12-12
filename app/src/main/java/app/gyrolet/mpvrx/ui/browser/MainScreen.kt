@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -1017,7 +1016,9 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                       if (legacyNavigationBar) {
                         WindowInsets(0)
                       } else {
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        WindowInsets.systemBars
+                          .union(WindowInsets.displayCutout)
+                          .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                       },
                     ).padding(
                       top = 24.dp,
