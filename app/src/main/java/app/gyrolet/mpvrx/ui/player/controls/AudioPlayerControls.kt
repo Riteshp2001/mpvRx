@@ -1449,10 +1449,12 @@ fun AudioPlayerControls(
   val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
   // Orientation-independent, as sw600dp and every other tablet check in the app are: screenWidthDp
   // is the width of the current rotation, so it makes any phone held sideways a tablet.
+  val isTablet = configuration.smallestScreenWidthDp >= 600
   val dualPaneForTablet by audioPreferences.dualPaneForTablet.collectAsState()
   val useDualPane =
-    configuration.smallestScreenWidthDp >= 600 &&
+    isTablet &&
       (dualPaneForTablet || isAudiobook || DeviceFormFactor.isTelevision(context))
+  val isPhoneLandscape = !isPortrait && !isTablet && !useDualPane
   val dualPaneLandscape = !isPortrait && useDualPane
   val dualPanePortrait = isPortrait && useDualPane
 
@@ -1565,7 +1567,7 @@ fun AudioPlayerControls(
       currentAudioPresentation?.folderMotionArtworkUri != null ||
       motionQuery != null
   val showImmersiveArtwork =
-    !useDualPane && immersiveArtworkEnabled && !showVisualizer && !showInPlaceLyrics && hasArtwork
+    !useDualPane && immersiveArtworkEnabled && !showVisualizer && (!showInPlaceLyrics || isPhoneLandscape) && hasArtwork
   val darkMode by appearancePreferences.darkMode.collectAsState()
   val systemDark = isSystemInDarkTheme()
   val useLightHeaderContent = darkMode == DarkMode.Dark || (darkMode == DarkMode.System && systemDark)
@@ -1907,7 +1909,7 @@ fun AudioPlayerControls(
             visualizerModifier
               .then(if (showVisualizer) Modifier else Modifier.clipToBounds())
               .then(
-                if (showVisualizer || showInPlaceLyrics) {
+                if (showVisualizer || (showInPlaceLyrics && !isPhoneLandscape)) {
                   Modifier
                 } else {
                   Modifier.audioPlaybackGestures(
@@ -1933,7 +1935,7 @@ fun AudioPlayerControls(
             }
           }
 
-          if (showInPlaceLyrics && !useDualPane) {
+          if (showInPlaceLyrics && !useDualPane && !isPhoneLandscape) {
             app.gyrolet.mpvrx.ui.player.controls.components.LyricsView(
               viewModel = viewModel,
               modifier = Modifier.fillMaxSize(),
@@ -2193,7 +2195,7 @@ fun AudioPlayerControls(
                           isPlaying = isPlaying,
                           remoteMotionQuery =
                             motionQuery?.takeIf {
-                              activeCoverOverride == null && !showVisualizer && !showInPlaceLyrics
+                              activeCoverOverride == null && !showVisualizer && (!showInPlaceLyrics || isPhoneLandscape)
                             },
                           modifier = coverTopShade,
                         )
@@ -3537,22 +3539,69 @@ fun AudioPlayerControls(
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
+            val landscapeControlsContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+              Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { trackMetadataView() }
+              if (!isShortLandscape) {
+                Box(
+                  Modifier
+                    .weight(0.4f, fill = false)
+                    .fillMaxWidth()
+                    .height(with(LocalDensity.current) { 36.sp.toDp() }),
+                  contentAlignment = Alignment.CenterStart,
+                ) { currentLyricStripView() }
+              }
+              seekbarView()
+              playbackControlsRow()
+              bottomActionRow()
+            }
             // Rows keep their natural, content-independent heights and share the spare height evenly;
             // only the text rows may shrink when the window is too short.
             Box(Modifier.fillMaxWidth().height(audioHeaderSize), contentAlignment = Alignment.Center) { headerBar() }
-            Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { trackMetadataView() }
-            if (!isShortLandscape) {
-              Box(
-                Modifier
-                  .weight(0.4f, fill = false)
-                  .fillMaxWidth()
-                  .height(with(LocalDensity.current) { 36.sp.toDp() }),
-                contentAlignment = Alignment.CenterStart,
-              ) { currentLyricStripView() }
+            if (isPhoneLandscape) {
+              val lyricsFadeDuration = if (AppMotion.playerReducedMotion()) 0 else 220
+              AnimatedContent(
+                targetState = showInPlaceLyrics,
+                transitionSpec = {
+                  fadeIn(animationSpec = tween(lyricsFadeDuration))
+                    .togetherWith(fadeOut(animationSpec = tween(lyricsFadeDuration)))
+                },
+                label = "phone_landscape_right_pane",
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+              ) { lyricsOpen ->
+                if (lyricsOpen) {
+                  Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                  ) {
+                    if (!isShortLandscape && !isLyricsFullscreen) {
+                      Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        contentAlignment = Alignment.CenterStart,
+                      ) {
+                        lyricsSourceLineView()
+                      }
+                    }
+                    app.gyrolet.mpvrx.ui.player.controls.components.LyricsView(
+                      viewModel = viewModel,
+                      modifier = Modifier.weight(1f).fillMaxWidth(),
+                      isLyricsFullscreen = isLyricsFullscreen,
+                      onTap = resetInactivityTimer,
+                      onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
+                    )
+                  }
+                } else {
+                  Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                  ) {
+                    landscapeControlsContent()
+                  }
+                }
+              }
+            } else {
+              landscapeControlsContent()
             }
-            seekbarView()
-            playbackControlsRow()
-            bottomActionRow()
           }
         }
       }
