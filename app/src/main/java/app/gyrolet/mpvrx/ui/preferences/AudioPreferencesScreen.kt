@@ -408,6 +408,21 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 )
 
                 PreferenceDivider()
+                val showVolumeSlider by preferences.showVolumeSlider.collectAsState()
+                SwitchPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_volume_slider_title),
+                  value = showVolumeSlider,
+                  onValueChange = { preferences.showVolumeSlider.set(it) },
+                  title = { Text(stringResource(R.string.pref_audio_volume_slider_title)) },
+                  summary = {
+                    Text(
+                      stringResource(R.string.pref_audio_volume_slider_summary),
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                )
+
+                PreferenceDivider()
                 val immersiveArtwork by preferences.immersiveArtwork.collectAsState()
                 SwitchPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_audio_immersive_artwork_title),

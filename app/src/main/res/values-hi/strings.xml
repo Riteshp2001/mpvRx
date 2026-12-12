@@ -334,6 +334,8 @@
   <string name="pref_audio_ambient_mode_summary">कवर से पृष्ठभूमि के रंग। विज़ुअलाइज़र चलते समय छिपे रहते हैं।</string>
   <string name="pref_audio_wavy_seekbar_title">लहरदार सीकबार</string>
   <string name="pref_audio_wavy_seekbar_summary">सीकबार के ऊपर मल्टी-लेयर फ्लूइड वेवी विज़ुअलाइज़र एनिमेशन प्रदर्शित करें</string>
+  <string name="pref_audio_volume_slider_title">वॉल्यूम स्लाइडर</string>
+  <string name="pref_audio_volume_slider_summary">म्यूज़िक प्लेयर नियंत्रणों में सिस्टम वॉल्यूम स्लाइडर दिखाएं</string>
   <string name="pref_audio_channels">ऑडियो चैनल</string>
   <string name="pref_audio_channels_auto">ऑटो</string>
   <string name="pref_audio_channels_auto_safe">ऑटो सेफ</string>

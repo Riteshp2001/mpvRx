@@ -11,10 +11,8 @@ package app.gyrolet.mpvrx.ui.browser.fab
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
@@ -39,8 +37,7 @@ internal object FabPlacement {
   private val MenuSpacing = 16.dp
 
   @Composable
-  fun scaffoldInsets(): WindowInsets =
-    ScaffoldDefaults.contentWindowInsets.union(WindowInsets.ime.only(WindowInsetsSides.Bottom))
+  fun scaffoldInsets(): WindowInsets = ScaffoldDefaults.contentWindowInsets
 
   @Composable
   fun scaffoldMenu(): Modifier = padding(extraSpacing = 0.dp)

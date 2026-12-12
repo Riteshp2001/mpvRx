@@ -435,6 +435,8 @@
   <string name="pref_audio_ambient_mode_summary">Cover-based background colors. Hidden while the visualizer is active.</string>
   <string name="pref_audio_wavy_seekbar_title">Wavy seekbar</string>
   <string name="pref_audio_wavy_seekbar_summary">Display multi-layer fluid wavy visualizer animation above the seekbar</string>
+  <string name="pref_audio_volume_slider_title">Volume slider</string>
+  <string name="pref_audio_volume_slider_summary">Show a system volume slider in the music player controls</string>
   <string name="pref_audio_channels">Audio channels</string>
   <string name="pref_audio_channels_auto">Auto</string>
   <string name="pref_audio_channels_auto_safe">Auto Safe</string>

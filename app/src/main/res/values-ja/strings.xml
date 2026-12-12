@@ -336,6 +336,8 @@
   <string name="pref_audio_ambient_mode_summary">カバーに合わせた背景色。ビジュアライザー使用中は表示しません。</string>
   <string name="pref_audio_wavy_seekbar_title">波状シークバー</string>
   <string name="pref_audio_wavy_seekbar_summary">シークバーの上に多層の流体ウェーブビジュアライザーアニメーションを表示</string>
+  <string name="pref_audio_volume_slider_title">音量スライダー</string>
+  <string name="pref_audio_volume_slider_summary">音楽プレーヤーのコントロールにシステム音量スライダーを表示</string>
   <string name="pref_audio_channels">音声チャンネル</string>
   <string name="pref_audio_channels_auto">自動</string>
   <string name="pref_audio_channels_auto_safe">安全な自動設定</string>

@@ -336,6 +336,8 @@
   <string name="pref_audio_ambient_mode_summary">Hintergrundfarben aus dem Cover. Bei aktiver Visualisierung ausgeblendet.</string>
   <string name="pref_audio_wavy_seekbar_title">Wellenförmige Suchleiste</string>
   <string name="pref_audio_wavy_seekbar_summary">Flüssige, mehrschichtige wellenförmige Visualizer-Animation über der Suchleiste anzeigen</string>
+  <string name="pref_audio_volume_slider_title">Lautstärkeregler</string>
+  <string name="pref_audio_volume_slider_summary">System-Lautstärkeregler in den Musikplayer-Steuerelementen anzeigen</string>
   <string name="pref_audio_channels">Audiokanäle</string>
   <string name="pref_audio_channels_auto">Automatisch</string>
   <string name="pref_audio_channels_auto_safe">Automatisch sicher</string>

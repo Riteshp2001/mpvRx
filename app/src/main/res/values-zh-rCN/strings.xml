@@ -336,6 +336,8 @@
   <string name="pref_audio_ambient_mode_summary">使用封面配色作为背景；可视化效果启用时隐藏。</string>
   <string name="pref_audio_wavy_seekbar_title">波浪进度条</string>
   <string name="pref_audio_wavy_seekbar_summary">在进度条上方显示多层流动波浪可视化动画</string>
+  <string name="pref_audio_volume_slider_title">音量滑块</string>
+  <string name="pref_audio_volume_slider_summary">在音乐播放器控制栏中显示系统音量滑块</string>
   <string name="pref_audio_channels">音频声道</string>
   <string name="pref_audio_channels_auto">自动</string>
   <string name="pref_audio_channels_auto_safe">安全自动</string>

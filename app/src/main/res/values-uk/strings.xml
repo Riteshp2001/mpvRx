@@ -384,6 +384,8 @@
   <string name="pref_audio_ambient_mode_summary">Фон у кольорах обкладинки. Прихований під час роботи візуалізатора.</string>
   <string name="pref_audio_wavy_seekbar_title">Хвиляста смуга перемотування</string>
   <string name="pref_audio_wavy_seekbar_summary">Відображати багатошарову плавну хвилясту анімацію над смугою перемотування</string>
+  <string name="pref_audio_volume_slider_title">Повзунок гучності</string>
+  <string name="pref_audio_volume_slider_summary">Показувати системний повзунок гучності в елементах керування музичним плеєром</string>
   <string name="pref_audio_channels">Аудіоканали</string>
   <string name="pref_audio_channels_auto">Автоматично</string>
   <string name="pref_audio_channels_auto_safe">Автоматично (безпечно)</string>

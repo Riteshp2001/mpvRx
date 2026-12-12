@@ -6460,11 +6460,13 @@ class PlayerViewModel(
     changeVolumeTo(currentSystemVolume + change, showUi)
   }
 
-  fun changeVolumePercentTo(volumePercent: Int) {
+  fun changeVolumePercentTo(
+    volumePercent: Int,
+    showUi: Boolean = audioLayoutShown() ?: isAudioOnly.value,
+  ) {
     val newPercent = volumePercent.coerceIn(0, 100)
     val newVolume = percentToSystemVolume(newPercent)
-    // The music player has no volume slider of its own; the video player shows one.
-    val flags = if (audioLayoutShown() ?: isAudioOnly.value) AudioManager.FLAG_SHOW_UI else 0
+    val flags = if (showUi) AudioManager.FLAG_SHOW_UI else 0
     (
       appContext.getSystemService(
         Context.AUDIO_SERVICE,

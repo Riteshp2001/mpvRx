@@ -336,6 +336,8 @@
   <string name="pref_audio_ambient_mode_summary">ألوان خلفية من الغلاف. تختفي أثناء تشغيل المؤثرات المرئية.</string>
   <string name="pref_audio_wavy_seekbar_title">شريط تقديم متموج</string>
   <string name="pref_audio_wavy_seekbar_summary">عرض رسوم متحركة لمؤثر بصري متموج متعدد الطبقات وانسيابي فوق شريط التقديم</string>
+  <string name="pref_audio_volume_slider_title">شريط تمرير مستوى الصوت</string>
+  <string name="pref_audio_volume_slider_summary">إظهار شريط تمرير مستوى صوت النظام في عناصر تحكم مشغل الموسيقى</string>
   <string name="pref_audio_channels">قنوات الصوت</string>
   <string name="pref_audio_channels_auto">تلقائي</string>
   <string name="pref_audio_channels_auto_safe">تلقائي آمن</string>

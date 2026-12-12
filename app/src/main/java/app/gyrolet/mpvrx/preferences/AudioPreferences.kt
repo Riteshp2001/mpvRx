@@ -73,6 +73,7 @@ class AudioPreferences(
   val spotifySpDcCookie = preferenceStore.getString("spotify_sp_dc_cookie", "")
   val highQualityArtwork = preferenceStore.getBoolean("audio_high_quality_artwork", true)
   val audioWavySeekbar = preferenceStore.getBoolean("audio_wavy_seekbar", true)
+  val showVolumeSlider = preferenceStore.getBoolean("audio_show_volume_slider", false)
   val enabledMusicTabs =
     preferenceStore.getStringSet(
       "enabled_music_tabs",
