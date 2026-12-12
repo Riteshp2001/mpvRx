@@ -2601,6 +2601,7 @@ fun AudioPlayerControls(
           modifier =
             Modifier
               .fillMaxWidth()
+              .height(with(LocalDensity.current) { 36.sp.toDp() })
               .clip(RoundedCornerShape(8.dp))
               .clickable {
                 if (useDualPane) {
@@ -2609,7 +2610,7 @@ fun AudioPlayerControls(
                   showInPlaceLyrics = true
                 }
                 resetInactivityTimer()
-              }.padding(horizontal = 4.dp, vertical = 4.dp),
+              }.padding(horizontal = 4.dp),
         ) {
           Box(
             modifier = Modifier.weight(1f, fill = false),
