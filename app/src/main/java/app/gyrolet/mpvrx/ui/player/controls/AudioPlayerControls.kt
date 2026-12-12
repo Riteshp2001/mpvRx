@@ -1477,6 +1477,7 @@ fun AudioPlayerControls(
     showInPlaceLyrics = showInPlaceLyrics,
     isPlaying = isPlaying,
     useDualPane = useDualPane,
+    isSheetOpen = isSheetOpen,
     lastUserInteractionTime = lastUserInteractionTime,
     onEnterFullscreen = { isLyricsFullscreen = true },
     onExitFullscreen = { isLyricsFullscreen = false },
@@ -4558,12 +4559,13 @@ private fun LyricsAutoFullscreenEffect(
   showInPlaceLyrics: Boolean,
   isPlaying: Boolean,
   useDualPane: Boolean,
+  isSheetOpen: Boolean,
   lastUserInteractionTime: androidx.compose.runtime.State<Long>,
   onEnterFullscreen: () -> Unit,
   onExitFullscreen: () -> Unit,
 ) {
-  LaunchedEffect(showInPlaceLyrics, isPlaying, useDualPane, lastUserInteractionTime.value) {
-    if (showInPlaceLyrics && !useDualPane && isPlaying) {
+  LaunchedEffect(showInPlaceLyrics, isPlaying, useDualPane, isSheetOpen, lastUserInteractionTime.value) {
+    if (showInPlaceLyrics && !useDualPane && isPlaying && !isSheetOpen) {
       kotlinx.coroutines.delay(5000L)
       onEnterFullscreen()
     } else {
