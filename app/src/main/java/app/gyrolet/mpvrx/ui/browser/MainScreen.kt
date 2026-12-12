@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -1017,7 +1016,9 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                       if (legacyNavigationBar) {
                         WindowInsets(0)
                       } else {
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        WindowInsets.systemBars
+                          .union(WindowInsets.displayCutout)
+                          .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                       },
                     ).padding(
                       top = 24.dp,
@@ -1032,14 +1033,18 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                     modifier = Modifier.fillMaxWidth(),
                   )
                 } else {
+                  val canPlaceMiniPlayerBeside =
+                    isMiniPlayerVisible &&
+                      !(isDualPaneFolderSelected && selectedTab == MainTab.HOME) &&
+                      NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth)
                   val horizontalMargin by animateDpAsState(
                     targetValue =
-                      if (NavigationBarState.isMiniPlayerDocked) {
+                      if (NavigationBarState.isMiniPlayerDocked || canPlaceMiniPlayerBeside) {
                         NavigationBarState.floatingBarSpacing
                       } else {
                         NavigationBarState.navigationPillMaxMargin - 30.dp * NavigationBarState.navLabelVisibility
                       },
-                    animationSpec = tween(300, easing = NavigationBarEasing),
+                    animationSpec = if (reduceMotion) snap() else tween(300, easing = NavigationBarEasing),
                     label = "navigation_margin",
                   )
                   val centerFraction =
@@ -1048,10 +1053,15 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                         when {
                           isDualPaneFolderSelected && selectedTab == MainTab.HOME -> 0.2f
                           NavigationBarState.isMiniPlayerDocked -> 0.5f
-                          isMiniPlayerVisible && NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth) -> 0f
+                          canPlaceMiniPlayerBeside -> 0f
                           else -> 0.5f
                         },
-                      animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                      animationSpec =
+                        if (reduceMotion) {
+                          snap()
+                        } else {
+                          tween(navigationDurationMillis(animSpeed, 320), easing = NavigationBarEasing)
+                        },
                       label = "pill_alignment",
                     )
 

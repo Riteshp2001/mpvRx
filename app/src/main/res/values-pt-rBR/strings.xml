@@ -336,6 +336,8 @@
   <string name="pref_audio_ambient_mode_summary">Cores de fundo da capa. Ocultas enquanto o visualizador estiver ativo.</string>
   <string name="pref_audio_wavy_seekbar_title">Barra de progresso ondulada</string>
   <string name="pref_audio_wavy_seekbar_summary">Exibir animação fluida de visualizador ondulado em várias camadas acima da barra de progresso</string>
+  <string name="pref_audio_volume_slider_title">Controle de volume</string>
+  <string name="pref_audio_volume_slider_summary">Mostrar controle deslizante de volume do sistema nos controles do reprodutor de música</string>
   <string name="pref_audio_channels">Canais de áudio</string>
   <string name="pref_audio_channels_auto">Automático</string>
   <string name="pref_audio_channels_auto_safe">Automático seguro</string>
