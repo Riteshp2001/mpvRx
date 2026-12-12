@@ -3950,7 +3950,12 @@ private fun UpNextPlaylistContent(
         )
       }
       IconButton(onClick = onOpenSleepTimer) {
-        Icon(Icons.RoundedFilled.Timer, contentDescription = stringResource(R.string.timer_title))
+        Icon(
+          imageVector = Icons.RoundedFilled.MoonStars,
+          contentDescription = stringResource(R.string.timer_title),
+          tint = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.size(22.dp),
+        )
       }
     }
 
