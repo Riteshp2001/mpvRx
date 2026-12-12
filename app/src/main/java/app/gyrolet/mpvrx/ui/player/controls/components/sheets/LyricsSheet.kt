@@ -7,8 +7,13 @@ package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,12 +36,18 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +67,7 @@ import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.controls.components.LyricsProviderPicker
 import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
+import kotlin.math.abs
 
 @Composable
 fun LyricsSheet(
@@ -71,10 +84,40 @@ fun LyricsSheet(
 
   val listState = rememberLazyListState()
 
-  // Auto-scroll to active line
-  LaunchedEffect(state.activeLineIndex) {
-    if (state.activeLineIndex >= 0) {
-      val targetItem = (state.activeLineIndex - 2).coerceAtLeast(0)
+  // Following pauses while the reader swipes away to look around; it resumes
+  // from the jump-to-current-line button, from a seek, or by swiping back.
+  var followingActiveLine by remember { mutableStateOf(true) }
+  var lastFollowIndex by remember { mutableIntStateOf(-1) }
+  val currentLyricsState by rememberUpdatedState(state)
+  LaunchedEffect(state.lyrics) {
+    followingActiveLine = true
+    lastFollowIndex = -1
+  }
+  LaunchedEffect(listState) {
+    listState.interactionSource.interactions.collect { interaction ->
+      if (interaction is DragInteraction.Start) {
+        followingActiveLine = false
+      } else {
+        // DragInteraction.Stop / Cancel: the reader let go — following resumes
+        // only if they swiped back to the line being sung.
+        val target = currentLyricsState.activeLineIndex
+        val activeVisible =
+          target >= 0 && listState.layoutInfo.visibleItemsInfo.any { it.index == target }
+        if (activeVisible) followingActiveLine = true
+      }
+    }
+  }
+
+  // Auto-scroll to active line, unless the reader has scrolled away.
+  LaunchedEffect(state.activeLineIndex, followingActiveLine, state.lyrics) {
+    val target = state.activeLineIndex
+    if (target >= 0 && lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 1) {
+      followingActiveLine = true
+    }
+    if (target >= 0) lastFollowIndex = target
+    if (!followingActiveLine) return@LaunchedEffect
+    if (target >= 0) {
+      val targetItem = (target - 2).coerceAtLeast(0)
       val _ =
         runCatching {
           listState.animateScrollToItem(targetItem)
@@ -278,17 +321,19 @@ fun LyricsSheet(
                       .fillMaxWidth()
                       .clip(RoundedCornerShape(8.dp))
                       .clickable {
+                        followingActiveLine = true
                         val targetSeconds = line.time / 1000f
                         PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
                       }.padding(vertical = 4.dp, horizontal = 8.dp),
                   horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                  val displayLine = line.line.ifBlank { "•••" }
                   Text(
-                    text = line.line,
+                    text = displayLine,
                     color = textColor,
                     fontSize = if (isActive) 20.sp else 16.sp,
                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                    fontFamily = fontFamilyForText(line.line),
+                    fontFamily = fontFamilyForText(displayLine),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                   )
@@ -358,6 +403,16 @@ fun LyricsSheet(
             }
           }
         }
+
+        JumpToActiveLineButtonIfNeeded(
+          visible =
+            !followingActiveLine && state.activeLineIndex >= 0 && state.lyrics?.synced?.isNotEmpty() == true,
+          listState = listState,
+          activeLineIndex = state.activeLineIndex,
+          modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+        ) {
+          followingActiveLine = true
+        }
       }
 
       Spacer(modifier = Modifier.height(12.dp))
@@ -384,6 +439,70 @@ fun LyricsSheet(
           }
         }
       }
+    }
+  }
+}
+
+/**
+ * Animated gate for [JumpToActiveLineButton]. Kept in its own composable so
+ * the call site inside the sheet's Column > Box nesting has no competing
+ * ColumnScope/BoxScope implicit receivers for AnimatedVisibility to resolve
+ * against.
+ */
+@Composable
+private fun JumpToActiveLineButtonIfNeeded(
+  visible: Boolean,
+  listState: LazyListState,
+  activeLineIndex: Int,
+  modifier: Modifier = Modifier,
+  onClick: () -> Unit,
+) {
+  AnimatedVisibility(
+    visible = visible,
+    enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 2 },
+    exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 2 },
+    modifier = modifier,
+  ) {
+    JumpToActiveLineButton(listState = listState, activeLineIndex = activeLineIndex, onClick = onClick)
+  }
+}
+
+/** The way back to the line being sung, shown after a manual swipe pauses following. */
+@Composable
+private fun JumpToActiveLineButton(
+  listState: LazyListState,
+  activeLineIndex: Int,
+  onClick: () -> Unit,
+) {
+  val activeAbove = activeLineIndex >= 0 && activeLineIndex < listState.firstVisibleItemIndex
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(50),
+    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+    shadowElevation = 6.dp,
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Icon(
+        imageVector =
+          if (activeAbove) {
+            Icons.RoundedFilled.KeyboardArrowUp
+          } else {
+            Icons.RoundedFilled.KeyboardArrowDown
+          },
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.size(18.dp),
+      )
+      Text(
+        text = stringResource(R.string.lyrics_jump_to_current_line),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
     }
   }
 }

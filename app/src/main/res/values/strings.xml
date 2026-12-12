@@ -2423,6 +2423,7 @@
   <string name="lyrics_source_edited">Saved edits</string>
   <string name="lyrics_editor_title">Edit lyrics</string>
   <string name="lyrics_sync_timing">Sync timing</string>
+  <string name="lyrics_jump_to_current_line">Jump to current line</string>
   <string name="lyrics_editor_instructions">Edit lines, select a line, and tap Set time as the song plays. Set time advances to the next line.</string>
   <string name="lyrics_editor_storage">Saved only in MpvRX. Your audio file is not modified.</string>
   <string name="lyrics_editor_line">Line %1$d</string>

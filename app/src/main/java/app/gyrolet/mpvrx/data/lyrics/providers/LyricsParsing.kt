@@ -19,8 +19,12 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** A break worth interrupting the line for. Anything shorter just reads as pacing. */
-internal const val MIN_GAP_MS = 4_000
+/**
+ * A break worth interrupting the line for: during it the panel shows the
+ * instrumental dots instead of leaving the finished line lit. Shorter pauses
+ * between phrases are just pacing, and the line stays up through them.
+ */
+internal const val MIN_GAP_MS = 2_500
 
 /** A line with the stamp at which it stops being sung, used to find the silences. */
 internal data class TimedLine(

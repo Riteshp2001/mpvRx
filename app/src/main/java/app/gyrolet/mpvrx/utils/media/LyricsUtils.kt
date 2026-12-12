@@ -24,6 +24,11 @@ object LyricsUtils {
   private val LRC_METADATA_PATTERN = Pattern.compile("^\\[[a-zA-Z]+:.*]$")
   private val LYRIC_WORD_REGEX = Regex("\\S+")
 
+  // A sung line is followed by at least this much silence before the next vocal
+  // earns an instrumental-dots line; shorter pauses are pacing between phrases.
+  private const val GAP_MIN_MS = 2_000L
+  private const val LEADING_GAP_MIN_MS = 2_500
+
   fun parseLyrics(
     lyricsText: String?,
     sourceType: LyricsSourceType = LyricsSourceType.ONLINE,
@@ -146,14 +151,18 @@ object LyricsUtils {
           if (!line.words.isNullOrEmpty() || line.line.isBlank()) {
             line
           } else {
-            line.copy(
-              words = estimateWordTimings(line, sorted.getOrNull(index + 1)?.time),
-            )
+            val estimated = estimateWordTimings(line, sorted.getOrNull(index + 1)?.time)
+            if (estimated == null) {
+              line
+            } else {
+              line.copy(words = estimated.first, endTime = estimated.second)
+            }
           }
         }
-      val plainVersion = wordSynced.map { it.line }
+      val syncedWithGaps = withInstrumentalGaps(wordSynced)
+      val plainVersion = syncedWithGaps.map { it.line }
       Lyrics(
-        synced = wordSynced,
+        synced = syncedWithGaps,
         plain = plainVersion,
         areFromRemote = (sourceType == LyricsSourceType.ONLINE),
         sourceType = sourceType,
@@ -185,33 +194,86 @@ object LyricsUtils {
       else -> fraction.toLong()
     }
 
+  /**
+   * Guesses word timings for a line that only carries a line stamp, and the
+   * moment the guessing says the singing stops.
+   *
+   * The guess must not stretch over the whole road to the next line: when a
+   * background or instrumental stretch sits between vocals, spreading the
+   * words across it makes the highlight crawl long after the words were sung.
+   * So the sweep is capped at how long singing this text plausibly takes —
+   * a short gap to the next line still wins, because then the lines really
+   * are back to back — and the caller stamps the capped end on the line so
+   * the leftover stretch can become an instrumental-dots line.
+   */
   private fun estimateWordTimings(
     line: SyncedLine,
     nextLineTimeMs: Int?,
-  ): List<SyncedWord>? {
+  ): Pair<List<SyncedWord>, Int>? {
     val words = LYRIC_WORD_REGEX.findAll(line.line).map { it.value }.toList()
     if (words.isEmpty()) return null
 
     val weights = words.map { word -> word.count(Char::isLetterOrDigit).coerceAtLeast(1) }
     val totalWeight = weights.sum().coerceAtLeast(1)
-    val naturalDurationMs = (totalWeight * 90L).coerceIn(1_200L, 6_000L)
-    val availableDurationMs =
+    // Letters take time to sing and so do the breaths between words.
+    val naturalDurationMs = (totalWeight * 90L + words.size * 120L).coerceIn(1_200L, 6_000L)
+    val gapDurationMs =
       nextLineTimeMs
         ?.takeIf { it > line.time }
-        ?.let { (it - line.time).toLong().coerceAtMost(8_000L) }
-        ?: naturalDurationMs
+        ?.let { (it - line.time).toLong() }
+    val durationMs = minOf(gapDurationMs ?: naturalDurationMs, naturalDurationMs)
 
     var elapsedWeight = 0
-    return words.mapIndexed { index, word ->
-      val wordTimeMs = line.time.toLong() + availableDurationMs * elapsedWeight / totalWeight
-      elapsedWeight += weights[index]
-      SyncedWord(
-        time = wordTimeMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-        word = word,
-        startsNewWord = true,
-        estimated = true,
-      )
+    val estimated =
+      words.mapIndexed { index, word ->
+        val wordTimeMs = line.time.toLong() + durationMs * elapsedWeight / totalWeight
+        elapsedWeight += weights[index]
+        SyncedWord(
+          time = wordTimeMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+          word = word,
+          startsNewWord = true,
+          estimated = true,
+        )
+      }
+    val endMs = (line.time.toLong() + durationMs).coerceAtMost(Int.MAX_VALUE.toLong())
+    return estimated to endMs.toInt()
+  }
+
+  /**
+   * Marks the stretches after a line has stopped being sung — the intro and
+   * the gaps where only the backing track plays — with blank lines at the
+   * moment the singing ends, the way the providers' reader already does for
+   * word-timed sources. The panel draws those as instrumental dots.
+   */
+  private fun withInstrumentalGaps(lines: List<SyncedLine>): List<SyncedLine> {
+    if (lines.isEmpty()) return lines
+    val out = ArrayList<SyncedLine>(lines.size + 4)
+    if (lines.first().time >= LEADING_GAP_MIN_MS) out += SyncedLine(time = 0, line = "")
+    lines.forEachIndexed { index, line ->
+      out += line
+      val next = lines.getOrNull(index + 1) ?: return@forEachIndexed
+      if (line.line.isBlank() || next.line.isBlank()) return@forEachIndexed
+      val endMs =
+        line.endTime
+          ?.toLong()
+          ?.takeIf { it > line.time }
+          ?: line.words
+            ?.lastOrNull()
+            ?.time
+            ?.toLong()
+            ?.plus(600L)
+            ?.takeIf { it > line.time }
+          ?: return@forEachIndexed
+      if (next.time - endMs >= GAP_MIN_MS) {
+        out +=
+          SyncedLine(
+            time = endMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            line = "",
+            endTime = next.time,
+          )
+      }
     }
+    return out
   }
 
   fun getActiveLineIndex(

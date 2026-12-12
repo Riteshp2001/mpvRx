@@ -25,6 +25,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +86,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
@@ -123,6 +126,7 @@ import kotlin.math.roundToLong
 private const val BACKING_LEAD_IN_MS = 120L
 private const val BACKING_TAIL_MS = 350L
 private const val LEAD_DONE_GRACE_MS = 150L
+private const val INSTRUMENTAL_DOT_STEP_MS = 350L
 
 @Composable
 fun LyricsView(
@@ -140,6 +144,31 @@ fun LyricsView(
   val isAudiobook = playbackState.currentItem?.audiobook != null
   val precisePosition = viewModel.precisePosition.collectAsState()
   val listState = rememberLazyListState()
+  // The list follows the sung line only until the reader swipes away to look
+  // around; a manual scroll must not be yanked back on the next line change.
+  // Following resumes from the jump-to-current-line button below, from a seek,
+  // or when the reader swipes back to the line being sung.
+  var followingActiveLine by remember { mutableStateOf(true) }
+  var lastFollowIndex by remember { mutableIntStateOf(-1) }
+  val currentLyricsState by rememberUpdatedState(state)
+  LaunchedEffect(state.lyrics) {
+    followingActiveLine = true
+    lastFollowIndex = -1
+  }
+  LaunchedEffect(listState) {
+    listState.interactionSource.interactions.collect { interaction ->
+      if (interaction is DragInteraction.Start) {
+        followingActiveLine = false
+      } else {
+        // DragInteraction.Stop / Cancel: the reader let go — following resumes
+        // only if they swiped back to the line being sung.
+        val target = currentLyricsState.activeLineIndex
+        val activeVisible =
+          target >= 0 && listState.layoutInfo.visibleItemsInfo.any { it.index == target }
+        if (activeVisible) followingActiveLine = true
+      }
+    }
+  }
   val density = LocalDensity.current
   var lyricsViewportPx by remember { mutableIntStateOf(0) }
   // When a sheet-level callback is provided the translate dialog is shown at the top-level
@@ -159,9 +188,17 @@ fun LyricsView(
       speed = playbackSpeed ?: 1f,
     )
 
-  // Keep the active lyric centered without snapping as playback advances.
-  LaunchedEffect(state.activeLineIndex, isLyricsFullscreen, lyricsViewportPx, state.lyrics) {
+  // Keep the active lyric centered without snapping as playback advances,
+  // unless the reader has scrolled away (see followingActiveLine above).
+  LaunchedEffect(state.activeLineIndex, followingActiveLine, isLyricsFullscreen, lyricsViewportPx, state.lyrics) {
     val target = state.activeLineIndex
+    // Landing lines away from where following left off is a seek, not the next
+    // sung line: take the reader there instead of leaving the list behind.
+    if (target >= 0 && lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 1) {
+      followingActiveLine = true
+    }
+    if (target >= 0) lastFollowIndex = target
+    if (!followingActiveLine) return@LaunchedEffect
     val syncedLineCount = state.lyrics?.synced?.size ?: 0
     if (target !in 0 until syncedLineCount || lyricsViewportPx <= 0) return@LaunchedEffect
     try {
@@ -330,7 +367,7 @@ fun LyricsView(
                   }
 
                 val isBlankLine = ogText.isBlank()
-                val displayText = if (isBlankLine) ". . ." else ogText
+                val displayText = if (isBlankLine) "•••" else ogText
                 val hasTranslation = !transText.isNullOrBlank()
 
                 val distanceFromActive =
@@ -405,6 +442,7 @@ fun LyricsView(
                       .clickable {
                         onTap?.invoke()
                         if (!isLyricsFullscreen) {
+                          followingActiveLine = true
                           val targetSeconds = line.time / 1000f
                           PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
                         }
@@ -424,7 +462,25 @@ fun LyricsView(
                         translationDisplayMode != LyricsTranslationDisplayMode.Replace ||
                           line.translation.isNullOrBlank()
                       )
-                  if (leadLit && !isBlankLine && hasOriginalWordTiming) {
+                  if (isBlankLine) {
+                    // No vocal here (intro, or backing-only stretch between
+                    // lines): pulse the instrumental dots instead of leaving
+                    // the finished line lit until the next vocal.
+                    InstrumentalDots(
+                      positionMs = smoothPositionMs,
+                      active = isActiveLine,
+                      color = if (isActiveLine) activeColor else inactiveColor,
+                      fontSize =
+                        when {
+                          isActiveLine && isLyricsFullscreen -> 30.sp
+                          isActiveLine -> 26.sp
+                          isLyricsFullscreen -> 24.sp
+                          else -> 22.sp
+                        },
+                      textAlign = rowTextAlign,
+                      modifier = Modifier.fillMaxWidth(),
+                    )
+                  } else if (leadLit && hasOriginalWordTiming) {
                     SweepingLyricText(
                       text = displayText,
                       words = words,
@@ -536,7 +592,7 @@ fun LyricsView(
                 key = { index, _ -> index },
                 contentType = { _, _ -> "lyric_plain_line" },
               ) { _, lineText ->
-                val textToDisplay = if (lineText.isBlank()) ". . ." else lineText
+                val textToDisplay = if (lineText.isBlank()) "•••" else lineText
                 Text(
                   text = textToDisplay,
                   color = MaterialTheme.colorScheme.onSurface,
@@ -967,6 +1023,20 @@ fun LyricsView(
           }
         }
       }
+
+      // Shown only after the reader swipes away from the sung line: pressing
+      // it hands the scrolling back to playback.
+      AnimatedVisibility(
+        visible =
+          !followingActiveLine && state.activeLineIndex >= 0 && state.lyrics?.synced?.isNotEmpty() == true,
+        enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 2 },
+        exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 2 },
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp),
+      ) {
+        JumpToActiveLineButton(listState = listState, activeLineIndex = state.activeLineIndex) {
+          followingActiveLine = true
+        }
+      }
     }
   }
 
@@ -1042,6 +1112,98 @@ private fun Modifier.lyricsEdgeFade(): Modifier =
         drawRect(mask, blendMode = BlendMode.DstIn)
       }
     }
+
+/**
+ * The way back to the line being sung, shown after a manual swipe pauses
+ * following. The arrow points at where that line now sits relative to the
+ * part of the list on screen.
+ */
+@Composable
+private fun JumpToActiveLineButton(
+  listState: LazyListState,
+  activeLineIndex: Int,
+  onClick: () -> Unit,
+) {
+  val activeAbove = activeLineIndex >= 0 && activeLineIndex < listState.firstVisibleItemIndex
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(50),
+    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+    shadowElevation = 6.dp,
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Icon(
+        imageVector =
+          if (activeAbove) {
+            Icons.RoundedFilled.KeyboardArrowUp
+          } else {
+            Icons.RoundedFilled.KeyboardArrowDown
+          },
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.size(18.dp),
+      )
+      Text(
+        text = stringResource(R.string.lyrics_jump_to_current_line),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+  }
+}
+
+/**
+ * The instrumental stretch between vocals: three dots pulsing in turn while
+ * the gap line is the one being sung, and dim and still when it is not.
+ */
+@Composable
+private fun InstrumentalDots(
+  positionMs: State<Long>,
+  active: Boolean,
+  color: Color,
+  fontSize: TextUnit,
+  textAlign: TextAlign,
+  modifier: Modifier = Modifier,
+) {
+  val reducedMotion = AppMotion.playerReducedMotion()
+  val highlightedDot by remember(positionMs) {
+    derivedStateOf { (positionMs.value / INSTRUMENTAL_DOT_STEP_MS % 3L).toInt() }
+  }
+  val litDot = if (active && !reducedMotion) highlightedDot else -1
+  Row(
+    modifier = modifier,
+    horizontalArrangement =
+      when (textAlign) {
+        TextAlign.End -> Arrangement.End
+        TextAlign.Center -> Arrangement.Center
+        else -> Arrangement.Start
+      },
+  ) {
+    for (dot in 0 until 3) {
+      Text(
+        text = "•",
+        color =
+          color.copy(
+            alpha =
+              when {
+                dot == litDot -> 1f
+                active -> 0.45f
+                else -> 0.7f
+              },
+          ),
+        fontSize = fontSize,
+        fontWeight = FontWeight.Black,
+        fontFamily = fontFamilyForText("•••"),
+      )
+      if (dot < 2) Spacer(modifier = Modifier.width(6.dp))
+    }
+  }
+}
 
 /**
  * The backing voice of a line: smaller and dimmer than the lead, swept word by
