@@ -307,6 +307,10 @@ androidComponents {
 
     // Play Console requires a fresh code for each uploaded commit. Both the APK and AAB
     // use the same history-derived code; rebuilding a commit keeps its identity stable.
+    // A re-release must therefore be built from a NEWER commit: republishing the same
+    // commit reproduces the identical code, which Play shadows/rejects as a duplicate.
+    // Upload only the .aab to Play Console (the universal APK of the same build carries
+    // the same code and targeting and would be shadowed by the bundle's splits).
     val isPlayStoreRelease =
       variant.buildType == "release" &&
         variant.productFlavors.any { (dimension, flavor) ->
