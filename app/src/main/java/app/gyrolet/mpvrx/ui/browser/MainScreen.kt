@@ -247,7 +247,6 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     val animSpeed by playerPreferences.animationSpeed.collectAsState()
     val duration = navigationDurationMillis(animSpeed)
     val reduceMotion = AppMotion.shouldReduceMotion()
-    var persistentSelectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     val mediaServerPreferences = koinInject<MediaServerPreferences>()
     val musicSourceProvider by mediaServerPreferences.musicSourceProvider.collectAsState()
     val musicLibraryViewModel: MusicLibraryViewModel =
@@ -294,6 +293,10 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
         )
       }
     val navigationTabs = visibleTabs.takeIf { it.size > 1 }.orEmpty()
+    // Fresh starts open on the first tab in the user's order; a tab the user has actually
+    // visited is restored across recreation via rememberSaveable.
+    var persistentSelectedTab by
+      rememberSaveable { mutableStateOf(visibleTabs.firstOrNull() ?: MainTab.HOME) }
     val isTelevision =
       app.gyrolet.mpvrx.utils.device.DeviceFormFactor.isTelevision(
         androidx.compose.ui.platform.LocalContext.current,
@@ -565,7 +568,8 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
       onCancel = { settleTabBack() },
       onBack = {
         settleTabBack()
-        onTabSelected(MainTab.HOME)
+        // Back returns to the root tab (first in the user's order), whichever tab that is.
+        onTabSelected(visibleTabs.firstOrNull() ?: MainTab.HOME)
       },
     )
     // TV: Back from page content first moves focus to the side rail (NuvioTV behaviour); once the
@@ -1592,8 +1596,11 @@ private const val TV_TAB_FOCUS_ATTEMPTS = 6
 private const val TV_TAB_FOCUS_RETRY_MS = 100L
 
 /**
- * Bottom-navigation tab order. Home is the permanent root so Back never exits directly from another
- * tab. The Profile tab absorbs Recents, Playlists and Snapshots, which stay reachable from inside it.
+ * Bottom-navigation tab order: the stored [order] is honored as-is (the user can place any tab,
+ * including Home, first), with tabs missing from the stored order appended in their default
+ * positions. The first tab is the root/default destination: Back returns to it instead of
+ * exiting, and a fresh start opens on it. The Profile tab absorbs Recents, Playlists and
+ * Snapshots, which stay reachable from inside it.
  */
 internal fun mainNavigationTabs(
   showMusic: Boolean,
@@ -1611,10 +1618,7 @@ internal fun mainNavigationTabs(
       if (showProfile) add(MainScreen.MainTab.PROFILE)
     }
   val byName = available.associateBy { it.name }
-  return listOf(MainScreen.MainTab.HOME) +
-    (order.mapNotNull(byName::get) + available)
-      .distinct()
-      .filterNot { it == MainScreen.MainTab.HOME }
+  return (order.mapNotNull(byName::get) + available).distinct()
 }
 
 // Content clearance above the visible app bars, excluding system insets.

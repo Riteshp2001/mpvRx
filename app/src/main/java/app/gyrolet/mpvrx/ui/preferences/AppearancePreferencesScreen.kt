@@ -871,21 +871,18 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
             val showJellyfinTab by preferences.showJellyfinTab.collectAsState()
             val savedOrder by preferences.bottomNavigationOrder.collectAsState()
             val names = listOf("HOME", "MUSIC", "NETWORK", "JELLYFIN", "PROFILE")
-            val ordered =
-              listOf("HOME") +
-                (savedOrder.filter { it in names } + names)
-                  .distinct()
-                  .filterNot { it == "HOME" }
+            val ordered = (savedOrder.filter { it in names } + names).distinct()
             val tabItems =
               ordered.map { id ->
                 when (id) {
                   "HOME" ->
+                    // Home must stay visible (switch is a no-op for it) but is freely
+                    // reorderable: the first tab in the order is the default/root tab.
                     ReorderableTabItem(
                       id,
                       stringResource(R.string.pref_nav_home_title),
                       stringResource(R.string.pref_nav_home_summary),
                       true,
-                      required = true,
                     )
                   "MUSIC" ->
                     ReorderableTabItem(
@@ -934,12 +931,10 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                     }
                   },
                   onMove = { id, destination ->
-                    if (id != "HOME") {
-                      val current = ordered.toMutableList()
-                      current.remove(id)
-                      current.add(destination.coerceIn(1, current.size), id)
-                      preferences.bottomNavigationOrder.set(current)
-                    }
+                    val current = ordered.toMutableList()
+                    current.remove(id)
+                    current.add(destination.coerceIn(0, current.size), id)
+                    preferences.bottomNavigationOrder.set(current)
                   },
                 )
               }

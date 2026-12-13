@@ -149,7 +149,11 @@ class AppearancePreferences(
   val showNetworkTab = preferenceStore.getBoolean("show_network_tab", false)
   val showJellyfinTab = preferenceStore.getBoolean("show_jellyfin_tab", false)
 
-  /** Persistent visual order of bottom navigation tabs. Home remains the root destination. */
+  /**
+   * Persistent visual order of bottom navigation tabs. The first tab in the order is the
+   * default (root) destination shown on a fresh start; every tab including HOME can be
+   * reordered and moved to/from that position.
+   */
   val bottomNavigationOrder =
     preferenceStore.getObject(
       key = "bottom_navigation_tab_order",
@@ -163,7 +167,7 @@ class AppearancePreferences(
             .map(String::trim)
             .filter { it in defaults }
             .distinct()
-        listOf("HOME") + parsed.filterNot { it == "HOME" } + defaults.drop(1).filterNot { it in parsed }
+        parsed + defaults.filterNot { it in parsed }
       },
     )
   val showQuickPlayFab = preferenceStore.getBoolean("show_quick_play_fab", true)

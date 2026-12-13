@@ -22,6 +22,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -79,9 +80,11 @@ fun ExpressiveScrollBar(
   val settings =
     remember(primary) {
       ScrollbarSettings.Default.copy(
-        // Call-site modifier already carries the end/top/bottom padding.
-        scrollbarPadding = 0.dp,
-        thumbThickness = 8.dp,
+        // Hit area = 2*scrollbarPadding + thumbThickness (24dp here) while the thumb itself
+        // stays hugging the screen edge (small padding inset); call-site modifier padding
+        // (top/bottom/end) applies on top of this.
+        scrollbarPadding = 4.dp,
+        thumbThickness = 14.dp,
         thumbUnselectedColor = primary.copy(alpha = 0.45f),
         thumbSelectedColor = primary,
         hideDelayMillis = 700,
@@ -92,7 +95,8 @@ fun ExpressiveScrollBar(
   val indicatorContent: (@Composable (Int, Boolean) -> Unit)? =
     dragLabelProvider?.let { provider ->
       { index: Int, isThumbSelected: Boolean ->
-        val label = provider(index)
+        // Letters only while manually dragging the thumb, never during ordinary scrolling.
+        val label = if (isThumbSelected) provider(index) else null
         if (!label.isNullOrBlank()) {
           val scale by
             animateFloatAsState(
@@ -107,7 +111,7 @@ fun ExpressiveScrollBar(
             tonalElevation = 6.dp,
             shadowElevation = 2.dp,
             modifier =
-              Modifier.size(dragLabelSize).graphicsLayer {
+              Modifier.padding(end = 10.dp).size(dragLabelSize).graphicsLayer {
                 scaleX = scale
                 scaleY = scale
               },
