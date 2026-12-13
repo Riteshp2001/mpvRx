@@ -309,6 +309,24 @@ private object AudioPresentationMetadataCache {
     artworkUri: String?,
   ): String = "$pathOrUri\u0000${artworkUri.orEmpty()}"
 
+  private fun fullKey(
+    pathOrUri: String,
+    artworkUri: String?,
+    generator: app.gyrolet.mpvrx.preferences.ThumbnailGenerator,
+    revision: Long,
+  ): String = "${cacheKey(pathOrUri, artworkUri)}|$generator|$revision"
+
+  fun fromMemory(
+    pathOrUri: String?,
+    artworkUri: String?,
+    generator: app.gyrolet.mpvrx.preferences.ThumbnailGenerator,
+    revision: Long,
+  ): AudioPresentationMetadata? {
+    if (pathOrUri.isNullOrBlank()) return null
+    val key = fullKey(pathOrUri, artworkUri, generator, revision)
+    return synchronized(cache) { cache.get(key) }
+  }
+
   suspend fun resolve(
     context: android.content.Context,
     pathOrUri: String,
@@ -318,7 +336,7 @@ private object AudioPresentationMetadataCache {
     revision: Long,
   ): AudioPresentationMetadata =
     withContext(Dispatchers.IO) {
-      val key = "${cacheKey(pathOrUri, artworkUri)}|$generator|$revision"
+      val key = fullKey(pathOrUri, artworkUri, generator, revision)
       synchronized(cache) { cache.get(key) }?.let { return@withContext it }
 
       val networkSource =
@@ -352,10 +370,13 @@ private object AudioPresentationMetadataCache {
         !pathOrUri.startsWith("content://", ignoreCase = true) &&
         localFolderMotion == null
       ) {
-        return@withContext AudioPresentationMetadata(
-          artwork = repository.getArtwork(pathOrUri),
-          artist = null,
-        )
+        val loaded =
+          AudioPresentationMetadata(
+            artwork = repository.getArtwork(pathOrUri),
+            artist = null,
+          )
+        synchronized(cache) { if (activeRevision == revision) cache.put(key, loaded) }
+        return@withContext loaded
       }
       loadMutex.withLock {
         synchronized(cache) { cache.get(key) }?.let { return@withLock it }
@@ -496,15 +517,15 @@ internal fun rememberAudioPresentationMetadata(
   val generator by koinInject<BrowserPreferences>().thumbnailGenerator.collectAsState()
   AudioPresentationMetadataCache.invalidate(revision)
   var metadata by remember(pathOrUri, artworkUri, generator, revision) {
-    mutableStateOf<AudioPresentationMetadata?>(null)
+    mutableStateOf(AudioPresentationMetadataCache.fromMemory(pathOrUri, artworkUri, generator, revision))
   }
   LaunchedEffect(pathOrUri, artworkUri, generator, revision) {
-    metadata =
-      if (pathOrUri.isNullOrBlank()) {
-        null
-      } else {
+    if (pathOrUri.isNullOrBlank()) {
+      metadata = null
+    } else if (metadata == null) {
+      metadata =
         AudioPresentationMetadataCache.resolve(context, pathOrUri, artworkUri, repository, generator, revision)
-      }
+    }
   }
   return metadata
 }
@@ -1010,6 +1031,52 @@ private fun Modifier.landscapeArtworkVignette(
     }
   }
 
+private fun Modifier.artworkParallaxFrame(
+  cardOffset: () -> Float,
+  stride: Float,
+  reducedMotion: Boolean,
+  scaleDown: Boolean = false,
+  visible: () -> Boolean = { true },
+): Modifier =
+  graphicsLayer {
+    if (!visible()) {
+      alpha = 0f
+      return@graphicsLayer
+    }
+    val offset = cardOffset()
+    translationX = offset
+    if (!reducedMotion && stride > 0f) {
+      val progress = (abs(offset) / stride).coerceIn(0f, 1f)
+      if (scaleDown) {
+        val scale = 1f - 0.06f * progress
+        scaleX = scale
+        scaleY = scale
+        alpha = 1f - 0.15f * progress
+      } else {
+        alpha = 1f
+      }
+    } else {
+      alpha = 1f
+    }
+  }
+
+private fun Modifier.artworkParallaxContent(
+  cardOffset: () -> Float,
+  stride: Float,
+  reducedMotion: Boolean,
+  parallaxFactor: Float = 0.14f,
+): Modifier =
+  graphicsLayer {
+    if (!reducedMotion && stride > 0f) {
+      val offset = cardOffset()
+      val progress = (abs(offset) / stride).coerceIn(0f, 1f)
+      val scale = 1f + parallaxFactor * 2f * progress
+      scaleX = scale
+      scaleY = scale
+      translationX = -offset * parallaxFactor
+    }
+  }
+
 @Composable
 private fun ImmersiveArtworkBackground(
   bitmap: Bitmap?,
@@ -1020,7 +1087,7 @@ private fun ImmersiveArtworkBackground(
   isPlaying: Boolean,
   landscape: Boolean,
   artworkTopShade: Modifier,
-  swipeOffset: androidx.compose.runtime.State<Float>,
+  swipeOffset: () -> Float,
   previousBitmap: Bitmap?,
   previousArtworkUrl: String?,
   nextBitmap: Bitmap?,
@@ -1029,15 +1096,6 @@ private fun ImmersiveArtworkBackground(
   hasNext: Boolean,
 ) {
   val reducedMotion = AppMotion.playerReducedMotion()
-  val direction by remember(swipeOffset) {
-    derivedStateOf {
-      when {
-        swipeOffset.value > 0f -> 1
-        swipeOffset.value < 0f -> -1
-        else -> 0
-      }
-    }
-  }
   BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
     val artworkHeight = if (landscape) maxHeight else minOf(maxHeight * 0.64f, maxWidth * 1.7f)
     val viewportWidth = constraints.maxWidth.toFloat()
@@ -1071,32 +1129,47 @@ private fun ImmersiveArtworkBackground(
           }
         }.then(artworkTopShade),
     ) {
-      if (direction > 0 && hasPrevious) {
+      if (hasPrevious) {
+        val prevOffset = { -viewportWidth + swipeOffset().coerceIn(0f, viewportWidth) }
         Box(
-          Modifier.fillMaxSize().graphicsLayer {
-            translationX = -viewportWidth + swipeOffset.value.coerceIn(0f, viewportWidth)
-          },
+          Modifier
+            .fillMaxSize()
+            .artworkParallaxFrame(prevOffset, viewportWidth, reducedMotion, visible = { swipeOffset() > 0f })
+            .clipToBounds(),
         ) {
-          CoverArtCardImage(bitmap = previousBitmap, artworkUrl = previousArtworkUrl)
+          CoverArtCardImage(
+            bitmap = previousBitmap,
+            artworkUrl = previousArtworkUrl,
+            modifier = Modifier.artworkParallaxContent(prevOffset, viewportWidth, reducedMotion, parallaxFactor = 0.12f),
+          )
         }
       }
-      if (direction < 0 && hasNext) {
+      if (hasNext) {
+        val nextOffset = { viewportWidth + swipeOffset().coerceIn(-viewportWidth, 0f) }
         Box(
-          Modifier.fillMaxSize().graphicsLayer {
-            translationX = viewportWidth + swipeOffset.value.coerceIn(-viewportWidth, 0f)
-          },
+          Modifier
+            .fillMaxSize()
+            .artworkParallaxFrame(nextOffset, viewportWidth, reducedMotion, visible = { swipeOffset() < 0f })
+            .clipToBounds(),
         ) {
-          CoverArtCardImage(bitmap = nextBitmap, artworkUrl = nextArtworkUrl)
+          CoverArtCardImage(
+            bitmap = nextBitmap,
+            artworkUrl = nextArtworkUrl,
+            modifier = Modifier.artworkParallaxContent(nextOffset, viewportWidth, reducedMotion, parallaxFactor = 0.12f),
+          )
         }
+      }
+      val currentOffset = {
+        swipeOffset().coerceIn(
+          if (hasNext) -viewportWidth else 0f,
+          if (hasPrevious) viewportWidth else 0f,
+        )
       }
       Box(
-        Modifier.fillMaxSize().graphicsLayer {
-          translationX =
-            swipeOffset.value.coerceIn(
-              if (hasNext) -viewportWidth else 0f,
-              if (hasPrevious) viewportWidth else 0f,
-            )
-        },
+        Modifier
+          .fillMaxSize()
+          .artworkParallaxFrame(currentOffset, viewportWidth, reducedMotion)
+          .clipToBounds(),
       ) {
         CoverArtCardImage(
           bitmap = bitmap,
@@ -1107,6 +1180,7 @@ private fun ImmersiveArtworkBackground(
           // inset the square cover on a plain backdrop, which left a small clip in a blank area.
           remoteMotionQuery = remoteMotionQuery.takeUnless { reducedMotion },
           isPlaying = isPlaying && !reducedMotion,
+          modifier = Modifier.artworkParallaxContent(currentOffset, viewportWidth, reducedMotion, parallaxFactor = 0.12f),
         )
       }
     }
@@ -1333,6 +1407,23 @@ fun AudioPlayerControls(
   // cached the embedded art shows, and it stays when no catalogue knows the song.
   val highQualityCover = rememberHighQualityArtwork(artworkQuery?.takeIf { highQualityArtwork })
   val albumArtBitmap = highQualityCover ?: embeddedAlbumArt
+  val artworkRevision by koinInject<app.gyrolet.mpvrx.domain.thumbnail.ThumbnailRepository>()
+    .cacheRevision
+    .collectAsState()
+  var activeCoverOverride by remember(artworkRevision) { mutableStateOf<Bitmap?>(null) }
+  // A swipe changes the track on release and its card then slides home. Until the new track's
+  // own art arrives, that card keeps showing the cover it was dragged in with.
+  val swipeHandoff = remember { ArtworkSwipeHandoff() }
+  LaunchedEffect(queueState.currentItem?.queueEntryId, albumArtBitmap, currentAudioPresentation) {
+    if (swipeHandoff.inFlight && (albumArtBitmap == null || albumArtBitmap === swipeHandoff.outgoingArtwork)) {
+      return@LaunchedEffect
+    }
+    if (albumArtBitmap == null && currentAudioPresentation == null && swipeHandoff.outgoingArtwork != null) {
+      return@LaunchedEffect
+    }
+    activeCoverOverride = null
+  }
+  val displayAlbumArtBitmap = activeCoverOverride ?: albumArtBitmap
   val appearancePreferences = koinInject<AppearancePreferences>()
   val audioVisualizerStyle by audioPreferences.audioVisualizerStyle.collectAsState()
   val audioWavySeekbar by audioPreferences.audioWavySeekbar.collectAsState()
@@ -1348,19 +1439,18 @@ fun AudioPlayerControls(
     }
   val artworkPalette by produceState(
     initialValue = palette,
-    key1 = albumArtBitmap,
+    key1 = displayAlbumArtBitmap,
     key2 = palette,
   ) {
-    val artwork = albumArtBitmap
-    value = palette
-    value =
-      if (artwork == null) {
-        palette
-      } else {
+    val artwork = displayAlbumArtBitmap
+    if (artwork == null) {
+      value = palette
+    } else {
+      value =
         withContext(Dispatchers.Default) {
           runCatching { artworkVisualizerPalette(artwork, palette) }.getOrDefault(palette)
         }
-      }
+    }
   }
 
   val isPlaying = paused == false
@@ -1494,16 +1584,17 @@ fun AudioPlayerControls(
 
   val ambientColors by produceState<Pair<Color, Color>?>(
     initialValue = null,
-    key1 = albumArtBitmap,
+    key1 = displayAlbumArtBitmap,
     key2 = ambientModeEnabled,
   ) {
-    if (!ambientModeEnabled || albumArtBitmap == null) {
+    val artwork = displayAlbumArtBitmap
+    if (!ambientModeEnabled || artwork == null) {
       value = null
       return@produceState
     }
     withContext(Dispatchers.Default) {
       runCatching {
-        val palette = Palette.from(albumArtBitmap).maximumColorCount(16).generate()
+        val palette = Palette.from(artwork).maximumColorCount(16).generate()
         val vibrant =
           palette.getVibrantColor(
             palette.getDominantColor(
@@ -1569,7 +1660,7 @@ fun AudioPlayerControls(
   // Visibility-independent insets keep the layout still while bars re-dispatch on resume.
   val stableInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
   val hasArtwork =
-    albumArtBitmap != null ||
+    displayAlbumArtBitmap != null ||
       !currentArtworkUri.isNullOrBlank() ||
       currentAudioPresentation?.motionArtwork != null ||
       currentAudioPresentation?.folderMotionArtworkUri != null ||
@@ -1604,23 +1695,12 @@ fun AudioPlayerControls(
       label = "immersive_artwork_surface",
     )
   val immersiveSurfaceColor = { immersiveSurface.value }
-  val artworkRevision by koinInject<app.gyrolet.mpvrx.domain.thumbnail.ThumbnailRepository>()
-    .cacheRevision
-    .collectAsState()
-  var activeCoverOverride by remember(artworkRevision) { mutableStateOf<Bitmap?>(null) }
-  // A swipe changes the track on release and its card then slides home. Until the new track's
-  // own art arrives, that card keeps showing the cover it was dragged in with.
-  val swipeHandoff = remember { ArtworkSwipeHandoff() }
-  LaunchedEffect(queueState.currentItem?.queueEntryId, albumArtBitmap) {
-    if (swipeHandoff.inFlight && (albumArtBitmap == null || albumArtBitmap === swipeHandoff.outgoingArtwork)) {
-      return@LaunchedEffect
-    }
-    activeCoverOverride = null
-  }
   val animatableOffsetX = remember { Animatable(0f) }
+  val dragOffsetX = remember { mutableFloatStateOf(Float.NaN) }
+  val currentSwipeOffset = remember { { dragOffsetX.floatValue.takeUnless(Float::isNaN) ?: animatableOffsetX.value } }
   val haptic = rememberAppHaptics()
   LaunchedEffect(queueState.currentItem?.queueEntryId, showImmersiveArtwork, isPortrait) {
-    if (!swipeHandoff.inFlight) animatableOffsetX.snapTo(0f)
+    if (!swipeHandoff.inFlight && dragOffsetX.floatValue.isNaN()) animatableOffsetX.snapTo(0f)
   }
   val nextItem = remember(queueState) { PlaybackQueueReducer.peekNext(queueState) }
   val prevItem = remember(queueState) { PlaybackQueueReducer.peekPrevious(queueState) }
@@ -1694,7 +1774,7 @@ fun AudioPlayerControls(
         isPlaying = isPlaying,
         landscape = !isPortrait,
         artworkTopShade = landscapeTopShade,
-        swipeOffset = animatableOffsetX.asState(),
+        swipeOffset = currentSwipeOffset,
         previousBitmap = swipePrevCoverBitmap,
         previousArtworkUrl =
           prevItem?.artworkUri?.takeIf {
@@ -1931,17 +2011,6 @@ fun AudioPlayerControls(
           contentAlignment = Alignment.Center,
         ) {
           val containerWidthPx = constraints.maxWidth.toFloat()
-          // The drag offset moves every frame; composition only needs which neighbour is showing.
-          val swipeDirection by remember {
-            derivedStateOf {
-              val offset = animatableOffsetX.value
-              when {
-                offset > 0f -> 1
-                offset < 0f -> -1
-                else -> 0
-              }
-            }
-          }
 
           if (showInPlaceLyrics && !useDualPane && !isPhoneLandscape) {
             app.gyrolet.mpvrx.ui.player.controls.components.LyricsView(
@@ -2047,24 +2116,39 @@ fun AudioPlayerControls(
                         containerWidthPx,
                       ) {
                         if (showVisualizer || isAudiobook || swipeWidth <= 0f) return@pointerInput
+                        val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                        val flingVelocityThreshold = 600f
                         detectHorizontalDragGestures(
                           onDragStart = {
-                            coroutineScope.launch { animatableOffsetX.stop() }
+                            velocityTracker.resetTracking()
+                            dragOffsetX.floatValue = animatableOffsetX.value
+                            coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                              animatableOffsetX.stop()
+                            }
                           },
                           onDragEnd = {
                             val threshold =
                               (if (showImmersiveArtwork && !isPortrait) containerWidthPx else swipeWidth) * 0.25f
-                            val dragVal = animatableOffsetX.value
+                            val dragVal = currentSwipeOffset()
+                            val velocityX = velocityTracker.calculateVelocity().x
                             // +1 next, -1 previous, 0 back to rest.
                             val direction =
                               when {
-                                dragVal < -threshold && latestNextItem != null -> 1
-                                dragVal > threshold && latestPrevItem != null -> -1
+                                (dragVal < -threshold || (dragVal < 0f && velocityX < -flingVelocityThreshold)) &&
+                                  latestNextItem != null -> 1
+                                (dragVal > threshold || (dragVal > 0f && velocityX > flingVelocityThreshold)) &&
+                                  latestPrevItem != null -> -1
                                 else -> 0
                               }
                             if (direction == 0) {
-                              coroutineScope.launch {
-                                animatableOffsetX.animateTo(targetValue = 0f, animationSpec = swipeAnimationSpec)
+                              coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                animatableOffsetX.snapTo(dragVal)
+                                dragOffsetX.floatValue = Float.NaN
+                                animatableOffsetX.animateTo(
+                                  targetValue = 0f,
+                                  animationSpec = swipeAnimationSpec,
+                                  initialVelocity = velocityX,
+                                )
                               }
                             } else {
                               haptic.pickup()
@@ -2073,11 +2157,12 @@ fun AudioPlayerControls(
                               // with it the change, leaving the player stuck on the old track.
                               val token = swipeHandoff.begin(latestAlbumArt)
                               activeCoverOverride = if (direction > 0) swipeNextCoverBitmap else swipePrevCoverBitmap
-                              coroutineScope.launch {
+                              coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                                 try {
                                   // The card that came in is the current one now; it slides home from
                                   // where it was let go instead of jumping.
                                   animatableOffsetX.snapTo(dragVal + direction * stride)
+                                  dragOffsetX.floatValue = Float.NaN
                                   if (direction > 0) {
                                     if (viewModel.hasPlaylistSupport()) {
                                       viewModel.playNext()
@@ -2091,99 +2176,114 @@ fun AudioPlayerControls(
                                       val _ = runCatching { PlaybackSession.command("playlist-prev") }
                                     }
                                   }
-                                  animatableOffsetX.animateTo(targetValue = 0f, animationSpec = swipeAnimationSpec)
+                                  animatableOffsetX.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = swipeAnimationSpec,
+                                    initialVelocity = velocityX,
+                                  )
                                 } finally {
-                                  if (swipeHandoff.end(token)) activeCoverOverride = null
+                                  val outgoing = swipeHandoff.outgoingArtwork
+                                  if (swipeHandoff.end(token) &&
+                                    ((latestAlbumArt != null && latestAlbumArt !== outgoing) ||
+                                      (latestAlbumArt == null && currentAudioPresentation != null))
+                                  ) {
+                                    activeCoverOverride = null
+                                  }
                                 }
                               }
                             }
                           },
                           onDragCancel = {
-                            coroutineScope.launch {
+                            val dragVal = currentSwipeOffset()
+                            coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                              animatableOffsetX.snapTo(dragVal)
+                              dragOffsetX.floatValue = Float.NaN
                               animatableOffsetX.animateTo(0f, swipeAnimationSpec)
                             }
                           },
                           onHorizontalDrag = { change, dragAmount ->
                             change.consume()
-                            coroutineScope.launch {
-                              val target = animatableOffsetX.value + dragAmount
-                              animatableOffsetX.snapTo(
-                                if (showImmersiveArtwork) {
-                                  target.coerceIn(
-                                    if (latestNextItem !=
-                                      null
-                                    ) {
-                                      -stride
-                                    } else {
-                                      0f
-                                    },
-                                    if (latestPrevItem != null) stride else 0f,
-                                  )
-                                } else {
-                                  target
-                                },
-                              )
-                            }
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            val target = currentSwipeOffset() + dragAmount
+                            dragOffsetX.floatValue =
+                              if (showImmersiveArtwork) {
+                                target.coerceIn(
+                                  if (latestNextItem != null) -stride else 0f,
+                                  if (latestPrevItem != null) stride else 0f,
+                                )
+                              } else {
+                                target
+                              }
                           },
                         )
                       },
                   contentAlignment = Alignment.Center,
                 ) {
-                  // 1. Previous Cover Art Card (Visible when dragging right -> swipeDirection > 0)
-                  if (!showImmersiveArtwork && swipeDirection > 0) {
-                    Surface(
+                  val reducedMotion = AppMotion.playerReducedMotion()
+                  // 1. Previous Cover Art Card (Visible when dragging right -> currentSwipeOffset() > 0f)
+                  if (!showImmersiveArtwork && prevItem != null) {
+                    val prevOffset = { -stride + currentSwipeOffset() }
+                    Box(
                       modifier =
                         Modifier
                           .then(coverSize)
-                          .offset { IntOffset((-stride + animatableOffsetX.value).roundToInt(), 0) }
-                          .clip(coverShape),
-                      shape = coverShape,
-                      color = Color.Transparent,
+                          .artworkParallaxFrame(
+                            prevOffset,
+                            stride,
+                            reducedMotion,
+                            scaleDown = true,
+                            visible = { currentSwipeOffset() > 0f },
+                          ).clip(coverShape),
                     ) {
                       CoverArtCardImage(
                         bitmap = prevCoverBitmap,
                         artworkUrl =
-                          prevItem?.artworkUri?.takeIf {
+                          prevItem.artworkUri?.takeIf {
                             it.isNotBlank() && !isLocalArtworkSource(prevItem.originalUri)
                           },
                         contentScale = if (isAudiobook) ContentScale.Fit else ContentScale.Crop,
-                        modifier = coverTopShade,
+                        modifier =
+                          coverTopShade.artworkParallaxContent(prevOffset, stride, reducedMotion),
                       )
                     }
                   }
 
-                  // 2. Next Cover Art Card (Visible when dragging left -> swipeDirection < 0)
-                  if (!showImmersiveArtwork && swipeDirection < 0) {
-                    Surface(
+                  // 2. Next Cover Art Card (Visible when dragging left -> currentSwipeOffset() < 0f)
+                  if (!showImmersiveArtwork && nextItem != null) {
+                    val nextOffset = { stride + currentSwipeOffset() }
+                    Box(
                       modifier =
                         Modifier
                           .then(coverSize)
-                          .offset { IntOffset((stride + animatableOffsetX.value).roundToInt(), 0) }
-                          .clip(coverShape),
-                      shape = coverShape,
-                      color = Color.Transparent,
+                          .artworkParallaxFrame(
+                            nextOffset,
+                            stride,
+                            reducedMotion,
+                            scaleDown = true,
+                            visible = { currentSwipeOffset() < 0f },
+                          ).clip(coverShape),
                     ) {
                       CoverArtCardImage(
                         bitmap = nextCoverBitmap,
                         artworkUrl =
-                          nextItem?.artworkUri?.takeIf {
+                          nextItem.artworkUri?.takeIf {
                             it.isNotBlank() && !isLocalArtworkSource(nextItem.originalUri)
                           },
                         contentScale = if (isAudiobook) ContentScale.Fit else ContentScale.Crop,
-                        modifier = coverTopShade,
+                        modifier =
+                          coverTopShade.artworkParallaxContent(nextOffset, stride, reducedMotion),
                       )
                     }
                   }
 
                   // 3. Current Cover Art Card
-                  Surface(
+                  val currentOffset = currentSwipeOffset
+                  Box(
                     modifier =
                       Modifier
                         .then(coverSize)
-                        .offset { IntOffset(animatableOffsetX.value.roundToInt(), 0) }
+                        .artworkParallaxFrame(currentOffset, stride, reducedMotion, scaleDown = true)
                         .clip(coverShape),
-                    shape = coverShape,
-                    color = Color.Transparent,
                   ) {
                     Box(Modifier.fillMaxSize()) {
                       if (!showImmersiveArtwork) {
@@ -2205,7 +2305,8 @@ fun AudioPlayerControls(
                             motionQuery?.takeIf {
                               activeCoverOverride == null && !showVisualizer && (!showInPlaceLyrics || isPhoneLandscape)
                             },
-                          modifier = coverTopShade,
+                          modifier =
+                            coverTopShade.artworkParallaxContent(currentOffset, stride, reducedMotion),
                         )
                       }
 
@@ -2579,7 +2680,6 @@ fun AudioPlayerControls(
         val translationDisplayMode by audioPreferences.lyricsTranslationDisplayMode.collectAsState()
         val activeLyrics = lyricsState.lyrics
         val syncedLines = activeLyrics?.synced
-        val activeIndex = lyricsState.activeLineIndex
         val precisePosition = viewModel.precisePosition.collectAsStateWithLifecycle()
         val paused by PlaybackSession.propBoolean["pause"].collectAsState()
         val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsState()
@@ -2590,7 +2690,18 @@ fun AudioPlayerControls(
             rawPositionMs = { (precisePosition.value * 1000).toLong() + syncOffsetMs },
             isPlaying = paused == false,
             speed = playbackSpeed ?: 1f,
+            syncOffsetMs = syncOffsetMs,
           )
+        val activeIndex by remember(syncedLines, smoothPositionMs) {
+          derivedStateOf {
+            if (syncedLines.isNullOrEmpty()) {
+              lyricsState.activeLineIndex
+            } else {
+              app.gyrolet.mpvrx.utils.media.LyricsUtils
+                .getActiveLineIndex(syncedLines, smoothPositionMs.value, 0)
+            }
+          }
+        }
 
         val currentLine = syncedLines?.getOrNull(activeIndex)
         val hasSyncedLyrics = !syncedLines.isNullOrEmpty()
@@ -3058,10 +3169,65 @@ fun AudioPlayerControls(
             isPortrait || useDualPane -> 72.dp
             else -> 60.dp
           }
-        val sideIconSize = if (isCompactLandscape || isAudiobook) 24.dp else 28.dp
-        val controlSpacing = if (isCompactLandscape || isAudiobook) 10.dp else 18.dp
+        val sideIconSize = if (isCompactLandscape || isAudiobook) 24.dp else 30.dp
+        val controlSpacing = if (isCompactLandscape || isAudiobook) 10.dp else 12.dp
         val controlPadding = if (isPortrait || useDualPane) 8.dp else 0.dp
         val halfWidth = !isPortrait && !isAudiobook
+        val sideHeight = if (isAudiobook) sideSize else playHeight
+        val sideWeight = if (isCompactLandscape || isShortLandscape) 56f else 68f
+        val playWeight = if (isCompactLandscape || isShortLandscape) 80f else 104f
+        val reducedMotion = AppMotion.playerReducedMotion()
+        val prevInteractionSource = remember { MutableInteractionSource() }
+        val playInteractionSource = remember { MutableInteractionSource() }
+        val nextInteractionSource = remember { MutableInteractionSource() }
+        val prevPressed by prevInteractionSource.collectIsPressedAsState()
+        val playPressed by playInteractionSource.collectIsPressedAsState()
+        val nextPressed by nextInteractionSource.collectIsPressedAsState()
+        val squishRatio = 0.15f
+        val targetPrevWeight =
+          when {
+            isAudiobook -> 1f
+            prevPressed && prevEnabled -> sideWeight * (1f + squishRatio)
+            playPressed -> sideWeight - (playWeight * squishRatio * 0.5f)
+            else -> sideWeight
+          }
+        val targetPlayWeight =
+          when {
+            isAudiobook -> 1f
+            playPressed -> playWeight * (1f + squishRatio)
+            prevPressed && prevEnabled -> playWeight - (sideWeight * squishRatio)
+            nextPressed && nextEnabled -> playWeight - (sideWeight * squishRatio)
+            else -> playWeight
+          }
+        val targetNextWeight =
+          when {
+            isAudiobook -> 1f
+            nextPressed && nextEnabled -> sideWeight * (1f + squishRatio)
+            playPressed -> sideWeight - (playWeight * squishRatio * 0.5f)
+            else -> sideWeight
+          }
+        val squishSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+          if (reducedMotion) {
+            androidx.compose.animation.core
+              .snap()
+          } else {
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+          }
+        val animatedPrevWeight by animateFloatAsState(
+          targetValue = targetPrevWeight,
+          animationSpec = squishSpec,
+          label = "prevSquishWeight",
+        )
+        val animatedPlayWeight by animateFloatAsState(
+          targetValue = targetPlayWeight,
+          animationSpec = squishSpec,
+          label = "playSquishWeight",
+        )
+        val animatedNextWeight by animateFloatAsState(
+          targetValue = targetNextWeight,
+          animationSpec = squishSpec,
+          label = "nextSquishWeight",
+        )
         Row(
           modifier =
             Modifier
@@ -3083,7 +3249,11 @@ fun AudioPlayerControls(
               actionHaptics.confirm()
             },
             enabled = prevEnabled,
-            size = sideSize,
+            size = sideHeight,
+            width = if (isAudiobook) sideSize else null,
+            interactionSource = prevInteractionSource,
+            pressedScale = if (isAudiobook) 0.90f else 0.98f,
+            modifier = if (isAudiobook) Modifier else Modifier.weight(animatedPrevWeight.coerceAtLeast(1f)),
           ) {
             Icon(
               imageVector = Icons.RoundedFilled.SkipPrevious,
@@ -3105,11 +3275,16 @@ fun AudioPlayerControls(
             isPlaying = isPlaying,
             height = playHeight,
             compact = isCompactLandscape || isShortLandscape,
+            interactionSource = playInteractionSource,
+            pressedScale = if (isAudiobook) 0.94f else 0.98f,
             onClick = {
               viewModel.pauseUnpause()
               actionHaptics.confirm()
             },
-            modifier = Modifier.weight(1f).tvInitialFocus(tvPlayFocusRequester),
+            modifier =
+              Modifier
+                .weight(if (isAudiobook) 1f else animatedPlayWeight.coerceAtLeast(1f))
+                .tvInitialFocus(tvPlayFocusRequester),
           ) {
             AnimatedIcon(
               imageVector = if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
@@ -3131,7 +3306,11 @@ fun AudioPlayerControls(
               actionHaptics.confirm()
             },
             enabled = nextEnabled,
-            size = sideSize,
+            size = sideHeight,
+            width = if (isAudiobook) sideSize else null,
+            interactionSource = nextInteractionSource,
+            pressedScale = if (isAudiobook) 0.90f else 0.98f,
+            modifier = if (isAudiobook) Modifier else Modifier.weight(animatedNextWeight.coerceAtLeast(1f)),
           ) {
             Icon(
               imageVector = Icons.RoundedFilled.SkipNext,
@@ -4320,14 +4499,21 @@ private fun ExpressiveTransportSideButton(
   onClick: () -> Unit,
   size: Dp,
   modifier: Modifier = Modifier,
+  width: Dp? = size,
   enabled: Boolean = true,
   active: Boolean = false,
+  interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+  pressedScale: Float = 0.90f,
   content: @Composable () -> Unit,
 ) {
-  val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
   val reducedMotion = AppMotion.playerReducedMotion()
-  val cornerSpec = if (reducedMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp
+  val cornerSpec =
+    if (reducedMotion) {
+      AppMotion.ReducedDp
+    } else {
+      spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    }
   val cornerRadius by animateDpAsState(
     targetValue = if (pressed || active) 16.dp else size / 2,
     animationSpec = cornerSpec,
@@ -4361,9 +4547,9 @@ private fun ExpressiveTransportSideButton(
     interactionSource = interactionSource,
     modifier =
       modifier
-        .size(size)
+        .then(if (width != null) Modifier.size(width = width, height = size) else Modifier.height(size))
         .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.08f)
-        .appPressFeedback(interactionSource, enabled, pressedScale = 0.90f, reduceMotion = reducedMotion),
+        .appPressFeedback(interactionSource, enabled, pressedScale = pressedScale, reduceMotion = reducedMotion),
   ) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
       content()
@@ -4378,12 +4564,18 @@ private fun ExpressivePlayPauseButton(
   compact: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+  pressedScale: Float = 0.94f,
   content: @Composable () -> Unit,
 ) {
-  val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
   val reducedMotion = AppMotion.playerReducedMotion()
-  val cornerSpec = if (reducedMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp
+  val cornerSpec =
+    if (reducedMotion) {
+      AppMotion.ReducedDp
+    } else {
+      spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    }
   val cornerRadius by animateDpAsState(
     targetValue =
       when {
@@ -4406,7 +4598,7 @@ private fun ExpressivePlayPauseButton(
       modifier
         .height(height)
         .tvFocusHighlight(shape, enabled = true, focusedScale = 1.05f)
-        .appPressFeedback(interactionSource, enabled = true, pressedScale = 0.94f, reduceMotion = reducedMotion),
+        .appPressFeedback(interactionSource, enabled = true, pressedScale = pressedScale, reduceMotion = reducedMotion),
   ) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
       content()

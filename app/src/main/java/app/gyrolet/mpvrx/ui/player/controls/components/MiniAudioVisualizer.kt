@@ -14,8 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -24,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.utils.LocalNavigationPageActive
-import kotlinx.coroutines.flow.collectLatest
 
 /**
  * A sleek mini audio visualizer bar indicator that animates when playing
@@ -111,10 +108,10 @@ fun MiniAudioVisualizer(
   // indicator without recomposing it.
   val anims =
     listOf(
-      rememberSmoothedLevel(bar1Target),
-      rememberSmoothedLevel(bar2Target),
-      rememberSmoothedLevel(bar3Target),
-      rememberSmoothedLevel(bar4Target),
+      rememberBarLevel(bar1Target, isAnimating, resting = 0.3f),
+      rememberBarLevel(bar2Target, isAnimating, resting = 0.65f),
+      rememberBarLevel(bar3Target, isAnimating, resting = 0.25f),
+      rememberBarLevel(bar4Target, isAnimating, resting = 0.45f),
     )
 
   Canvas(modifier = modifier) {
@@ -142,14 +139,31 @@ fun MiniAudioVisualizer(
 }
 
 /**
- * Follows [target] with the same default spring animateFloatAsState uses, but observes it outside
- * composition so a target that changes every frame does not recompose the caller.
+ * Returns the live [target] directly while animating so `infiniteTransition` drives each frame
+ * without being cancelled by a per-frame spring, and eases down to [resting] when paused.
  */
 @Composable
-private fun rememberSmoothedLevel(target: State<Float>): State<Float> {
-  val level = remember { Animatable(Snapshot.withoutReadObservation { target.value }) }
-  LaunchedEffect(target) {
-    snapshotFlow { target.value }.collectLatest { level.animateTo(it) }
+private fun rememberBarLevel(
+  target: State<Float>,
+  isAnimating: Boolean,
+  resting: Float,
+): State<Float> {
+  val pausedLevel = remember { Animatable(resting) }
+  val lastActive = remember { floatArrayOf(resting) }
+  LaunchedEffect(isAnimating) {
+    if (!isAnimating) {
+      pausedLevel.snapTo(lastActive[0])
+      pausedLevel.animateTo(resting)
+    }
   }
-  return level.asState()
+  return remember(target, isAnimating) {
+    if (isAnimating) {
+      object : State<Float> {
+        override val value: Float
+          get() = target.value.also { lastActive[0] = it }
+      }
+    } else {
+      pausedLevel.asState()
+    }
+  }
 }

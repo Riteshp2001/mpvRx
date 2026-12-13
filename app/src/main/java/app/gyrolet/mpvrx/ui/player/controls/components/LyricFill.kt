@@ -166,7 +166,7 @@ internal fun SweepingLyricText(
   val rtl = remember(text) { text.hasRtlDirection() }
   Text(
     text = text,
-    color = activeColor,
+    color = if (spans.isEmpty() || reducedMotion) activeColor else inactiveColor,
     style =
       style.copy(
         fontSize = fontSize,
