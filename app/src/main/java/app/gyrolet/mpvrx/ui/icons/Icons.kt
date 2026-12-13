@@ -80,6 +80,8 @@ import com.composables.icons.materialsymbols.roundedfilled.Folder
 import com.composables.icons.materialsymbols.roundedfilled.Folder_off
 import com.composables.icons.materialsymbols.roundedfilled.Folder_open
 import com.composables.icons.materialsymbols.roundedfilled.Folder_zip
+import com.composables.icons.materialsymbols.roundedfilled.Fullscreen
+import com.composables.icons.materialsymbols.roundedfilled.Fullscreen_exit
 import com.composables.icons.materialsymbols.roundedfilled.Format_align_center
 import com.composables.icons.materialsymbols.roundedfilled.Format_align_justify
 import com.composables.icons.materialsymbols.roundedfilled.Format_align_left
@@ -290,6 +292,8 @@ object Icons {
     val FolderOff by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Folder_off) }
     val FolderOpen by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Folder_open) }
     val FolderZip by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Folder_zip) }
+    val Fullscreen by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Fullscreen) }
+    val FullscreenExit by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Fullscreen_exit) }
     val FormatAlignCenter by lazy(
       LazyThreadSafetyMode.NONE,
     ) { AppIcon(MaterialSymbols.RoundedFilled.Format_align_center) }

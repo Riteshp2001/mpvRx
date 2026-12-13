@@ -23,6 +23,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.DragInteraction
@@ -72,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
@@ -136,6 +138,7 @@ fun LyricsView(
   isLyricsFullscreen: Boolean = false,
   onTap: (() -> Unit)? = null,
   onOpenTranslateSheet: (() -> Unit)? = null,
+  onToggleLyricsFullscreen: (() -> Unit)? = null,
 ) {
   val audioPreferences = koinInject<AudioPreferences>()
   val translationDisplayMode by audioPreferences.lyricsTranslationDisplayMode.collectAsState()
@@ -883,15 +886,79 @@ fun LyricsView(
               if (hasTimedLyricsForActions) Spacer(modifier = Modifier.width(8.dp))
             }
 
-            // Sync Section on the Right (pinned to right when collapsed, expands leftwards across remaining space)
+            // Sync Section on the Right (pinned to right when collapsed, expands leftwards across remaining space).
+            // The fullscreen toggle sits directly above the sync button as one connected shape
+            // pair, mirroring the edit/translate pair on the left.
             if (hasTimedLyricsForActions) {
-              Box(
-                modifier =
-                  Modifier
-                    .weight(1f)
-                    .height(40.dp),
-                contentAlignment = Alignment.CenterEnd,
+              val showFullscreenAction = onToggleLyricsFullscreen != null
+              Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
               ) {
+                if (showFullscreenAction) {
+                  val fullscreenInteraction = remember { MutableInteractionSource() }
+                  val fullscreenPressed by fullscreenInteraction.collectIsPressedAsState()
+                  val fullscreenShape =
+                    rememberConnectedShape(
+                      0,
+                      2,
+                      ConnectedLayout.Vertical,
+                      tokens = AppConnectedControlShapeTokens,
+                      pressed = fullscreenPressed,
+                      selected = isLyricsFullscreen,
+                    )
+                  Surface(
+                    onClick = onToggleLyricsFullscreen!!,
+                    shape = fullscreenShape,
+                    interactionSource = fullscreenInteraction,
+                    color =
+                      animatedConnectedContainerColor(
+                        selected = isLyricsFullscreen,
+                        pressed = fullscreenPressed,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                      ),
+                    modifier =
+                      Modifier.size(40.dp).appPressFeedback(
+                        fullscreenInteraction,
+                        pressedScale = 0.95f,
+                      ),
+                  ) {
+                    Box(contentAlignment = Alignment.Center) {
+                      Icon(
+                        imageVector =
+                          if (isLyricsFullscreen) {
+                            Icons.RoundedFilled.FullscreenExit
+                          } else {
+                            Icons.RoundedFilled.Fullscreen
+                          },
+                        contentDescription =
+                          stringResource(
+                            if (isLyricsFullscreen) {
+                              R.string.lyrics_fullscreen_exit
+                            } else {
+                              R.string.lyrics_fullscreen_enter
+                            },
+                          ),
+                        tint =
+                          if (isLyricsFullscreen) {
+                            MaterialTheme.colorScheme.primary
+                          } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                          },
+                        modifier = Modifier.size(22.dp),
+                      )
+                    }
+                  }
+                }
+                Box(
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .height(40.dp),
+                  contentAlignment = Alignment.CenterEnd,
+                ) {
                 // When expanded, the sync control bar slides in from right to left, filling the remaining space
                 androidx.compose.animation.AnimatedVisibility(
                   visible = isSyncExpanded,
@@ -1000,9 +1067,24 @@ fun LyricsView(
                         shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = tween(180))
                     },
                 ) {
+                  val syncInteraction = remember { MutableInteractionSource() }
+                  val syncPressed by syncInteraction.collectIsPressedAsState()
                   Surface(
                     onClick = { isSyncExpanded = true },
-                    shape = RoundedCornerShape(12.dp),
+                    shape =
+                      if (showFullscreenAction) {
+                        rememberConnectedShape(
+                          1,
+                          2,
+                          ConnectedLayout.Vertical,
+                          tokens = AppConnectedControlShapeTokens,
+                          pressed = syncPressed,
+                          selected = state.syncOffsetMs != 0,
+                        )
+                      } else {
+                        RoundedCornerShape(12.dp)
+                      },
+                    interactionSource = syncInteraction,
                     color =
                       if (state.syncOffsetMs !=
                         0
@@ -1029,6 +1111,7 @@ fun LyricsView(
                       )
                     }
                   }
+                }
                 }
               }
             }
@@ -1170,8 +1253,10 @@ private fun JumpToActiveLineButton(
 }
 
 /**
- * The instrumental stretch between vocals: three dots pulsing in turn while
- * the gap line is the one being sung, and dim and still when it is not.
+ * The instrumental stretch between vocals: three dots carrying a smooth wave
+ * of light while the gap line is the one being sung (PixelPlayer-style
+ * travelling pulse: each dot grows and brightens as the wave crosses it),
+ * and dim and still when it is not.
  */
 @Composable
 private fun InstrumentalDots(
@@ -1183,36 +1268,58 @@ private fun InstrumentalDots(
   modifier: Modifier = Modifier,
 ) {
   val reducedMotion = AppMotion.playerReducedMotion()
-  val highlightedDot by remember(positionMs) {
-    derivedStateOf { (positionMs.value / INSTRUMENTAL_DOT_STEP_MS % 3L).toInt() }
+  // Continuous phase in [0, 3): fractional position along the dot cycle, so the
+  // pulse travels smoothly instead of stepping dot-to-dot.
+  val phase by remember(positionMs) {
+    derivedStateOf { (positionMs.value.toFloat() / INSTRUMENTAL_DOT_STEP_MS) % 3f }
   }
-  val litDot = if (active && !reducedMotion) highlightedDot else -1
-  Row(
+  val density = LocalDensity.current
+  val baseRadius = with(density) { (fontSize.value * 0.16f).dp }
+  val spacing = 6.dp
+  val maxRadius = baseRadius * 1.3f
+  Box(
     modifier = modifier,
-    horizontalArrangement =
+    contentAlignment =
       when (textAlign) {
-        TextAlign.End -> Arrangement.End
-        TextAlign.Center -> Arrangement.Center
-        else -> Arrangement.Start
+        TextAlign.End -> Alignment.CenterEnd
+        TextAlign.Center -> Alignment.Center
+        else -> Alignment.CenterStart
       },
   ) {
-    for (dot in 0 until 3) {
-      Text(
-        text = "•",
-        color =
-          color.copy(
-            alpha =
-              when {
-                dot == litDot -> 1f
-                active -> 0.45f
-                else -> 0.7f
-              },
-          ),
-        fontSize = fontSize,
-        fontWeight = FontWeight.Black,
-        fontFamily = fontFamilyForText("•••"),
-      )
-      if (dot < 2) Spacer(modifier = Modifier.width(6.dp))
+    Canvas(
+      modifier =
+        Modifier.size(
+          width = maxRadius * 2 * 3 + spacing * 2,
+          height = maxRadius * 2 * 1.15f,
+        ),
+    ) {
+      val centerY = size.height / 2f
+      val baseRadiusPx = baseRadius.toPx()
+      val maxRadiusPx = maxRadius.toPx()
+      val spacingPx = spacing.toPx()
+      for (dot in 0 until 3) {
+        val distance = kotlin.math.abs(phase - dot)
+        val cyclicDistance = minOf(distance, 3f - distance)
+        val wave =
+          if (active && !reducedMotion) {
+            val t = (1f - cyclicDistance).coerceIn(0f, 1f)
+            t * t * (3f - 2f * t)
+          } else {
+            0f
+          }
+        val radius = baseRadiusPx * (0.75f + 0.55f * wave)
+        val alpha =
+          when {
+            !active -> 0.7f
+            reducedMotion -> if (dot == phase.toInt()) 1f else 0.45f
+            else -> 0.4f + 0.6f * wave
+          }
+        drawCircle(
+          color = color.copy(alpha = alpha),
+          radius = radius,
+          center = Offset(maxRadiusPx + dot * (maxRadiusPx * 2 + spacingPx), centerY),
+        )
+      }
     }
   }
 }

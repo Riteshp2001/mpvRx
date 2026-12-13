@@ -1238,16 +1238,15 @@ fun AudioPlayerControls(
   var isLyricsFullscreen by remember { mutableStateOf(false) }
   val lastUserInteractionTime = remember { mutableLongStateOf(System.currentTimeMillis()) }
 
+  // Fullscreen is manual now (footer button): taps only refresh the inactivity timer for
+  // controls auto-hide and must not exit fullscreen out from under the reader.
   val resetInactivityTimer = {
     lastUserInteractionTime.value = System.currentTimeMillis()
-    if (isLyricsFullscreen) {
-      isLyricsFullscreen = false
-    }
   }
 
   BackHandler(enabled = isLyricsFullscreen || showInPlaceLyrics) {
     if (isLyricsFullscreen) {
-      resetInactivityTimer()
+      isLyricsFullscreen = false
     } else if (showInPlaceLyrics) {
       showInPlaceLyrics = false
     }
@@ -1570,15 +1569,8 @@ fun AudioPlayerControls(
     }
   }
 
-  LyricsAutoFullscreenEffect(
-    showInPlaceLyrics = showInPlaceLyrics,
-    isPlaying = isPlaying,
-    useDualPane = useDualPane,
-    isSheetOpen = isSheetOpen,
-    lastUserInteractionTime = lastUserInteractionTime,
-    onEnterFullscreen = { isLyricsFullscreen = true },
-    onExitFullscreen = { isLyricsFullscreen = false },
-  )
+  // Lyrics fullscreen is entered/exited only through the lyrics footer button: auto-entering
+  // it after an idle stretch was removed because it hijacked the screen mid-reading.
 
   val ambientModeEnabled by audioPreferences.audioAmbientMode.collectAsState()
 
@@ -2019,6 +2011,7 @@ fun AudioPlayerControls(
               isLyricsFullscreen = isLyricsFullscreen,
               onTap = resetInactivityTimer,
               onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
+              onToggleLyricsFullscreen = { isLyricsFullscreen = !isLyricsFullscreen },
             )
           } else {
             AnimatedContent(
@@ -3810,6 +3803,7 @@ fun AudioPlayerControls(
                       isLyricsFullscreen = isLyricsFullscreen,
                       onTap = resetInactivityTimer,
                       onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
+                      onToggleLyricsFullscreen = { isLyricsFullscreen = !isLyricsFullscreen },
                     )
                   }
                 } else {
@@ -4913,30 +4907,5 @@ private fun AudioVolumeSlider(
       tint = iconTint,
       modifier = Modifier.size(20.dp),
     )
-  }
-}
-
-/**
- * Lyrics auto-fullscreen timer, isolated so interaction-timestamp writes (every tap/scroll in
- * the audio player) restart only this effect instead of recomposing the whole audio controls
- * tree. [lastUserInteractionTime] is passed as a State object and read only here.
- */
-@Composable
-private fun LyricsAutoFullscreenEffect(
-  showInPlaceLyrics: Boolean,
-  isPlaying: Boolean,
-  useDualPane: Boolean,
-  isSheetOpen: Boolean,
-  lastUserInteractionTime: androidx.compose.runtime.State<Long>,
-  onEnterFullscreen: () -> Unit,
-  onExitFullscreen: () -> Unit,
-) {
-  LaunchedEffect(showInPlaceLyrics, isPlaying, useDualPane, isSheetOpen, lastUserInteractionTime.value) {
-    if (showInPlaceLyrics && !useDualPane && isPlaying && !isSheetOpen) {
-      kotlinx.coroutines.delay(5000L)
-      onEnterFullscreen()
-    } else {
-      onExitFullscreen()
-    }
   }
 }

@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -763,28 +764,25 @@ fun PlaylistTrackListItem(
           )
         }
 
-        // Video number badge in top-left with better visibility
-        Box(
-          modifier =
-            Modifier
-              .align(Alignment.TopStart)
-              .padding(6.dp)
-              .background(
-                color = Color.Black.copy(alpha = 0.7f),
-                shape = RoundedCornerShape(6.dp),
-              ).padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-          Text(
-            text = "${displayPosition + 1}",
-            style =
-              MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-              ),
-            color = Color.White,
-          )
-        }
       }
+
+      // Track number in its own column between artwork and title (kept off the artwork).
+      Text(
+        text = "${displayPosition + 1}",
+        modifier = Modifier.width(28.dp),
+        textAlign = TextAlign.Center,
+        style =
+          MaterialTheme.typography.labelLarge.copy(
+            fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Medium,
+          ),
+        color =
+          if (item.isPlaying) {
+            accentColor
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+          },
+        maxLines = 1,
+      )
 
       // Title and info
       Column(
@@ -966,28 +964,6 @@ fun PlaylistTrackGridItem(
           )
         }
 
-        // Video number badge in top-left
-        Box(
-          modifier =
-            Modifier
-              .align(Alignment.TopStart)
-              .padding(6.dp)
-              .background(
-                color = Color.Black.copy(alpha = 0.7f),
-                shape = RoundedCornerShape(6.dp),
-              ).padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-          Text(
-            text = "${item.index + 1}",
-            style =
-              MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-              ),
-            color = Color.White,
-          )
-        }
-
         // Duration badge in bottom-right
         if (item.duration.isNotEmpty()) {
           Box(
@@ -1081,6 +1057,23 @@ fun PlaylistTrackGridItem(
           horizontalArrangement = Arrangement.spacedBy(6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          // Track number beside the metadata chips (kept off the artwork).
+          Text(
+            text = "${item.index + 1}",
+            style =
+              MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 11.sp,
+              ),
+            color =
+              if (item.isPlaying) {
+                accentColor
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+              },
+            maxLines = 1,
+          )
+
           // Resolution chip
           if (item.resolution.isNotEmpty()) {
             Surface(

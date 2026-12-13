@@ -3424,6 +3424,8 @@
   <string name="player_skip_preview">Skip preview</string>
   <string name="player_skip_automatic">%1$s (automatic)</string>
   <string name="lua_editor_title">Script editor</string>
+  <string name="lyrics_fullscreen_enter">Enter lyrics fullscreen</string>
+  <string name="lyrics_fullscreen_exit">Exit lyrics fullscreen</string>
   <string name="lua_editor_fullscreen">Fullscreen editor</string>
   <string name="lua_editor_exit_fullscreen">Exit fullscreen</string>
   <string name="lua_editor_discard_title">Discard unsaved changes?</string>
