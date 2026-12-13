@@ -3066,6 +3066,7 @@ class JellyfinViewModel(
               } else {
                 state.detailItem
               },
+            detailEpisodes = updateList(state.detailEpisodes),
           )
         }
       }
