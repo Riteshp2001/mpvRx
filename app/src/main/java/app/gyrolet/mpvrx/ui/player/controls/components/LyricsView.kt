@@ -186,12 +186,24 @@ fun LyricsView(
       rawPositionMs = { (precisePosition.value * 1000).toLong() + syncOffsetMs },
       isPlaying = paused == false,
       speed = playbackSpeed ?: 1f,
+      syncOffsetMs = syncOffsetMs,
     )
+  val activeLineIndex by remember(state.lyrics, smoothPositionMs) {
+    derivedStateOf {
+      val synced = state.lyrics?.synced
+      if (synced.isNullOrEmpty()) {
+        state.activeLineIndex
+      } else {
+        app.gyrolet.mpvrx.utils.media.LyricsUtils
+          .getActiveLineIndex(synced, smoothPositionMs.value, 0)
+      }
+    }
+  }
 
   // Keep the active lyric centered without snapping as playback advances,
   // unless the reader has scrolled away (see followingActiveLine above).
-  LaunchedEffect(state.activeLineIndex, followingActiveLine, isLyricsFullscreen, lyricsViewportPx, state.lyrics) {
-    val target = state.activeLineIndex
+  LaunchedEffect(activeLineIndex, followingActiveLine, isLyricsFullscreen, lyricsViewportPx, state.lyrics) {
+    val target = activeLineIndex
     // Landing lines away from where following left off is a seek, not the next
     // sung line: take the reader there instead of leaving the list behind.
     if (target >= 0 && lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 1) {
@@ -298,7 +310,7 @@ fun LyricsView(
                 key = { index, line -> "${line.time}_$index" },
                 contentType = { _, _ -> "lyric_synced_line" },
               ) { index, line ->
-                val isPrimaryLine = index == state.activeLineIndex
+                val isPrimaryLine = index == activeLineIndex
                 // Voices overlap: a line whose words are still being sung stays lit
                 // after the next one has taken over the cursor.
                 val stillSinging by remember(line) {
@@ -371,7 +383,7 @@ fun LyricsView(
                 val hasTranslation = !transText.isNullOrBlank()
 
                 val distanceFromActive =
-                  if (state.activeLineIndex >= 0) kotlin.math.abs(index - state.activeLineIndex) else 0
+                  if (activeLineIndex >= 0) kotlin.math.abs(index - activeLineIndex) else 0
 
                 val lineAlpha by animateFloatAsState(
                   targetValue =
@@ -394,7 +406,7 @@ fun LyricsView(
                 val lineBlur by animateDpAsState(
                   targetValue =
                     when {
-                      isActiveLine || state.activeLineIndex < 0 -> 0.dp
+                      isActiveLine || activeLineIndex < 0 -> 0.dp
                       distanceFromActive == 1 -> 0.6.dp
                       distanceFromActive == 2 -> 1.0.dp
                       else -> 0.dp
@@ -1028,12 +1040,12 @@ fun LyricsView(
       // it hands the scrolling back to playback.
       AnimatedVisibility(
         visible =
-          !followingActiveLine && state.activeLineIndex >= 0 && state.lyrics?.synced?.isNotEmpty() == true,
+          !followingActiveLine && activeLineIndex >= 0 && state.lyrics?.synced?.isNotEmpty() == true,
         enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 2 },
         exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 2 },
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp),
       ) {
-        JumpToActiveLineButton(listState = listState, activeLineIndex = state.activeLineIndex) {
+        JumpToActiveLineButton(listState = listState, activeLineIndex = activeLineIndex) {
           followingActiveLine = true
         }
       }
@@ -1298,11 +1310,12 @@ internal fun rememberSmoothedPositionMs(
   rawPositionMs: () -> Long,
   isPlaying: Boolean,
   speed: Float,
+  syncOffsetMs: Int = 0,
 ): State<Long> {
   val currentRawPositionMs by rememberUpdatedState(rawPositionMs)
   val smoothed = remember { mutableLongStateOf(Snapshot.withoutReadObservation(rawPositionMs)) }
 
-  LaunchedEffect(isPlaying, speed) {
+  LaunchedEffect(isPlaying, speed, syncOffsetMs) {
     val playbackRate = speed.coerceIn(0.1f, 8f).toDouble()
     if (!isPlaying) {
       snapshotFlow { currentRawPositionMs() }.collect { smoothed.longValue = it }
@@ -1317,6 +1330,7 @@ internal fun rememberSmoothedPositionMs(
       } else {
         maxOf(smoothed.longValue.toDouble(), observedRawMs.toDouble())
       }
+    smoothed.longValue = renderedMs.roundToLong()
     var anchorFrameNanos = 0L
     var previousFrameNanos = 0L
 

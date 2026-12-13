@@ -2680,7 +2680,6 @@ fun AudioPlayerControls(
         val translationDisplayMode by audioPreferences.lyricsTranslationDisplayMode.collectAsState()
         val activeLyrics = lyricsState.lyrics
         val syncedLines = activeLyrics?.synced
-        val activeIndex = lyricsState.activeLineIndex
         val precisePosition = viewModel.precisePosition.collectAsStateWithLifecycle()
         val paused by PlaybackSession.propBoolean["pause"].collectAsState()
         val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsState()
@@ -2691,7 +2690,18 @@ fun AudioPlayerControls(
             rawPositionMs = { (precisePosition.value * 1000).toLong() + syncOffsetMs },
             isPlaying = paused == false,
             speed = playbackSpeed ?: 1f,
+            syncOffsetMs = syncOffsetMs,
           )
+        val activeIndex by remember(syncedLines, smoothPositionMs) {
+          derivedStateOf {
+            if (syncedLines.isNullOrEmpty()) {
+              lyricsState.activeLineIndex
+            } else {
+              app.gyrolet.mpvrx.utils.media.LyricsUtils
+                .getActiveLineIndex(syncedLines, smoothPositionMs.value, 0)
+            }
+          }
+        }
 
         val currentLine = syncedLines?.getOrNull(activeIndex)
         val hasSyncedLyrics = !syncedLines.isNullOrEmpty()

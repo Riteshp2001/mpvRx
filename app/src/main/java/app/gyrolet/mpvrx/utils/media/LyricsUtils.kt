@@ -81,6 +81,7 @@ object LyricsUtils {
         val displayText = LRC_WORD_TAG_REGEX.replace(rawText, "").trim()
 
         val words = mutableListOf<SyncedWord>()
+        var explicitEndTimeMs: Int? = null
         if (rawText.contains(LRC_WORD_TAG_REGEX)) {
           val parts = rawText.split(LRC_WORD_SPLIT_REGEX)
           for (part in parts) {
@@ -95,6 +96,13 @@ object LyricsUtils {
 
               if (wText.isNotEmpty()) {
                 words.add(SyncedWord(time = wTime, word = wText, startsNewWord = words.isEmpty()))
+              } else if (words.isNotEmpty() && wTime > lineTimestamp) {
+                explicitEndTimeMs = wTime
+              }
+            } else {
+              val leadingText = part.trim()
+              if (leadingText.isNotEmpty() && words.isEmpty()) {
+                words.add(SyncedWord(time = lineTimestamp, word = leadingText, startsNewWord = true))
               }
             }
           }
@@ -117,6 +125,22 @@ object LyricsUtils {
             else -> Pair(displayText, null)
           }
 
+        val lineWords =
+          if (words.isEmpty() || finalLine == displayText) {
+            words
+          } else {
+            var cursor = 0
+            words.filter { w ->
+              val idx = finalLine.indexOf(w.word, cursor)
+              if (idx >= 0) {
+                cursor = idx + w.word.length
+                true
+              } else {
+                false
+              }
+            }
+          }
+
         val lastLine = syncedLines.lastOrNull()
         if (lastLine != null && lastLine.time == lineTimestamp && lastLine.translation == null) {
           syncedLines[syncedLines.lastIndex] = lastLine.copy(translation = finalLine)
@@ -126,7 +150,8 @@ object LyricsUtils {
               time = lineTimestamp,
               line = finalLine,
               translation = inlineTranslation,
-              words = if (words.isNotEmpty()) words else null,
+              words = if (lineWords.isNotEmpty()) lineWords else null,
+              endTime = explicitEndTimeMs,
             ),
           )
         }
