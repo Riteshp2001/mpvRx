@@ -3159,10 +3159,65 @@ fun AudioPlayerControls(
             isPortrait || useDualPane -> 72.dp
             else -> 60.dp
           }
-        val sideIconSize = if (isCompactLandscape || isAudiobook) 24.dp else 28.dp
-        val controlSpacing = if (isCompactLandscape || isAudiobook) 10.dp else 18.dp
+        val sideIconSize = if (isCompactLandscape || isAudiobook) 24.dp else 30.dp
+        val controlSpacing = if (isCompactLandscape || isAudiobook) 10.dp else 12.dp
         val controlPadding = if (isPortrait || useDualPane) 8.dp else 0.dp
         val halfWidth = !isPortrait && !isAudiobook
+        val sideHeight = if (isAudiobook) sideSize else playHeight
+        val sideWeight = if (isCompactLandscape || isShortLandscape) 56f else 68f
+        val playWeight = if (isCompactLandscape || isShortLandscape) 80f else 104f
+        val reducedMotion = AppMotion.playerReducedMotion()
+        val prevInteractionSource = remember { MutableInteractionSource() }
+        val playInteractionSource = remember { MutableInteractionSource() }
+        val nextInteractionSource = remember { MutableInteractionSource() }
+        val prevPressed by prevInteractionSource.collectIsPressedAsState()
+        val playPressed by playInteractionSource.collectIsPressedAsState()
+        val nextPressed by nextInteractionSource.collectIsPressedAsState()
+        val squishRatio = 0.15f
+        val targetPrevWeight =
+          when {
+            isAudiobook -> 1f
+            prevPressed && prevEnabled -> sideWeight * (1f + squishRatio)
+            playPressed -> sideWeight - (playWeight * squishRatio * 0.5f)
+            else -> sideWeight
+          }
+        val targetPlayWeight =
+          when {
+            isAudiobook -> 1f
+            playPressed -> playWeight * (1f + squishRatio)
+            prevPressed && prevEnabled -> playWeight - (sideWeight * squishRatio)
+            nextPressed && nextEnabled -> playWeight - (sideWeight * squishRatio)
+            else -> playWeight
+          }
+        val targetNextWeight =
+          when {
+            isAudiobook -> 1f
+            nextPressed && nextEnabled -> sideWeight * (1f + squishRatio)
+            playPressed -> sideWeight - (playWeight * squishRatio * 0.5f)
+            else -> sideWeight
+          }
+        val squishSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+          if (reducedMotion) {
+            androidx.compose.animation.core
+              .snap()
+          } else {
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+          }
+        val animatedPrevWeight by animateFloatAsState(
+          targetValue = targetPrevWeight,
+          animationSpec = squishSpec,
+          label = "prevSquishWeight",
+        )
+        val animatedPlayWeight by animateFloatAsState(
+          targetValue = targetPlayWeight,
+          animationSpec = squishSpec,
+          label = "playSquishWeight",
+        )
+        val animatedNextWeight by animateFloatAsState(
+          targetValue = targetNextWeight,
+          animationSpec = squishSpec,
+          label = "nextSquishWeight",
+        )
         Row(
           modifier =
             Modifier
@@ -3184,7 +3239,11 @@ fun AudioPlayerControls(
               actionHaptics.confirm()
             },
             enabled = prevEnabled,
-            size = sideSize,
+            size = sideHeight,
+            width = if (isAudiobook) sideSize else null,
+            interactionSource = prevInteractionSource,
+            pressedScale = if (isAudiobook) 0.90f else 0.98f,
+            modifier = if (isAudiobook) Modifier else Modifier.weight(animatedPrevWeight.coerceAtLeast(1f)),
           ) {
             Icon(
               imageVector = Icons.RoundedFilled.SkipPrevious,
@@ -3206,11 +3265,16 @@ fun AudioPlayerControls(
             isPlaying = isPlaying,
             height = playHeight,
             compact = isCompactLandscape || isShortLandscape,
+            interactionSource = playInteractionSource,
+            pressedScale = if (isAudiobook) 0.94f else 0.98f,
             onClick = {
               viewModel.pauseUnpause()
               actionHaptics.confirm()
             },
-            modifier = Modifier.weight(1f).tvInitialFocus(tvPlayFocusRequester),
+            modifier =
+              Modifier
+                .weight(if (isAudiobook) 1f else animatedPlayWeight.coerceAtLeast(1f))
+                .tvInitialFocus(tvPlayFocusRequester),
           ) {
             AnimatedIcon(
               imageVector = if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
@@ -3232,7 +3296,11 @@ fun AudioPlayerControls(
               actionHaptics.confirm()
             },
             enabled = nextEnabled,
-            size = sideSize,
+            size = sideHeight,
+            width = if (isAudiobook) sideSize else null,
+            interactionSource = nextInteractionSource,
+            pressedScale = if (isAudiobook) 0.90f else 0.98f,
+            modifier = if (isAudiobook) Modifier else Modifier.weight(animatedNextWeight.coerceAtLeast(1f)),
           ) {
             Icon(
               imageVector = Icons.RoundedFilled.SkipNext,
@@ -4421,14 +4489,21 @@ private fun ExpressiveTransportSideButton(
   onClick: () -> Unit,
   size: Dp,
   modifier: Modifier = Modifier,
+  width: Dp? = size,
   enabled: Boolean = true,
   active: Boolean = false,
+  interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+  pressedScale: Float = 0.90f,
   content: @Composable () -> Unit,
 ) {
-  val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
   val reducedMotion = AppMotion.playerReducedMotion()
-  val cornerSpec = if (reducedMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp
+  val cornerSpec =
+    if (reducedMotion) {
+      AppMotion.ReducedDp
+    } else {
+      spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    }
   val cornerRadius by animateDpAsState(
     targetValue = if (pressed || active) 16.dp else size / 2,
     animationSpec = cornerSpec,
@@ -4462,9 +4537,9 @@ private fun ExpressiveTransportSideButton(
     interactionSource = interactionSource,
     modifier =
       modifier
-        .size(size)
+        .then(if (width != null) Modifier.size(width = width, height = size) else Modifier.height(size))
         .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.08f)
-        .appPressFeedback(interactionSource, enabled, pressedScale = 0.90f, reduceMotion = reducedMotion),
+        .appPressFeedback(interactionSource, enabled, pressedScale = pressedScale, reduceMotion = reducedMotion),
   ) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
       content()
@@ -4479,12 +4554,18 @@ private fun ExpressivePlayPauseButton(
   compact: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+  pressedScale: Float = 0.94f,
   content: @Composable () -> Unit,
 ) {
-  val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
   val reducedMotion = AppMotion.playerReducedMotion()
-  val cornerSpec = if (reducedMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp
+  val cornerSpec =
+    if (reducedMotion) {
+      AppMotion.ReducedDp
+    } else {
+      spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    }
   val cornerRadius by animateDpAsState(
     targetValue =
       when {
@@ -4507,7 +4588,7 @@ private fun ExpressivePlayPauseButton(
       modifier
         .height(height)
         .tvFocusHighlight(shape, enabled = true, focusedScale = 1.05f)
-        .appPressFeedback(interactionSource, enabled = true, pressedScale = 0.94f, reduceMotion = reducedMotion),
+        .appPressFeedback(interactionSource, enabled = true, pressedScale = pressedScale, reduceMotion = reducedMotion),
   ) {
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
       content()
