@@ -2285,16 +2285,15 @@ object PlaybackSession : MPVLib.EventObserver {
       true
     }
 
-  fun commandNode(vararg command: String): MPVNode? {
-    val prepared =
-      withCore(null) {
-        if (MpvConfigOverridePolicy.shouldSuppress(command)) return@withCore null
-        val preparedCommand = prepareSeekCommandLocked(command)
-        if (handleAmbientShaderCommandLocked(preparedCommand)) return@withCore null
-        preparedCommand
-      } ?: return null
-    return MPVLib.commandNode(*prepared)
-  }
+  fun commandNode(vararg command: String): MPVNode? =
+    withCore(null) {
+      if (MpvConfigOverridePolicy.shouldSuppress(command)) return@withCore null
+      val preparedCommand = prepareSeekCommandLocked(command)
+      if (handleAmbientShaderCommandLocked(preparedCommand)) return@withCore null
+      // Native call must stay under nativeLock: releasing it between prepare and execute let a
+      // concurrent core destroy/recreate free the handle underneath mpv_command_node (#1134).
+      MPVLib.commandNode(*preparedCommand)
+    }
 
   /** 0 = Off, 1..7 = stats.lua pages, 8 = Console, 9 = mpv's keyboard-only page 0. */
   fun setStatisticsPage(page: Int) {
@@ -2948,6 +2947,24 @@ object PlaybackSession : MPVLib.EventObserver {
     cachedPropertyOnMain(propString, property)?.let { return it }
     return readProperty(property) { MPVLib.getPropertyString(property) }
   }
+
+  /**
+   * Cache-only property reads for main-thread gesture/touch paths. These never call native, never
+   * block, and return null on a cache miss. Callers must register the property first (access
+   * [propString]/[propInt]/etc. once) so mpv observer events keep the cache populated. A touch
+   * handler must not make synchronous native reads: while the video output/surface is being
+   * reconfigured (e.g. an HDR colorspace change on some Samsung/Exynos devices) a native read
+   * racing the reconfiguration can fault inside libmpv (#1134).
+   */
+  fun getCachedPropertyString(property: String): String? = propString.cachedValue(property)
+
+  fun getCachedPropertyBoolean(property: String): Boolean? = propBoolean.cachedValue(property)
+
+  fun getCachedPropertyFloat(property: String): Float? = propFloat.cachedValue(property)
+
+  fun getCachedPropertyDouble(property: String): Double? = propDouble.cachedValue(property)
+
+  fun getCachedPropertyInt(property: String): Int? = propInt.cachedValue(property)
 
   /**
    * The current item's source in a form that still resolves after this session ends.

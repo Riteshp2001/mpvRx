@@ -2685,6 +2685,14 @@ class PlayerActivity :
         // leaves the screen (Home, an app switch, Recents, screen-off). It used to keep playing
         // here with no service at all, so it was audible in the background with no notification.
         if (isDeviceScreenOffOrLocked()) rememberResumeAfterUnlockBeforeForcedPause()
+        // Freeze synchronously NOW, before the surface teardown below can seize the native lock
+        // for seconds (GPU teardown stalls on some drivers). The async viewModel.pause() queues
+        // behind that teardown, letting the audio clock run on and the position drift seconds
+        // past the pause point while the user is at Home (#1124). Same synchronous freeze as
+        // silenceAudioOnClose() uses on close; viewModel.pause() still runs for its syncplay
+        // update and audio-focus abandon, and setting pause again is idempotent.
+        PlaybackSession.setPropertyBoolean("pause", true)
+        saveVideoPlaybackState(fileName, immediate = true)
         viewModel.pause()
       } else if (!isBackgroundPlaybackSessionActive && (isUserFinishing || isFinishing)) {
         viewModel.pause()

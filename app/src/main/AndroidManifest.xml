@@ -97,6 +97,15 @@
         <meta-data
             android:name="com.samsung.android.support.ongoing_activity"
             android:value="true" />
+        <!-- HyperOS on Xiaomi tablets draws a three-dot multitasking handle over every window
+             and keeps it visible over fullscreen video; there is no user setting to hide it
+             (#1139). HyperOS SystemUI reads this property and omits the handle when false.
+             Nothing else reads it: inert on non-Xiaomi devices and below API 31. Declared at
+             application level (the placement verified on HyperOS) and again on PlayerActivity
+             below for builds that key the decoration off the activity. -->
+        <property
+            android:name="miui.window.DOT_ENABLED"
+            android:value="false" />
 
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
@@ -1318,6 +1327,10 @@
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.mpvrx.Player">
+            <!-- Hide the HyperOS three-dot multitasking handle during playback (#1139). -->
+            <property
+                android:name="miui.window.DOT_ENABLED"
+                android:value="false" />
             <!-- MIME-only discovery lets external-player pickers find mpvRx before they
                  attach the final stream URI. URI playback remains constrained below. -->
             <intent-filter>

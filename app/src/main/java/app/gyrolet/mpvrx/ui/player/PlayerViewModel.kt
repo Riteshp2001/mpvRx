@@ -8092,12 +8092,22 @@ class PlayerViewModel(
       playerUpdate.value = PlayerUpdates.ShowText(appContext.getString(R.string.ui_hdr_cannot_be_enabled))
       return
     }
+    // Apply before persisting: if applying the mode fails (or the process dies inside the native
+    // video-output reconfiguration it triggers), the stored preference must not keep asking for a
+    // mode that already crashed once, or every later playback of HDR content crashes the same
+    // way at startup (#1134).
+    val previousMode = _hdrScreenMode.value
+    val applied = applyHdrScreenOutput(mode)
+    if (!applied && mode != HdrScreenMode.OFF) {
+      updateHdrScreenOutputState(previousMode)
+      playerUpdate.value = PlayerUpdates.ShowText(appContext.getString(R.string.ui_hdr_cannot_be_enabled))
+      return
+    }
     decoderPreferences.hdrScreenMode.set(mode)
     decoderPreferences.hdrScreenOutput.set(mode != HdrScreenMode.OFF)
     if (mode != HdrScreenMode.OFF) {
       decoderPreferences.lastHdrMode.set(mode)
     }
-    applyHdrScreenOutput(mode)
     restartAmbientIfActive()
     playerUpdate.value =
       PlayerUpdates.ShowText(
@@ -8127,21 +8137,21 @@ class PlayerViewModel(
     _isHdrScreenOutputEnabled.value = mode != HdrScreenMode.OFF
   }
 
-  private fun applyHdrScreenOutput(mode: HdrScreenMode) {
-    PlaybackSession.withVideoOutput(Unit) { videoOutput ->
+  private fun applyHdrScreenOutput(mode: HdrScreenMode): Boolean =
+    PlaybackSession.withVideoOutput(false) { videoOutput ->
       val resolvedMode = resolveHdrScreenMode(mode, videoOutput)
       updateHdrScreenOutputState(resolvedMode)
-      if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) return@withVideoOutput
+      if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) return@withVideoOutput false
       runCatching {
         val boostSdr = decoderPreferences.boostSdrToHdr.get()
         // Init-time options are already applied by MPVView. Runtime transitions only need properties.
         applyHdrScreenOutputProperties(resolvedMode, hdrToysDisplayPeakNits(appContext), boostSdr)
         applyHdrToysMode(resolvedMode)
+        true
       }.onFailure { e ->
         Log.e(TAG, "Error applying HDR screen output: mode=$resolvedMode", e)
-      }
+      }.getOrDefault(false)
     }
-  }
 
   /** Re-applies the current HDR mode to a newly loaded video. */
   fun refreshHdrScreenOutputForCurrentVideo() {
