@@ -2,6 +2,125 @@
 
 These notes are written in plain English and focus on what changed for real use.
 
+## 3.4.0 — Pulse
+
+**Release date:** December 13, 2026 · [Compare every change since 3.3.0 →](https://github.com/Riteshp2001/mpvRx/compare/v3.3.0...v3.4.0)
+
+<p align="center"><strong>Seeks that land exactly where you point. Anime4K that actually applies.</strong><br />Fast precise scrubbing · A scrollbar that stays out of the way · Lyrics fullscreen by button · Tab order your way</p>
+
+Scrubbing now follows your finger to the exact frame in both seek modes without giving up speed, and precise seeks land precisely instead of a keyframe early. **Anime4K** applies the mode you actually picked — no more silent downgrades behind a selected chip — and the rebuilt **scrollbar** stays thin and quiet until you grab it. Lyrics gain a manual fullscreen button, a travelling-wave instrumental pulse, and better TTML support, while bottom-tab order finally swaps the way you arrange it, including making Videos a non-default tab.
+
+> **ℹ️ Build tags used below:** `FongMi` = FongMi APK only · `Sideload` = every build except Google Play · no tag = every build.
+
+---
+
+### 🧭 At a glance
+
+| | Feature | Where to find it | Build |
+| :-: | --- | --- | :-: |
+| 🎯 | **Fast + exact scrub seeking** in both seek modes | Player → seek bar / swipe seek | All |
+| ✨ | **Anime4K applies the mode you pick** — no silent downgrades | Player → More → Anime4K | All |
+| 🖥️ | **Lyrics fullscreen button** (connected shapes) | Music player → Lyrics footer | All |
+| 🌊 | **Wave-pulse instrumental dots** | Music player → Lyrics | All |
+| 📺 | **Jellyfin downloads revamp** with posters, grouping, multi-select + episode watched button | Jellyfin → Downloads / series details | All |
+| 🗂️ | **Swap tab order freely** — first tab is the default | Settings → Appearance → Navigation | All |
+| 🖱️ | **New scrollbar:** thin at rest, fat on press, letters only while dragging | All lists and grids | All |
+| 🛡️ | **Crash fixes:** HDR on Samsung, VP9 black screen, Android 11 frame-rate | Playback | All |
+
+---
+
+### ✨ Release highlights
+
+#### 🎯 Seeking that keeps up with your finger
+
+Scrubbing used to freeze on the same frame while you dragged slowly through a section of video without a keyframe, and precise seeking was the slow path. Both are fixed now, in the player and in the native core (mpvlib 1.1.11.1):
+
+- **Preview follows the finger:** live scrub steps seek exactly to the requested position in both precise and non-precise modes, so the frame under your thumb updates as you drag instead of repeating the last keyframe.
+- **Release lands where you let go:** the final seek compares against where playback actually landed, not where it was requested, so letting go no longer snaps seconds back to a keyframe.
+- **Precise is fast now:** decoder framedropping runs in both modes with a safety margin in the core — packets far before the target are discarded at decode speed, while the last second before the target always decodes fully, keeping the landing frame exact.
+
+#### ✨ Anime4K that actually applies
+
+Selecting an Anime4K mode could show it as active while a different, minimal chain — or nothing — was really running. The silent runtime downgrades behind that are gone:
+
+- No more automatic drops to C/Fast from thermal headroom or cumulative frame-drop counters (which only ever grew during a file). The combo you pick is the combo that runs; pick a lighter one yourself if your device struggles.
+- Failures are visible now: if shaders are controlled by `mpv.conf`, if the 4K thermal guard skips a file, or if the chain can't be built, you get told instead of a chip that lies.
+
+#### 🎵 Lyrics, on your terms
+
+- **Fullscreen by button:** lyrics no longer jump to fullscreen after five idle seconds. A new fullscreen toggle sits in the lyrics footer as a connected shape above the sync button, mirroring the edit/translate pair — enter and exit when you choose, and tapping to read no longer throws you out of it.
+- **Wave instrumental dots:** during vocal gaps the dots now carry a smooth travelling pulse (PixelPlayer-style) that grows and brightens as it crosses each dot, instead of stepping between bullets.
+- **TTML lyrics** parse through the shared synchronized parser, local lyric detection is improved, LRC line transitions and word sweeps lock to the smooth frame clock, manual scrolling pauses auto-scroll until you return to the sung line (#1135), and phone-landscape lyrics open in the right pane.
+
+---
+
+### 🆕 What's new
+
+#### 🎬 Playback and picture
+
+- **Frame-timing stats fixed in standard GPU mode:** the stats page no longer shows all-zero pass timings on devices without GL timer queries; mpv now falls back to CPU timing there. · `FongMi` builds already had GPU timers and are unchanged.
+- **HDR crash on Samsung fixed (#1134):** enabling HDR no longer crashes the player, and a crash during the native reconfiguration can't leave HDR stuck on and crash every reopen. Touch handling also stopped making synchronous native property reads.
+- **VP9 black screen fixed (#1138):** devices whose hardware VP9 decoder doesn't claim the file's profile now decode that file in software instead of showing black with audio; repeated decoder failures fall back the same way.
+- **Android 11 crash fixed (#1142):** devices whose framework lacks `Surface.setFrameRate` no longer crash a second into playback.
+- **Paused-video drift fixed (#1124):** pausing then going Home no longer skips the video seconds ahead when you come back.
+- **HyperOS three-dot handle hidden (#1139):** Xiaomi tablets no longer draw the multitasking dots over fullscreen video.
+- **Dolby Vision Profile 7** plays on `gpu-next` instead of crashing (#1120), **crossfade** between songs and **skip silence** (including autoplay advancing after skipped silence) are in, and **Best Part** artwork badges with metadata autofill land alongside.
+- **Manual subtitle selection** is now tracked and persisted, transcoded text tracks get proper subtitle format handling, and **long-press resets playback speed**.
+- Shuffle is remembered separately for audio and video (#1091), **swipe-to-remove** works in audio and video playlists (#1090), screenshots keep correct SDR colors with HDR detection, and the widget/notification hearts and repeat states stay in sync.
+
+#### 📚 Library and files
+
+- **Jellyfin downloads revamp:** posters, series/season grouping, and multi-select, plus a per-episode **mark-as-watched** button in the series detail sheet.
+- **Tab order swaps for real (#1147):** every bottom-navigation tab — Videos included — can be moved anywhere, and the first tab in your order is the default root tab a fresh start opens on. Back returns to it.
+- **Play from a folder queues the folder**, the quick-play button resumes the last-played queue per section (video/audio separately) (#1127), and keyword search matches all tokens in any order.
+- All 296 missing strings are translated in every locale, and unused strings are dropped.
+
+#### 🎵 Music
+
+- **Volume slider** in the music controls (opt-in in Audio Settings), expressive squishy transport buttons, animated playing bars in playlist/music rows, and an artwork flicker fix with smooth parallax swipe.
+- **Playback notification preferences** screen, a redesigned audio information sheet, and a **Play Store welcome dialog** for the Play build.
+- Music keeps playing after the task is removed from Recents (configurable), mini-player/background songs are recorded in recent history (#1115), and last-played markers plus media-control preferences are fixed up.
+
+#### 🔄 Updates
+
+- **mpvlib 1.1.11.1:** native core fixes for GPU frame-timing stats and fast-but-exact hr-seeking, across Standard, FongMi, and Non-Vulkan builds. · `FongMi` support packages updated to match.
+
+---
+
+### 🔧 Improvements and fixes
+
+#### 🎮 Player
+
+- Dolby Vision Profile 7 no longer crashes on `gpu-next` (#1120); the first Back gesture is no longer eaten by immersive bars (#873); auto-hide holds while a controls row scrolls (#1119).
+- Anime4K: the selected mode is the applied mode (see highlights), and the 4K thermal guard explains itself instead of failing silently.
+
+#### 🎵 Music and library
+
+- TTML lyrics route through the shared parser; lyric strip height, tablet sleep-timer icon, and downloads delete-dialog button row (#1093) are fixed.
+- Script editor no longer crashes on release builds (Sora event dispatch, layout casts, TextMate asset failures), and its behavior matches 3.2.0 again.
+
+#### ⚡ Performance and stability
+
+- Main-thread mpv reads are bounded and session artwork is no longer recycled under the player; transient IME insets no longer disturb the browser navbar, mini player, or scaffold.
+- MediaStore thumbnail generation is throttled in the background, `resources.arsc` is packaged uncompressed, deprecated Compose/edge-to-edge/Media3 APIs are migrated, and CI resolves dependencies through the Maven Central mirror.
+
+#### 🎨 Look and feel
+
+- **New scrollbar:** the custom 800-line implementation is replaced by LazyColumnScrollbar — thin at rest, smoothly fat while you drag it, wide invisible grab area hugging the screen edge, and the letter bubble only appears while manually dragging.
+- **Queue numbers moved off the artwork:** list rows get a dedicated number column between artwork and title; grid cards show the number beside the metadata chips.
+- Mini-player placement beside the navbar in tablet single-pane mode, with a smoother slide transition.
+
+---
+
+### 🧹 Changes to previous features
+
+- **Lyrics auto-fullscreen removed:** fullscreen is entered with the new footer button; idle time and taps no longer change it for you.
+- **Anime4K runtime downgrade removed:** thermal headroom and frame-drop counters no longer silently switch your mode to C/Fast.
+- **Custom player buttons removed**, and the **surface frame-rate policy is removed** (reverted) — frame-rate requests use the previous behavior again.
+- **Queue number badges on artwork removed** in favor of the number column / metadata row above.
+
+---
+
 ## 3.3.0 — Resonance
 
 **Release date:** December 5, 2026 · [Compare every change since 3.2.0 →](https://github.com/Riteshp2001/mpvRx/compare/v3.2.0...v3.3.0)
