@@ -43,6 +43,13 @@ class SurfaceFrameRateRequester(
   private var lastRequest: SurfaceFrameRateRequest? = null
   private var cleared = true
 
+  // Some Android 11 OEM builds (e.g. OPPO CPH1969) ship a framework without
+  // Surface.setFrameRate even though the SDK level promises it. The resulting
+  // NoSuchMethodError is an Error, not an Exception, so it escapes a plain
+  // catch(Exception) and crashes playback (#1142). Once the method is missing,
+  // stop submitting entirely instead of failing on every request.
+  private var unsupported = false
+
   /** True when the last submitted state was a clear (or nothing was ever submitted). */
   val isCleared: Boolean
     get() = cleared
@@ -51,7 +58,7 @@ class SurfaceFrameRateRequester(
     surface: Surface,
     request: SurfaceFrameRateRequest?,
   ) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !surface.isValid) return
+    if (unsupported || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !surface.isValid) return
     if (request == null) {
       if (cleared) return
       cleared = true
@@ -80,8 +87,11 @@ class SurfaceFrameRateRequester(
     try {
       surface.setFrameRate(frameRate, compatibility, strategy)
       Log.d(tag, "Requested surface frame rate ${"%.3f".format(frameRate)} Hz")
-    } catch (error: Exception) {
-      Log.e(tag, "Failed to set frame rate on surface", error)
+    } catch (error: Throwable) {
+      // NoSuchMethodError/LinkageError on frameworks missing setFrameRate (#1142): disable
+      // this requester for good rather than crashing or retrying on every frame-rate change.
+      unsupported = true
+      Log.e(tag, "Surface.setFrameRate unavailable; disabling surface frame-rate requests", error)
     }
   }
 }

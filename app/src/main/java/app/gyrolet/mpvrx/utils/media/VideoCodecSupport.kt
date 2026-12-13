@@ -44,6 +44,8 @@ object VideoCodecSupportInspector {
     val videoCapabilities: MediaCodecInfo.VideoCapabilities?,
     /** Guaranteed render points, or null when the vendor HAL reports none (pre-Android-10 HALs). */
     val performancePoints: List<MediaCodecInfo.VideoCapabilities.PerformancePoint>?,
+    /** `CodecProfileLevel` profile constants this decoder claims, empty when the HAL reports none. */
+    val profiles: List<Int> = emptyList(),
   )
 
   private val hardwareDecoderMimeTypes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -83,6 +85,10 @@ object VideoCodecSupportInspector {
                     } else {
                       null
                     },
+                  profiles =
+                    runCatching {
+                      codecInfo.getCapabilitiesForType(mimeType).profileLevels?.map { it.profile }?.toList()
+                    }.getOrNull().orEmpty(),
                 ),
               )
             }
@@ -95,6 +101,28 @@ object VideoCodecSupportInspector {
     mpvCodecIdsByMimeType.mapNotNull { (mimeType, codecId) ->
       codecId.takeIf { mimeType in hardwareDecoderMimeTypes }
     }
+
+  /**
+   * Whether some hardware VP9 decoder on this device claims the given VP9 [profile] (0-3).
+   * Advertising `vp9` in `hwdec-codecs` from MIME type alone is not enough: a HAL that lists the
+   * VP9 MIME type but only implements Profile 0 accepts Profile 2 files at decoder init and then
+   * rejects every frame, leaving a black screen with audio (#1138). When no hardware decoder
+   * reports any profiles, the claims carry no information, so this returns true and keeps the
+   * previous behaviour for those devices.
+   */
+  fun hardwareSupportsVp9Profile(profile: Int): Boolean {
+    val mediaCodecProfile =
+      when (profile) {
+        0 -> MediaCodecInfo.CodecProfileLevel.VP9Profile0
+        1 -> MediaCodecInfo.CodecProfileLevel.VP9Profile1
+        2 -> MediaCodecInfo.CodecProfileLevel.VP9Profile2
+        3 -> MediaCodecInfo.CodecProfileLevel.VP9Profile3
+        else -> return false
+      }
+    val hardware = decoderCapabilities["video/x-vnd.on2.vp9"].orEmpty().filter { it.isHardware }
+    if (hardware.none { it.profiles.isNotEmpty() }) return true
+    return hardware.any { mediaCodecProfile in it.profiles }
+  }
 
   fun descriptor(
     format: String,
