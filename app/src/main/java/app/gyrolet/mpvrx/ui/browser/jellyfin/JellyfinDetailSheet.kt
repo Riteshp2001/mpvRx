@@ -1179,6 +1179,7 @@ fun JellyfinDetailSheet(
                     downloadProgress = downloadProgressMap[episode.id],
                     onDownload = { onDownload?.invoke(episode) },
                     onCancelDownload = { onCancelDownload?.invoke(episode) },
+                    onTogglePlayed = { onTogglePlayed(episode) },
                   )
                 }
               }

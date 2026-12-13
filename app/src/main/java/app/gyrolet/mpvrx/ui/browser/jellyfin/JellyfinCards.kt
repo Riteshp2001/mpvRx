@@ -2135,6 +2135,7 @@ fun JellyfinEpisodeCard(
   downloadProgress: Float? = null,
   onDownload: (() -> Unit)? = null,
   onCancelDownload: (() -> Unit)? = null,
+  onTogglePlayed: (() -> Unit)? = null,
 ) {
   val hasOwnImage = !item.primaryImageTag.isNullOrBlank()
   val fallbackSeriesImage =
@@ -2423,53 +2424,85 @@ fun JellyfinEpisodeCard(
         }
       }
 
-      when (downloadState) {
-        EpisodeDownloadState.NOT_DOWNLOADED ->
-          IconButton(
-            onClick = { onDownload?.invoke() },
-            modifier =
-              Modifier
-                .size(36.dp)
-                .tvFocusHighlight(CircleShape, clipToShape = false),
-          ) {
-            Icon(
-              imageVector = Icons.RoundedFilled.Download,
-              contentDescription = stringResource(R.string.downloads_download),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(20.dp),
-            )
+      if (onTogglePlayed != null || downloadState != null) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          if (onTogglePlayed != null) {
+            IconButton(
+              onClick = onTogglePlayed,
+              modifier =
+                Modifier
+                  .size(36.dp)
+                  .tvFocusHighlight(CircleShape, clipToShape = false),
+            ) {
+              Icon(
+                imageVector = if (item.isPlayed) Icons.RoundedFilled.Check else Icons.RoundedFilled.Visibility,
+                contentDescription =
+                  stringResource(
+                    if (item.isPlayed) R.string.video_action_mark_unwatched else R.string.video_action_mark_watched,
+                  ),
+                tint =
+                  if (item.isPlayed) {
+                    MaterialTheme.colorScheme.primary
+                  } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                  },
+                modifier = Modifier.size(20.dp),
+              )
+            }
           }
-        EpisodeDownloadState.ACTIVE ->
-          IconButton(
-            onClick = { onCancelDownload?.invoke() },
-            modifier =
-              Modifier
-                .size(36.dp)
-                .tvFocusHighlight(CircleShape, clipToShape = false),
-          ) {
-            HotstarDownloadProgressCircle(
-              progress = downloadProgress ?: 0f,
-              modifier = Modifier.size(20.dp),
-              strokeWidth = 2.5.dp,
-            )
+
+          when (downloadState) {
+            EpisodeDownloadState.NOT_DOWNLOADED ->
+              IconButton(
+                onClick = { onDownload?.invoke() },
+                modifier =
+                  Modifier
+                    .size(36.dp)
+                    .tvFocusHighlight(CircleShape, clipToShape = false),
+              ) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.Download,
+                  contentDescription = stringResource(R.string.downloads_download),
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.size(20.dp),
+                )
+              }
+            EpisodeDownloadState.ACTIVE ->
+              IconButton(
+                onClick = { onCancelDownload?.invoke() },
+                modifier =
+                  Modifier
+                    .size(36.dp)
+                    .tvFocusHighlight(CircleShape, clipToShape = false),
+              ) {
+                HotstarDownloadProgressCircle(
+                  progress = downloadProgress ?: 0f,
+                  modifier = Modifier.size(20.dp),
+                  strokeWidth = 2.5.dp,
+                )
+              }
+            EpisodeDownloadState.DOWNLOADED ->
+              IconButton(
+                onClick = {},
+                modifier =
+                  Modifier
+                    .size(36.dp)
+                    .focusableWhen(!DeviceFormFactor.isTelevision(LocalContext.current))
+                    .tvFocusHighlight(CircleShape, clipToShape = false),
+              ) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.CheckCircle,
+                  contentDescription = stringResource(R.string.downloads_downloaded),
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(20.dp),
+                )
+              }
+            null -> {}
           }
-        EpisodeDownloadState.DOWNLOADED ->
-          IconButton(
-            onClick = {},
-            modifier =
-              Modifier
-                .size(36.dp)
-                .focusableWhen(!DeviceFormFactor.isTelevision(LocalContext.current))
-                .tvFocusHighlight(CircleShape, clipToShape = false),
-          ) {
-            Icon(
-              imageVector = Icons.RoundedFilled.CheckCircle,
-              contentDescription = stringResource(R.string.downloads_downloaded),
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(20.dp),
-            )
-          }
-        null -> {}
+        }
       }
     }
   }
