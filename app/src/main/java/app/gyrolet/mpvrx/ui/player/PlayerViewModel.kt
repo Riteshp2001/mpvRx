@@ -8171,7 +8171,13 @@ class PlayerViewModel(
   }
 
   fun selectAnime4KMode(mode: Anime4KManager.Mode) {
-    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.ANIME4K)) return
+    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.ANIME4K)) {
+      // Shader ownership sits with mpv.conf: the app must not fight it, but say so instead of
+      // silently ignoring the selection while the UI chip suggests otherwise.
+      playerUpdate.value =
+        PlayerUpdates.ShowText(appContext.getString(R.string.mpv_config_owned_message))
+      return
+    }
     if (mode != Anime4KManager.Mode.OFF && MediaCodecEmbed.blocks(appContext, R.string.pref_anime4k_title)) return
     // ArtCNN only hooks the LUMA plane, which HW+ frames don't have.
     if (mode == Anime4KManager.Mode.ARTCNN &&
@@ -8191,11 +8197,13 @@ class PlayerViewModel(
               selectRuntimeStableAnime4K(
                 mode = mode,
                 quality = decoderPreferences.anime4kQuality.get(),
-                context = appContext,
                 enableIn4k = decoderPreferences.anime4kIn4k.get(),
               )
             if (selection.mode == Anime4KManager.Mode.OFF) {
               clearAnime4KShaders()
+              selection.reason?.let { reason ->
+                playerUpdate.value = PlayerUpdates.ShowText(reason)
+              }
               true
             } else {
               anime4kManager.setPostFilters(
@@ -8215,6 +8223,12 @@ class PlayerViewModel(
 
         if (shouldRefreshShaderStack) {
           restartHdrScreenOutputAndAmbientIfActive()
+        } else {
+          // The chain could not be built (shader files unavailable): the preference was
+          // already written, so tell the user instead of leaving a mode selected that
+          // nothing in mpv actually applied.
+          playerUpdate.value =
+            PlayerUpdates.ShowText(appContext.getString(R.string.player_anime4k_unavailable))
         }
       }.onFailure { error ->
         Log.e(TAG, "Failed to apply Anime4K mode ${mode.name}", error)

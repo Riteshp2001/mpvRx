@@ -1215,7 +1215,6 @@ class MPVView(
         selectRuntimeStableAnime4K(
           mode = mode,
           quality = decoderPreferences.anime4kQuality.get(),
-          context = context,
           enableIn4k = decoderPreferences.anime4kIn4k.get(),
         )
       selection.reason?.let { reason ->

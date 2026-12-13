@@ -1282,6 +1282,7 @@
   <string name="compressor_start">Start Compression</string>
   <string name="pref_add_language">Add Language</string>
   <string name="player_hdr_shaders_unavailable">HDR Toys shaders unavailable</string>
+  <string name="player_anime4k_unavailable">Anime4K shaders unavailable</string>
   <string name="player_ambience_on">Ambience Mode: ON</string>
   <string name="player_ambience_off">Ambience Mode: OFF</string>
   <string name="player_ambient_battery_saver_on">Ambient: Battery Saver ON</string>

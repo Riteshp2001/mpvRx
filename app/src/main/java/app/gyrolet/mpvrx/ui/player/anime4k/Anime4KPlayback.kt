@@ -9,11 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.player.anime4k
 
-import android.content.Context
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
-import app.gyrolet.mpvrx.ui.player.ThermalMonitor
-import app.gyrolet.mpvrx.utils.logging.Log
 
 internal data class Anime4KSelection(
   val mode: Anime4KManager.Mode,
@@ -44,61 +41,23 @@ internal fun selectThermalSafeAnime4K(
   )
 }
 
+/**
+ * The selection actually applied for a file.
+ *
+ * This intentionally does NOT downgrade the user's mode at runtime based on thermal
+ * headroom or frame-drop counters: those counters are cumulative for the whole file
+ * (they never reset, and routine seek/buffering stalls push them past any threshold),
+ * and thermal headroom fluctuates under normal playback load. Downgrading silently
+ * meant the UI kept showing the selected mode (e.g. A+) while a different, minimal
+ * chain (C/Fast) was actually in mpv — or nothing at all on 4K content. The only
+ * runtime override left is the 4K+ thermal guard in [selectThermalSafeAnime4K];
+ * if a mode is too heavy for the device, the user picks a lighter one explicitly.
+ */
 internal fun selectRuntimeStableAnime4K(
   mode: Anime4KManager.Mode,
   quality: Anime4KManager.Quality,
-  context: Context? = null,
   enableIn4k: Boolean = false,
-): Anime4KSelection {
-  val staticSelection = selectThermalSafeAnime4K(mode, quality, enableIn4k)
-  if (staticSelection.mode == Anime4KManager.Mode.OFF) {
-    return staticSelection
-  }
-
-  // ── Proactive thermal guard (API 30+) ────────────────────────────────────
-  // Check the device's thermal headroom *before* inspecting frame-drop counters.
-  // Frame drops are a lagging indicator — by the time 45 frames are dropped the
-  // SoC may already be throttling.  Catching low headroom early avoids the
-  // thermal runaway that causes battery drain and stutter.
-  if (context != null) {
-    val headroom = ThermalMonitor.getHeadroom(context)
-    if (ThermalMonitor.shouldThrottleAnime4K(headroom)) {
-      Log.i(
-        "Anime4KPlayback",
-        "Thermal headroom low (%.2f) — preemptively downgrading Anime4K to C/Fast".format(headroom),
-      )
-      return Anime4KSelection(
-        mode = Anime4KManager.Mode.C,
-        quality = Anime4KManager.Quality.FAST,
-        reason = "Thermal headroom low (headroom=%.2f); preemptive downgrade to C/Fast".format(headroom),
-      )
-    }
-  }
-
-  val droppedFrames = PlaybackSession.getPropertyInt("frame-drop-count") ?: 0
-  val delayedFrames = PlaybackSession.getPropertyInt("vo-delayed-frame-count") ?: 0
-  val mistimedFrames = PlaybackSession.getPropertyInt("mistimed-frame-count") ?: 0
-
-  // Runtime pressure guard:
-  // If renderer starts falling behind for sustained periods, aggressively lower Anime4K load.
-  // Lowered thresholds for 4K HDR content which requires faster reaction to prevent stutter.
-  val highRuntimeLoad =
-    droppedFrames >= 15 ||
-      delayedFrames >= 25 ||
-      mistimedFrames >= 40
-
-  if (!highRuntimeLoad) {
-    return staticSelection
-  }
-
-  return Anime4KSelection(
-    mode = Anime4KManager.Mode.C,
-    quality = Anime4KManager.Quality.FAST,
-    reason =
-      "Runtime pressure detected (drop=$droppedFrames delayed=$delayedFrames mistimed=$mistimedFrames); " +
-        "downgraded to C/Fast",
-  )
-}
+): Anime4KSelection = selectThermalSafeAnime4K(mode, quality, enableIn4k)
 
 private data class VideoGeometrySnapshot(
   val doubles: Map<String, Double>,
