@@ -477,6 +477,7 @@ dependencies {
   implementation(libs.libarchive.android)
   implementation(libs.nanohttpd)
   implementation(libs.reorderable)
+  implementation(libs.lazycolumnscrollbar)
   implementation(libs.androidx.biometric)
   implementation(libs.telephoto.zoomable)
   implementation(libs.haze.blur)
