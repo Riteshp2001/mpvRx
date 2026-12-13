@@ -41,8 +41,6 @@ import app.gyrolet.mpvrx.ui.player.anime4k.clearAnime4KShaders
 import app.gyrolet.mpvrx.ui.player.anime4k.selectRuntimeStableAnime4K
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.toColorHexString
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager
-import app.gyrolet.mpvrx.utils.device.FrameRatePolicy
-import app.gyrolet.mpvrx.utils.device.SurfaceFrameRateRequester
 import app.gyrolet.mpvrx.utils.device.VulkanCapabilities
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.VideoCodecSupportInspector
@@ -61,6 +59,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.reflect.KProperty
 
@@ -84,7 +83,11 @@ class MPVView(
   private val hdrToysManager: HdrToysManager by inject()
 
   var isExiting = false
-  private val surfaceFrameRateRequester = SurfaceFrameRateRequester(TAG)
+  private var lastRequestedFrameRate = Float.NaN
+
+  // Some Android 11 OEM builds ship a framework without Surface.setFrameRate; the resulting
+  // NoSuchMethodError is an Error, not an Exception (#1142). Once seen, stop requesting.
+  private var surfaceFrameRateUnsupported = false
   var forceOpenGlFallback = false
 
   // Android may create the Surface while the core is still initializing on IO. Do not let its
@@ -239,7 +242,7 @@ class MPVView(
     cancelSurfaceRecovery()
     cancelPausedFrameRedraw()
     surfaceAttachmentGeneration++
-    surfaceFrameRateRequester.reset()
+    lastRequestedFrameRate = Float.NaN
     if (isSurfaceReady || PlaybackSession.state.value.surfaceAttached) {
       isSurfaceReady = false
       PlaybackSession.unbindSurface(this, teardown = isExiting)
@@ -886,20 +889,18 @@ class MPVView(
     cancelPausedFrameRedraw()
     surfaceAttachmentGeneration++
     isSurfaceReady = false
-    surfaceFrameRateRequester.reset()
+    lastRequestedFrameRate = Float.NaN
     if (renderCallbacksEnabled) PlaybackSession.unbindSurface(this, teardown = isExiting)
   }
 
   /**
-   * Applies the display frame-rate request once per effective value. Both Surface callbacks and
-   * mpv's container-fps observer converge here, avoiding duplicate vendor display-mode requests.
-   * [FrameRatePolicy] decides the rate: the content rate in the match modes, the display's
-   * ceiling in Highest mode, and the motion-interpolation target while synthesized frames run.
-   * A paused or ended surface withdraws its vote (rate 0) because it stays visible while
-   * submitting no frames; resuming re-requests it through the pause observer in PlayerActivity.
+   * Applies the content FPS once per effective value. Both Surface callbacks and mpv's
+   * container-fps observer converge here, avoiding duplicate vendor display-mode requests.
+   * While motion interpolation runs, the display follows its target instead.
    */
   internal fun updateFrameRate(fps: Double? = null) {
     if (
+      surfaceFrameRateUnsupported ||
       android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
       isExiting ||
       !surfaceBindingEnabled ||
@@ -908,34 +909,42 @@ class MPVView(
     ) {
       return
     }
-    val surface = renderSurface?.takeIf { it.isValid } ?: return
     val content =
       (fps ?: PlaybackSession.getPropertyDouble("container-fps"))
         ?.takeIf { it.isFinite() && it > 0.0 && it <= 1000.0 }
-        ?.toFloat()
-    // While motion interpolation runs, the display follows its target instead of the source rate.
-    val motionTarget =
+    val requested =
       if (isMotionInterpolationRunning()) {
-        MotionInterpolation.surfaceFrameRate(MotionInterpolation.config(decoderPreferences), context)
+        val config = MotionInterpolation.config(decoderPreferences)
+        when {
+          // A target at or below the video's rate generates nothing; keep the video's own rate.
+          content != null && MotionInterpolation.mpvTargetFps(config, context) <= content * 1.01 ->
+            content.toFloat()
+          // The target rate, so the display can show every synthesized frame; 0 withdraws the
+          // content-rate vote when the display's rates are unknown.
+          else -> MotionInterpolation.surfaceFrameRate(config, context) ?: 0f
+        }
       } else {
-        null
+        content?.toFloat() ?: return
       }
-    val display = FrameRatePolicy.defaultDisplay(context)
-    val pausedOrEnded =
-      PlaybackSession.state.value.paused ||
-        PlaybackSession.propBoolean["pause"].value == true ||
-        PlaybackSession.propBoolean["eof-reached"].value == true
-    val request =
-      FrameRatePolicy.surfaceRequest(
-        mode = FrameRatePolicy.resolvedMode(context, playerPreferences),
-        contentRate = content,
-        preferredRate = motionTarget,
-        display = display,
-        systemPrefersAlways =
-          FrameRatePolicy.systemMatchContentPreference(context) == DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS,
-        pausedOrEnded = pausedOrEnded,
+
+    val surface = renderSurface ?: return
+    if (!surface.isValid) return
+
+    if (lastRequestedFrameRate.isFinite() && abs(lastRequestedFrameRate - requested) < 0.01f) return
+
+    try {
+      surface.setFrameRate(
+        requested,
+        android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
       )
-    surfaceFrameRateRequester.apply(surface, request)
+      lastRequestedFrameRate = requested
+      Log.d(TAG, "Requested content frame rate ${"%.3f".format(requested)} Hz")
+    } catch (e: Throwable) {
+      // NoSuchMethodError on frameworks missing setFrameRate escapes catch(Exception) (#1142):
+      // disable surface frame-rate requests instead of crashing or retrying on every call.
+      surfaceFrameRateUnsupported = true
+      Log.e(TAG, "Surface.setFrameRate unavailable; disabling surface frame-rate requests", e)
+    }
   }
 
   private fun applyFrameRate() = updateFrameRate()
@@ -943,10 +952,7 @@ class MPVView(
   private fun isMotionInterpolationRunning(): Boolean =
     MotionInterpolation.isBuildSupported && (PlaybackSession.getPropertyInt(MotionInterpolation.OPTION) ?: 0) > 0
 
-  /**
-   * mpv cannot query Android's refresh rate; keep display sync and the surface's frame-rate
-   * vote in step with mode switches (our own switch, battery saver, another app's surface).
-   */
+  /** mpv cannot query Android's refresh rate; keep display sync in step with mode switches. */
   private val displayListener =
     object : DisplayManager.DisplayListener {
       override fun onDisplayAdded(displayId: Int) = Unit
@@ -954,24 +960,24 @@ class MPVView(
       override fun onDisplayRemoved(displayId: Int) = Unit
 
       override fun onDisplayChanged(displayId: Int) {
-        if (displayId != Display.DEFAULT_DISPLAY || isExiting) return
-        if (isMotionInterpolationRunning()) {
-          MotionInterpolation.displayFpsOverride(context)?.let {
-            PlaybackSession.setOptionString("display-fps-override", it)
-          }
+        if (displayId != Display.DEFAULT_DISPLAY || isExiting || !isMotionInterpolationRunning()) return
+        MotionInterpolation.displayFpsOverride(context)?.let {
+          PlaybackSession.setOptionString("display-fps-override", it)
         }
-        // The set of seamless rates may have changed with the mode; renegotiate the vote.
-        updateFrameRate()
       }
     }
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    context.getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, handler)
+    if (MotionInterpolation.isBuildSupported) {
+      context.getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, handler)
+    }
   }
 
   override fun onDetachedFromWindow() {
-    context.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
+    if (MotionInterpolation.isBuildSupported) {
+      context.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
+    }
     super.onDetachedFromWindow()
   }
 
