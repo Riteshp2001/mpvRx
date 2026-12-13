@@ -42,6 +42,22 @@ import my.nanihadesuka.compose.InternalLazyColumnScrollbar
 import my.nanihadesuka.compose.InternalLazyVerticalGridScrollbar
 import my.nanihadesuka.compose.ScrollbarSettings
 
+/** First-letter glyph for the fast-scroll bubble (digits collapse to "#"). */
+internal fun fastScrollGlyph(value: String?): String? {
+  val leadingChar =
+    value
+      .orEmpty()
+      .trim()
+      .firstOrNull { it.isLetterOrDigit() }
+      ?: return null
+
+  return if (leadingChar.isDigit()) {
+    "#"
+  } else {
+    leadingChar.uppercaseChar().toString()
+  }
+}
+
 /**
  * App scrollbar overlay for lazy lists/grids, backed by LazyColumnScrollbar: draggable thumb
  * with hide-after-scroll animation, plus the drag label bubble (first-letter glyph etc.)
