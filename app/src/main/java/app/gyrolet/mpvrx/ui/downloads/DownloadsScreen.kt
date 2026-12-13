@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.ui.downloads
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -44,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -85,7 +85,13 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.DeleteSizeButton
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
+import app.gyrolet.mpvrx.ui.browser.NavigationBarSelectionEffect
+import app.gyrolet.mpvrx.ui.browser.cards.SelectionIndicator
+import app.gyrolet.mpvrx.ui.browser.cards.animatedSelectionColor
+import app.gyrolet.mpvrx.ui.browser.cards.mediaCardClickable
+import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
+import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.browser.states.EmptyState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -95,6 +101,7 @@ import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.utils.BottomOverlayAwareScreen
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
+import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import app.gyrolet.mpvrx.utils.media.MediaUtils
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
@@ -112,13 +119,17 @@ object DownloadsScreen : BottomOverlayAwareScreen {
   override fun Content() {
     val context = LocalContext.current
     val backStack = LocalBackStack.current
+    val haptics = rememberAppHaptics()
     val downloadManager = koinInject<AppDownloadManager>()
     val ytdlpEngine = koinInject<YtdlpDownloadEngine>()
     val downloadPreferences = koinInject<DownloadPreferences>()
     val locationPath by downloadPreferences.downloadLocationPath.collectAsState()
     var filter by rememberSaveable { mutableStateOf(DownloadFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
+    var expandedSeries by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var pendingYtdlpDelete by remember { mutableStateOf<YtdlpDownloadEngine.Job?>(null) }
+    var pendingDelete by remember { mutableStateOf<AppDownload?>(null) }
+    var showBatchDeleteDialog by remember { mutableStateOf(false) }
 
     val downloads by downloadManager.downloads.collectAsState()
     val ytdlpJobs by ytdlpEngine.jobs.collectAsState()
@@ -140,8 +151,6 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         }
       }
 
-    var pendingDelete by remember { mutableStateOf<AppDownload?>(null) }
-
     val counts =
       DownloadFilter.entries.associateWith { category ->
         downloads.count { category.matches(it) } + ytdlpJobs.count { category.matches(it) }
@@ -149,29 +158,88 @@ object DownloadsScreen : BottomOverlayAwareScreen {
     val search = query.trim()
     val matchingDownloads =
       downloads.filter {
-        filter.matches(it) && (it.displayTitle.contains(search, true) || it.entity.fileName.contains(search, true))
+        filter.matches(it) &&
+          (
+            search.isEmpty() ||
+              it.displayTitle.contains(search, true) ||
+              it.entity.fileName.contains(search, true) ||
+              it.entity.jellyfinSeriesName.orEmpty().contains(search, true)
+          )
       }
     val matchingYtdlp =
       ytdlpJobs.filter {
-        filter.matches(it) && (it.title.contains(search, true) || it.outputFile.orEmpty().contains(search, true))
+        filter.matches(it) &&
+          (search.isEmpty() || it.title.contains(search, true) || it.outputFile.orEmpty().contains(search, true))
       }
+
+    val completedDownloads = remember(matchingDownloads) { matchingDownloads.filter { it.isCompleted } }
+    val completedYtdlp =
+      remember(matchingYtdlp) { matchingYtdlp.filter { it.state == YtdlpDownloadEngine.JobState.SUCCESS } }
+    val seriesGroups = remember(completedDownloads) { groupJellyfinSeries(completedDownloads) }
+    val standaloneDownloads =
+      remember(completedDownloads) { completedDownloads.filter { it.entity.jellyfinSeriesName.isNullOrBlank() } }
+
+    val selectableItems =
+      remember(completedYtdlp, seriesGroups, standaloneDownloads) {
+        buildList {
+          completedYtdlp.forEach { add(SelectableDownload.Ytdlp(it)) }
+          seriesGroups.forEach { series ->
+            series.allEpisodes.forEach { add(SelectableDownload.App(it)) }
+          }
+          standaloneDownloads.forEach { add(SelectableDownload.App(it)) }
+        }
+      }
+
+    val selectionManager =
+      rememberSelectionManager(
+        items = selectableItems,
+        getId = { it.key },
+        onDeleteItems = { items, deleteFiles ->
+          items.forEach { item ->
+            when (item) {
+              is SelectableDownload.App -> downloadManager.remove(item.download, deleteFile = deleteFiles)
+              is SelectableDownload.Ytdlp -> ytdlpEngine.remove(item.job.id, deleteFiles = deleteFiles)
+            }
+          }
+          items.size to 0
+        },
+      )
+
+    BackHandler(enabled = selectionManager.isInSelectionMode) {
+      selectionManager.clear()
+    }
+    NavigationBarSelectionEffect(inSelectionMode = selectionManager.isInSelectionMode)
+
+    fun toggleSelectionGroup(groupItems: List<SelectableDownload>) {
+      if (groupItems.isEmpty()) return
+      val allSelected = groupItems.all { selectionManager.isSelected(it) }
+      if (allSelected) {
+        groupItems.forEach { item ->
+          if (selectionManager.isSelected(item)) selectionManager.toggle(item)
+        }
+        haptics.selection(false)
+      } else {
+        groupItems.forEach { item -> selectionManager.select(item) }
+        haptics.selection(true)
+      }
+    }
 
     Scaffold(
       contentWindowInsets = FabPlacement.scaffoldInsets(),
       topBar = {
-        TopAppBar(
-          title = {
-            Text(
-              text = stringResource(R.string.downloads_title),
-              style = MaterialTheme.typography.headlineSmall,
-              fontWeight = FontWeight.Bold,
-            )
-          },
-          navigationIcon = {
-            IconButton(onClick = { backStack.popSafely() }) {
-              Icon(Icons.RoundedFilled.ArrowBack, contentDescription = stringResource(R.string.back))
-            }
-          },
+        BrowserTopBar(
+          title = stringResource(R.string.downloads_title),
+          isInSelectionMode = selectionManager.isInSelectionMode,
+          selectedCount = selectionManager.selectedCount,
+          totalCount = selectableItems.size,
+          onCancelSelection = { selectionManager.clear() },
+          onBackClick = { backStack.popSafely() },
+          onDeleteClick = { showBatchDeleteDialog = true },
+          isSingleSelection = selectionManager.isSingleSelection,
+          onSelectAll = { selectionManager.selectAll() },
+          onInvertSelection = { selectionManager.invertSelection() },
+          onDeselectAll = { selectionManager.clear() },
+          forceHeadlineSmall = true,
           colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
         )
       },
@@ -277,10 +345,9 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           }
         }
 
-        val completedDownloads = matchingDownloads.filter { it.isCompleted }
-        val completedYtdlp = matchingYtdlp.filter { it.state == YtdlpDownloadEngine.JobState.SUCCESS }
         val completedCount = completedDownloads.size + completedYtdlp.size
-        if (completedDownloads.isNotEmpty() || completedYtdlp.isNotEmpty()) {
+        val topLevelCompletedCount = completedYtdlp.size + seriesGroups.size + standaloneDownloads.size
+        if (completedCount > 0) {
           item(
             key = "completed_header",
             contentType = "section_header",
@@ -290,31 +357,165 @@ object DownloadsScreen : BottomOverlayAwareScreen {
             key = { _, job -> "ytdlp_done_${job.id}" },
             contentType = { _, _ -> "completed" },
           ) { index, job ->
+            val selectable = SelectableDownload.Ytdlp(job)
+            val isSelected = selectionManager.isSelected(selectable)
+            val playable = job.outputFile?.let { File(it).isFile } == true
+            val onPlay = {
+              job.outputFile?.let { path ->
+                MediaUtils.playFile(source = path, context = context, launchSource = "downloads", title = job.title)
+              }
+              Unit
+            }
             CompletedRow(
               title = job.title,
-              shape = rememberConnectedShape(index, completedCount, ConnectedLayout.Vertical),
+              shape = rememberConnectedShape(index, topLevelCompletedCount, ConnectedLayout.Vertical),
               subtitle = job.outputFile?.let { File(it).name }.orEmpty(),
               posterUrl = job.posterUrl,
               mediaPath = job.outputFile,
-              playable = job.outputFile?.let { File(it).isFile } == true,
-              onPlay = {
-                job.outputFile?.let { path ->
-                  MediaUtils.playFile(source = path, context = context, launchSource = "downloads", title = job.title)
+              playable = playable,
+              selected = isSelected,
+              inSelectionMode = selectionManager.isInSelectionMode,
+              onClick = {
+                if (selectionManager.isInSelectionMode) {
+                  selectionManager.toggleFromUser(selectable)
+                } else if (playable) {
+                  onPlay()
                 }
               },
-              onDelete = {
-                pendingYtdlpDelete = job
-              },
+              onLongClick = { selectionManager.handleLongClick(selectable) },
+              onPlay = onPlay,
+              onDelete = { pendingYtdlpDelete = job },
             )
           }
+          seriesGroups.forEachIndexed { seriesIndex, series ->
+            val isExpanded = search.isNotEmpty() || series.seriesName in expandedSeries
+            val seriesSelectableItems = series.allEpisodes.map(SelectableDownload::App)
+            val selectedInSeries = seriesSelectableItems.count { selectionManager.isSelected(it) }
+            val allSeriesSelected = selectedInSeries == seriesSelectableItems.size && seriesSelectableItems.isNotEmpty()
+            item(
+              key = "series_${series.seriesName}",
+              contentType = "series_group",
+            ) {
+              SeriesGroupCard(
+                series = series,
+                shape =
+                  rememberConnectedShape(
+                    completedYtdlp.size + seriesIndex,
+                    topLevelCompletedCount,
+                    ConnectedLayout.Vertical,
+                  ),
+                expanded = isExpanded,
+                selected = allSeriesSelected,
+                selectedCount = selectedInSeries,
+                inSelectionMode = selectionManager.isInSelectionMode,
+                onClick = {
+                  expandedSeries =
+                    if (series.seriesName in expandedSeries) {
+                      expandedSeries - series.seriesName
+                    } else {
+                      expandedSeries + series.seriesName
+                    }
+                },
+                onLongClick = { toggleSelectionGroup(seriesSelectableItems) },
+              )
+            }
+            if (isExpanded) {
+              series.seasons.forEach { season ->
+                val seasonSelectableItems = season.episodes.map(SelectableDownload::App)
+                val allSeasonSelected =
+                  seasonSelectableItems.isNotEmpty() && seasonSelectableItems.all { selectionManager.isSelected(it) }
+                item(
+                  key = "season_${series.seriesName}_${season.seasonNumber ?: -1}",
+                  contentType = "season_header",
+                ) {
+                  SeasonGroupHeader(
+                    season = season,
+                    selected = allSeasonSelected,
+                    inSelectionMode = selectionManager.isInSelectionMode,
+                    onClick = {
+                      if (selectionManager.isInSelectionMode) {
+                        toggleSelectionGroup(seasonSelectableItems)
+                      }
+                    },
+                    onLongClick = { toggleSelectionGroup(seasonSelectableItems) },
+                  )
+                }
+                itemsIndexed(
+                  season.episodes,
+                  key = { _, ep -> "dl_ep_${ep.id}" },
+                  contentType = { _, _ -> "completed_episode" },
+                ) { epIndex, ep ->
+                  val selectable = SelectableDownload.App(ep)
+                  val isSelected = selectionManager.isSelected(selectable)
+                  val onPlay = {
+                    MediaUtils.playFile(
+                      source = ep.file.absolutePath,
+                      context = context,
+                      launchSource = "downloads",
+                      title = ep.displayTitle,
+                      subtitles = downloadManager.sidecarSubtitles(ep).map { Uri.fromFile(it) },
+                      posterUrl = ep.entity.posterUrl,
+                      isAudio = ep.entity.isAudio,
+                    )
+                  }
+                  CompletedRow(
+                    title = formatEpisodeTitle(ep),
+                    shape = rememberConnectedShape(epIndex, season.episodes.size, ConnectedLayout.Vertical),
+                    posterUrl = ep.entity.posterUrl,
+                    mediaPath = ep.file.absolutePath,
+                    subtitle =
+                      buildString {
+                        if (ep.entity.totalBytes > 0) {
+                          append(formatBytes(ep.entity.totalBytes))
+                        } else {
+                          append(ep.entity.fileName)
+                        }
+                      },
+                    playable = ep.isPlayable,
+                    selected = isSelected,
+                    inSelectionMode = selectionManager.isInSelectionMode,
+                    modifier = Modifier.padding(start = 12.dp),
+                    onClick = {
+                      if (selectionManager.isInSelectionMode) {
+                        selectionManager.toggleFromUser(selectable)
+                      } else if (ep.isPlayable) {
+                        onPlay()
+                      }
+                    },
+                    onLongClick = { selectionManager.handleLongClick(selectable) },
+                    onPlay = onPlay,
+                    onDelete = { pendingDelete = ep },
+                  )
+                }
+              }
+            }
+          }
           itemsIndexed(
-            completedDownloads,
+            standaloneDownloads,
             key = { _, download -> "dl_done_${download.id}" },
             contentType = { _, _ -> "completed" },
           ) { index, download ->
+            val selectable = SelectableDownload.App(download)
+            val isSelected = selectionManager.isSelected(selectable)
+            val onPlay = {
+              MediaUtils.playFile(
+                source = download.file.absolutePath,
+                context = context,
+                launchSource = "downloads",
+                title = download.displayTitle,
+                subtitles = downloadManager.sidecarSubtitles(download).map { Uri.fromFile(it) },
+                posterUrl = download.entity.posterUrl,
+                isAudio = download.entity.isAudio,
+              )
+            }
             CompletedRow(
               title = download.displayTitle,
-              shape = rememberConnectedShape(index + completedYtdlp.size, completedCount, ConnectedLayout.Vertical),
+              shape =
+                rememberConnectedShape(
+                  completedYtdlp.size + seriesGroups.size + index,
+                  topLevelCompletedCount,
+                  ConnectedLayout.Vertical,
+                ),
               posterUrl = download.entity.posterUrl,
               mediaPath = download.file.absolutePath,
               subtitle =
@@ -326,17 +527,17 @@ object DownloadsScreen : BottomOverlayAwareScreen {
                   }
                 },
               playable = download.isPlayable,
-              onPlay = {
-                MediaUtils.playFile(
-                  source = download.file.absolutePath,
-                  context = context,
-                  launchSource = "downloads",
-                  title = download.displayTitle,
-                  subtitles = downloadManager.sidecarSubtitles(download).map { Uri.fromFile(it) },
-                  posterUrl = download.entity.posterUrl,
-                  isAudio = download.entity.isAudio,
-                )
+              selected = isSelected,
+              inSelectionMode = selectionManager.isInSelectionMode,
+              onClick = {
+                if (selectionManager.isInSelectionMode) {
+                  selectionManager.toggleFromUser(selectable)
+                } else if (download.isPlayable) {
+                  onPlay()
+                }
               },
+              onLongClick = { selectionManager.handleLongClick(selectable) },
+              onPlay = onPlay,
               onDelete = { pendingDelete = download },
             )
           }
@@ -364,6 +565,31 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         onDelete = {
           downloadManager.remove(download, deleteFile = true)
           pendingDelete = null
+        },
+      )
+    }
+
+    val selectedForBatchDelete = if (showBatchDeleteDialog) selectionManager.getSelectedItems() else emptyList()
+    if (showBatchDeleteDialog && selectedForBatchDelete.isNotEmpty()) {
+      val label =
+        if (selectedForBatchDelete.size == 1) {
+          selectedForBatchDelete.first().displayTitle
+        } else {
+          "${selectedForBatchDelete.size} downloads"
+        }
+      DeleteDownloadDialog(
+        title = label,
+        paths = selectedForBatchDelete.flatMap { it.deletePaths },
+        onDismissRequest = { showBatchDeleteDialog = false },
+        onDelete = {
+          selectedForBatchDelete.forEach { item ->
+            when (item) {
+              is SelectableDownload.App -> downloadManager.remove(item.download, deleteFile = true)
+              is SelectableDownload.Ytdlp -> ytdlpEngine.remove(item.job.id, deleteFiles = true)
+            }
+          }
+          selectionManager.clear()
+          showBatchDeleteDialog = false
         },
       )
     }
@@ -561,10 +787,87 @@ private fun DownloadLocationCard(
   }
 }
 
+private sealed interface SelectableDownload {
+  val key: String
+  val displayTitle: String
+  val deletePaths: List<String>
+
+  data class App(
+    val download: AppDownload,
+  ) : SelectableDownload {
+    override val key: String = "dl_${download.id}"
+    override val displayTitle: String = download.displayTitle
+    override val deletePaths: List<String> = listOf(download.file.absolutePath)
+  }
+
+  data class Ytdlp(
+    val job: YtdlpDownloadEngine.Job,
+  ) : SelectableDownload {
+    override val key: String = "ytdlp_${job.id}"
+    override val displayTitle: String = job.title
+    override val deletePaths: List<String> = (job.artifactFiles + listOfNotNull(job.outputFile)).toList()
+  }
+}
+
+private data class SeasonGroup(
+  val seasonNumber: Int?,
+  val episodes: List<AppDownload>,
+) {
+  val totalBytes: Long = episodes.sumOf { it.entity.totalBytes.coerceAtLeast(0L) }
+  val label: String = seasonNumber?.let { "Season $it" } ?: "Episodes"
+}
+
+private data class SeriesGroup(
+  val seriesName: String,
+  val seasons: List<SeasonGroup>,
+) {
+  val allEpisodes: List<AppDownload> = seasons.flatMap { it.episodes }
+  val episodeCount: Int = allEpisodes.size
+  val seasonCount: Int = seasons.size
+  val totalBytes: Long = allEpisodes.sumOf { it.entity.totalBytes.coerceAtLeast(0L) }
+  val posterUrl: String? = allEpisodes.firstNotNullOfOrNull { it.entity.posterUrl?.takeIf(String::isNotBlank) }
+  val fallbackMediaPath: String? = allEpisodes.firstOrNull()?.file?.absolutePath
+}
+
+private fun groupJellyfinSeries(completedDownloads: List<AppDownload>): List<SeriesGroup> =
+  completedDownloads
+    .filter { !it.entity.jellyfinSeriesName.isNullOrBlank() }
+    .groupBy { it.entity.jellyfinSeriesName!!.trim() }
+    .entries
+    .sortedBy { it.key.lowercase(Locale.US) }
+    .map { (seriesName, episodes) ->
+      val seasons =
+        episodes
+          .groupBy { it.entity.seasonNumber }
+          .entries
+          .sortedBy { it.key ?: Int.MAX_VALUE }
+          .map { (seasonNumber, seasonEpisodes) ->
+            SeasonGroup(
+              seasonNumber = seasonNumber,
+              episodes =
+                seasonEpisodes.sortedWith(
+                  compareBy<AppDownload> { it.entity.episodeNumber ?: Int.MAX_VALUE }
+                    .thenBy { it.displayTitle.lowercase(Locale.US) },
+                ),
+            )
+          }
+      SeriesGroup(seriesName = seriesName, seasons = seasons)
+    }
+
+private fun formatEpisodeTitle(download: AppDownload): String {
+  val ep = download.entity.episodeNumber
+  return if (ep != null) {
+    "E%02d • %s".format(Locale.US, ep, download.displayTitle)
+  } else {
+    download.displayTitle
+  }
+}
+
 @Composable
 private fun DownloadThumbnail(
   posterUrl: String?,
   mediaPath: String?,
+  selected: Boolean = false,
 ) {
   val repository = koinInject<ThumbnailRepository>()
   val revision by repository.cacheRevision.collectAsState()
@@ -604,13 +907,164 @@ private fun DownloadThumbnail(
         contentScale = ContentScale.Crop,
       )
     }
-    posterUrl?.takeIf { it.isNotBlank() && mediaPath.isNullOrBlank() }?.let { url ->
+    posterUrl?.takeIf { it.isNotBlank() }?.let { url ->
       RemoteImage(
         url = url,
         contentDescription = null,
         modifier = Modifier.fillMaxSize(),
         contentScale = ContentScale.Crop,
+        maxDimensionPx = 256,
       )
+    }
+    SelectionIndicator(
+      selected = selected,
+      modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+    )
+  }
+}
+
+@Composable
+private fun SeriesGroupCard(
+  series: SeriesGroup,
+  shape: Shape,
+  expanded: Boolean,
+  selected: Boolean,
+  selectedCount: Int,
+  inSelectionMode: Boolean,
+  onClick: () -> Unit,
+  onLongClick: () -> Unit,
+) {
+  val containerColor =
+    animatedSelectionColor(
+      selected = selected,
+      unselectedColor = MaterialTheme.colorScheme.surfaceContainer,
+    )
+  val subtitle =
+    buildString {
+      append(if (series.seasonCount == 1) "1 season" else "${series.seasonCount} seasons")
+      append("  •  ")
+      append(if (series.episodeCount == 1) "1 episode" else "${series.episodeCount} episodes")
+      if (series.totalBytes > 0L) {
+        append("  •  ")
+        append(formatBytes(series.totalBytes))
+      }
+    }
+  Card(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .clip(shape)
+        .mediaCardClickable(onClick = onClick, onLongClick = onLongClick),
+    shape = shape,
+    colors =
+      CardDefaults.cardColors(
+        containerColor = containerColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+      ),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      DownloadThumbnail(
+        posterUrl = series.posterUrl,
+        mediaPath = series.fallbackMediaPath,
+        selected = selected,
+      )
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Text(
+          text = series.seriesName,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+      if (inSelectionMode && selectedCount > 0 && !selected) {
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+          Text(
+            text = "$selectedCount/${series.episodeCount}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+          )
+        }
+      }
+      Icon(
+        if (expanded) Icons.RoundedFilled.ExpandLess else Icons.RoundedFilled.ExpandMore,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(24.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun SeasonGroupHeader(
+  season: SeasonGroup,
+  selected: Boolean,
+  inSelectionMode: Boolean,
+  onClick: () -> Unit,
+  onLongClick: () -> Unit,
+) {
+  val containerColor =
+    animatedSelectionColor(
+      selected = selected,
+      unselectedColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    )
+  val shape = RoundedCornerShape(12.dp)
+  Surface(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .padding(start = 12.dp, top = 4.dp)
+        .clip(shape)
+        .mediaCardClickable(onClick = onClick, onLongClick = onLongClick),
+    shape = shape,
+    color = containerColor,
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(
+        text = season.label,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.weight(1f),
+      )
+      Text(
+        text =
+          buildString {
+            append(if (season.episodes.size == 1) "1 ep" else "${season.episodes.size} eps")
+            if (season.totalBytes > 0L) {
+              append(" • ")
+              append(formatBytes(season.totalBytes))
+            }
+          },
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      if (inSelectionMode || selected) {
+        SelectionIndicator(selected = selected)
+      }
     }
   }
 }
@@ -623,21 +1077,36 @@ private fun DownloadMediaRow(
   posterUrl: String?,
   mediaPath: String? = null,
   isError: Boolean = false,
+  selected: Boolean = false,
   progress: Float? = null,
   indeterminate: Boolean = false,
+  modifier: Modifier = Modifier,
+  onClick: (() -> Unit)? = null,
+  onLongClick: (() -> Unit)? = null,
+  showActions: Boolean = true,
   actions: @Composable RowScope.() -> Unit,
 ) {
+  val containerColor =
+    if (isError) {
+      MaterialTheme.colorScheme.errorContainer
+    } else {
+      animatedSelectionColor(
+        selected = selected,
+        unselectedColor = MaterialTheme.colorScheme.surfaceContainerLow,
+      )
+    }
+  val clickableModifier =
+    if (onClick != null || onLongClick != null) {
+      Modifier.clip(shape).mediaCardClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+    } else {
+      Modifier
+    }
   Card(
-    modifier = Modifier.fillMaxWidth(),
+    modifier = modifier.fillMaxWidth().then(clickableModifier),
     shape = shape,
     colors =
       CardDefaults.cardColors(
-        containerColor =
-          if (isError) {
-            MaterialTheme.colorScheme.errorContainer
-          } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-          },
+        containerColor = containerColor,
         contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
       ),
   ) {
@@ -649,7 +1118,7 @@ private fun DownloadMediaRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        DownloadThumbnail(posterUrl, mediaPath)
+        DownloadThumbnail(posterUrl = posterUrl, mediaPath = mediaPath, selected = selected)
         Column(
           modifier = Modifier.weight(1f),
           verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -683,12 +1152,14 @@ private fun DownloadMediaRow(
           modifier = Modifier.fillMaxWidth().height(6.dp),
         )
       }
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        verticalAlignment = Alignment.CenterVertically,
-        content = actions,
-      )
+      if (showActions) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+          verticalAlignment = Alignment.CenterVertically,
+          content = actions,
+        )
+      }
     }
   }
 }
@@ -777,8 +1248,13 @@ private fun CompletedRow(
   posterUrl: String?,
   mediaPath: String?,
   playable: Boolean,
+  selected: Boolean,
+  inSelectionMode: Boolean,
+  onClick: () -> Unit,
+  onLongClick: () -> Unit,
   onPlay: () -> Unit,
   onDelete: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   DownloadMediaRow(
     shape = shape,
@@ -786,6 +1262,11 @@ private fun CompletedRow(
     subtitle = subtitle,
     posterUrl = posterUrl,
     mediaPath = mediaPath,
+    selected = selected,
+    modifier = modifier,
+    onClick = onClick,
+    onLongClick = onLongClick,
+    showActions = !inSelectionMode,
   ) {
     FilledTonalIconButton(onClick = onPlay, enabled = playable) {
       Icon(
