@@ -25,8 +25,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +61,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -119,6 +118,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.exp
@@ -147,31 +147,10 @@ fun LyricsView(
   val isAudiobook = playbackState.currentItem?.audiobook != null
   val precisePosition = viewModel.precisePosition.collectAsState()
   val listState = rememberLazyListState()
-  // The list follows the sung line only until the reader swipes away to look
-  // around; a manual scroll must not be yanked back on the next line change.
-  // Following resumes from the jump-to-current-line button below, from a seek,
-  // or when the reader swipes back to the line being sung.
-  var followingActiveLine by remember { mutableStateOf(true) }
-  var lastFollowIndex by remember { mutableIntStateOf(-1) }
-  val currentLyricsState by rememberUpdatedState(state)
-  LaunchedEffect(state.lyrics) {
-    followingActiveLine = true
-    lastFollowIndex = -1
-  }
-  LaunchedEffect(listState) {
-    listState.interactionSource.interactions.collect { interaction ->
-      if (interaction is DragInteraction.Start) {
-        followingActiveLine = false
-      } else {
-        // DragInteraction.Stop / Cancel: the reader let go — following resumes
-        // only if they swiped back to the line being sung.
-        val target = currentLyricsState.activeLineIndex
-        val activeVisible =
-          target >= 0 && listState.layoutInfo.visibleItemsInfo.any { it.index == target }
-        if (activeVisible) followingActiveLine = true
-      }
-    }
-  }
+  val coroutineScope = rememberCoroutineScope()
+  // The sync (timer) control expands across the footer; while it is open the
+  // jump-back chip stays hidden so the two never overlap.
+  var isSyncExpanded by rememberSaveable { mutableStateOf(false) }
   val density = LocalDensity.current
   var lyricsViewportPx by remember { mutableIntStateOf(0) }
   // When a sheet-level callback is provided the translate dialog is shown at the top-level
@@ -203,23 +182,22 @@ fun LyricsView(
     }
   }
 
-  // Keep the active lyric centered without snapping as playback advances,
-  // unless the reader has scrolled away (see followingActiveLine above).
-  LaunchedEffect(activeLineIndex, followingActiveLine, isLyricsFullscreen, lyricsViewportPx, state.lyrics) {
-    val target = activeLineIndex
-    // Landing lines away from where following left off is a seek, not the next
-    // sung line: take the reader there instead of leaving the list behind.
-    if (target >= 0 && lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 1) {
-      followingActiveLine = true
+  // The list stays where the reader scrolls it. Playback no longer pulls it
+  // back to the sung line; the chip below is the way back instead. Show that
+  // chip whenever the sung line is off screen (which also happens naturally
+  // as the song advances past it).
+  val activeLineVisible by remember {
+    derivedStateOf {
+      activeLineIndex >= 0 &&
+        listState.layoutInfo.visibleItemsInfo.any { it.index == activeLineIndex }
     }
-    if (target >= 0) lastFollowIndex = target
-    if (!followingActiveLine) return@LaunchedEffect
-    val syncedLineCount = state.lyrics?.synced?.size ?: 0
-    if (target !in 0 until syncedLineCount || lyricsViewportPx <= 0) return@LaunchedEffect
-    try {
-      withFrameNanos {}
-      var item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
-      if (item == null) {
+  }
+  val jumpToActiveLine: () -> Unit = {
+    coroutineScope.launch {
+      val target = activeLineIndex
+      if (target < 0) return@launch
+      try {
+        withFrameNanos {}
         val layoutInfo = listState.layoutInfo
         val viewportCenter =
           (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
@@ -232,27 +210,31 @@ fun LyricsView(
             ?: with(density) { 48.dp.roundToPx() }
         val centeredOffset = (estimatedItemHeight / 2f - viewportCenter).roundToInt()
         listState.animateScrollToItem(target, scrollOffset = centeredOffset)
-        item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (_: Exception) {
+        // Lyrics can be replaced while a target line is being laid out.
       }
-
-      item?.let { targetItem ->
-        val layoutInfo = listState.layoutInfo
-        val viewportCenter =
-          (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
-        val itemCenter = targetItem.offset + targetItem.size / 2f
-        val centerDelta = itemCenter - viewportCenter
-        if (kotlin.math.abs(centerDelta) > 0.5f) {
-          listState.animateScrollBy(
-            centerDelta,
-            animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessLow),
-          )
-        }
-      }
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (_: Exception) {
-      // Lyrics can be replaced while a target line is being laid out.
     }
+  }
+  // Land on the current line once when lyrics load so a resumed song does not
+  // open on line one. Key on the line timings rather than the lyrics object:
+  // translating (or sync-offset changes) rebuilds that object without changing
+  // which lines exist, and must not drag the reader back. Nothing re-centres
+  // the list after this.
+  val lyricsJumpKey by remember {
+    derivedStateOf {
+      val synced = state.lyrics?.synced
+      if (synced.isNullOrEmpty()) {
+        ""
+      } else {
+        "${synced.first().time}_${synced.last().time}_${synced.size}"
+      }
+    }
+  }
+  LaunchedEffect(lyricsJumpKey, lyricsViewportPx) {
+    if (lyricsViewportPx <= 0 || lyricsJumpKey.isEmpty()) return@LaunchedEffect
+    jumpToActiveLine()
   }
 
   val hasEmbedded = state.embeddedLyrics != null && state.embeddedLyrics?.isValid() == true
@@ -457,7 +439,6 @@ fun LyricsView(
                       .clickable {
                         onTap?.invoke()
                         if (!isLyricsFullscreen) {
-                          followingActiveLine = true
                           val targetSeconds = line.time / 1000f
                           PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
                         }
@@ -809,8 +790,6 @@ fun LyricsView(
           enter = fadeIn(if (reduceFooterMotion) AppMotion.ReducedAlpha else AppMotion.Effect.Alpha),
           exit = fadeOut(if (reduceFooterMotion) AppMotion.ReducedAlpha else AppMotion.Effect.Alpha),
         ) {
-          var isSyncExpanded by rememberSaveable { mutableStateOf(false) }
-
           Row(
             modifier =
               Modifier
@@ -1119,18 +1098,26 @@ fun LyricsView(
         }
       }
 
-      // Shown only after the reader swipes away from the sung line: pressing
-      // it hands the scrolling back to playback.
+      // Compact way back to the sung line, sitting on the same row as the
+      // translate / timer controls, and hidden while the timer controls are open.
       AnimatedVisibility(
         visible =
-          !followingActiveLine && activeLineIndex >= 0 && state.lyrics?.synced?.isNotEmpty() == true,
-        enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 2 },
-        exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 2 },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp),
+          !activeLineVisible &&
+            !isSyncExpanded &&
+            activeLineIndex >= 0 &&
+            state.lyrics?.synced?.isNotEmpty() == true,
+        enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 },
+        exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 },
+        // The footer icons are 40.dp tall with 6.dp of row padding and 4.dp
+        // below, so their centre is 30.dp from the bottom. The chip is 28.dp
+        // tall, which 16.dp of bottom padding lines up with.
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
       ) {
-        JumpToActiveLineButton(listState = listState, activeLineIndex = activeLineIndex) {
-          followingActiveLine = true
-        }
+        JumpToActiveLineButton(
+          listState = listState,
+          activeLineIndex = activeLineIndex,
+          onClick = jumpToActiveLine,
+        )
       }
     }
   }
@@ -1209,9 +1196,8 @@ private fun Modifier.lyricsEdgeFade(): Modifier =
     }
 
 /**
- * The way back to the line being sung, shown after a manual swipe pauses
- * following. The arrow points at where that line now sits relative to the
- * part of the list on screen.
+ * The compact way back to the line being sung, shown while that line is off
+ * screen. The arrow points at where it now sits relative to the list on screen.
  */
 @Composable
 private fun JumpToActiveLineButton(
@@ -1223,13 +1209,14 @@ private fun JumpToActiveLineButton(
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(50),
-    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-    shadowElevation = 6.dp,
+    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+    shadowElevation = 2.dp,
+    modifier = Modifier.height(28.dp),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+      modifier = Modifier.padding(horizontal = 9.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
       Icon(
         imageVector =
@@ -1240,13 +1227,14 @@ private fun JumpToActiveLineButton(
           },
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.size(18.dp),
+        modifier = Modifier.size(13.dp),
       )
       Text(
         text = stringResource(R.string.lyrics_jump_to_current_line),
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
       )
     }
   }
