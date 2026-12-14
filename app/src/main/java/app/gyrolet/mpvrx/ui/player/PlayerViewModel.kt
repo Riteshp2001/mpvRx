@@ -6144,11 +6144,7 @@ class PlayerViewModel(
     queueScrubSeek(target, isFinal = false)
   }
 
-  /**
-   * With precise seeking off (hr-seek=no) an absolute seek to the end lands on the last keyframe,
-   * so the final GOP — often 5-10 s — plays out before end-of-file. A scrub released at the end
-   * seeks exactly instead, like [seekBy], so the file ends at once.
-   */
+  /** A scrub released at the end seeks to 100%, so playback ends at once. */
   private fun reachesMediaEnd(target: Double): Boolean {
     if (!target.isFinite() || isLiveMedia.value) return false
     val loop = _abLoopState.value
@@ -6186,8 +6182,7 @@ class PlayerViewModel(
   }
 
   /**
-   * Ends a swipe (null cancels it). Its live seeks already followed the finger, so mpv seeks again
-   * only if the last step never reached it, or exactly when it was released at the end.
+   * Ends a swipe (null cancels it). Seek exactly to the final target, even between live steps.
    * The thumb stays on the target until mpv lands there.
    */
   fun finishGestureSeek(position: Float?) {
@@ -6255,34 +6250,12 @@ class PlayerViewModel(
 
   private fun launchScrubSeekWorker(): Job =
     viewModelScope.launch(Dispatchers.IO.limitedParallelism(1)) {
-      // The target this scrub last sent to mpv. A new scrub, file or outside seek starts afresh.
-      var lastSent = Double.NaN
-      var sentEpoch = -1L
-      var sentGeneration = -1L
       for (seek in scrubSeeks) {
         try {
-          if (seek.epoch != sentEpoch || seek.generation != sentGeneration) {
-            lastSent = Double.NaN
-            sentEpoch = seek.epoch
-            sentGeneration = seek.generation
-          }
           if (seek.serial != scrubSerial.get()) {
-            // A newer request replaced this one; a replaced final request still ends its scrub.
-            if (seek.isFinal) lastSent = Double.NaN
             continue
           }
-          // Releasing within one step of the last live seek would only replay its decode and freeze the picture.
-          // A release at the end always seeks: the live step landed on a keyframe before it.
-          val needsSeek =
-            seek.target.isFinite() &&
-              (
-                seek.toEnd ||
-                  !seek.isFinal ||
-                  lastSent.isNaN() ||
-                  abs(
-                    seek.target - lastSent,
-                  ) >= SCRUB_SEEK_STEP_SECONDS
-              )
+          val needsSeek = seek.target.isFinite()
           // Unlike setting time-pos, `seek` lets mpv show a frame from each spot before taking the next one.
           // A seek from another path voids this one; that check runs under the native lock, so this
           // seek can never land after it. A newer scrub target merely follows this one.
@@ -6302,12 +6275,10 @@ class PlayerViewModel(
                   { seek.epoch == scrubEpoch.get() },
                   "seek",
                   seek.target.toString(),
-                  "absolute",
+                  "absolute+exact",
                 )
               }
-          if (sent) lastSent = seek.target
           if (seek.isFinal) {
-            lastSent = Double.NaN
             if (sent || !needsSeek) awaitScrubSeekSettled(seek.serial)
             releaseScrubHold(seek.serial)
           }
