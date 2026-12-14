@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.utils.media
 
+import android.content.Context
 import app.gyrolet.mpvrx.domain.network.NetworkPath
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverridePolicy
@@ -33,6 +34,7 @@ import java.nio.file.attribute.BasicFileAttributes
  */
 object SubtitleOps : KoinComponent {
   private const val TAG = "SubtitleOps"
+  private val appContext: Context by inject()
   private val networkRepository: NetworkRepository by inject()
   private val directoryCache = SubtitleDirectoryCache()
 
@@ -313,22 +315,46 @@ object SubtitleOps : KoinComponent {
           val flag = if (index == 0 && selectFirst) "select" else "auto"
           val added =
             expectedGeneration?.let { generation ->
-              PlaybackSession.commandForGeneration(
-                generation,
-                "sub-add",
+              PlaybackSession.addSubtitleTrack(
                 subtitle.path,
                 flag,
                 subtitle.name,
+                expectedGeneration = generation,
               )
-            } ?: run {
-              PlaybackSession.command("sub-add", subtitle.path, flag, subtitle.name)
-              true
-            }
-          if (!added) return@forEachIndexed
+            } ?: PlaybackSession.addSubtitleTrack(subtitle.path, flag, subtitle.name)
+          if (!added) {
+            retryNormalizedSubtitle(subtitle, flag, expectedGeneration)
+            return@forEachIndexed
+          }
           Log.d(TAG, "Loaded local subtitle: ${subtitle.name} (flag=$flag)")
         }
       }
     }
+  }
+
+  /**
+   * Retries a subtitle mpv rejected from a repaired copy. FFmpeg does not recognize SRT files
+   * whose first cue has no index, so otherwise valid subtitles fail to open as-is.
+   */
+  private suspend fun retryNormalizedSubtitle(
+    subtitle: SubtitleDiscovery.Entry,
+    flag: String,
+    expectedGeneration: Long?,
+  ) {
+    val normalized =
+      withContext(Dispatchers.IO) {
+        SubtitleNormalizer.normalizeToCache(appContext, File(subtitle.path))
+      } ?: return
+    val added =
+      expectedGeneration?.let { generation ->
+        PlaybackSession.addSubtitleTrack(
+          normalized.absolutePath,
+          flag,
+          subtitle.name,
+          expectedGeneration = generation,
+        )
+      } ?: PlaybackSession.addSubtitleTrack(normalized.absolutePath, flag, subtitle.name)
+    if (added) Log.d(TAG, "Loaded normalized subtitle: ${subtitle.name} (flag=$flag)")
   }
 
   private fun isGenerationCurrent(expectedGeneration: Long?): Boolean =

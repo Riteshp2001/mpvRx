@@ -2382,6 +2382,36 @@ object PlaybackSession : MPVLib.EventObserver {
       true
     }
 
+  /**
+   * Adds an external subtitle and reports whether mpv actually created a track for it.
+   *
+   * [command] cannot report `sub-add` failures, but the command runs synchronously: a file mpv
+   * rejects leaves the subtitle track list unchanged. Callers use this to retry with a repaired
+   * copy instead of failing silently. With [expectedGeneration] the add is dropped when the
+   * media changed in the meantime.
+   */
+  fun addSubtitleTrack(
+    path: String,
+    flag: String,
+    title: String? = null,
+    expectedGeneration: Long? = null,
+  ): Boolean =
+    nativeLock.withLock {
+      if (!initialized || !nativeCoreReady) return@withLock false
+      if (expectedGeneration != null && _state.value.generation != expectedGeneration) return@withLock false
+      val command = if (title == null) arrayOf("sub-add", path, flag) else arrayOf("sub-add", path, flag, title)
+      if (MpvConfigOverridePolicy.shouldSuppress(command)) return@withLock true
+      val before = subtitleTrackCountLocked()
+      val prepared = prepareSeekCommandLocked(command)
+      if (!handleAmbientShaderCommandLocked(prepared)) MPVLib.command(*prepared)
+      subtitleTrackCountLocked() > before
+    }
+
+  private fun subtitleTrackCountLocked(): Int =
+    (0 until (MPVLib.getPropertyInt("track-list/count") ?: 0)).count {
+      MPVLib.getPropertyString("track-list/$it/type") == "sub"
+    }
+
   /** Restored/discovered audio is deduplicated and attached under the same native lock. */
   internal fun addExternalAudioForGeneration(
     expectedGeneration: Long,

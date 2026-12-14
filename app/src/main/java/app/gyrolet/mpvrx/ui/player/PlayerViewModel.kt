@@ -92,6 +92,7 @@ import app.gyrolet.mpvrx.utils.media.HttpUtils
 import app.gyrolet.mpvrx.utils.media.MediaInfoParser
 import app.gyrolet.mpvrx.utils.media.ParsedMediaInfo
 import app.gyrolet.mpvrx.utils.media.SubtitleHashUtils
+import app.gyrolet.mpvrx.utils.media.SubtitleNormalizer
 import app.gyrolet.mpvrx.utils.media.fileExtension
 import app.gyrolet.mpvrx.utils.media.resolveSubtitleLookupDirectories
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
@@ -4497,8 +4498,31 @@ class PlayerViewModel(
           return@withLock
         }
 
-        withContext(Dispatchers.Main) {
-          PlaybackSession.command("sub-add", mpvPath, mode, fileName)
+        var added =
+          withContext(Dispatchers.Main) {
+            PlaybackSession.addSubtitleTrack(mpvPath, mode, fileName)
+          }
+        if (!added) {
+          // FFmpeg's prober rejects some SRT files (for example a first cue without an index),
+          // so mpv cannot open them. Retry once from a repaired copy instead of failing silently.
+          val normalized = SubtitleNormalizer.normalizeToCache(appContext, uri)
+          if (normalized != null) {
+            app.gyrolet.mpvrx.utils.logging.Log.d(
+              TAG,
+              "sub-add rejected $fileName, retrying with normalized copy",
+            )
+            mpvPathToUriMap[normalized.absolutePath] = uri.toString()
+            added =
+              withContext(Dispatchers.Main) {
+                PlaybackSession.addSubtitleTrack(normalized.absolutePath, mode, fileName)
+              }
+          }
+        }
+        if (!added) {
+          if (!silent) {
+            withContext(Dispatchers.Main) { showToast("Failed to load subtitle") }
+          }
+          return@withLock
         }
 
         // Track external subtitle URI for persistence
