@@ -1145,7 +1145,6 @@ class PlayerActivity :
     val sheetGesture =
       if (mpvInitialized) {
         isReady &&
-          isCurrentPlaybackAudio() &&
           isMiniPlayerEnabled() &&
           !viewModel.areControlsLocked.value &&
           viewModel.sheetShown.value == Sheets.None &&
@@ -4361,8 +4360,8 @@ class PlayerActivity :
     }
   }
 
-  /** Only audio hands off to the browser's mini player. */
-  private fun isMiniPlayerEnabled(): Boolean = isCurrentPlaybackAudio()
+  /** Audio hands off to the browser's mini player, and so does a video presented as audio. */
+  private fun isMiniPlayerEnabled(): Boolean = isCurrentPlaybackAudio() || isAudioPresentationActive()
 
   /**
    * Every start of playback on this screen takes audio focus so other apps pause, including a new

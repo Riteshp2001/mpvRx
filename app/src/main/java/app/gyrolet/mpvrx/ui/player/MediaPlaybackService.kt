@@ -276,9 +276,12 @@ class MediaPlaybackService :
 
     internal fun takeAudioOwnershipForDetachedPlayback(): Boolean = activeInstance?.takeAudioOwnership() == true
 
-    /** Whether the favorite of [item] is a music one, as the notification's heart files it. */
-    internal fun favoritePlaysAsAudio(item: PlaybackItem): Boolean =
+    /** Whether [item] currently plays as audio (music layout), even if the file has video. */
+    internal fun playsAsAudio(item: PlaybackItem): Boolean =
       activeInstance?.let { service -> service.resolveNotificationIsAudio(item, service.notificationIsAudio) } == true
+
+    /** Whether the favorite of [item] is a music one, as the notification's heart files it. */
+    internal fun favoritePlaysAsAudio(item: PlaybackItem): Boolean = playsAsAudio(item)
 
     /** A play action by the user: takes focus back even from an app that only borrowed it. */
     internal fun reclaimAudioFocusForPlay(): Boolean = activeInstance?.takeAudioOwnership(reclaim = true) == true

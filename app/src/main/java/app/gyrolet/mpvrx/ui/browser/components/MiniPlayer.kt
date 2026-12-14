@@ -167,7 +167,9 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
   val isAudioOnlyItem =
     when (currentItem?.declaredMediaKind() ?: DeclaredPlaybackMediaKind.UNKNOWN) {
       DeclaredPlaybackMediaKind.AUDIO -> true
-      DeclaredPlaybackMediaKind.VIDEO -> false
+      // A video presented as audio (music layout) collapses and expands like a song.
+      DeclaredPlaybackMediaKind.VIDEO ->
+        currentItem != null && MediaPlaybackService.playsAsAudio(currentItem)
       DeclaredPlaybackMediaKind.UNKNOWN -> !hasRealVideo && (hasAlbumArt || tracks.any { it.isAudio })
     }
 
