@@ -623,12 +623,7 @@ class MPVView(
     PlaybackSession.setOptionString("input-default-bindings", "yes")
     PlaybackSession.setOptionString("screenshot-directory", inputs.screenshotDirectoryPath)
     PlaybackSession.setOptionString("hr-seek", if (inputs.preciseSeek) "yes" else "no")
-    // Framedrop on in both modes: precise mode was the slow path (every discarded frame fully
-    // decoded + converted), non-precise the fast one. The libmpv hr-seek framedrop margin patch
-    // (mpv_hrseek_framedrop_margin.patch in mpvlibAndroid, all branches) keeps the last second
-    // before the target fully decoded, so with framedrop on, precise seeks stay both fast and
-    // frame-exact instead of landing on a later reference frame.
-    PlaybackSession.setOptionString("hr-seek-framedrop", "yes")
+    PlaybackSession.setOptionString("hr-seek-framedrop", if (inputs.preciseSeek) "no" else "yes")
   }
 
   fun applyStartupStatistics() {

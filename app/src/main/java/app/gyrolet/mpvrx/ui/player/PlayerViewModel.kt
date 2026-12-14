@@ -6273,7 +6273,7 @@ class PlayerViewModel(
           }
           // Releasing within one step of the last live seek would only replay its decode and freeze the picture.
           // A release at the end always seeks: the live step landed on a keyframe before it.
-          var needsSeek =
+          val needsSeek =
             seek.target.isFinite() &&
               (
                 seek.toEnd ||
@@ -6283,19 +6283,7 @@ class PlayerViewModel(
                     seek.target - lastSent,
                   ) >= SCRUB_SEEK_STEP_SECONDS
               )
-          if (!needsSeek && seek.isFinal) {
-            // The last live seek was requested within one step of the release target, but where
-            // mpv actually landed can be further away. Wait for that seek to settle and compare
-            // against the landed position, not the requested one, so skipping the release seek
-            // only happens when playback really is already at the target.
-            awaitScrubSeekSettled(seek.serial)
-            val landed = PlaybackSession.getPropertyDouble("time-pos")
-            needsSeek = landed == null || abs(seek.target - landed) >= SCRUB_SEEK_STEP_SECONDS
-          }
           // Unlike setting time-pos, `seek` lets mpv show a frame from each spot before taking the next one.
-          // Explicit `exact` overrides the hr-seek preference (precise seeking off): live scrub
-          // steps must land on the requested position, otherwise consecutive slow-scrub steps
-          // inside one GOP all snap to the same keyframe and repeat the identical frame.
           // A seek from another path voids this one; that check runs under the native lock, so this
           // seek can never land after it. A newer scrub target merely follows this one.
           val sent =
@@ -6314,7 +6302,7 @@ class PlayerViewModel(
                   { seek.epoch == scrubEpoch.get() },
                   "seek",
                   seek.target.toString(),
-                  "absolute+exact",
+                  "absolute",
                 )
               }
           if (sent) lastSent = seek.target
