@@ -1192,7 +1192,6 @@ fun PlayerControls(
             ) {
               val topControls = createRef()
               val (volumeSlider, brightnessSlider) = createRefs()
-              val unlockControlsButton = createRef()
               val bottomRightControls = createRef()
               val playerPauseButton = createRef()
               val bufferingIndicator = createRef()
@@ -1903,49 +1902,6 @@ fun PlayerControls(
               }
 
               AnimatedVisibility(
-                visible = controlsShown && areControlsLocked,
-                enter = controlsMotion.bottom.enter,
-                exit = controlsMotion.bottom.exit,
-                modifier =
-                  Modifier
-                    .then(
-                      if (showSystemStatusBar) {
-                        Modifier.windowInsetsPadding(WindowInsets.statusBars)
-                      } else {
-                        Modifier
-                      },
-                    ).then(
-                      if (showSystemNavigationBar && !safeAreaWindow) {
-                        val navBarPadding = WindowInsets.navigationBars.asPaddingValues()
-                        Modifier.padding(
-                          start = navBarPadding.calculateLeftPadding(LayoutDirection.Ltr),
-                          end = navBarPadding.calculateRightPadding(LayoutDirection.Ltr),
-                        )
-                      } else {
-                        Modifier
-                      },
-                    ).constrainAs(unlockControlsButton) {
-                      top.linkTo(parent.top, if (isPortrait) spacing.extraLarge else spacing.small)
-                      if (showUnlockOnLeft) {
-                        start.linkTo(parent.start, spacing.large)
-                      } else {
-                        end.linkTo(parent.end, spacing.large)
-                      }
-                    },
-              ) {
-                PlayerButtonTheme {
-                  ControlsButton(
-                    icon = Icons.RoundedFilled.Lock,
-                    onClick = viewModel::unlockControls,
-                    title = stringResource(R.string.ui_unlock_controls),
-                    color = MaterialTheme.colorScheme.primary,
-                    active = true,
-                    modifier = Modifier.size(48.dp),
-                  )
-                }
-              }
-
-              AnimatedVisibility(
                 visible = skipChipVisible,
                 enter = controlsMotion.right.enter,
                 exit = controlsMotion.right.exit,
@@ -2552,6 +2508,59 @@ fun PlayerControls(
                   }
                 }
               }
+            }
+          }
+        }
+
+        // The unlock button sits outside the ConstraintLayout on purpose. Choosing its side
+        // inside constrainAs reads showUnlockOnLeft where ConstraintLayout can miss the state
+        // change, so the button stayed on the previous side or appeared mid-screen (#717).
+        // Plain Box alignment recomposes instantly on every locked tap.
+        val unlockNavBarPadding =
+          if (showSystemNavigationBar && !safeAreaWindow) {
+            WindowInsets.navigationBars.asPaddingValues()
+          } else {
+            null
+          }
+        Box(modifier = Modifier.fillMaxSize()) {
+          AnimatedVisibility(
+            visible = controlsShown && areControlsLocked,
+            enter = controlsMotion.bottom.enter,
+            exit = controlsMotion.bottom.exit,
+            modifier =
+              Modifier
+                .align(if (showUnlockOnLeft) Alignment.TopStart else Alignment.TopEnd)
+                .then(
+                  if (showSystemStatusBar) {
+                    Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                  } else {
+                    Modifier
+                  },
+                ).padding(
+                  start =
+                    if (showUnlockOnLeft) {
+                      spacing.large + (unlockNavBarPadding?.calculateLeftPadding(LayoutDirection.Ltr) ?: 0.dp)
+                    } else {
+                      0.dp
+                    },
+                  end =
+                    if (!showUnlockOnLeft) {
+                      spacing.large + (unlockNavBarPadding?.calculateRightPadding(LayoutDirection.Ltr) ?: 0.dp)
+                    } else {
+                      0.dp
+                    },
+                  top = if (isPortrait) spacing.extraLarge else spacing.small,
+                ),
+          ) {
+            PlayerButtonTheme {
+              ControlsButton(
+                icon = Icons.RoundedFilled.Lock,
+                onClick = viewModel::unlockControls,
+                title = stringResource(R.string.ui_unlock_controls),
+                color = MaterialTheme.colorScheme.primary,
+                active = true,
+                modifier = Modifier.size(48.dp),
+              )
             }
           }
         }
