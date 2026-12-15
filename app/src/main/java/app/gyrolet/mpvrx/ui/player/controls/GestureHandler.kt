@@ -504,10 +504,6 @@ fun GestureHandler(
           var completedTap = false
 
           try {
-            if (areControlsLocked) {
-              currentOnLockedTouchSideChanged(downPosition.x < size.width / 2f)
-            }
-
             val seekAreaFraction = (doubleTapSeekAreaWidth / 100f).coerceIn(0.01f, 0.5f)
             val leftBoundary = size.width * seekAreaFraction
             val rightBoundary = size.width * (1f - seekAreaFraction)
@@ -517,6 +513,10 @@ fun GestureHandler(
                 downPosition.x < leftBoundary -> "left"
                 else -> "center"
               }
+            // While locked, a side tap shows the unlock button on that side; center taps are ignored.
+            if (areControlsLocked && region != "center") {
+              currentOnLockedTouchSideChanged(region == "left")
+            }
             val singleTapEnabled =
               when (region) {
                 "left" -> useSingleTapForLeft
@@ -553,6 +553,10 @@ fun GestureHandler(
               if (!pointer.pressed) {
                 completedTap = true
                 if (!isDrag && !wasOwnedByAnotherGesture && !gestureClaimedForPointer) {
+                  if (areControlsLocked && region == "center") {
+                    pointer.consume()
+                    break
+                  }
                   // A tap after a volume/brightness swipe should restore access to controls
                   // immediately, without waiting for the overlay timer or firing a tap action.
                   if (viewModel.dismissAdjustmentOverlays()) {

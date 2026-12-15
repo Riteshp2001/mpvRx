@@ -160,8 +160,12 @@ object PlaybackSession : MPVLib.EventObserver {
   private const val TAG = "PlaybackSession"
   private const val MAIN_THREAD_READ_TIMEOUT_MS = 2_000L
 
-  // Repeated video decode failures in one generation before forcing software decoding (#1138).
-  private const val VIDEO_DECODE_FAILURES_BEFORE_SOFTWARE_FALLBACK = 2
+  // Video decode failures in one burst before forcing software decoding (#1138), as many as mpv's
+  // own hwdec-software-fallback needs. A decoder that rejects every frame fails at the frame rate;
+  // failures further apart than the burst gap are isolated (a seek, a Surface change) and must not
+  // keep the rest of a long file on software decoding.
+  private const val VIDEO_DECODE_FAILURES_BEFORE_SOFTWARE_FALLBACK = 3
+  private const val VIDEO_DECODE_FAILURE_BURST_GAP_MS = 1_000L
   private const val SPATIAL_AUDIO_LABEL = "mpvrx-spatial"
 
   // Increase side/mid ratio without adding peak gain: each row's absolute weights sum to 1.
@@ -262,14 +266,18 @@ object PlaybackSession : MPVLib.EventObserver {
       AppLogging.recordMpvMessage(prefix, level, text)
       if (isVideoDecodeFailureLog(prefix, text)) {
         // A decoder that fails per-frame while audio advances is a black screen with sound:
-        // count failures per generation and fall back to software decoding once, instead of
-        // dropping every video frame for the rest of the file (#1138).
+        // count each burst of failures per generation and fall back to software decoding once,
+        // instead of dropping every video frame for the rest of the file (#1138).
         val generation = fileGeneration ?: return
+        val failedAtMs = SystemClock.elapsedRealtime()
         enqueue {
-          if (decodeFailureGeneration != generation) {
+          if (decodeFailureGeneration != generation ||
+            failedAtMs - lastDecodeFailureAtMs > VIDEO_DECODE_FAILURE_BURST_GAP_MS
+          ) {
             decodeFailureGeneration = generation
             decodeFailureCount = 0
           }
+          lastDecodeFailureAtMs = failedAtMs
           decodeFailureCount++
           if (decodeFailureCount >= VIDEO_DECODE_FAILURES_BEFORE_SOFTWARE_FALLBACK &&
             decodeFailureRecoveredGeneration != generation
@@ -559,6 +567,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private var downgradedHwdecForVp9Guard: String? = null
   private var decodeFailureGeneration = 0L
   private var decodeFailureCount = 0
+  private var lastDecodeFailureAtMs = 0L
   private var decodeFailureRecoveredGeneration = 0L
   private var defaultUserAgent: String? = null
   private var pendingPositionRestoreGeneration = 0L
@@ -2675,8 +2684,8 @@ object PlaybackSession : MPVLib.EventObserver {
     if (!nativeCoreReady) return MPVLib.setOptionString(name, value)
     // List-operation suffixes are option syntax, not property names. In particular,
     // ytdl_hook must receive its bundled executable path when refreshing a live core.
-    if (name == "script-opts-append") {
-      MPVLib.command("change-list", "script-opts", "append", value)
+    if (name == "script-opts-append" || name == "ytdl-raw-options-append") {
+      MPVLib.command("change-list", name.removeSuffix("-append"), "append", value)
     } else {
       MPVLib.setPropertyString(name, value)
     }

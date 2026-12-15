@@ -133,6 +133,17 @@ object YtdlpOptionsBuilder {
       .joinToString(",")
   }
 
+  /**
+   * The `key=value` entries the bundled bridge needs even when mpv.conf owns ytdl-raw-options:
+   * the managed cookie file and the bundled JavaScript runtime. Unlike [buildRawOptions], these
+   * are added to mpv.conf's list one by one, so its own entries (format-sort, ...) survive (#1166).
+   */
+  fun integrationRawOptions(settings: YtdlpOptionSettings): List<String> =
+    buildList {
+      settings.javascriptRuntime.ifNotBlank { add("js-runtimes=$it") }
+      settings.cookiesFile.ifNotBlank { add("cookies=$it") }
+    }
+
   fun parseRawOptions(raw: String): List<RawYtdlpOption> =
     splitRawOptionTokens(raw)
       .mapNotNull { token ->
