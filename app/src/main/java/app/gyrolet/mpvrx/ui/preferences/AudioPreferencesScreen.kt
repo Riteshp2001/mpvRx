@@ -44,6 +44,7 @@ import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.LyricsTranslationDisplayMode
 import app.gyrolet.mpvrx.preferences.MediaLibraryType
 import app.gyrolet.mpvrx.preferences.MediaServerPreferences
+import app.gyrolet.mpvrx.preferences.AudioNightMode
 import app.gyrolet.mpvrx.preferences.MusicSourceProvider
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
@@ -690,6 +691,79 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   )
                 },
               )
+
+              PreferenceDivider()
+              val nightMode by preferences.nightMode.collectAsState()
+              ListPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_night_mode),
+                value = nightMode,
+                onValueChange = { preferences.nightMode.set(it) },
+                values = AudioNightMode.entries,
+                enabled = "af" !in configOwnedOptions,
+                valueToText = { AnnotatedString(resources.getString(it.title)) },
+                title = { Text(stringResource(R.string.pref_audio_night_mode)) },
+                summary = {
+                  Text(
+                    stringResource(nightMode.title),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+              val amplificationDb by preferences.amplificationDb.collectAsState()
+              ExpressivePreferenceItem {
+                SliderPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_amplification),
+                  value = amplificationDb.toFloat(),
+                  enabled = "af" !in configOwnedOptions,
+                  onValueChange = { preferences.amplificationDb.set(it.roundToInt().coerceIn(0, 12)) },
+                  title = { Text(stringResource(R.string.pref_audio_amplification)) },
+                  valueRange = 0f..12f,
+                  valueSteps = 11,
+                  summary = {
+                    Text(
+                      if (amplificationDb == 0) {
+                        stringResource(R.string.generic_disabled)
+                      } else {
+                        stringResource(R.string.pref_audio_amplification_value, amplificationDb.toString())
+                      },
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                  onSliderValueChange = { preferences.amplificationDb.set(it.roundToInt().coerceIn(0, 12)) },
+                  sliderValue = amplificationDb.toFloat(),
+                )
+              }
+
+              PreferenceDivider()
+              val centerMixDb by preferences.centerMixDb.collectAsState()
+              ExpressivePreferenceItem {
+                SliderPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_center_mix),
+                  value = centerMixDb.toFloat(),
+                  enabled = "af" !in configOwnedOptions,
+                  onValueChange = { preferences.centerMixDb.set(it.roundToInt().coerceIn(-12, 12)) },
+                  title = { Text(stringResource(R.string.pref_audio_center_mix)) },
+                  valueRange = -12f..12f,
+                  valueSteps = 24,
+                  summary = {
+                    Text(
+                      if (centerMixDb == 0) {
+                        stringResource(R.string.generic_default)
+                      } else {
+                        stringResource(
+                          R.string.pref_audio_center_mix_value,
+                          "${if (centerMixDb > 0) "+" else ""}$centerMixDb",
+                        )
+                      },
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                  onSliderValueChange = { preferences.centerMixDb.set(it.roundToInt().coerceIn(-12, 12)) },
+                  sliderValue = centerMixDb.toFloat(),
+                )
+              }
 
               PreferenceDivider()
               val ignoreAudioFocus by preferences.ignoreAudioFocus.collectAsState()

@@ -42,6 +42,7 @@ import app.gyrolet.mpvrx.domain.syncplay.SyncplayPlaybackState
 import app.gyrolet.mpvrx.domain.torrent.TorrentStreamingState
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AudioChannels
+import app.gyrolet.mpvrx.preferences.AudioNightMode
 import app.gyrolet.mpvrx.preferences.AudioPassthrough
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
@@ -2257,9 +2258,21 @@ class PlayerViewModel(
       filterList.add(customAf)
     }
 
-    // 2. Dynamic Range Compression (DRC) / Night Mode
+    // 2. Dynamic Range Compression (DRC)
     if (audioPreferences.drcEnabled.get()) {
       filterList.add("lavfi=[acompressor=threshold=-20dB:ratio=4:attack=5:release=50:makeup=2]")
+    }
+
+    // Night mode lifts quiet dialogue and ambience. The threshold is derived from the makeup
+    // gain so full-scale peaks come out unchanged; no lookahead, so audio stays in sync.
+    val nightMode = audioPreferences.nightMode.get()
+    if (nightMode != AudioNightMode.OFF) {
+      val makeupGain = Math.pow(10.0, nightMode.makeupDb / 20.0).toFloat()
+      filterList.add(
+        "lavfi=[acompressor=threshold=${formatEqualizerNumber(nightMode.thresholdDb)}dB:" +
+          "ratio=${formatEqualizerNumber(nightMode.ratio)}:attack=20:release=250:" +
+          "makeup=${formatEqualizerNumber(makeupGain)}]",
+      )
     }
 
     // 3. Volume Normalization (dynaudnorm)
@@ -2293,6 +2306,13 @@ class PlayerViewModel(
           }
         filterList.add("lavfi=[$graph]")
       }
+    }
+
+    // Amplification is deliberately after the tone controls: it is the final trim before the
+    // device, separate from mpv's own volume so it can be remembered across files.
+    val amplificationDb = audioPreferences.amplificationDb.get().coerceIn(0, 12)
+    if (amplificationDb > 0) {
+      filterList.add("volume=volume=$amplificationDb" + "dB")
     }
 
     val afString = filterList.joinToString(",")
@@ -3289,8 +3309,10 @@ class PlayerViewModel(
       combine(
         audioPreferences.volumeNormalization.changes(),
         audioPreferences.drcEnabled.changes(),
+        audioPreferences.nightMode.changes(),
+        audioPreferences.amplificationDb.changes(),
         audioPreferences.audioChannels.changes(),
-      ) { _, _, _ -> }
+      ) { _, _, _, _, _ -> }
         // Re-sending the unchanged filter chain to a playing core rebuilds it and audibly hiccups.
         .drop(if (hostedInBrowser) 1 else 0)
         .collect {

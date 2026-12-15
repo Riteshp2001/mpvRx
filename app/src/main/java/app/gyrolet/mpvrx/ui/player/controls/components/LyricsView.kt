@@ -888,7 +888,7 @@ fun LyricsView(
                       selected = isLyricsFullscreen,
                     )
                   Surface(
-                    onClick = onToggleLyricsFullscreen!!,
+                    onClick = onToggleLyricsFullscreen,
                     shape = fullscreenShape,
                     interactionSource = fullscreenInteraction,
                     color =

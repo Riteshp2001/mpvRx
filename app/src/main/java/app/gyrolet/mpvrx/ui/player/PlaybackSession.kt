@@ -172,6 +172,7 @@ object PlaybackSession : MPVLib.EventObserver {
   // mpvlib's skipsilence filter shortens silence the way ExoPlayer's skip silence does.
   private const val SKIP_SILENCE_NAME = "skipsilence"
   private const val SKIP_SILENCE_FILTER = "@$SKIP_SILENCE_LABEL:$SKIP_SILENCE_NAME"
+  private const val CENTER_MIX_LABEL = "mpvrx-center-mix"
   private const val CROSSFADE_OPTION = "audio-crossfade"
   private const val CROSSFADE_NEXT_OPTION = "audio-crossfade-next"
 
@@ -179,6 +180,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private const val END_OF_FILE_SLACK_SECONDS = 2.0
   private var spatialAudioObserverStarted = false
   private var appliedSpatialFilter: String? = null
+  private var appliedCenterMixFilter: String? = null
 
   // Whether mpv holds the end of the playing song back to crossfade it into the song that load()
   // starts next (--audio-crossfade-next), and the crossfade's length.
@@ -3206,11 +3208,12 @@ object PlaybackSession : MPVLib.EventObserver {
       combine(
         audioPreferences.spatialAudio.changes(),
         audioPreferences.audioChannels.changes(),
+        audioPreferences.centerMixDb.changes(),
         combine(audioPreferences.autoEqProfile.changes(), audioPreferences.autoEqEnabled.changes()) { saved, active ->
           if (active) saved else ""
         },
         audioPreferences.equalizerEnabled.changes(),
-      ) { _, _, savedAutoEq, _ -> savedAutoEq }
+      ) { _, _, _, savedAutoEq, _ -> savedAutoEq }
         .collect { savedAutoEq ->
           val profile = AutoEq.restore(savedAutoEq)
           nativeLock.withLock {
@@ -3356,6 +3359,7 @@ object PlaybackSession : MPVLib.EventObserver {
     if (!nativeCoreReady || MpvConfigOverridePolicy.isOwnedByMpvConf("af")) return
     // Track changes and channel settings can replace or rebuild the filter chain.
     applySkipSilenceLocked()
+    applyCenterMixLocked()
     var changed = false
     runCatching {
       val desired = desiredSpatialFilterLocked()
@@ -3378,6 +3382,62 @@ object PlaybackSession : MPVLib.EventObserver {
     applyAutoEqLocked(moveToEnd = changed)
   }
 
+  /**
+   * Folds a multichannel track to stereo with a adjustable center level. mpv's stock stereo
+   * downmix is fixed, so this replaces it with the same weights plus the user's center trim.
+   * Only 5.1/7.1 layouts are handled; a two-channel track already has no separate center.
+   */
+  private fun desiredCenterMixFilterLocked(): String? {
+    if (!nativeCoreReady || MpvConfigOverridePolicy.isOwnedByMpvConf("af")) return null
+    val centerDb = audioPreferences.centerMixDb.get()
+    if (centerDb == 0 || audioPreferences.audioChannels.get() == AudioChannels.Mono) return null
+    val state = _state.value
+    if (state.currentItem == null ||
+      loadedGeneration != state.generation ||
+      state.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
+    ) {
+      return null
+    }
+    if (MPVLib.getPropertyString("audio-params/format")?.startsWith("spdif") == true ||
+      MPVLib.getPropertyString("audio-out-params/format")?.startsWith("spdif") == true
+    ) {
+      return null
+    }
+    val channels = MPVLib.getPropertyInt("audio-params/channel-count") ?: return null
+    val gain = 0.707f * Math.pow(10.0, centerDb / 20.0).toFloat()
+    val gainText = String.format(java.util.Locale.US, "%.3f", gain).trimEnd('0').trimEnd('.')
+    val graph =
+      when (channels) {
+        6 -> "pan=stereo|c0=0.707*c0+$gainText*c2+0.5*c4|c1=0.707*c1+$gainText*c2+0.5*c5"
+        8 ->
+          "pan=stereo|c0=0.707*c0+$gainText*c2+0.5*c4+0.354*c6|" +
+            "c1=0.707*c1+$gainText*c2+0.5*c5+0.354*c7"
+        else -> return null
+      }
+    return "@$CENTER_MIX_LABEL:lavfi=[$graph]"
+  }
+
+  private fun applyCenterMixLocked() {
+    if (!nativeCoreReady || MpvConfigOverridePolicy.isOwnedByMpvConf("af")) return
+    runCatching {
+      val desired = desiredCenterMixFilterLocked()
+      val filters = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
+      val present = filters.any { (it["label"] as? JsonPrimitive)?.content == CENTER_MIX_LABEL }
+      if (desired == null && present) {
+        MPVLib.command("af", "remove", "@$CENTER_MIX_LABEL")
+      }
+      if (desired != null && (!present || appliedCenterMixFilter != desired)) {
+        MPVLib.command("af", "add", desired)
+        val applied = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
+        check(applied.any { (it["label"] as? JsonPrimitive)?.content == CENTER_MIX_LABEL })
+      }
+      appliedCenterMixFilter = desired
+    }.onFailure { error ->
+      appliedCenterMixFilter = null
+      Log.w(TAG, "Unable to update center mix", error)
+    }
+  }
+
   private fun desiredAutoEqFilterLocked(): String? {
     if (!nativeCoreReady ||
       !audioPreferences.equalizerEnabled.get() ||
@@ -3391,7 +3451,6 @@ object PlaybackSession : MPVLib.EventObserver {
     val item = state.currentItem ?: return null
     if (loadedGeneration != state.generation ||
       state.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) ||
-      !item.isDefinitelyAudioOnly() ||
       item.audiobook != null ||
       MPVLib.getPropertyString("audio-params/format")?.startsWith("spdif") == true ||
       MPVLib.getPropertyString("audio-out-params/format")?.startsWith("spdif") == true
@@ -3497,16 +3556,25 @@ object PlaybackSession : MPVLib.EventObserver {
           else -> value
         }
       val autoEqFilter = if (property == "af") desiredAutoEqFilterLocked() else null
-      val effectiveValue =
+      val withAutoEq =
         if (autoEqFilter != null && !valueWithSpatial.contains("@${AutoEq.FILTER_LABEL}:")) {
           listOf(valueWithSpatial, autoEqFilter).filter { it.isNotBlank() }.joinToString(",")
         } else {
           valueWithSpatial
         }
+      val centerMixFilter = if (property == "af") desiredCenterMixFilterLocked() else null
+      val centerMixLabel = centerMixFilter?.substringBefore(':')
+      val effectiveValue =
+        if (centerMixFilter != null && !withAutoEq.contains("$centerMixLabel:")) {
+          listOf(withAutoEq, centerMixFilter).filter { it.isNotBlank() }.joinToString(",")
+        } else {
+          withAutoEq
+        }
       MPVLib.setPropertyString(property, effectiveValue)
       if (property == "af") {
         appliedSpatialFilter = spatialFilter
         appliedAutoEqFilter = autoEqFilter
+        appliedCenterMixFilter = centerMixFilter
         applySpatialAudioLocked()
       }
       when (property) {
