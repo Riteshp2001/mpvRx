@@ -438,10 +438,8 @@ fun LyricsView(
                       }.clip(RoundedCornerShape(8.dp))
                       .clickable {
                         onTap?.invoke()
-                        if (!isLyricsFullscreen) {
-                          val targetSeconds = line.time / 1000f
-                          PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
-                        }
+                        val targetSeconds = line.time / 1000f
+                        PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
                       }.padding(vertical = 4.dp, horizontal = 6.dp),
                   horizontalAlignment = rowAlignment,
                 ) {
