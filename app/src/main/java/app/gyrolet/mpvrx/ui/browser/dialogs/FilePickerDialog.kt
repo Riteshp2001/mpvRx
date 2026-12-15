@@ -143,6 +143,7 @@ internal fun FilePickerDialog(
   matchToName: String? = null,
   allowedExtensions: List<String> = subtitlePickerExtensions,
   title: String? = null,
+  showSearch: Boolean = true,
   allowedMimeTypes: List<String>? = null,
   onFilesSelected: ((List<String>) -> Unit)? = null,
   tvStorage: TvPickerStorage? = null,
@@ -452,7 +453,7 @@ internal fun FilePickerDialog(
           }
         }
       }
-      if (!showStorageRoot && (!embeddedTvPicker || tvSearchOpen)) {
+      if (showSearch && !showStorageRoot && (!embeddedTvPicker || tvSearchOpen)) {
         PlayerSheetSearchField(
           query = query,
           onQueryChange = {

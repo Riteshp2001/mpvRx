@@ -41,6 +41,7 @@ import app.gyrolet.mpvrx.ui.browser.dialogs.subtitlePickerExtensions
 import app.gyrolet.mpvrx.ui.mediainfo.PlaybackMediaInfoSheet
 import app.gyrolet.mpvrx.ui.player.Decoder
 import app.gyrolet.mpvrx.ui.player.Panels
+import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.TrackNode
@@ -119,6 +120,8 @@ fun PlayerSheets(
 ) {
   val context = LocalContext.current
   val isTelevision = DeviceFormFactor.isTelevision(context)
+  val playbackQueue by PlaybackSession.queue.composeCollectAsState()
+  val networkSource = playbackQueue.currentItem?.networkSource
   val qualityDownloadAction = rememberQualityDownloadAction(viewModel)
   val advancedPreferences = koinInject<AdvancedPreferences>()
   val storedConfigOverrides by advancedPreferences.mpvConfOverrides.collectAsState()
@@ -176,10 +179,36 @@ fun PlayerSheets(
         }
 
       var showFilePicker by remember { mutableStateOf(false) }
+      var showNetworkSubtitlePicker by remember { mutableStateOf(false) }
+
+      // A sidecar next to a network video belongs to the same connection, so open the
+      // browser at the video's folder instead of local device storage (#1159).
+      if (showNetworkSubtitlePicker && networkSource != null) {
+        app.gyrolet.mpvrx.ui.player.controls.components.sheets.NetworkTrackPickerSheet(
+          connectionId = networkSource.connectionId,
+          initialPath =
+            app.gyrolet.mpvrx.domain.network.NetworkPath
+              .from(networkSource.relativePath)
+              .segments
+              .dropLast(1)
+              .joinToString("/"),
+          allowedExtensions = subtitlePickerExtensions,
+          title =
+            androidx.compose.ui.res
+              .stringResource(app.gyrolet.mpvrx.R.string.player_sheets_add_ext_sub),
+          onDismissRequest = { showNetworkSubtitlePicker = false },
+          onFileSelected = { file, connectionId ->
+            showNetworkSubtitlePicker = false
+            viewModel.addNetworkSubtitle(connectionId, file)
+          },
+          onSystemPickerRequest = openSystemSubtitlePicker,
+        )
+      }
 
       if (showFilePicker) {
         app.gyrolet.mpvrx.ui.browser.dialogs.FilePickerDialog(
           isOpen = true,
+          showSearch = false,
           currentPath = savedPickerPath,
           onDismiss = { showFilePicker = false },
           onPathChanged = { path ->
@@ -232,6 +261,7 @@ fun PlayerSheets(
         subtitleSelectionIndicator = subtitleSelectionIndicator,
         onAddSubtitle = {
           when {
+            networkSource != null -> showNetworkSubtitlePicker = true
             isTelevision ->
               subtitlesPicker.launch(
                 TrackFileRequest(subtitleMimeTypes, subtitlePickerExtensions, savedPickerPath, matchToName),
@@ -345,6 +375,7 @@ fun PlayerSheets(
         }
 
       var showAudioFilePicker by remember { mutableStateOf(false) }
+      var showNetworkAudioPicker by remember { mutableStateOf(false) }
 
       val audioAllowedExtensions =
         remember {
@@ -405,9 +436,34 @@ fun PlayerSheets(
           )
         }
 
+      // Same-source browsing for external audio; the video folder usually holds the
+      // companion audio track too.
+      if (showNetworkAudioPicker && networkSource != null) {
+        app.gyrolet.mpvrx.ui.player.controls.components.sheets.NetworkTrackPickerSheet(
+          connectionId = networkSource.connectionId,
+          initialPath =
+            app.gyrolet.mpvrx.domain.network.NetworkPath
+              .from(networkSource.relativePath)
+              .segments
+              .dropLast(1)
+              .joinToString("/"),
+          allowedExtensions = audioAllowedExtensions,
+          title =
+            androidx.compose.ui.res
+              .stringResource(app.gyrolet.mpvrx.R.string.player_sheets_external_audio_tracks),
+          onDismissRequest = { showNetworkAudioPicker = false },
+          onFileSelected = { file, connectionId ->
+            showNetworkAudioPicker = false
+            viewModel.addNetworkAudio(connectionId, file)
+          },
+          onSystemPickerRequest = openSystemAudioPicker,
+        )
+      }
+
       if (showAudioFilePicker) {
         app.gyrolet.mpvrx.ui.browser.dialogs.FilePickerDialog(
           isOpen = true,
+          showSearch = false,
           title =
             androidx.compose.ui.res.stringResource(
               app.gyrolet.mpvrx.R.string.player_sheets_external_audio_tracks,
@@ -440,6 +496,7 @@ fun PlayerSheets(
         },
         onAddAudioTrack = {
           when {
+            networkSource != null -> showNetworkAudioPicker = true
             isTelevision ->
               audioPicker.launch(
                 TrackFileRequest(audioMimeTypes, audioAllowedExtensions, savedPickerPath, matchToName),

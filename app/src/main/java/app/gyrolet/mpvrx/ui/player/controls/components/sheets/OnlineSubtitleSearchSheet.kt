@@ -518,7 +518,7 @@ fun OnlineSubtitleRow(
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).basicMarquee(),
           )
 
           // Download count badge
@@ -583,7 +583,7 @@ fun OnlineSubtitleRow(
               color = MaterialTheme.colorScheme.outline,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f),
+              modifier = Modifier.weight(1f).basicMarquee(),
             )
           }
 

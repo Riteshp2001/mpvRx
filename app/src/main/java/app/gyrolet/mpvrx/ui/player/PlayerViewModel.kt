@@ -35,6 +35,7 @@ import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.domain.hdr.HdrToysManager
 import app.gyrolet.mpvrx.domain.lyrics.LyricsDraft
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
+import app.gyrolet.mpvrx.domain.network.NetworkFile
 import app.gyrolet.mpvrx.domain.network.NetworkPlaybackUri
 import app.gyrolet.mpvrx.domain.network.XtreamPlaybackUri
 import app.gyrolet.mpvrx.domain.syncplay.SyncplayFile
@@ -4379,6 +4380,34 @@ class PlayerViewModel(
       val restoreGeneration = externalAudioGeneration
       val uriString = uri.toString()
       runCatching {
+        // A sidecar from the video's network folder needs a fresh proxy stream on every load.
+        if (uri.scheme == NetworkPlaybackUri.SCHEME) {
+          val reference =
+            NetworkPlaybackUri.parse(uriString) ?: throw IllegalArgumentException("Invalid network audio file")
+          val generation = PlaybackSession.state.value.generation
+          val proxyUrl =
+            PlaybackSession.registerAuxiliaryNetworkStream(
+              connectionId = reference.connectionId,
+              filePath = reference.path.value,
+              expectedGeneration = generation,
+            ) ?: throw IllegalStateException("Playback ended before the audio could load")
+          if (forRestore && !PlaybackSession.isCurrentGeneration(restoreGeneration)) {
+            PlaybackSession.unregisterAuxiliaryNetworkStream(proxyUrl)
+            return@withLock
+          }
+          val title = getFileNameFromUri(uri)?.substringBeforeLast(".")?.ifBlank { null }
+          withContext(Dispatchers.Main) {
+            if (title != null) {
+              PlaybackSession.command("audio-add", proxyUrl, "cached", title)
+            } else {
+              PlaybackSession.command("audio-add", proxyUrl, "cached")
+            }
+          }
+          mpvPathToUriMap[proxyUrl] = uriString
+          if (!_externalAudioTracks.contains(uriString)) _externalAudioTracks.add(uriString)
+          return@withLock
+        }
+
         if (uri.scheme == "content") {
           try {
             appContext.contentResolver.takePersistableUriPermission(
@@ -4467,6 +4496,48 @@ class PlayerViewModel(
       if (_externalSubtitles.contains(uriString)) {
         app.gyrolet.mpvrx.utils.logging.Log
           .d("PlayerViewModel", "Subtitle already tracked, skipping: $uriString")
+        return@withLock
+      }
+
+      // A sidecar picked from the video's network folder is stored as a stable network URI.
+      // Re-opening the file must register a fresh proxy stream: the old loopback URL dies
+      // with the previous playback generation.
+      if (uri.scheme == NetworkPlaybackUri.SCHEME) {
+        val reference = NetworkPlaybackUri.parse(uriString)
+        if (reference == null) {
+          if (!silent) withContext(Dispatchers.Main) { showToast("Invalid network subtitle") }
+          return@withLock
+        }
+        var proxyUrl: String? = null
+        runCatching {
+          val generation = PlaybackSession.state.value.generation
+          proxyUrl =
+            PlaybackSession.registerAuxiliaryNetworkStream(
+              connectionId = reference.connectionId,
+              filePath = reference.path.value,
+              mimeType = "text/plain",
+              expectedGeneration = generation,
+            ) ?: throw IllegalStateException("Playback ended before the subtitle could load")
+          val added =
+            withContext(Dispatchers.Main) {
+              PlaybackSession.addSubtitleTrack(
+                proxyUrl.orEmpty(),
+                if (select) "select" else "auto",
+                getFileNameFromUri(uri),
+                generation,
+              )
+            }
+          if (!added) throw IllegalStateException("mpv could not open the subtitle")
+          mpvPathToUriMap[proxyUrl.orEmpty()] = uriString
+          _externalSubtitles.add(uriString)
+        }.onFailure { error ->
+          proxyUrl?.let(PlaybackSession::unregisterAuxiliaryNetworkStream)
+          if (!silent) {
+            withContext(Dispatchers.Main) {
+              showToast("Failed to load subtitle: ${error.message ?: "network error"}")
+            }
+          }
+        }
         return@withLock
       }
 
@@ -4562,6 +4633,102 @@ class PlayerViewModel(
         if (!silent) {
           withContext(Dispatchers.Main) {
             showToast("Failed to load subtitle")
+          }
+        }
+      }
+    }
+  }
+
+  /** Adds a subtitle selected from the playing video's network folder through a proxy stream. */
+  fun addNetworkSubtitle(
+    connectionId: Long,
+    file: NetworkFile,
+    select: Boolean = true,
+    silent: Boolean = false,
+  ) {
+    viewModelScope.launch(Dispatchers.IO) {
+      subtitleAddMutex.withLock {
+        val stableUri = NetworkPlaybackUri.create(connectionId, file.path)
+        if (_externalSubtitles.contains(stableUri)) {
+          if (!silent) withContext(Dispatchers.Main) { showToast("Subtitle already added") }
+          return@withLock
+        }
+        var proxyUrl: String? = null
+        runCatching {
+          val generation = PlaybackSession.state.value.generation
+          proxyUrl =
+            PlaybackSession.registerAuxiliaryNetworkStream(
+              connectionId = connectionId,
+              filePath = file.path,
+              fileSize = file.size,
+              mimeType = "text/plain",
+              expectedGeneration = generation,
+            ) ?: throw IllegalStateException("Playback ended before the subtitle could load")
+          val added =
+            withContext(Dispatchers.Main) {
+              PlaybackSession.addSubtitleTrack(
+                proxyUrl.orEmpty(),
+                if (select) "select" else "auto",
+                file.name,
+                generation,
+              )
+            }
+          if (!added) throw IllegalStateException("mpv could not open the subtitle")
+          mpvPathToUriMap[proxyUrl.orEmpty()] = stableUri
+          _externalSubtitles.add(stableUri)
+          if (!silent) {
+            withContext(Dispatchers.Main) { showToast("${file.name.take(30)} added") }
+          }
+        }.onFailure { error ->
+          proxyUrl?.let(PlaybackSession::unregisterAuxiliaryNetworkStream)
+          if (!silent) {
+            withContext(Dispatchers.Main) {
+              showToast("Failed to load subtitle: ${error.message ?: "network error"}")
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** Adds an external audio file selected from the video's network folder. */
+  fun addNetworkAudio(
+    connectionId: Long,
+    file: NetworkFile,
+    silent: Boolean = false,
+  ) {
+    viewModelScope.launch(Dispatchers.IO) {
+      audioAddMutex.withLock {
+        syncExternalAudioScope()
+        val stableUri = NetworkPlaybackUri.create(connectionId, file.path)
+        if (_externalAudioTracks.contains(stableUri)) {
+          if (!silent) withContext(Dispatchers.Main) { showToast("Audio already added") }
+          return@withLock
+        }
+        var proxyUrl: String? = null
+        runCatching {
+          val generation = PlaybackSession.state.value.generation
+          proxyUrl =
+            PlaybackSession.registerAuxiliaryNetworkStream(
+              connectionId = connectionId,
+              filePath = file.path,
+              fileSize = file.size,
+              expectedGeneration = generation,
+            ) ?: throw IllegalStateException("Playback ended before the audio could load")
+          withContext(Dispatchers.Main) {
+            PlaybackSession.command("audio-add", proxyUrl.orEmpty(), "cached", file.name.substringBeforeLast("."))
+          }
+          mpvPathToUriMap[proxyUrl.orEmpty()] = stableUri
+          _externalAudioTracks.add(stableUri)
+          if (!silent) {
+            withContext(Dispatchers.Main) { showToast("${file.name.take(30)} added") }
+          }
+        }.onFailure { error ->
+          proxyUrl?.let(PlaybackSession::unregisterAuxiliaryNetworkStream)
+          if (!silent) {
+            withContext(Dispatchers.Main) {
+              showToast("Failed to load audio: ${error.message ?: "network error"}")
+            }
           }
         }
       }
@@ -6166,7 +6333,11 @@ class PlayerViewModel(
     queueScrubSeek(target, isFinal = false)
   }
 
-  /** A scrub released at the end seeks to 100%, so playback ends at once. */
+  /**
+   * With precise seeking off (hr-seek=no) an absolute seek to the end lands on the last keyframe,
+   * so the final GOP — often 5-10 s — plays out before end-of-file. A scrub released at the end
+   * seeks exactly instead, like [seekBy], so the file ends at once.
+   */
   private fun reachesMediaEnd(target: Double): Boolean {
     if (!target.isFinite() || isLiveMedia.value) return false
     val loop = _abLoopState.value
@@ -6204,7 +6375,8 @@ class PlayerViewModel(
   }
 
   /**
-   * Ends a swipe (null cancels it). Seek exactly to the final target, even between live steps.
+   * Ends a swipe (null cancels it). Its live seeks already followed the finger, so mpv seeks again
+   * only if the last step never reached it, or exactly when it was released at the end.
    * The thumb stays on the target until mpv lands there.
    */
   fun finishGestureSeek(position: Float?) {
@@ -6272,12 +6444,34 @@ class PlayerViewModel(
 
   private fun launchScrubSeekWorker(): Job =
     viewModelScope.launch(Dispatchers.IO.limitedParallelism(1)) {
+      // The target this scrub last sent to mpv. A new scrub, file or outside seek starts afresh.
+      var lastSent = Double.NaN
+      var sentEpoch = -1L
+      var sentGeneration = -1L
       for (seek in scrubSeeks) {
         try {
+          if (seek.epoch != sentEpoch || seek.generation != sentGeneration) {
+            lastSent = Double.NaN
+            sentEpoch = seek.epoch
+            sentGeneration = seek.generation
+          }
           if (seek.serial != scrubSerial.get()) {
+            // A newer request replaced this one; a replaced final request still ends its scrub.
+            if (seek.isFinal) lastSent = Double.NaN
             continue
           }
-          val needsSeek = seek.target.isFinite()
+          // Releasing within one step of the last live seek would only replay its decode and freeze the picture.
+          // A release at the end always seeks: the live step landed on a keyframe before it.
+          val needsSeek =
+            seek.target.isFinite() &&
+              (
+                seek.toEnd ||
+                  !seek.isFinal ||
+                  lastSent.isNaN() ||
+                  abs(
+                    seek.target - lastSent,
+                  ) >= SCRUB_SEEK_STEP_SECONDS
+              )
           // Unlike setting time-pos, `seek` lets mpv show a frame from each spot before taking the next one.
           // A seek from another path voids this one; that check runs under the native lock, so this
           // seek can never land after it. A newer scrub target merely follows this one.
@@ -6297,10 +6491,12 @@ class PlayerViewModel(
                   { seek.epoch == scrubEpoch.get() },
                   "seek",
                   seek.target.toString(),
-                  "absolute+exact",
+                  "absolute",
                 )
               }
+          if (sent) lastSent = seek.target
           if (seek.isFinal) {
+            lastSent = Double.NaN
             if (sent || !needsSeek) awaitScrubSeekSettled(seek.serial)
             releaseScrubHold(seek.serial)
           }
