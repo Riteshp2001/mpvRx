@@ -1378,10 +1378,10 @@ object PlaybackSession : MPVLib.EventObserver {
 
   /**
    * Stops video before changing vo/wid, unless [keepsVideoTrackAcrossDetachLocked] keeps the track
-   * selected for its cache. These operations must stay under the same native lock; restoring vid
-   * before the replacement output is ready would reintroduce a whole-file seek.
-   * [overlayOwner]'s subtitle overlay leaves with the video Surface. [surfaceLost] is true when no
-   * replacement Surface is taking over (Home, Recents, a destroyed SurfaceView).
+   * selected for its cache (only while playing for a lost Surface). These operations must stay under
+   * the same native lock; restoring vid before the replacement output is ready would reintroduce a
+   * whole-file seek. [overlayOwner]'s subtitle overlay leaves with the video Surface. [surfaceLost]
+   * is true when no replacement Surface is taking over (Home, Recents, a destroyed SurfaceView).
    */
   private fun detachRendererSurfaceLocked(
     overlayOwner: Any? = null,
@@ -4264,9 +4264,16 @@ object PlaybackSession : MPVLib.EventObserver {
    * Whether the selected video track survives a renderer detach. mpv's demuxer frees every cached
    * packet of a stream the moment it is deselected, so `vid=no` on each Surface loss (Home, Recents,
    * screen lock with background playback) threw away the whole read-ahead cache and re-downloaded
-   * it on return. A lost Surface therefore keeps the track, playing or paused, and decodes it
-   * cheaply with no output ([useDetachedVideoDecoderLocked]). A handoff between two Surfaces while
-   * playing still deselects, so the outgoing output's teardown cannot seek the running audio.
+   * it on return. A lost Surface while *playing* therefore keeps the track and decodes it cheaply
+   * with no output ([useDetachedVideoDecoderLocked]).
+   *
+   * A paused file is different: vo/wid changes with its track still selected make mpv seek the
+   * file, and keyframe-only detached decoding leaves the frames ~10s apart after the renderer is
+   * back. A paused screen-off/on cycle then lands the picture on a later keyframe (#1162). Nothing
+   * is advancing while paused, so there is no audio clock to protect by keeping the cache: the
+   * track is deselected and [restoreSuspendedVideoTrackLocked] reselects it for the new output.
+   * A paused Surface-to-Surface handoff still keeps the track; a playing handoff deselects so the
+   * outgoing output's teardown cannot seek the running audio.
    */
   private fun keepsVideoTrackAcrossDetachLocked(surfaceLost: Boolean): Boolean {
     val current = _state.value
@@ -4277,7 +4284,8 @@ object PlaybackSession : MPVLib.EventObserver {
     }
     val selected = MPVLib.getPropertyString("vid")?.toIntOrNull()
     if (selected == null || selected <= 0) return false
-    return surfaceLost || (MPVLib.getPropertyBoolean("pause") ?: desiredPaused)
+    val paused = MPVLib.getPropertyBoolean("pause") ?: desiredPaused
+    return if (surfaceLost) !paused else paused
   }
 
   /**
