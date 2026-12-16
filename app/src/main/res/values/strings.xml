@@ -3462,5 +3462,13 @@
   <string name="floating_lyrics_dismiss">Hide until mpvRx is reopened</string>
   <string name="floating_lyrics_turn_off">Turn off floating lyrics</string>
   <string name="floating_lyrics_never">Never</string>
+  <string name="popup_play_title">Popup play</string>
+  <string name="popup_play_permission_title">Display over other apps</string>
+  <string name="popup_play_permission_text">Popup play shows the video in a floating window over other apps so it keeps playing while you use them.</string>
+  <string name="popup_play_expand">Open full player</string>
+  <string name="popup_play_close">Close popup</string>
+  <string name="popup_play_play">Play</string>
+  <string name="popup_play_pause">Pause</string>
+  <string name="popup_play_resize">Resize popup player</string>
   <string name="toast_media_file_missing">This file no longer exists; the list will refresh.</string>
 </resources>

@@ -717,6 +717,7 @@ fun PlayerControls(
       PlayerButton.VIDEO_QUALITY -> showVideoQualitySelector
       PlayerButton.CURRENT_CHAPTER -> portrait || chapters.isNotEmpty()
       PlayerButton.PICTURE_IN_PICTURE -> !isAudioOnly
+      PlayerButton.POPUP_PLAY -> !isAudioOnly
       PlayerButton.SHUFFLE -> hasPlaylistSupport
       else -> true
     }
@@ -742,6 +743,7 @@ fun PlayerControls(
       allPlayerButtons.filter { button ->
         when (button) {
           PlayerButton.PICTURE_IN_PICTURE -> !isAudioOnly
+      PlayerButton.POPUP_PLAY -> !isAudioOnly
           PlayerButton.VIDEO_QUALITY -> showVideoQualitySelector
           PlayerButton.SHUFFLE -> hasPlaylistSupport
           else -> true
@@ -749,6 +751,7 @@ fun PlayerControls(
       }
     }
 
+  val openPopupPlayer = rememberOpenPopupPlayer()
   var showUnlockOnLeft by remember { mutableStateOf(true) }
   var isPlayerDrawerShown by remember { mutableStateOf(false) }
   LaunchedEffect(showControlsDrawer, areControlsLocked) {
@@ -1090,6 +1093,7 @@ fun PlayerControls(
       onBackPress = onBackPress,
       onOpenSheet = onOpenSheet,
       onOpenPanel = onOpenPanel,
+      onOpenPopupPlayer = openPopupPlayer,
       viewModel = viewModel,
       activity = playerActivity,
       buttonSize = LandscapeActionSize,
@@ -2482,6 +2486,7 @@ fun PlayerControls(
                     onBackPress = onBackPress,
                     onOpenSheet = onOpenSheet,
                     onOpenPanel = onOpenPanel,
+                    onOpenPopupPlayer = openPopupPlayer,
                     viewModel = viewModel,
                     activity = playerActivity,
                     alignToEnd = false,
@@ -2679,6 +2684,7 @@ fun PlayerControls(
                   onBackPress = onBackPress,
                   onOpenSheet = onOpenSheet,
                   onOpenPanel = onOpenPanel,
+                  onOpenPopupPlayer = openPopupPlayer,
                   viewModel = viewModel,
                   activity = playerActivity,
                   buttonSize = 44.dp,

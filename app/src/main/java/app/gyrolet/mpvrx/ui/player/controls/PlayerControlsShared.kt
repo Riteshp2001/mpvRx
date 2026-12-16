@@ -12,6 +12,10 @@ package app.gyrolet.mpvrx.ui.player.controls
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.BatteryManager
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
@@ -49,6 +53,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,6 +79,8 @@ import app.gyrolet.mpvrx.preferences.PlayerButton
 import app.gyrolet.mpvrx.preferences.PlayerClockFormat
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.ui.cast.CastPlayerButton
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.AdaptiveControlsButton
@@ -81,6 +88,7 @@ import app.gyrolet.mpvrx.ui.liquidglass.LiquidIconButton
 import app.gyrolet.mpvrx.ui.liquidglass.LiquidPillButton
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.liquidglass.rememberPlayerControlShape
+import app.gyrolet.mpvrx.ui.player.MediaPlaybackService
 import app.gyrolet.mpvrx.ui.player.Panels
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
@@ -118,6 +126,62 @@ internal fun playerTitleHeight(
 internal fun Modifier.playerTitleMarquee(): Modifier =
   if (AppMotion.playerReducedMotion()) this else basicMarquee(iterations = Int.MAX_VALUE)
 
+/**
+ * Popup-play launch for player layout buttons: starts the floating popup player through the
+ * playback service, first asking for the display-over-other-apps permission when needed.
+ */
+@Composable
+fun rememberOpenPopupPlayer(): () -> Unit {
+  val context = LocalContext.current
+  var showPermissionDialog by remember { mutableStateOf(false) }
+
+  fun startPopupPlayer() {
+    MediaPlaybackService.startBackground(
+      context,
+      Intent(context, MediaPlaybackService::class.java).setAction(MediaPlaybackService.ACTION_SHOW_POPUP),
+    )
+  }
+
+  val overlayPermissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+      if (Settings.canDrawOverlays(context)) startPopupPlayer()
+    }
+
+  if (showPermissionDialog) {
+    AppAlertDialog(
+      onDismissRequest = { showPermissionDialog = false },
+      title = { Text(stringResource(R.string.popup_play_permission_title)) },
+      text = { Text(stringResource(R.string.popup_play_permission_text)) },
+      dismissButton = {
+        AppDialogTextButton(onClick = { showPermissionDialog = false }) {
+          Text(stringResource(R.string.generic_cancel))
+        }
+      },
+      confirmButton = {
+        AppDialogTextButton(
+          onClick = {
+            showPermissionDialog = false
+            overlayPermissionLauncher.launch(
+              Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}"),
+              ),
+            )
+          },
+        ) { Text(stringResource(R.string.ui_settings)) }
+      },
+    )
+  }
+
+  return {
+    if (Settings.canDrawOverlays(context)) {
+      startPopupPlayer()
+    } else {
+      showPermissionDialog = true
+    }
+  }
+}
+
 @Composable
 fun RenderPlayerButton(
   button: PlayerButton,
@@ -134,6 +198,7 @@ fun RenderPlayerButton(
   onBackPress: () -> Unit,
   onOpenSheet: (Sheets) -> Unit,
   onOpenPanel: (Panels) -> Unit,
+  onOpenPopupPlayer: () -> Unit = {},
   viewModel: PlayerViewModel,
   activity: PlayerActivity,
   buttonSize: Dp = 44.dp,
@@ -710,6 +775,18 @@ fun RenderPlayerButton(
           ControlsButton(
             Icons.RoundedFilled.PictureInPictureAlt,
             onClick = { activity.enterPipModeHidingOverlay() },
+            color = if (borderless) controlColor else buttonContentColor,
+            modifier = Modifier.size(buttonSize),
+          )
+        }
+      }
+
+      PlayerButton.POPUP_PLAY -> {
+        val isAudioOnly by viewModel.isAudioOnly.collectAsState()
+        if (!isAudioOnly) {
+          ControlsButton(
+            Icons.RoundedFilled.PictureInPictureAlt,
+            onClick = onOpenPopupPlayer,
             color = if (borderless) controlColor else buttonContentColor,
             modifier = Modifier.size(buttonSize),
           )

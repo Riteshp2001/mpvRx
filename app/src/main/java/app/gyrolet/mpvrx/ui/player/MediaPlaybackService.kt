@@ -73,6 +73,7 @@ import app.gyrolet.mpvrx.repository.lyrics.LyricsRepository
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.floating.FloatingLyricsController
+import app.gyrolet.mpvrx.ui.player.floating.PopupPlayerWindow
 import app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.PlaybackStateEvents
@@ -175,6 +176,7 @@ class MediaPlaybackService :
     const val ACTION_NOTIFICATION_SHUFFLE = "app.gyrolet.mpvrx.action.NOTIFICATION_SHUFFLE"
     const val ACTION_NOTIFICATION_FAVORITE = "app.gyrolet.mpvrx.action.NOTIFICATION_FAVORITE"
     const val ACTION_NOTIFICATION_STOP = "app.gyrolet.mpvrx.action.NOTIFICATION_STOP"
+    const val ACTION_SHOW_POPUP = "app.gyrolet.mpvrx.action.SHOW_POPUP_PLAYER"
     const val EXTRA_EXTERNAL_DISPLAY_ACTIVE = "external_display_active"
 
     @Volatile
@@ -530,6 +532,7 @@ class MediaPlaybackService :
 
   @Volatile
   private var handingBackToActivity = false
+  private var popupWindow: PopupPlayerWindow? = null
     set(value) {
       field = value
       publishForegroundActive()
@@ -970,7 +973,11 @@ class MediaPlaybackService :
     val hasMedia = hasSessionMedia()
     // A widget, mini player or media button pressed while no player is on screen controls playback
     // off the player screen, which always keeps its notification.
-    if (intent?.action != null && !activityForeground && hasMedia) backgroundRequested = true
+    if (intent?.action == ACTION_SHOW_POPUP ||
+      (intent?.action != null && !activityForeground && hasMedia)
+    ) {
+      backgroundRequested = true
+    }
 
     // As in mpv-android, every start posts the notification and makes this a foreground service.
     if (!startForegroundNotification()) {
@@ -1010,8 +1017,42 @@ class MediaPlaybackService :
         }
       }
       ACTION_NOTIFICATION_FAVORITE -> toggleCurrentItemFavorite()
+      ACTION_SHOW_POPUP -> showPopupPlayer()
       else -> MediaButtonReceiver.handleIntent(mediaSession, intent)
     }
+  }
+
+  /** Shows the floating popup player over other apps for the current video, if permitted. */
+  private fun showPopupPlayer() {
+    if (popupWindow != null) return
+    if (!Settings.canDrawOverlays(this)) {
+      Log.w(TAG, "Popup player needs the display-over-other-apps permission")
+      return
+    }
+    if (PlaybackSession.state.value.currentItem == null) return
+    val window =
+      PopupPlayerWindow(
+        context = this,
+        onExpand = { openPlayerFromPopup() },
+        onClose = { hidePopupPlayer() },
+      )
+    if (window.show()) {
+      popupWindow = window
+    } else {
+      Log.w(TAG, "Popup player window could not be shown")
+    }
+  }
+
+  private fun hidePopupPlayer() {
+    popupWindow?.remove()
+    popupWindow = null
+  }
+
+  private fun openPlayerFromPopup() {
+    // Same intent the notification uses, so the player resumes this playback as usual.
+    runCatching { buildContentIntent().send() }
+      .onFailure { error -> Log.e(TAG, "Could not open the player from the popup", error) }
+    hidePopupPlayer()
   }
 
   /** Details the player sent with a start, used only while they describe the current item. */
@@ -2930,6 +2971,7 @@ class MediaPlaybackService :
     try {
       Log.d(TAG, "Service destroyed")
 
+      hidePopupPlayer()
       updateExternalDisplayWakeLock(false)
       releaseMpvAccessBeforeShutdown()
       foregroundReady = false
