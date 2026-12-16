@@ -13,6 +13,7 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.Surface
 import app.gyrolet.mpvrx.BuildConfig
+import app.gyrolet.mpvrx.utils.logging.Log
 import `is`.xyz.mpv.MPVLib
 import java.lang.reflect.Method
 
@@ -36,14 +37,17 @@ internal object DolbyVisionDirect {
    * change while the app runs. False when the probe itself fails.
    */
   val hasDolbyVisionDecoder: Boolean by lazy {
-    runCatching {
+    try {
       MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { info ->
         !info.isEncoder &&
           info.supportedTypes.any { type ->
             type.equals(MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION, ignoreCase = true)
           }
       }
-    }.getOrDefault(false)
+    } catch (error: RuntimeException) {
+      Log.w("DolbyVisionDirect", "Could not enumerate Dolby Vision decoders", error)
+      false
+    }
   }
 
   /** Whether Dolby Vision tracks go straight to MediaCodec, which MediaCodec embed also asks for. */

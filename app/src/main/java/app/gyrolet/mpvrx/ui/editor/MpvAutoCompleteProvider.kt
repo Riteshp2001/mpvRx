@@ -101,7 +101,7 @@ object MpvAutoCompleteProvider {
   private fun valuesForOption(name: String): List<CompletionDef> {
     val documentation =
       MpvDocumentationRepository.state.value.entries
-        .firstOrNull { it.kind == HelpEntryKind.OPTION && it.name.equals(name, ignoreCase = true) }
+        .firstOrNull { it.canInsertInEditor && it.kind == HelpEntryKind.OPTION && it.name.equals(name, ignoreCase = true) }
         ?: return emptyList()
     if (name.equals("slang", true) || name.equals("alang", true) || name.equals("vlang", true)) {
       return listOf(
@@ -217,17 +217,17 @@ object MpvAutoCompleteProvider {
       cachedDocCompletions?.takeIf { it.entries === entries } ?: CachedDocCompletions(
         entries = entries,
         config =
-          entries.filter { it.kind == HelpEntryKind.OPTION }.map { entry ->
+          entries.filter { it.canInsertInEditor && it.kind == HelpEntryKind.OPTION }.map { entry ->
             createDef(
               entry.name,
               entry.signature,
               entry.description.take(200),
               CompletionItemKind.Property,
-              commitSuffix = if (entry.signature.contains('=')) "=" else "",
+              commitSuffix = if ('=' in entry.signature && '=' !in entry.name) "=" else "",
             )
           },
         commands =
-          entries.filter { it.kind == HelpEntryKind.COMMAND }.map { entry ->
+          entries.filter { it.canInsertInEditor && it.kind == HelpEntryKind.COMMAND }.map { entry ->
             createDef(
               entry.name,
               entry.signature,

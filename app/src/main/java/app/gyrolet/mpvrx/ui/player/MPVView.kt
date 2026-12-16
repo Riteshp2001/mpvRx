@@ -29,7 +29,6 @@ import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
-import app.gyrolet.mpvrx.preferences.DolbyVisionFel
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverridePolicy
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
@@ -99,7 +98,7 @@ class MPVView(
   // Vision tracks while the OSD layer is attached.
   private var dolbyVisionDirectOutput =
     DolbyVisionDirect.wantsDirectOutput(
-      decoderPreferences.dolbyVisionDirect.get(),
+      decoderPreferences.dolbyVisionOptions().direct,
       decoderPreferences.mediaCodecEmbed.get(),
     )
   private var surfaceRecovery: Runnable? = null
@@ -533,30 +532,6 @@ class MPVView(
         "android-vulkan-aimagereader-backend",
         decoderPreferences.vulkanFrameImport.get().mpvValue,
       )
-      // FEL reconstruction needs gpu-next/Vulkan fed by zero-copy MediaCodec; anywhere else mpv
-      // would ignore it, so keep it off rather than failing a required FEL open.
-      val felPreference = decoderPreferences.doviFel.get()
-      // mpv.conf is parsed after these options and can pick another renderer; the live apply in
-      // PlaybackSession then re-checks the running vo/gpu-api before the first file opens.
-      val felActive =
-        felPreference != DolbyVisionFel.Off &&
-          !mediaCodecEmbed &&
-          backend.vo == "gpu-next" &&
-          useVulkan &&
-          !MpvConfigOverridePolicy.isOwnedByMpvConf("vo") &&
-          !MpvConfigOverridePolicy.isOwnedByMpvConf("gpu-api")
-      PlaybackSession.setOptionString(
-        "android-dovi-fel",
-        if (felActive) felPreference.mpvValue else "no",
-      )
-      PlaybackSession.setOptionString(
-        "demuxer-dovi-profile7",
-        decoderPreferences.doviProfile7.get().mpvValueFor(
-          directOutput = false,
-          zeroCopyMediaCodec = !mediaCodecEmbed && hwdecMode.split(',').any { it.trim() == "mediacodec" },
-          felActive = felActive,
-        ),
-      )
       // FongMi's mpv only supplies the HLS MIME type after an extended M3U header, which keeps
       // probing intact for every other input.
       PlaybackSession.setOptionString("demuxer-lavf-hls-hint", "yes")
@@ -861,12 +836,10 @@ class MPVView(
 
   private fun ensureOsdSurfaceAttached() {
     val surface = osdSurface ?: return
-    if (isExiting ||
-      !surfaceBindingEnabled ||
-      !renderCallbacksEnabled ||
-      !surface.isValid ||
-      PlaybackSession.isOsdSurfaceAttachedTo(this)
-    ) {
+    if (isExiting || !surfaceBindingEnabled || !renderCallbacksEnabled || !surface.isValid) return
+    val useDirectOutput = dolbyVisionDirectOutput && !isTextureSurface
+    if (PlaybackSession.isOsdSurfaceAttachedTo(this)) {
+      PlaybackSession.setOsdDolbyVisionDirect(owner = this, direct = useDirectOutput)
       return
     }
     PlaybackSession.bindOsdSurface(
@@ -874,7 +847,7 @@ class MPVView(
       osdSurfaceWidth,
       osdSurfaceHeight,
       owner = this,
-      dolbyVisionDirect = dolbyVisionDirectOutput,
+      dolbyVisionDirect = useDirectOutput,
     )
   }
 
@@ -882,7 +855,9 @@ class MPVView(
   internal fun setDolbyVisionDirectOutput(enabled: Boolean) {
     if (dolbyVisionDirectOutput == enabled) return
     dolbyVisionDirectOutput = enabled
-    if (renderCallbacksEnabled && !isExiting) PlaybackSession.setOsdDolbyVisionDirect(owner = this, direct = enabled)
+    if (renderCallbacksEnabled && !isExiting) {
+      PlaybackSession.setOsdDolbyVisionDirect(owner = this, direct = enabled && !isTextureSurface)
+    }
   }
 
   override fun onOsdSurfaceAvailable(

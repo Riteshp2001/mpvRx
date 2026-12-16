@@ -3,18 +3,20 @@ title: Build variants
 description: Choose between Standard, Play Store, No Vulkan, and FongMi distributions.
 ---
 
-mpvRx has three native playback profiles. The Play Store distribution reuses the Standard profile with policy-specific storage, permission, and update behavior.
+mpvRx has three native playback profiles. The Play Store distribution shares the FongMi native engine but has separate storage, permission, and update behavior.
 
 | Variant | Choose it when | Packaging |
 | --- | --- | --- |
 | **Standard** | You want the recommended build and normal Vulkan-capable playback path. | Universal and architecture-specific APKs may be available. |
-| **Play Store** | You install through Google Play and want the Standard engine with scoped storage and Play-managed updates. | Universal APK on GitHub releases; Android App Bundle for Google Play. |
+| **Play Store** | You install through Google Play and want scoped storage and Play-managed updates. It includes the FongMi playback extensions. | Google Play Android App Bundle. |
 | **No Vulkan** | Vulkan is unavailable, unstable, or unnecessarily expensive on the device. | Universal APK. |
 | **FongMi** | You specifically need the alternate native MediaCodec/Vulkan integration. | Universal APK. |
 
 :::tip
 Start with **Standard**. A different variant is a compatibility choice, not a general quality upgrade.
 :::
+
+See [mpv configuration](/docs/customization/mpv-configuration#android-build-extensions) for the native options each build accepts.
 
 ## CPU architecture
 

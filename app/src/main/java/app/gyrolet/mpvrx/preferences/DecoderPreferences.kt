@@ -31,12 +31,22 @@ class DecoderPreferences(
   val hdrScreenMode = preferenceStore.getEnum("hdr_screen_mode", HdrScreenMode.defaultMode)
   val lastHdrMode = preferenceStore.getEnum("hdr_last_selected_mode", HdrScreenMode.defaultMode)
 
-  /** FongMi build: let MediaCodec render Dolby Vision directly, with subtitles on an overlay. */
-  val dolbyVisionDirect = preferenceStore.getBoolean("dolby_vision_direct", false)
-  val doviProfile7 = preferenceStore.getEnum("dovi_profile7", DolbyVisionProfile7.Automatic)
+  // Keep old custom combinations until the user picks a preset; no fresh install exposes Legacy.
+  private val previousDolbyVisionOptions =
+    DolbyVisionOptions(
+      direct = preferenceStore.getBoolean("dolby_vision_direct", false).get(),
+      profile7 = preferenceStore.getEnum("dovi_profile7", DolbyVisionProfile7.Automatic).get(),
+      fel = preferenceStore.getEnum("dovi_fel", DolbyVisionFel.Off).get(),
+    )
 
-  /** FongMi build: dual MediaCodec Profile 7 FEL reconstruction (`--android-dovi-fel`). */
-  val doviFel = preferenceStore.getEnum("dovi_fel", DolbyVisionFel.Off)
+  internal val dolbyVision =
+    preferenceStore.getEnum(
+      "dolby_vision_mode",
+      DolbyVisionMode.entries.firstOrNull { it.options == previousDolbyVisionOptions } ?: DolbyVisionMode.Legacy,
+    )
+
+  internal fun dolbyVisionOptions(mode: DolbyVisionMode = dolbyVision.get()): DolbyVisionOptions =
+    mode.options ?: previousDolbyVisionOptions
 
   /** FongMi build: how hardware-decoded frames are imported into Vulkan. */
   val vulkanFrameImport = preferenceStore.getEnum("vulkan_frame_import", VulkanFrameImport.Auto)

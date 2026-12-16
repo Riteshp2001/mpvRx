@@ -25,15 +25,14 @@ enum class VulkanFrameImport(
 
 /** FongMi build: Dolby Vision Profile 7 handling (`--demuxer-dovi-profile7`). */
 enum class DolbyVisionProfile7(
-  @StringRes val titleRes: Int,
   /** Null follows the output: matched to the phone's decoders for direct output, kept for the GPU renderer. */
   val mpvValue: String?,
 ) {
-  Automatic(R.string.pref_decoder_dovi_p7_auto, null),
-  Preserve(R.string.pref_decoder_dovi_p7_preserve, "preserve"),
-  Hdr10(R.string.pref_decoder_dovi_p7_hdr10, "hdr10"),
-  Profile81(R.string.pref_decoder_dovi_p7_p81, "p81"),
-  AutoHdr10(R.string.pref_decoder_dovi_p7_auto_hdr10, "auto-hdr10"),
+  Automatic(null),
+  Preserve("preserve"),
+  Hdr10("hdr10"),
+  Profile81("p81"),
+  AutoHdr10("auto-hdr10"),
   ;
 
   /**
@@ -72,10 +71,33 @@ enum class DolbyVisionProfile7(
  * unavailable.
  */
 enum class DolbyVisionFel(
-  @StringRes val titleRes: Int,
   val mpvValue: String,
 ) {
-  Off(R.string.pref_decoder_dovi_fel_off, "no"),
-  Auto(R.string.pref_decoder_dovi_fel_auto, "auto"),
-  Require(R.string.pref_decoder_dovi_fel_require, "require"),
+  Off("no"),
+  Auto("auto"),
+  Require("require"),
+  ;
+
+  fun supportsProfile7(option: String?): Boolean =
+    when (this) {
+      Off -> true
+      Auto -> option != "hdr10" && option != "p81"
+      Require -> option == null || option == "preserve"
+    }
+}
+
+internal data class DolbyVisionOptions(
+  val direct: Boolean = false,
+  val profile7: DolbyVisionProfile7 = DolbyVisionProfile7.Automatic,
+  val fel: DolbyVisionFel = DolbyVisionFel.Off,
+)
+
+internal enum class DolbyVisionMode(
+  @StringRes val titleRes: Int,
+  val options: DolbyVisionOptions?,
+) {
+  Automatic(R.string.pref_decoder_dovi_recommended, DolbyVisionOptions()),
+  Direct(R.string.pref_decoder_dovi_direct, DolbyVisionOptions(direct = true)),
+  Hdr10(R.string.pref_decoder_dovi_hdr10, DolbyVisionOptions(profile7 = DolbyVisionProfile7.Hdr10)),
+  Legacy(R.string.pref_decoder_dovi_legacy, null),
 }

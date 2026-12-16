@@ -3,7 +3,7 @@ title: mpv configuration
 description: Edit mpv.conf and input.conf safely, use profiles, and recover from problematic options.
 ---
 
-mpvRx exposes mpv's configuration model without requiring every user to manage text files. The built-in editor supports `mpv.conf` and `input.conf` with syntax highlighting.
+mpvRx exposes mpv's configuration model without requiring every user to manage text files. The built-in editor supports `mpv.conf` and `input.conf` with syntax highlighting. Open **mpv Documentation** in the editor for the upstream manual and the Android extensions below. Extension entries identify the builds that support them; autocomplete only suggests extensions your build can use.
 
 :::warning
 Desktop mpv configuration snippets are not automatically appropriate for Android. GPU APIs, decoder names, paths, scripts, and performance assumptions differ.
@@ -33,6 +33,70 @@ glsl-shaders-append=~~/shaders/Anime4K/example.glsl
 ```
 
 The shader path above is illustrative. Select a shader that exists in your configured folder or use mpvRx's built-in shader controls.
+
+## Android build extensions
+
+These are the native variants from [mpvlibAndroid v1.1.11.5](https://github.com/Riteshp2001/mpvlibAndroid/releases/tag/v1.1.11.5). The release lists the exact wrapper source commits. **Standard** uses `library`, **No Vulkan** uses `no-vulkan`, and **FongMi and Google Play** use `mpv-fongmi` with [FongMi's mpv](https://github.com/FongMi/mpv/tree/fongmi). See [Build variants](/docs/getting-started/build-variants) for the differences.
+
+Write options as `name=value`, without the command-line `--` prefix. Where mpvRx also manages an option, open **Advanced → mpv.conf option ownership** and give that option to `mpv.conf` before relying on the file to control it. Reopen the video after changes that affect the demuxer or decoder.
+
+### All builds
+
+| Option or filter | Use |
+| --- | --- |
+| `audio-crossfade=0..30` | Overlap consecutive eligible PCM tracks by this many seconds. `0` disables it. |
+| `audio-crossfade-next=yes/no` | Arm crossfade for an app-driven next-file transition. Normally leave this to the player. |
+| `af=skipsilence` | Shorten silence. Parameters: `threshold` (dB, default `-30`), `min-duration` (seconds, `0.1`), `retention` (fraction, `0.2`), `max-keep` (seconds, `2`), and `floor` (percent, `10`). Use `af-add` to keep the current filter chain. |
+| `hr-seek-continue=0..60` | Keep decoding forward on precise seeks within this window, instead of starting again at a keyframe. Default `2` seconds; `0` disables it. |
+| `sub-back-radius=0..1000` | Round text subtitle boxes when `sub-border-style=background-box`. Default `0` (square). |
+
+All three native builds also enable DVD and Blu-ray reading. `disc-menu=yes` starts supported `dvd://` and `bd://` sources in their menus. `dvd-region=auto/1..8`, `bluray-region=auto/a/b/c`, `bluray-uo-restriction=auto/disabled/relaxed/safe/compliant`, `bluray-min-title-length=0..86400`, and `bluray-key-file` are available for optical-disc settings. BD-J menus additionally need a compatible Java runtime and libbluray's BD-J package.
+
+### Dolby Vision (FongMi and Google Play)
+
+**Settings → Decoder → Dolby Vision** is one selector:
+
+- **Automatic (recommended):** lets the player choose Profile 7 handling for the active renderer. It does not force the experimental dual-decoder path.
+- **Direct playback:** lets a compatible device render Dolby Vision tracks through MediaCodec. It requires hardware decoding, a Dolby Vision decoder, and a native video surface. It does not use GPU tone mapping while direct output is active.
+- **HDR10 fallback for Profile 7:** plays only the HDR10 base layer of Profile 7 video. Other Dolby Vision profiles are unaffected.
+
+Upgrades retain previous custom choices until you select a preset. For manual tuning, give the Dolby Vision options to `mpv.conf` in the **HDR output and shaders** ownership group:
+
+| Option | Values and behavior |
+| --- | --- |
+| `android-dolby-vision-output` | `configured` keeps the selected renderer (native default); `direct` requests direct MediaCodec output for Dolby Vision only. The app supplies the extra surface for subtitles and OSD. |
+| `demuxer-dovi-profile7` | `preserve` keeps the enhancement layer and metadata (native default); `hdr10` strips both; `p81` attempts Profile 8.1 conversion without the enhancement layer; `auto` selects a path based on decoder and source; `auto-hdr10` uses HDR10 as the compatibility path for an automatic FEL attempt. |
+| `android-dovi-fel` | `no` disables GPU FEL reconstruction (native default). `auto` tries a supported native or dual-decoder route on seekable sources and can reopen at the same position in a compatible mode. `require` needs `preserve` and deliberately fails if reconstruction is unavailable. Explicit `hdr10` or `p81` demux choices take precedence over automatic FEL. |
+
+For **experimental FEL with HDR10 fallback**, select gpu-next, Vulkan and zero-copy MediaCodec (`hwdec=mediacodec`). Leave MediaCodec embed off. A device must support the necessary 10-bit Vulkan import and decoding paths; input the player cannot reopen is ineligible for automatic FEL recovery.
+
+```ini
+android-dolby-vision-output=configured
+demuxer-dovi-profile7=auto-hdr10
+android-dovi-fel=auto
+```
+
+### Other FongMi and Google Play extensions
+
+| Area | Options |
+| --- | --- |
+| Vulkan frame import | `android-vulkan-aimagereader-backend=auto/direct/compute/fragment` controls zero-copy MediaCodec import. `auto` can choose an available path; forced values are for device-specific troubleshooting. |
+| Motion | `motion-interpolation=0..240` sets the target FPS of FongMi's motion-compensated interpolation; `0` disables it. Use a supported gpu-next/Vulkan renderer and display sync. This is separate from upstream `interpolation` frame blending. |
+| Frame retention | `android-keep-video-frame=yes/no` keeps the last submitted frame while the same Android surface waits for new video. It needs `force-window=yes`. |
+| Stream probing | `demuxer-lavf-hls-hint=yes/no` adds a MIME hint only for extended M3U content, without forcing a demuxer. mpvRx enables it on these builds. |
+| Explicit proxy inputs | `proxy-url` sets a base URL for `proxy://` sources; it is not a global HTTP proxy. `rtspt://` selects TCP transport for an RTSP source. |
+| Disc images | `force-iso=yes` opens an image whose URL has no `.iso` suffix. Prefer a per-file option rather than enabling it globally. |
+| Text subtitles | `sub-font-file=path[,index[,family]]` selects a local font face. `sub-font-size-em=0..9000` sizes converted text and TTML subtitles at a 720p reference height (`0` leaves `sub-font-size` in charge). `sub-offset-y` and `secondary-sub-offset-y` offset rendered lines vertically. |
+| Bitmap subtitles | `image-subs-brightness=0.5..2.0` changes brightness; `image-subs-override=yes` uses `image-subs-color` in place of the original palette. |
+
+#### Runtime and host integration
+
+These names are useful for scripts and diagnostics, not general `mpv.conf` tuning:
+
+- **All builds:** `android-video-rect` reports the Android video viewport and video bounds.
+- **FongMi and Google Play commands:** `unload-script <client-id>` requests asynchronous script shutdown. `android-set-gpu-output`, `android-video-geometry`, `android-video-geometry-clear`, and `android-surface-frame` manage live renderer changes and surface geometry for the host.
+- **FongMi and Google Play properties:** `media-live`, `hls-ad-timeline`, `vo-presentation-delay`, `audio-passthrough-failed`, `motion-interpolation-info`, `disc-navigation-active`, `disc-menu-supported`, `sub-bitmap`, `secondary-sub-bitmap`, `android-gpu-output-switch-supported`, `android-video-surface-transform-active`, and `android-video-surface-frame`. The fork also exposes `track-list/N/source-dolby-vision-profile`, `track-list/N/source-dolby-vision-level`, `track-list/N/albumart-data`, and `user-data/stats/text`.
+- **Host-owned:** `android-osd-wid`, `android-osd-surface-size`, `android-video-surface-transform`, and `config-ignore-options`. The last one is a startup option that must be set outside the config file it guards. Decoded PCM capture and the OSD attachment JNI calls are host APIs, not `mpv.conf` options.
 
 ## Input bindings
 

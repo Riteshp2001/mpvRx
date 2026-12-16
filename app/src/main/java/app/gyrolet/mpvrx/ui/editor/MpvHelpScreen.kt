@@ -56,6 +56,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,7 +124,7 @@ data class MpvHelpScreen(
     fun copyToClipboard(entry: HelpEntry) {
       val text =
         when (entry.kind) {
-          HelpEntryKind.OPTION -> "${entry.name}="
+          HelpEntryKind.OPTION -> if ('=' in entry.name) entry.name else "${entry.name}="
           HelpEntryKind.COMMAND -> entry.name
           HelpEntryKind.PROPERTY -> entry.name
           HelpEntryKind.JS_API -> entry.signature.substringBefore("(") + "()"
@@ -190,9 +191,9 @@ data class MpvHelpScreen(
                   .getDateInstance(DateFormat.MEDIUM)
                   .format(Date(documentation.lastCheckedMillis))
               }
-            "Official mpv • $date"
+            stringResource(R.string.mpv_help_sources_updated, date)
           } else {
-            "Official mpv • offline snapshot"
+            stringResource(R.string.mpv_help_sources_offline)
           }
         Text(
           text = documentation.error ?: sourceLabel,
@@ -377,7 +378,7 @@ private fun HelpEntryCard(
         .fillMaxWidth()
         .combinedClickable(
           onClick = { expanded = !expanded },
-          onLongClick = onCopy,
+          onLongClick = onCopy.takeIf { entry.canInsertInEditor },
         ),
     color = bgColor,
   ) {
@@ -440,6 +441,28 @@ private fun HelpEntryCard(
         maxLines = if (expanded) Int.MAX_VALUE else 3,
         overflow = TextOverflow.Ellipsis,
       )
+
+      entry.nativeBuild?.let { build ->
+        val source =
+          stringResource(
+            when (build) {
+              MpvNativeBuild.ALL -> R.string.mpv_help_all_native_builds
+              MpvNativeBuild.FONGMI -> R.string.mpv_help_fongmi_build
+            },
+          )
+        Text(
+          text = if (entry.isInCurrentBuild) source else stringResource(R.string.mpv_help_other_native_build, source),
+          style = MaterialTheme.typography.labelSmall,
+          color = if (entry.isInCurrentBuild) colors.primary else colors.onSurfaceVariant,
+        )
+      }
+      if (entry.hostOnly) {
+        Text(
+          text = stringResource(R.string.mpv_help_host_only),
+          style = MaterialTheme.typography.labelSmall,
+          color = colors.onSurfaceVariant,
+        )
+      }
 
       if (!entry.androidCompatible && entry.androidNote != null) {
         Spacer(modifier = Modifier.height(2.dp))

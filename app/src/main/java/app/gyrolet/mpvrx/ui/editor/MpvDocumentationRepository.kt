@@ -64,7 +64,7 @@ object MpvDocumentationRepository {
       .callTimeout(55, TimeUnit.SECONDS)
       .build()
 
-  private val _state = MutableStateFlow(MpvDocumentationState())
+  private val _state = MutableStateFlow(MpvDocumentationState(entries = mpvNativeHelpEntries))
   val state = _state.asStateFlow()
   private var lastFailedAttemptMillis = 0L
 
@@ -76,12 +76,12 @@ object MpvDocumentationRepository {
     val appContext = context.applicationContext
     scope.launch {
       try {
-        if (_state.value.entries.isEmpty()) {
+        if (_state.value.entries === mpvNativeHelpEntries) {
           val cached = readCache(appContext)
           if (cached != null) {
             _state.value =
               MpvDocumentationState(
-                entries = cached.entries,
+                entries = withNativeExtensions(cached.entries),
                 lastCheckedMillis = cached.lastCheckedMillis,
                 isBundledSnapshot = false,
               )
@@ -96,7 +96,7 @@ object MpvDocumentationRepository {
                 },
               )
             if (isValidCatalog(bundled)) {
-              _state.value = MpvDocumentationState(entries = bundled)
+              _state.value = MpvDocumentationState(entries = withNativeExtensions(bundled))
             } else {
               Log.e(TAG, "Bundled upstream manual failed validation")
             }
@@ -125,7 +125,7 @@ object MpvDocumentationRepository {
           lastFailedAttemptMillis = 0L
           _state.value =
             MpvDocumentationState(
-              entries = parsed,
+              entries = withNativeExtensions(parsed),
               lastCheckedMillis = fetchedAt,
               isBundledSnapshot = false,
             )

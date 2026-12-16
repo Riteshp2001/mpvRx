@@ -49,8 +49,7 @@ import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
-import app.gyrolet.mpvrx.preferences.DolbyVisionFel
-import app.gyrolet.mpvrx.preferences.DolbyVisionProfile7
+import app.gyrolet.mpvrx.preferences.DolbyVisionMode
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverride
 import app.gyrolet.mpvrx.preferences.VulkanFrameImport
@@ -94,9 +93,6 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
       setOf("vf", "deband", "deband-iterations", "deband-threshold", "deband-range", "deband-grain")
         .any(configOwnedOptions::contains)
     val yuv420ConfigOwned = "vf" in configOwnedOptions
-    val dolbyVisionConfigOwned = "android-dolby-vision-output" in configOwnedOptions
-    val doviProfile7ConfigOwned = "demuxer-dovi-profile7" in configOwnedOptions
-    val doviFelConfigOwned = "android-dovi-fel" in configOwnedOptions
     val vulkanFrameImportConfigOwned = "android-vulkan-aimagereader-backend" in configOwnedOptions
     // Its decoder and output are fixed, so mpv.conf owning either keeps it off.
     val mediaCodecEmbedConfigOwned = "vo" in configOwnedOptions || decoderConfigOwned
@@ -163,7 +159,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
               val tryHWDecoding by preferences.tryHWDecoding.collectAsState()
               val mediaCodecEmbed by preferences.mediaCodecEmbed.collectAsState()
               val forcedOnByMediaCodecEmbed: @Composable () -> Unit = {
-                MediaCodecEmbedNote(R.string.pref_decoder_mediacodec_embed_forced_on)
+                DecoderSettingNote(R.string.pref_decoder_mediacodec_embed_forced_on)
               }
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_try_hw_dec_title),
@@ -235,7 +231,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                 title = { Text(stringResource(R.string.pref_decoder_gpu_next_title)) },
                 summary = {
                   if (mediaCodecEmbed) {
-                    MediaCodecEmbedNote(R.string.pref_decoder_mediacodec_embed_blocks)
+                    DecoderSettingNote(R.string.pref_decoder_mediacodec_embed_blocks)
                   } else {
                     Text(
                       stringResource(R.string.pref_decoder_gpu_next_summary),
@@ -390,7 +386,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                   title = { Text(stringResource(R.string.pref_decoder_debanding_title)) },
                   summary = {
                     if (mediaCodecEmbed) {
-                      MediaCodecEmbedNote(R.string.pref_decoder_mediacodec_embed_blocks)
+                      DecoderSettingNote(R.string.pref_decoder_mediacodec_embed_blocks)
                     } else {
                       Text(
                         debanding.name,
@@ -414,7 +410,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                 title = { Text(stringResource(R.string.pref_decoder_yuv420p_title)) },
                 summary = {
                   if (mediaCodecEmbed) {
-                    MediaCodecEmbedNote(R.string.pref_decoder_mediacodec_embed_blocks)
+                    DecoderSettingNote(R.string.pref_decoder_mediacodec_embed_blocks)
                   } else {
                     Text(
                       stringResource(R.string.pref_decoder_yuv420p_summary),
@@ -423,106 +419,6 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                   }
                 },
               )
-
-              if (DolbyVisionDirect.isBuildSupported) {
-                PreferenceDivider()
-                val dolbyVisionDirect by preferences.dolbyVisionDirect.collectAsState()
-                val appearancePreferences = koinInject<AppearancePreferences>()
-                val liquidGlass by appearancePreferences.liquidGlassEnabled.collectAsState()
-                val liquidGlassInHdr by appearancePreferences.liquidGlassInHdr.collectAsState()
-                val hdrOutput by preferences.hdrScreenOutput.collectAsState()
-                // The subtitle overlay needs the native SurfaceView renderer.
-                val textureRendering =
-                  shouldUseTextureRendering(liquidGlass, hdrOutput, liquidGlassInHdr, mediaCodecEmbed)
-                SwitchPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_dolby_vision_direct_title),
-                  // MediaCodec embed already sends every video, Dolby Vision included, straight to the screen.
-                  value = dolbyVisionDirect || mediaCodecEmbed,
-                  enabled = !dolbyVisionConfigOwned && !mediaCodecEmbed,
-                  onValueChange = { preferences.dolbyVisionDirect.set(it) },
-                  title = { Text(stringResource(R.string.pref_decoder_dolby_vision_direct_title)) },
-                  summary = {
-                    Column {
-                      if (mediaCodecEmbed) {
-                        MediaCodecEmbedNote(R.string.pref_decoder_mediacodec_embed_forced_on)
-                      } else {
-                        Text(
-                          stringResource(R.string.pref_decoder_dolby_vision_direct_summary),
-                          color = MaterialTheme.colorScheme.outline,
-                        )
-                      }
-                      if (dolbyVisionDirect && textureRendering) {
-                        Text(
-                          stringResource(R.string.pref_decoder_dolby_vision_direct_needs_surface),
-                          color = MaterialTheme.colorScheme.error,
-                          style = MaterialTheme.typography.bodySmall,
-                        )
-                      }
-                    }
-                  },
-                )
-
-                PreferenceDivider()
-                val doviProfile7 by preferences.doviProfile7.collectAsState()
-                ExpressivePreferenceItem {
-                  ListPreference(
-                    modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_dovi_p7_title),
-                    value = doviProfile7,
-                    onValueChange = {
-                      preferences.doviProfile7.set(it)
-                      // The demuxer reads it when the next video opens.
-                      PlaybackSession.applyDolbyVisionProfile7()
-                    },
-                    values = DolbyVisionProfile7.entries,
-                    valueToText = { AnnotatedString(stringResource(it.titleRes)) },
-                    enabled = !doviProfile7ConfigOwned,
-                    title = { Text(stringResource(R.string.pref_decoder_dovi_p7_title)) },
-                    summary = {
-                      Text(
-                        stringResource(doviProfile7.titleRes),
-                        color = MaterialTheme.colorScheme.outline,
-                      )
-                    },
-                  )
-                }
-
-                val doviFel by preferences.doviFel.collectAsState()
-                ExpressivePreferenceItem {
-                  ListPreference(
-                    modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_dovi_fel_title),
-                    value = doviFel,
-                    onValueChange = {
-                      preferences.doviFel.set(it)
-                      // FEL reconstruction and the Profile 7 mode are applied together.
-                      PlaybackSession.applyDolbyVisionProfile7()
-                    },
-                    values = DolbyVisionFel.entries,
-                    valueToText = { AnnotatedString(stringResource(it.titleRes)) },
-                    enabled = !doviFelConfigOwned,
-                    title = { Text(stringResource(R.string.pref_decoder_dovi_fel_title)) },
-                    summary = {
-                      Column {
-                        Text(
-                          stringResource(doviFel.titleRes),
-                          color = MaterialTheme.colorScheme.outline,
-                        )
-                        // FEL reconstruction only runs on gpu-next/Vulkan with configured output;
-                        // anywhere else it is forced off instead of failing the open.
-                        if (
-                          doviFel != DolbyVisionFel.Off &&
-                          !(gpuNext && useVulkan && !mediaCodecEmbed && !dolbyVisionDirect)
-                        ) {
-                          Text(
-                            stringResource(R.string.pref_decoder_dovi_fel_needs_gpu_next),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                          )
-                        }
-                      }
-                    },
-                  )
-                }
-              }
 
               PreferenceDivider()
 
@@ -544,7 +440,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (mediaCodecEmbed) {
-                      MediaCodecEmbedNote(R.string.pref_decoder_mediacodec_embed_blocks)
+                      DecoderSettingNote(R.string.pref_decoder_mediacodec_embed_blocks)
                     } else {
                       Text(
                         stringResource(R.string.pref_anime4k_summary),
@@ -704,6 +600,16 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
             }
           }
 
+          if (DolbyVisionDirect.isBuildSupported) {
+            item {
+              PreferenceCard {
+                ExpressivePreferenceItem {
+                  DolbyVisionPreference(preferences, configOwnedOptions)
+                }
+              }
+            }
+          }
+
           if (MotionInterpolation.isBuildSupported) {
             if (!embeddedInPlayer) {
               item {
@@ -727,9 +633,62 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
   }
 }
 
-/** Why a decoder setting is fixed while MediaCodec embed is on. */
 @Composable
-private fun MediaCodecEmbedNote(textRes: Int) {
+private fun DolbyVisionPreference(
+  preferences: DecoderPreferences,
+  configOwnedOptions: Set<String>,
+) {
+  val mode by preferences.dolbyVision.collectAsState()
+  val mediaCodecEmbed by preferences.mediaCodecEmbed.collectAsState()
+  val hwdec by preferences.tryHWDecoding.collectAsState()
+  val hdrOutput by preferences.hdrScreenOutput.collectAsState()
+  val appearance = koinInject<AppearancePreferences>()
+  val liquidGlass by appearance.liquidGlassEnabled.collectAsState()
+  val liquidGlassInHdr by appearance.liquidGlassInHdr.collectAsState()
+  val configOwned = MpvConfigControlledFeatures.DOLBY_VISION.any(configOwnedOptions::contains)
+  val hasDecoder = DolbyVisionDirect.hasDolbyVisionDecoder
+  val direct = preferences.dolbyVisionOptions(mode).direct
+  val note =
+    when {
+      configOwned && LocalPlayerSettingsPanel.current -> null
+      configOwned -> R.string.mpv_config_owned_title
+      mediaCodecEmbed -> R.string.pref_decoder_dovi_embed
+      direct && !hasDecoder -> R.string.pref_decoder_dovi_no_decoder
+      direct && !hwdec -> R.string.pref_decoder_dovi_direct_needs_hwdec
+      direct && shouldUseTextureRendering(liquidGlass, hdrOutput, liquidGlassInHdr, mediaCodecEmbed) ->
+        R.string.pref_decoder_dolby_vision_direct_needs_surface
+      else -> null
+    }
+
+  ListPreference(
+    modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_dolby_vision_title),
+    value = mode,
+    values =
+      DolbyVisionMode.entries.filter {
+        when (it) {
+          DolbyVisionMode.Legacy -> mode == it
+          DolbyVisionMode.Direct -> hasDecoder || mode == it
+          else -> true
+        }
+      },
+    onValueChange = {
+      preferences.dolbyVision.set(it)
+      PlaybackSession.applyDolbyVisionProfile7()
+    },
+    valueToText = { AnnotatedString(stringResource(it.titleRes)) },
+    enabled = !configOwned,
+    title = { Text(stringResource(R.string.pref_decoder_dolby_vision_title)) },
+    summary = {
+      Column {
+        if (!configOwned) DecoderSettingNote(mode.titleRes)
+        note?.let { DecoderSettingNote(it) }
+      }
+    },
+  )
+}
+
+@Composable
+private fun DecoderSettingNote(textRes: Int) {
   Text(
     stringResource(textRes),
     color = MaterialTheme.colorScheme.outline,

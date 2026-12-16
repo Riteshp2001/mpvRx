@@ -1442,10 +1442,10 @@ class PlayerActivity :
       }
       lifecycleScope.launch {
         combine(
-          decoderPreferences.dolbyVisionDirect.changes(),
+          decoderPreferences.dolbyVision.changes(),
           decoderPreferences.mediaCodecEmbed.changes(),
-        ) { dolbyVisionDirect, mediaCodecEmbed ->
-          DolbyVisionDirect.wantsDirectOutput(dolbyVisionDirect, mediaCodecEmbed)
+        ) { mode, mediaCodecEmbed ->
+          DolbyVisionDirect.wantsDirectOutput(decoderPreferences.dolbyVisionOptions(mode).direct, mediaCodecEmbed)
         }.distinctUntilChanged().collect { player.setDolbyVisionDirectOutput(it) }
       }
       lifecycleScope.launch {

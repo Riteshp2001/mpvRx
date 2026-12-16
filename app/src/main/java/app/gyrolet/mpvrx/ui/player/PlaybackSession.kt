@@ -553,7 +553,6 @@ object PlaybackSession : MPVLib.EventObserver {
    * Ambient and the album art, instead of into the video Surface underneath them.
    */
   internal val osdOverlayAttached: StateFlow<Boolean> = osdOverlayAttachedState.asStateFlow()
-  private var appliedDolbyVisionOutput: String? = null
 
   // The hwdec value in effect before the Profile 7 guard downgraded it, and the downgraded value
   // it applied, so a later file can restore the preferred decoder or adopt a user change (#1120).
@@ -841,6 +840,7 @@ object PlaybackSession : MPVLib.EventObserver {
             .getPropertyString("vo")
             ?.takeIf { it.isNotBlank() && it != "null" }
             ?.let { desiredVideoOutput = it }
+          if (DolbyVisionDirect.isBuildSupported) applyDolbyVisionProfile7Locked()
           MPVLib.setPropertyString("vo", "null")
           MPVLib.setPropertyString("force-window", "no")
           MPVLib.setPropertyString("idle", "yes")
@@ -1170,11 +1170,11 @@ object PlaybackSession : MPVLib.EventObserver {
   }
 
   private fun setDolbyVisionOutputLocked(output: String) {
-    if (appliedDolbyVisionOutput == output) return
-    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("android-dolby-vision-output")) {
+    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("android-dolby-vision-output") &&
+      MPVLib.getPropertyString("android-dolby-vision-output") != output
+    ) {
       MPVLib.setPropertyString("android-dolby-vision-output", output)
     }
-    appliedDolbyVisionOutput = output
     applyDolbyVisionProfile7Locked()
   }
 
@@ -1183,36 +1183,48 @@ object PlaybackSession : MPVLib.EventObserver {
     withCore(Unit) { if (DolbyVisionDirect.isBuildSupported) applyDolbyVisionProfile7Locked() }
   }
 
-  /**
-   * Whether dual MediaCodec FEL reconstruction can run for the current output: FongMi build, the
-   * preference is on, Dolby Vision is not sent straight to MediaCodec, and the renderer is
-   * gpu-next/Vulkan, which is the only path mpv's FEL support accepts.
-   */
-  private fun dolbyVisionFelActiveLocked(): Boolean =
+  private fun dolbyVisionDirectOutputLocked(): Boolean =
+    DolbyVisionDirect.isBuildSupported && MPVLib.getPropertyString("android-dolby-vision-output") == "direct"
+
+  private fun canReconstructFelLocked(
+    direct: Boolean,
+    zeroCopy: Boolean,
+  ): Boolean =
+    !direct && zeroCopy && desiredVideoOutput == "gpu-next" && MPVLib.getPropertyString("gpu-api") == "vulkan"
+
+  private fun dolbyVisionFelActiveLocked(direct: Boolean): Boolean =
     DolbyVisionDirect.isBuildSupported &&
-      decoderPreferences.doviFel.get() != DolbyVisionFel.Off &&
-      appliedDolbyVisionOutput != "direct" &&
-      !MediaCodecEmbed.isActive() &&
-      MPVLib.getPropertyString("vo") == "gpu-next" &&
-      MPVLib.getPropertyString("gpu-api") == "vulkan"
+      MPVLib.getPropertyString("android-dovi-fel").isFelModeEnabled() &&
+      canReconstructFelLocked(direct, hwdecUsesZeroCopyMediaCodec(MPVLib.getPropertyString("hwdec")))
+
+  private fun String?.isFelModeEnabled(): Boolean = this == "auto" || this == "require"
 
   private fun applyDolbyVisionProfile7Locked() {
-    val felActive = dolbyVisionFelActiveLocked()
-    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("demuxer-dovi-profile7")) {
-      val direct = appliedDolbyVisionOutput == "direct"
-      val zeroCopyMediaCodec =
-        !direct && hwdecUsesZeroCopyMediaCodec(MPVLib.getPropertyString("hwdec"))
-      MPVLib.setPropertyString(
-        "demuxer-dovi-profile7",
-        decoderPreferences.doviProfile7.get().mpvValueFor(direct, zeroCopyMediaCodec, felActive),
-      )
+    val profileOption = "demuxer-dovi-profile7"
+    val felOption = "android-dovi-fel"
+    val profileOwned = MpvConfigOverridePolicy.isOwnedByMpvConf(profileOption)
+    val felOwned = MpvConfigOverridePolicy.isOwnedByMpvConf(felOption)
+    val (_, profile, fel) = decoderPreferences.dolbyVisionOptions()
+    val explicitProfile = if (profileOwned) MPVLib.getPropertyString(profileOption) else profile.mpvValue
+    val direct = dolbyVisionDirectOutputLocked()
+    val zeroCopy = hwdecUsesZeroCopyMediaCodec(MPVLib.getPropertyString("hwdec"))
+    val supportsFel = canReconstructFelLocked(direct, zeroCopy)
+    val currentFel = MPVLib.getPropertyString(felOption)
+    val resolvedFel =
+      if (supportsFel && fel.supportsProfile7(explicitProfile)) {
+        fel.mpvValue
+      } else {
+        DolbyVisionFel.Off.mpvValue
+      }
+    if (!profileOwned) {
+      val effectiveFel = if (felOwned) currentFel else resolvedFel
+      val felActive = supportsFel && effectiveFel.isFelModeEnabled()
+      val resolvedProfile = profile.mpvValueFor(direct, zeroCopy, felActive)
+      if (MPVLib.getPropertyString(profileOption) != resolvedProfile) {
+        MPVLib.setPropertyString(profileOption, resolvedProfile)
+      }
     }
-    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("android-dovi-fel")) {
-      MPVLib.setPropertyString(
-        "android-dovi-fel",
-        if (felActive) decoderPreferences.doviFel.get().mpvValue else "no",
-      )
-    }
+    if (!felOwned && resolvedFel != currentFel) MPVLib.setPropertyString(felOption, resolvedFel)
   }
 
   /** Whether an `hwdec` list starts hardware decoding with zero-copy MediaCodec buffers. */
@@ -1261,13 +1273,13 @@ object PlaybackSession : MPVLib.EventObserver {
     val preferredHwdec =
       preferredHwdecForDolbyVisionGuard ?: currentHwdec.also { preferredHwdecForDolbyVisionGuard = it }
     val downgradedHwdec = preferredHwdec.downgradeZeroCopyMediaCodec()
-    val directOrEmbed = appliedDolbyVisionOutput == "direct" || MediaCodecEmbed.isActive()
+    val direct = dolbyVisionDirectOutputLocked()
     // FEL reconstruction decodes both layers through zero-copy MediaCodec by design, and mpv
     // falls back to a compatible mode itself when a route fails, so copying frames out would
     // only disable it.
     val wantsCopy =
-      !directOrEmbed &&
-        !dolbyVisionFelActiveLocked() &&
+      !direct && !MediaCodecEmbed.isActive() &&
+        !dolbyVisionFelActiveLocked(direct) &&
         downgradedHwdec != null &&
         selectedVideoTrackIsDolbyVisionProfile7Locked()
     if (wantsCopy) {
@@ -1798,7 +1810,6 @@ object PlaybackSession : MPVLib.EventObserver {
     attachedSurfaceOwner = null
     attachedOsdOwner = null
     osdOverlayAttachedState.value = false
-    appliedDolbyVisionOutput = null
     preferredHwdecForDolbyVisionGuard = null
     downgradedHwdecForDolbyVisionGuard = null
     managesUserScripts = false

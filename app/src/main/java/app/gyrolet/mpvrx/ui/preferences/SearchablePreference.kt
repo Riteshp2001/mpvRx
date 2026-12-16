@@ -1013,46 +1013,22 @@ object SearchablePreferences {
       if (app.gyrolet.mpvrx.BuildConfig.MPV_SUPPORTS_DOLBY_VISION_DIRECT) {
         add(
           SearchablePreference(
-            titleRes = R.string.pref_decoder_dolby_vision_direct_title,
-            summaryRes = R.string.pref_decoder_dolby_vision_direct_summary,
-            keywords = listOf("dolby vision", "dv", "dovi", "hdr", "passthrough", "direct", "mediacodec"),
-            category = "Decoder",
-            screen = DecoderPreferencesScreen,
-          ),
-        )
-        add(
-          SearchablePreference(
-            titleRes = R.string.pref_decoder_dovi_p7_title,
+            titleRes = R.string.pref_decoder_dolby_vision_title,
+            summaryRes = R.string.pref_decoder_dovi_recommended,
             keywords =
               listOf(
-                "dolby vision",
                 "dv",
                 "dovi",
+                "hdr",
+                "passthrough",
+                "direct",
+                "mediacodec",
                 "profile 7",
                 "fel",
                 "mel",
                 "enhancement layer",
                 "8.1",
                 "hdr10",
-              ),
-            category = "Decoder",
-            screen = DecoderPreferencesScreen,
-          ),
-        )
-        add(
-          SearchablePreference(
-            titleRes = R.string.pref_decoder_dovi_fel_title,
-            keywords =
-              listOf(
-                "dolby vision",
-                "dv",
-                "dovi",
-                "profile 7",
-                "fel",
-                "enhancement layer",
-                "dual mediacodec",
-                "gpu-next",
-                "vulkan",
               ),
             category = "Decoder",
             screen = DecoderPreferencesScreen,

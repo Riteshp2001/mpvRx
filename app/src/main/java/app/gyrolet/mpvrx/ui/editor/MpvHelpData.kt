@@ -1,9 +1,10 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
- * The documentation catalog is parsed from the official mpv manual, not curated by hand.
+ * The upstream manual and the bundled Android extension reference share this catalog.
  */
 package app.gyrolet.mpvrx.ui.editor
 
+import app.gyrolet.mpvrx.BuildConfig
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -17,6 +18,12 @@ enum class HelpEntryKind(
 }
 
 @Serializable
+enum class MpvNativeBuild {
+  ALL,
+  FONGMI,
+}
+
+@Serializable
 data class HelpEntry(
   val name: String,
   val kind: HelpEntryKind,
@@ -25,7 +32,15 @@ data class HelpEntry(
   val description: String,
   val androidCompatible: Boolean = true,
   val androidNote: String? = null,
-)
+  val nativeBuild: MpvNativeBuild? = null,
+  val hostOnly: Boolean = false,
+) {
+  val isInCurrentBuild: Boolean
+    get() = nativeBuild != MpvNativeBuild.FONGMI || BuildConfig.MPV_SUPPORTS_FONGMI_EXTENSIONS
+
+  val canInsertInEditor: Boolean
+    get() = isInCurrentBuild && !hostOnly
+}
 
 data class HelpCategory(
   val name: String,
