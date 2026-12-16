@@ -25,6 +25,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -182,14 +183,25 @@ fun LyricsView(
     }
   }
 
-  // The list stays where the reader scrolls it. Playback no longer pulls it
-  // back to the sung line; the chip below is the way back instead. Show that
-  // chip whenever the sung line is off screen (which also happens naturally
-  // as the song advances past it).
-  val activeLineVisible by remember {
-    derivedStateOf {
-      activeLineIndex >= 0 &&
-        listState.layoutInfo.visibleItemsInfo.any { it.index == activeLineIndex }
+  // The list follows the sung line and keeps it centered as playback advances,
+  // until the reader swipes away to look around; a manual scroll must not be
+  // yanked back on the next line change. Following resumes from the jump-back
+  // chip below, from a seek, or when the reader swipes back to the sung line.
+  var followingActiveLine by remember { mutableStateOf(true) }
+  var lastFollowIndex by remember { mutableIntStateOf(-1) }
+  val currentLyricsState by rememberUpdatedState(state)
+  LaunchedEffect(listState) {
+    listState.interactionSource.interactions.collect { interaction ->
+      if (interaction is DragInteraction.Start) {
+        followingActiveLine = false
+      } else {
+        // DragInteraction.Stop / Cancel: the reader let go — following resumes
+        // only if they swiped back to the line being sung.
+        val target = currentLyricsState.activeLineIndex
+        val activeVisible =
+          target >= 0 && listState.layoutInfo.visibleItemsInfo.any { it.index == target }
+        if (activeVisible) followingActiveLine = true
+      }
     }
   }
   val jumpToActiveLine: () -> Unit = {
@@ -217,11 +229,10 @@ fun LyricsView(
       }
     }
   }
-  // Land on the current line once when lyrics load so a resumed song does not
-  // open on line one. Key on the line timings rather than the lyrics object:
-  // translating (or sync-offset changes) rebuilds that object without changing
-  // which lines exist, and must not drag the reader back. Nothing re-centres
-  // the list after this.
+  // Key on the line timings rather than the lyrics object: translating (or
+  // sync-offset changes) rebuilds that object without changing which lines
+  // exist, and must not reset the reader's place. A resumed song lands on the
+  // current line because following starts enabled.
   val lyricsJumpKey by remember {
     derivedStateOf {
       val synced = state.lyrics?.synced
@@ -232,8 +243,23 @@ fun LyricsView(
       }
     }
   }
-  LaunchedEffect(lyricsJumpKey, lyricsViewportPx) {
-    if (lyricsViewportPx <= 0 || lyricsJumpKey.isEmpty()) return@LaunchedEffect
+  LaunchedEffect(lyricsJumpKey) {
+    followingActiveLine = true
+    lastFollowIndex = -1
+  }
+  // Keep the active lyric centered as playback advances, unless the reader has
+  // scrolled away (see followingActiveLine above).
+  LaunchedEffect(activeLineIndex, followingActiveLine, isLyricsFullscreen, lyricsViewportPx) {
+    val target = activeLineIndex
+    // Landing lines away from where following left off is a seek, not the next
+    // sung line: take the reader there instead of leaving the list behind.
+    if (target >= 0 && lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 1) {
+      followingActiveLine = true
+    }
+    if (target >= 0) lastFollowIndex = target
+    if (!followingActiveLine || lyricsViewportPx <= 0) return@LaunchedEffect
+    val syncedLineCount = state.lyrics?.synced?.size ?: 0
+    if (target !in 0 until syncedLineCount) return@LaunchedEffect
     jumpToActiveLine()
   }
 
@@ -1100,7 +1126,7 @@ fun LyricsView(
       // translate / timer controls, and hidden while the timer controls are open.
       AnimatedVisibility(
         visible =
-          !activeLineVisible &&
+          !followingActiveLine &&
             !isSyncExpanded &&
             activeLineIndex >= 0 &&
             state.lyrics?.synced?.isNotEmpty() == true,
@@ -1114,7 +1140,7 @@ fun LyricsView(
         JumpToActiveLineButton(
           listState = listState,
           activeLineIndex = activeLineIndex,
-          onClick = jumpToActiveLine,
+          onClick = { followingActiveLine = true },
         )
       }
     }
