@@ -1778,9 +1778,11 @@ class PlayerActivity :
           val switched = withContext(Dispatchers.IO) { player.switchRendererLive() } ?: return@collect
           if (!canIssueMpvCommands()) return@collect
           if (switched) {
-            // Shaders, HDR output and the motion core each depend on the renderer.
+            // Shaders, HDR output, Dolby Vision handling and the motion core each depend on the
+            // renderer: FEL reconstruction in particular only runs on gpu-next/Vulkan.
             player.applyAnime4KShaders()
             viewModel.refreshHdrScreenOutputForCurrentVideo()
+            PlaybackSession.applyDolbyVisionProfile7()
             viewModel.motionInterpolation.refresh()
             applyVideoTransform()
           } else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {

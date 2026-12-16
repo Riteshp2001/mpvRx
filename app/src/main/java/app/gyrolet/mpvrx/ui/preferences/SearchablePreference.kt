@@ -1041,6 +1041,25 @@ object SearchablePreferences {
         )
         add(
           SearchablePreference(
+            titleRes = R.string.pref_decoder_dovi_fel_title,
+            keywords =
+              listOf(
+                "dolby vision",
+                "dv",
+                "dovi",
+                "profile 7",
+                "fel",
+                "enhancement layer",
+                "dual mediacodec",
+                "gpu-next",
+                "vulkan",
+              ),
+            category = "Decoder",
+            screen = DecoderPreferencesScreen,
+          ),
+        )
+        add(
+          SearchablePreference(
             titleRes = R.string.pref_decoder_vulkan_import_title,
             keywords = listOf("vulkan", "aimagereader", "mediacodec", "import", "compute", "fragment", "direct"),
             category = "Decoder",

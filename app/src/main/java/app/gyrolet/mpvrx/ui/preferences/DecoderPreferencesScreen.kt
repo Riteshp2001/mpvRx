@@ -49,6 +49,7 @@ import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
+import app.gyrolet.mpvrx.preferences.DolbyVisionFel
 import app.gyrolet.mpvrx.preferences.DolbyVisionProfile7
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverride
@@ -95,6 +96,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
     val yuv420ConfigOwned = "vf" in configOwnedOptions
     val dolbyVisionConfigOwned = "android-dolby-vision-output" in configOwnedOptions
     val doviProfile7ConfigOwned = "demuxer-dovi-profile7" in configOwnedOptions
+    val doviFelConfigOwned = "android-dovi-fel" in configOwnedOptions
     val vulkanFrameImportConfigOwned = "android-vulkan-aimagereader-backend" in configOwnedOptions
     // Its decoder and output are fixed, so mpv.conf owning either keeps it off.
     val mediaCodecEmbedConfigOwned = "vo" in configOwnedOptions || decoderConfigOwned
@@ -480,6 +482,43 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                         stringResource(doviProfile7.titleRes),
                         color = MaterialTheme.colorScheme.outline,
                       )
+                    },
+                  )
+                }
+
+                val doviFel by preferences.doviFel.collectAsState()
+                ExpressivePreferenceItem {
+                  ListPreference(
+                    modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_dovi_fel_title),
+                    value = doviFel,
+                    onValueChange = {
+                      preferences.doviFel.set(it)
+                      // FEL reconstruction and the Profile 7 mode are applied together.
+                      PlaybackSession.applyDolbyVisionProfile7()
+                    },
+                    values = DolbyVisionFel.entries,
+                    valueToText = { AnnotatedString(stringResource(it.titleRes)) },
+                    enabled = !doviFelConfigOwned,
+                    title = { Text(stringResource(R.string.pref_decoder_dovi_fel_title)) },
+                    summary = {
+                      Column {
+                        Text(
+                          stringResource(doviFel.titleRes),
+                          color = MaterialTheme.colorScheme.outline,
+                        )
+                        // FEL reconstruction only runs on gpu-next/Vulkan with configured output;
+                        // anywhere else it is forced off instead of failing the open.
+                        if (
+                          doviFel != DolbyVisionFel.Off &&
+                          !(gpuNext && useVulkan && !mediaCodecEmbed && !dolbyVisionDirect)
+                        ) {
+                          Text(
+                            stringResource(R.string.pref_decoder_dovi_fel_needs_gpu_next),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                          )
+                        }
+                      }
                     },
                   )
                 }

@@ -30,6 +30,7 @@ import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AudioChannels
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
+import app.gyrolet.mpvrx.preferences.DolbyVisionFel
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverridePolicy
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
@@ -1182,15 +1183,36 @@ object PlaybackSession : MPVLib.EventObserver {
     withCore(Unit) { if (DolbyVisionDirect.isBuildSupported) applyDolbyVisionProfile7Locked() }
   }
 
+  /**
+   * Whether dual MediaCodec FEL reconstruction can run for the current output: FongMi build, the
+   * preference is on, Dolby Vision is not sent straight to MediaCodec, and the renderer is
+   * gpu-next/Vulkan, which is the only path mpv's FEL support accepts.
+   */
+  private fun dolbyVisionFelActiveLocked(): Boolean =
+    DolbyVisionDirect.isBuildSupported &&
+      decoderPreferences.doviFel.get() != DolbyVisionFel.Off &&
+      appliedDolbyVisionOutput != "direct" &&
+      !MediaCodecEmbed.isActive() &&
+      MPVLib.getPropertyString("vo") == "gpu-next" &&
+      MPVLib.getPropertyString("gpu-api") == "vulkan"
+
   private fun applyDolbyVisionProfile7Locked() {
-    if (MpvConfigOverridePolicy.isOwnedByMpvConf("demuxer-dovi-profile7")) return
-    val direct = appliedDolbyVisionOutput == "direct"
-    val zeroCopyMediaCodec =
-      !direct && hwdecUsesZeroCopyMediaCodec(MPVLib.getPropertyString("hwdec"))
-    MPVLib.setPropertyString(
-      "demuxer-dovi-profile7",
-      decoderPreferences.doviProfile7.get().mpvValueFor(direct, zeroCopyMediaCodec),
-    )
+    val felActive = dolbyVisionFelActiveLocked()
+    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("demuxer-dovi-profile7")) {
+      val direct = appliedDolbyVisionOutput == "direct"
+      val zeroCopyMediaCodec =
+        !direct && hwdecUsesZeroCopyMediaCodec(MPVLib.getPropertyString("hwdec"))
+      MPVLib.setPropertyString(
+        "demuxer-dovi-profile7",
+        decoderPreferences.doviProfile7.get().mpvValueFor(direct, zeroCopyMediaCodec, felActive),
+      )
+    }
+    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("android-dovi-fel")) {
+      MPVLib.setPropertyString(
+        "android-dovi-fel",
+        if (felActive) decoderPreferences.doviFel.get().mpvValue else "no",
+      )
+    }
   }
 
   /** Whether an `hwdec` list starts hardware decoding with zero-copy MediaCodec buffers. */
@@ -1219,7 +1241,8 @@ object PlaybackSession : MPVLib.EventObserver {
    * (mpv-player/mpv#18937), so a Profile 7 file loaded on the GPU is downgraded for its duration
    * and the preferred hardware decoder is restored for the next file. Dolby Vision direct output
    * and MediaCodec embed hand the track to MediaCodec itself and are left alone, as is an `hwdec`
-   * owned by mpv.conf.
+   * owned by mpv.conf. FEL reconstruction ([dolbyVisionFelActiveLocked]) is left alone too: it
+   * pairs the layers through zero-copy MediaCodec itself.
    */
   private fun applyDolbyVisionProfile7HwdecGuardLocked() {
     if (MpvConfigOverridePolicy.isOwnedByMpvConf("hwdec")) return
@@ -1239,8 +1262,14 @@ object PlaybackSession : MPVLib.EventObserver {
       preferredHwdecForDolbyVisionGuard ?: currentHwdec.also { preferredHwdecForDolbyVisionGuard = it }
     val downgradedHwdec = preferredHwdec.downgradeZeroCopyMediaCodec()
     val directOrEmbed = appliedDolbyVisionOutput == "direct" || MediaCodecEmbed.isActive()
+    // FEL reconstruction decodes both layers through zero-copy MediaCodec by design, and mpv
+    // falls back to a compatible mode itself when a route fails, so copying frames out would
+    // only disable it.
     val wantsCopy =
-      !directOrEmbed && downgradedHwdec != null && selectedVideoTrackIsDolbyVisionProfile7Locked()
+      !directOrEmbed &&
+        !dolbyVisionFelActiveLocked() &&
+        downgradedHwdec != null &&
+        selectedVideoTrackIsDolbyVisionProfile7Locked()
     if (wantsCopy) {
       if (currentHwdec != downgradedHwdec) {
         Log.i(

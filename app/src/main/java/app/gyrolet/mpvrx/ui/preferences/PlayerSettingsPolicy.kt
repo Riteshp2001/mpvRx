@@ -145,6 +145,7 @@ private val liveDecoderSettings =
         // These take effect with the next decoder or file.
         R.string.pref_decoder_vulkan_import_title,
         R.string.pref_decoder_dovi_p7_title,
+        R.string.pref_decoder_dovi_fel_title,
       )
     } else {
       emptySet()
@@ -178,6 +179,7 @@ private val settingNativeOptions =
     R.string.pref_decoder_vulkan_experimental_title to setOf("gpu-api", "gpu-context"),
     R.string.pref_decoder_vulkan_import_title to setOf("android-vulkan-aimagereader-backend"),
     R.string.pref_decoder_dovi_p7_title to setOf("demuxer-dovi-profile7"),
+    R.string.pref_decoder_dovi_fel_title to setOf("android-dovi-fel"),
     R.string.pref_keep_video_frame_title to setOf("android-keep-video-frame"),
     R.string.pref_decoder_debanding_title to
       setOf(

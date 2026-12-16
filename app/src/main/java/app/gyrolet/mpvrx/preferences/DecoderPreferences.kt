@@ -35,6 +35,9 @@ class DecoderPreferences(
   val dolbyVisionDirect = preferenceStore.getBoolean("dolby_vision_direct", false)
   val doviProfile7 = preferenceStore.getEnum("dovi_profile7", DolbyVisionProfile7.Automatic)
 
+  /** FongMi build: dual MediaCodec Profile 7 FEL reconstruction (`--android-dovi-fel`). */
+  val doviFel = preferenceStore.getEnum("dovi_fel", DolbyVisionFel.Off)
+
   /** FongMi build: how hardware-decoded frames are imported into Vulkan. */
   val vulkanFrameImport = preferenceStore.getEnum("vulkan_frame_import", VulkanFrameImport.Auto)
 
