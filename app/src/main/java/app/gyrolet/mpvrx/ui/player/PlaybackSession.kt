@@ -2918,7 +2918,7 @@ object PlaybackSession : MPVLib.EventObserver {
     MPVLib.setPropertyDouble("speed", speed.coerceIn(0.1f, 4f).toDouble())
   }
 
-  fun startSleepTimer(seconds: Int) =
+  fun startSleepTimer(seconds: Int, waitForCurrentEnd: Boolean = false) =
     withCore(Unit) {
       clearSleepTimerLocked()
       if (seconds <= 0 || _state.value.currentItem == null) return@withCore
@@ -2934,7 +2934,11 @@ object PlaybackSession : MPVLib.EventObserver {
                 _sleepTimerRemaining.value = ((remaining + 999L) / 1_000L).toInt()
                 if (remaining == 0L) {
                   sleepTimerJob = null
-                  finishSleepTimerLocked()
+                  // With wait-for-end, expiry only arms the end-of-current-file pause; the EOF
+                  // handlers then stop instead of advancing when this file finishes.
+                  if (!waitForCurrentEnd || !deferSleepTimerToCurrentEndLocked()) {
+                    finishSleepTimerLocked()
+                  }
                 }
                 remaining == 0L
               }
@@ -2943,6 +2947,27 @@ object PlaybackSession : MPVLib.EventObserver {
           }
         }
     }
+
+  /** True when mpv is already at (or past) the end of the current file, so no EOF will fire again. */
+  private fun isAtCurrentFileEndLocked(): Boolean {
+    val current = _state.value
+    return current.phase != PlaybackPhase.LOADING &&
+      MPVLib.getPropertyBoolean("eof-reached") == true &&
+      MPVLib.getPropertyDouble("duration")?.let { duration ->
+        duration > 0 && isAtFileEnd(duration, MPVLib.getPropertyDouble("time-pos") ?: 0.0)
+      } == true
+  }
+
+  /**
+   * Arms the deferred pause used when a timed sleep timer expires with wait-for-end enabled.
+   * Returns false when already at the file end (or nothing is loaded), where the caller must
+   * finish immediately because the EOF handler will not run again for this file.
+   */
+  private fun deferSleepTimerToCurrentEndLocked(): Boolean {
+    if (_state.value.currentItem == null || isAtCurrentFileEndLocked()) return false
+    _sleepAtSongEnd.value = true
+    return true
+  }
 
   fun startSleepTimerAtSongEnd() =
     withCore(Unit) {
@@ -2954,12 +2979,7 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withCore
       }
       clearSleepTimerLocked()
-      if (current.phase != PlaybackPhase.LOADING &&
-        MPVLib.getPropertyBoolean("eof-reached") == true &&
-        MPVLib.getPropertyDouble("duration")?.let { duration ->
-          duration > 0 && isAtFileEnd(duration, MPVLib.getPropertyDouble("time-pos") ?: 0.0)
-        } == true
-      ) {
+      if (isAtCurrentFileEndLocked()) {
         sleepTimerEofGeneration = current.generation
         finishSleepTimerLocked()
       } else {

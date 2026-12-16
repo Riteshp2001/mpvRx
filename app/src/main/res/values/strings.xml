@@ -682,6 +682,8 @@
   <string name="timer_one_hour_short">1 hr</string>
   <string name="timer_custom">Custom</string>
   <string name="timer_end_of_song">End of song</string>
+  <string name="timer_end_of_video">End of current video</string>
+  <string name="timer_wait_for_current_video">Wait for current video to finish</string>
   <string name="timer_turn_off">Turn off timer</string>
   <string name="toast_sleep_timer_ended">Sleep timer ended</string>
   <string name="volume_slider_absolute_value" translatable="false">%d</string>

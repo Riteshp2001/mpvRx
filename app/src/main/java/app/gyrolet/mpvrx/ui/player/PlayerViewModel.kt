@@ -4351,7 +4351,10 @@ class PlayerViewModel(
 
   // ==================== Timer ====================
 
-  fun startTimer(seconds: Int) = PlaybackSession.startSleepTimer(seconds)
+  fun startTimer(seconds: Int, waitForCurrentEnd: Boolean = false) =
+    PlaybackSession.startSleepTimer(seconds, waitForCurrentEnd)
+
+  fun sleepAtCurrentVideoEnd() = PlaybackSession.startSleepTimerAtSongEnd()
 
   // ==================== Decoder ====================
 

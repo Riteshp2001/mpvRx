@@ -111,7 +111,7 @@ fun PlayerSheets(
   onAddSpeedPreset: (Float) -> Unit,
   onRemoveSpeedPreset: (Float) -> Unit,
   // More sheet
-  onStartSleepTimer: (Int) -> Unit,
+  onStartSleepTimer: (Int, Boolean) -> Unit,
   onOpenPanel: (Panels) -> Unit,
   onShowSheet: (Sheets) -> Unit,
   onDismissRequest: () -> Unit,
@@ -577,6 +577,7 @@ fun PlayerSheets(
       SleepTimerSheet(
         remainingTime = sleepTimerTimeRemaining,
         onStartTimer = onStartSleepTimer,
+        onEndOfCurrentVideo = viewModel::sleepAtCurrentVideoEnd,
         onDismissRequest = onDismissRequest,
       )
     }

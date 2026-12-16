@@ -22,29 +22,35 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimeInput
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
+import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -242,19 +248,22 @@ private fun MoreHeaderAction(
 
 private val sleepTimerPresets = listOf(15, 30, 45, 60)
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SleepTimerSheet(
   onDismissRequest: () -> Unit,
-  onStartTimer: (Int) -> Unit,
+  onStartTimer: (Int, Boolean) -> Unit,
+  onEndOfCurrentVideo: () -> Unit,
   remainingTime: Int,
 ) {
-  val state =
-    rememberTimePickerState(
-      remainingTime / 3600,
-      (remainingTime % 3600) / 60,
-      is24Hour = true,
-    )
+  val endOfCurrentVideo by PlaybackSession.sleepAtSongEnd.collectAsStateWithLifecycle()
+  var minutes by remember { mutableIntStateOf(initialSleepTimerMinutes(remainingTime)) }
+  var waitForCurrentVideo by rememberSaveable { mutableStateOf(false) }
+
+  fun startTimer(minutesValue: Int) {
+    onStartTimer(minutesValue * 60, waitForCurrentVideo)
+    onDismissRequest()
+  }
 
   PlayerSheet(
     onDismissRequest = onDismissRequest,
@@ -268,12 +277,35 @@ fun SleepTimerSheet(
           .padding(horizontal = 20.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      Text(
-        text = stringResource(R.string.timer_picker_enter_timer),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      if (remainingTime > 0) {
+        Text(
+          text = stringResource(R.string.timer_remaining, DateUtils.formatElapsedTime(remainingTime.toLong())),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      SleepTimerMinutesSlider(
+        valueMinutes = minutes,
+        onValueChange = { minutes = it },
       )
-      TimeInput(state = state)
+      Row(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .toggleable(
+              value = waitForCurrentVideo,
+              role = Role.Switch,
+              onValueChange = { waitForCurrentVideo = it },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.timer_wait_for_current_video),
+          modifier = Modifier.weight(1f),
+          style = MaterialTheme.typography.bodyLarge,
+        )
+        IconSwitch(checked = waitForCurrentVideo, onCheckedChange = null)
+      }
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
           text = stringResource(R.string.ui_quick_presets),
@@ -284,14 +316,11 @@ fun SleepTimerSheet(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          sleepTimerPresets.forEach { minutes ->
+          sleepTimerPresets.forEach { presetMinutes ->
             FilterChip(
               selected = false,
-              onClick = {
-                onStartTimer(minutes * 60)
-                onDismissRequest()
-              },
-              label = { Text(stringResource(R.string.generic_minutes_short, minutes)) },
+              onClick = { startTimer(presetMinutes) },
+              label = { Text(stringResource(R.string.generic_minutes_short, presetMinutes)) },
               leadingIcon = null,
               colors =
                 FilterChipDefaults.filterChipColors(
@@ -301,6 +330,21 @@ fun SleepTimerSheet(
                 ),
             )
           }
+          FilterChip(
+            selected = endOfCurrentVideo,
+            onClick = {
+              onEndOfCurrentVideo()
+              onDismissRequest()
+            },
+            label = { Text(stringResource(R.string.timer_end_of_video)) },
+            leadingIcon = null,
+            colors =
+              FilterChipDefaults.filterChipColors(
+                containerColor = playerSheetSelectionColor(false),
+                selectedContainerColor = playerSheetSelectionColor(true),
+                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+              ),
+          )
         }
       }
       Row(
@@ -308,7 +352,7 @@ fun SleepTimerSheet(
         horizontalArrangement = Arrangement.End,
       ) {
         TextButton(onClick = {
-          onStartTimer(0)
+          onStartTimer(0, false)
           onDismissRequest()
         }) {
           Text(stringResource(R.string.generic_reset))
@@ -316,12 +360,7 @@ fun SleepTimerSheet(
         TextButton(onClick = onDismissRequest) {
           Text(stringResource(R.string.generic_cancel))
         }
-        TextButton(
-          onClick = {
-            onStartTimer(state.hour * 3600 + state.minute * 60)
-            onDismissRequest()
-          },
-        ) {
+        TextButton(onClick = { startTimer(minutes) }) {
           Text(stringResource(R.string.generic_ok))
         }
       }
