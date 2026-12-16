@@ -239,6 +239,10 @@ fun GestureHandler(
   var lastAppliedSpeed by remember { mutableStateOf(2f) }
   var hasSwipedEnough by remember { mutableStateOf(false) }
   var isSpeedLocked by remember { mutableStateOf(false) }
+  // Speed to return to when a locked speed is unlocked, and the speed the lock currently holds.
+  // Both survive across gestures so a lock from an earlier hold can be released by a later one.
+  var speedBeforeLock by remember { mutableStateOf<Float?>(null) }
+  var lockedSpeedValue by remember { mutableStateOf<Float?>(null) }
   var longPressTriggeredDuringTouch by remember { mutableStateOf(false) }
   var isVerticalGestureActive by remember { mutableStateOf(false) }
   var gestureOwner by remember { mutableStateOf<GestureOwner?>(null) }
@@ -748,9 +752,10 @@ fun GestureHandler(
             multipleSpeedGesture > 0f &&
             selectedSubtitle == null
 
-          // Reset long press and speed lock tracking at the start of each gesture
+          // Reset long press tracking at the start of each gesture. The speed lock is NOT
+          // reset here: it persists after finger-up and is released by swiping down during a
+          // later hold (or cleared at hold start if the speed was changed outside the lock).
           longPressTriggeredDuringTouch = false
-          isSpeedLocked = false
 
           // State for vertical gestures (volume/brightness)
           var startingY = 0f
@@ -845,6 +850,17 @@ fun GestureHandler(
                     isLongPressing = true
                     longPressTriggeredDuringTouch = true
                     actionHaptics.pickup()
+                    // A lock left over from an earlier hold only counts while the speed still
+                    // equals the locked value; an outside change (e.g. the speed sheet) clears it.
+                    val lockedValue = lockedSpeedValue
+                    if (isSpeedLocked &&
+                      lockedValue != null &&
+                      abs((playbackSpeed ?: 1f) - lockedValue) > 0.01f
+                    ) {
+                      isSpeedLocked = false
+                      speedBeforeLock = null
+                      lockedSpeedValue = null
+                    }
                     originalSpeed = playbackSpeed ?: 1f
                     val targetSpeed = nearestHoldSpeedPreset(multipleSpeedGesture)
                     viewModel.setGesturePlaybackSpeed(targetSpeed, subtitleGestureGeneration, ramp = true)
@@ -1102,6 +1118,8 @@ fun GestureHandler(
 
                           if (deltaY < -speedLockThreshold && !isSpeedLocked) {
                             isSpeedLocked = true
+                            speedBeforeLock = originalSpeed
+                            lockedSpeedValue = lastAppliedSpeed
                             actionHaptics.pickup()
                             viewModel.playerUpdate.update {
                               PlayerUpdates.ShowText(context.getString(R.string.player_speed_gesture_locked))
@@ -1109,7 +1127,11 @@ fun GestureHandler(
                           } else if (deltaY > speedLockThreshold && isSpeedLocked) {
                             isSpeedLocked = false
                             isDynamicSpeedControlActive = false
-                            originalSpeed = playerPreferences.defaultSpeed.get()
+                            // Restore the speed from before the lock (falling back to the
+                            // default speed for locks recorded before this was tracked).
+                            originalSpeed = speedBeforeLock ?: playerPreferences.defaultSpeed.get()
+                            speedBeforeLock = null
+                            lockedSpeedValue = null
                             viewModel.setGesturePlaybackSpeed(originalSpeed, subtitleGestureGeneration)
                             actionHaptics.pickup()
                             viewModel.playerUpdate.update {
@@ -1142,6 +1164,7 @@ fun GestureHandler(
                             if (abs(lastAppliedSpeed - newSpeed) > 0.01f) {
                               actionHaptics.tick()
                               lastAppliedSpeed = newSpeed
+                              if (isSpeedLocked) lockedSpeedValue = newSpeed
                               viewModel.setGesturePlaybackSpeed(newSpeed, subtitleGestureGeneration)
                               viewModel.playerUpdate.update { PlayerUpdates.DynamicSpeedControl(newSpeed) }
                             }
