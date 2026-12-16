@@ -260,9 +260,10 @@ fun SleepTimerSheet(
   var minutes by remember { mutableIntStateOf(initialSleepTimerMinutes(remainingTime)) }
   var waitForCurrentVideo by rememberSaveable { mutableStateOf(false) }
 
+  // Applying a timer keeps the sheet open so the remaining time and selections stay visible;
+  // Cancel, swipe or back dismisses it.
   fun startTimer(minutesValue: Int) {
     onStartTimer(minutesValue * 60, waitForCurrentVideo)
-    onDismissRequest()
   }
 
   PlayerSheet(
@@ -319,7 +320,10 @@ fun SleepTimerSheet(
           sleepTimerPresets.forEach { presetMinutes ->
             FilterChip(
               selected = false,
-              onClick = { startTimer(presetMinutes) },
+              onClick = {
+                minutes = presetMinutes
+                startTimer(presetMinutes)
+              },
               label = { Text(stringResource(R.string.generic_minutes_short, presetMinutes)) },
               leadingIcon = null,
               colors =
@@ -332,10 +336,7 @@ fun SleepTimerSheet(
           }
           FilterChip(
             selected = endOfCurrentVideo,
-            onClick = {
-              onEndOfCurrentVideo()
-              onDismissRequest()
-            },
+            onClick = { onEndOfCurrentVideo() },
             label = { Text(stringResource(R.string.timer_end_of_video)) },
             leadingIcon = null,
             colors =
@@ -351,10 +352,7 @@ fun SleepTimerSheet(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
       ) {
-        TextButton(onClick = {
-          onStartTimer(0, false)
-          onDismissRequest()
-        }) {
+        TextButton(onClick = { onStartTimer(0, false) }) {
           Text(stringResource(R.string.generic_reset))
         }
         TextButton(onClick = onDismissRequest) {

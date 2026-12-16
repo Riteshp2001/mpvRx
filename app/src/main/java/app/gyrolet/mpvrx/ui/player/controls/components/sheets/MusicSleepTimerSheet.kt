@@ -42,9 +42,9 @@ internal fun MusicSleepTimerSheet(onDismissRequest: () -> Unit) {
   val endOfSong by PlaybackSession.sleepAtSongEnd.collectAsStateWithLifecycle()
   var showCustom by rememberSaveable { mutableStateOf(false) }
 
+  // Applying a timer keeps the sheet open so the remaining time stays visible.
   fun selectDuration(seconds: Int) {
     PlaybackSession.startSleepTimer(seconds)
-    onDismissRequest()
   }
 
   PlayerSheet(onDismissRequest = onDismissRequest, title = stringResource(R.string.timer_title)) {
@@ -86,10 +86,7 @@ internal fun MusicSleepTimerSheet(onDismissRequest: () -> Unit) {
         )
         FilterChip(
           selected = endOfSong,
-          onClick = {
-            PlaybackSession.startSleepTimerAtSongEnd()
-            onDismissRequest()
-          },
+          onClick = { PlaybackSession.startSleepTimerAtSongEnd() },
           label = { Text(stringResource(R.string.timer_end_of_song)) },
         )
       }
@@ -103,7 +100,10 @@ internal fun MusicSleepTimerSheet(onDismissRequest: () -> Unit) {
     MusicSleepTimerTimeDialog(
       remainingTime = remainingTime,
       onDismissRequest = { showCustom = false },
-      onConfirm = { selectDuration(it) },
+      onConfirm = {
+        selectDuration(it)
+        showCustom = false
+      },
     )
   }
 }
