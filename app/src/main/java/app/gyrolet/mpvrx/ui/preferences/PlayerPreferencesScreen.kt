@@ -1129,6 +1129,23 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
+              val useSystemToasts by preferences.useSystemToasts.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_system_toasts_title),
+                value = useSystemToasts,
+                onValueChange = preferences.useSystemToasts::set,
+                enabled = showAppToasts,
+                title = { Text(stringResource(R.string.pref_system_toasts_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_system_toasts_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
               val showVolumeGestureOverlay by preferences.showVolumeGestureOverlay.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_volume_overlay_title),

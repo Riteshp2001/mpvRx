@@ -410,6 +410,9 @@ class PlayerPreferences(
 
   val showAppToasts = preferenceStore.getBoolean("show_app_toasts", true)
 
+  /** Use Android's system toast instead of the in-app toast overlay. Has no effect while [showAppToasts] is off. */
+  val useSystemToasts = preferenceStore.getBoolean("use_system_toasts", false)
+
   /** Show the vertical volume pill while swiping for volume. */
   val showVolumeGestureOverlay = preferenceStore.getBoolean("show_volume_gesture_overlay", true)
 

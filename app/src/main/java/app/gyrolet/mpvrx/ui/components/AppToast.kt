@@ -107,6 +107,11 @@ class AppToast private constructor(
         AppToastRouter.dismiss(id)
         return@post
       }
+      if (AppToastRouter.useSystemToasts) {
+        // System toast mode: plain Android toast, no host overlay, icons or actions.
+        nativeToast = NativeToast.makeText(context, text, duration).also { it.show() }
+        return@post
+      }
       val isCurrent = { revision.get() == token && AppToastRouter.enabled }
       val fallback = {
         if (isCurrent()) {
@@ -220,6 +225,9 @@ internal object AppToastRouter {
 
   val enabled: Boolean
     get() = preferences.showAppToasts.get()
+
+  val useSystemToasts: Boolean
+    get() = preferences.useSystemToasts.get()
 
   fun register(
     owner: Any,

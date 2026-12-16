@@ -962,6 +962,8 @@
   <string name="pref_section_overlays">Gesture &amp; Action Overlays</string>
   <string name="pref_app_toasts_title">App toasts</string>
   <string name="pref_app_toasts_summary">Show pop-up messages across the app</string>
+  <string name="pref_system_toasts_title">System toasts</string>
+  <string name="pref_system_toasts_summary">Use the Android system toast instead of the in-app toast</string>
   <string name="pref_volume_overlay_title">Volume slider overlay</string>
   <string name="pref_volume_overlay_summary">Show the vertical volume pill while swiping for volume</string>
   <string name="pref_brightness_overlay_title">Brightness slider overlay</string>
