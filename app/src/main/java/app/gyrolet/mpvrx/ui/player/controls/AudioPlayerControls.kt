@@ -1587,20 +1587,22 @@ fun AudioPlayerControls(
     withContext(Dispatchers.Default) {
       runCatching {
         val palette = Palette.from(artwork).maximumColorCount(16).generate()
-        val vibrant =
-          palette.getVibrantColor(
-            palette.getDominantColor(
-              palette.getMutedColor(0),
-            ),
-          )
-        val darkVibrant =
-          palette.getDarkVibrantColor(
-            palette.getDarkMutedColor(vibrant),
-          )
-        if (vibrant == 0 && darkVibrant == 0) return@runCatching null
+        // Tint the overlay with the artwork's prevailing colors (dominant/muted), not its most
+        // saturated accent: vibrant swatches skew red on covers with a small saturated detail.
+        // Lightness is capped so light covers still leave a dark enough backdrop for white text.
+        val dominant = palette.dominantSwatch?.rgb ?: 0
+        val muted = palette.mutedSwatch?.rgb ?: dominant
+        if (dominant == 0 && muted == 0) return@runCatching null
 
-        val topColor = Color(if (vibrant != 0) vibrant else darkVibrant).copy(alpha = 0.50f)
-        val bottomColor = Color(if (darkVibrant != 0) darkVibrant else vibrant).copy(alpha = 0.30f)
+        fun darkened(rgb: Int, maxLightness: Float): Color {
+          val hsl = FloatArray(3)
+          ColorUtils.colorToHSL(rgb, hsl)
+          if (hsl[2] > maxLightness) hsl[2] = maxLightness
+          return Color(ColorUtils.HSLToColor(hsl))
+        }
+
+        val topColor = darkened(if (dominant != 0) dominant else muted, 0.38f).copy(alpha = 0.50f)
+        val bottomColor = darkened(if (muted != 0) muted else dominant, 0.24f).copy(alpha = 0.30f)
         Pair(topColor, bottomColor)
       }.onSuccess { colors ->
         value = colors
