@@ -44,13 +44,15 @@ class MPVPipHelper(
   private val videoViewProvider: (() -> View?)? = null,
   private val isAudioPlayer: () -> Boolean = { false },
   private val isVideoLoaded: () -> Boolean = { false },
+  private val allowAutoEnter: () -> Boolean = { true },
 ) : KoinComponent {
   constructor(
     activity: AppCompatActivity,
     mpvView: MPVView,
     isAudioPlayer: () -> Boolean = { false },
     isVideoLoaded: () -> Boolean = { false },
-  ) : this(activity, { mpvView }, isAudioPlayer, isVideoLoaded)
+    allowAutoEnter: () -> Boolean = { true },
+  ) : this(activity, { mpvView }, isAudioPlayer, isVideoLoaded, allowAutoEnter)
 
   private val playerPreferences: PlayerPreferences by inject()
   private var pipReceiver: BroadcastReceiver? = null
@@ -127,7 +129,8 @@ class MPVPipHelper(
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          val autoPipAllowed = playerPreferences.autoPiPOnNavigation.get() && !isAudioPlayer() && isVideoLoaded()
+          val autoPipAllowed =
+            allowAutoEnter() && playerPreferences.autoPiPOnNavigation.get() && !isAudioPlayer() && isVideoLoaded()
           setAutoEnterEnabled(autoPipAllowed)
           // Video surfaces can resize continuously, so let Android morph the
           // full-screen frame into and out of PiP instead of cross-fading it.

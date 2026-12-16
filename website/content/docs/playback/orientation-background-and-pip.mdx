@@ -29,7 +29,7 @@ switches the video track to a light software decoder that decodes keyframes only
 while audio keeps playing. The track stays selected, so the read-ahead cache of a
 network or local file survives a trip to Home, Recents or the lock screen. Returning
 to the player restores the hardware decoder once the new surface is ready. A visible
-mini-player or PiP window continues to show video. Paused playback stays paused
+mini-player, Popup Play window, or PiP window continues to show video. Paused playback stays paused
 across these handoffs.
 
 Android may require notification permission for transport controls. Aggressive vendor battery optimization can still stop long-running background work; exempt mpvRx only when the device actually interrupts playback.
@@ -44,6 +44,12 @@ If PiP does not appear:
 2. Confirm a video, rather than audio-only media, is active.
 3. Disable custom window or orientation overrides temporarily.
 4. Check whether the device vendor blocks PiP in battery or multitasking settings.
+
+## Popup Play
+
+Add **Popup play** to a player control layout or find it in the player drawer. Unlike Android PiP, it uses an mpvRx window and requires the **Display over other apps** permission. Opening it minimizes the full player and moves the current video into the popup without restarting playback.
+
+Drag the video to move the rounded window, drag its lower-right handle to resize it, and tap the video to show or hide controls. The expand button returns to the full player at the current position. Closing the popup hides the video but keeps playback in the background; use the media notification to stop it.
 
 ## Mini-player handoff
 
