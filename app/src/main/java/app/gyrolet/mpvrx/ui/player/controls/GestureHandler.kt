@@ -748,8 +748,9 @@ fun GestureHandler(
             multipleSpeedGesture > 0f &&
             selectedSubtitle == null
 
-          // Reset long press tracking at the start of each gesture
+          // Reset long press and speed lock tracking at the start of each gesture
           longPressTriggeredDuringTouch = false
+          isSpeedLocked = false
 
           // State for vertical gestures (volume/brightness)
           var startingY = 0f
