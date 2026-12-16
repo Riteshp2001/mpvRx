@@ -808,6 +808,9 @@ fun GestureHandler(
 
           // Track long press separately
           var longPressTriggered = false
+          // A lock must be re-armed by swiping up in this hold; an earlier lock still restores
+          // the locked speed on release instead of keeping temporary speed changes.
+          var speedLockTriggeredThisGesture = false
           var isSubtitleHoldActive = false
           val longPressDelay = viewConfiguration.longPressTimeoutMillis
           var longPressJob =
@@ -1116,9 +1119,10 @@ fun GestureHandler(
                           val swipeDetectionThreshold = 10.dp.toPx()
                           val speedLockThreshold = 60.dp.toPx()
 
-                          if (deltaY < -speedLockThreshold && !isSpeedLocked) {
+                          if (deltaY < -speedLockThreshold && !speedLockTriggeredThisGesture) {
+                            if (!isSpeedLocked) speedBeforeLock = originalSpeed
                             isSpeedLocked = true
-                            speedBeforeLock = originalSpeed
+                            speedLockTriggeredThisGesture = true
                             lockedSpeedValue = lastAppliedSpeed
                             actionHaptics.pickup()
                             viewModel.playerUpdate.update {
@@ -1126,6 +1130,7 @@ fun GestureHandler(
                             }
                           } else if (deltaY > speedLockThreshold && isSpeedLocked) {
                             isSpeedLocked = false
+                            speedLockTriggeredThisGesture = false
                             isDynamicSpeedControlActive = false
                             // Restore the speed from before the lock (falling back to the
                             // default speed for locks recorded before this was tracked).
@@ -1164,7 +1169,9 @@ fun GestureHandler(
                             if (abs(lastAppliedSpeed - newSpeed) > 0.01f) {
                               actionHaptics.tick()
                               lastAppliedSpeed = newSpeed
-                              if (isSpeedLocked) lockedSpeedValue = newSpeed
+                              // While a lock is only carried over from an earlier hold, changing the
+                              // temporary speed must not move the saved locked speed.
+                              if (speedLockTriggeredThisGesture) lockedSpeedValue = newSpeed
                               viewModel.setGesturePlaybackSpeed(newSpeed, subtitleGestureGeneration)
                               viewModel.playerUpdate.update { PlayerUpdates.DynamicSpeedControl(newSpeed) }
                             }
@@ -1331,7 +1338,7 @@ fun GestureHandler(
               isLongPressing = false
               isDynamicSpeedControlActive = false
               hasSwipedEnough = false
-              if (!isSpeedLocked) {
+              if (!speedLockTriggeredThisGesture) {
                 viewModel.setGesturePlaybackSpeed(originalSpeed, subtitleGestureGeneration, ramp = true)
               }
               viewModel.playerUpdate.update { PlayerUpdates.None }
@@ -1399,7 +1406,9 @@ fun GestureHandler(
               viewModel.playerUpdate.update { PlayerUpdates.None }
             }
             if (isLongPressing) {
-              if (!isSpeedLocked) viewModel.setGesturePlaybackSpeed(originalSpeed, subtitleGestureGeneration)
+              if (!speedLockTriggeredThisGesture) {
+                viewModel.setGesturePlaybackSpeed(originalSpeed, subtitleGestureGeneration)
+              }
               isLongPressing = false
               isDynamicSpeedControlActive = false
               viewModel.playerUpdate.update { PlayerUpdates.None }
