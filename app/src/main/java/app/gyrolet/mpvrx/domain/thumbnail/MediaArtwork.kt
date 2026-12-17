@@ -4,6 +4,7 @@ package app.gyrolet.mpvrx.domain.thumbnail
 import android.graphics.Bitmap
 import android.net.Uri
 import app.gyrolet.mpvrx.domain.media.model.Video
+import app.gyrolet.mpvrx.domain.network.NetworkPlaybackUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -24,6 +25,9 @@ internal suspend fun ThumbnailRepository.getArtwork(
   withContext(Dispatchers.IO) {
     if (!isLocalArtworkSource(source)) {
       return@withContext EmbeddedArtworkResolver.decodeArtworkUri(artworkContext, artworkUri)
+        ?: source?.takeIf { isAudio }?.let(NetworkPlaybackUri::parse)?.let {
+          getNetworkAudioArtwork(it.connectionId, it.path.value, maxOf(widthPx, heightPx))
+        }
     }
     val raw = checkNotNull(source)
     val parsed = Uri.parse(raw)
