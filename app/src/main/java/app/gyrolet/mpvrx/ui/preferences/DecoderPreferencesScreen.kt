@@ -49,10 +49,8 @@ import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
-import app.gyrolet.mpvrx.preferences.DolbyVisionMode
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverride
-import app.gyrolet.mpvrx.preferences.VulkanFrameImport
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -93,7 +91,6 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
       setOf("vf", "deband", "deband-iterations", "deband-threshold", "deband-range", "deband-grain")
         .any(configOwnedOptions::contains)
     val yuv420ConfigOwned = "vf" in configOwnedOptions
-    val vulkanFrameImportConfigOwned = "android-vulkan-aimagereader-backend" in configOwnedOptions
     // Its decoder and output are fixed, so mpv.conf owning either keeps it off.
     val mediaCodecEmbedConfigOwned = "vo" in configOwnedOptions || decoderConfigOwned
     val backstack = LocalBackStack.current
@@ -334,33 +331,10 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                 },
               )
 
-              if (FongMiMpv.isBuildSupported && isVulkanSupported) {
+              if (DolbyVisionDirect.isBuildSupported) {
                 PreferenceDivider()
-                // How MediaCodec frames reach Vulkan; a forced mode helps when one path misrenders.
-                val vulkanFrameImport by preferences.vulkanFrameImport.collectAsState()
-                ExpressivePreferenceItem {
-                  ListPreference(
-                    modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_vulkan_import_title),
-                    value = vulkanFrameImport,
-                    onValueChange = {
-                      preferences.vulkanFrameImport.set(it)
-                      // The next hardware decoder picks it up.
-                      if (embeddedInPlayer) {
-                        PlaybackSession.setPropertyString("android-vulkan-aimagereader-backend", it.mpvValue)
-                      }
-                    },
-                    values = VulkanFrameImport.entries,
-                    valueToText = { AnnotatedString(stringResource(it.titleRes)) },
-                    enabled = useVulkan && !vulkanFrameImportConfigOwned && !mediaCodecEmbed,
-                    title = { Text(stringResource(R.string.pref_decoder_vulkan_import_title)) },
-                    summary = {
-                      Text(
-                        stringResource(vulkanFrameImport.titleRes),
-                        color = MaterialTheme.colorScheme.outline,
-                      )
-                    },
-                  )
-                }
+
+                DolbyVisionPreference(preferences, configOwnedOptions)
               }
 
               PreferenceDivider()
@@ -600,16 +574,6 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
             }
           }
 
-          if (DolbyVisionDirect.isBuildSupported) {
-            item {
-              PreferenceCard {
-                ExpressivePreferenceItem {
-                  DolbyVisionPreference(preferences, configOwnedOptions)
-                }
-              }
-            }
-          }
-
           if (MotionInterpolation.isBuildSupported) {
             if (!embeddedInPlayer) {
               item {
@@ -638,7 +602,7 @@ private fun DolbyVisionPreference(
   preferences: DecoderPreferences,
   configOwnedOptions: Set<String>,
 ) {
-  val mode by preferences.dolbyVision.collectAsState()
+  val enabled by preferences.dolbyVision.collectAsState()
   val mediaCodecEmbed by preferences.mediaCodecEmbed.collectAsState()
   val hwdec by preferences.tryHWDecoding.collectAsState()
   val hdrOutput by preferences.hdrScreenOutput.collectAsState()
@@ -647,40 +611,35 @@ private fun DolbyVisionPreference(
   val liquidGlassInHdr by appearance.liquidGlassInHdr.collectAsState()
   val configOwned = MpvConfigControlledFeatures.DOLBY_VISION.any(configOwnedOptions::contains)
   val hasDecoder = DolbyVisionDirect.hasDolbyVisionDecoder
-  val direct = preferences.dolbyVisionOptions(mode).direct
+  // On asks for the best path the device supports; each unavailable step falls
+  // back to the next (direct, then FEL, then the GPU), so the notes below only
+  // explain why a step is skipped, never block the toggle.
   val note =
     when {
       configOwned && LocalPlayerSettingsPanel.current -> null
       configOwned -> R.string.mpv_config_owned_title
       mediaCodecEmbed -> R.string.pref_decoder_dovi_embed
-      direct && !hasDecoder -> R.string.pref_decoder_dovi_no_decoder
-      direct && !hwdec -> R.string.pref_decoder_dovi_direct_needs_hwdec
-      direct && shouldUseTextureRendering(liquidGlass, hdrOutput, liquidGlassInHdr, mediaCodecEmbed) ->
+      enabled && !hasDecoder -> R.string.pref_decoder_dovi_no_decoder
+      enabled && !hwdec -> R.string.pref_decoder_dovi_direct_needs_hwdec
+      enabled && shouldUseTextureRendering(liquidGlass, hdrOutput, liquidGlassInHdr, mediaCodecEmbed) ->
         R.string.pref_decoder_dolby_vision_direct_needs_surface
       else -> null
     }
 
-  ListPreference(
+  SwitchPreference(
     modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_dolby_vision_title),
-    value = mode,
-    values =
-      DolbyVisionMode.entries.filter {
-        when (it) {
-          DolbyVisionMode.Legacy -> mode == it
-          DolbyVisionMode.Direct -> hasDecoder || mode == it
-          else -> true
-        }
-      },
+    // MediaCodec embed already sends every video, Dolby Vision included, straight to the screen.
+    value = enabled || mediaCodecEmbed,
+    enabled = !configOwned && !mediaCodecEmbed,
     onValueChange = {
       preferences.dolbyVision.set(it)
+      // Direct output follows through PlayerActivity; Profile 7/FEL apply here.
       PlaybackSession.applyDolbyVisionProfile7()
     },
-    valueToText = { AnnotatedString(stringResource(it.titleRes)) },
-    enabled = !configOwned,
     title = { Text(stringResource(R.string.pref_decoder_dolby_vision_title)) },
     summary = {
       Column {
-        if (!configOwned) DecoderSettingNote(mode.titleRes)
+        if (!configOwned) DecoderSettingNote(R.string.pref_decoder_dolby_vision_summary)
         note?.let { DecoderSettingNote(it) }
       }
     },

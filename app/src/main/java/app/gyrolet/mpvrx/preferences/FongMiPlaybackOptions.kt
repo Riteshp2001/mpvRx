@@ -9,20 +9,6 @@
 
 package app.gyrolet.mpvrx.preferences
 
-import androidx.annotation.StringRes
-import app.gyrolet.mpvrx.R
-
-/** FongMi build: how MediaCodec frames reach Vulkan (`--android-vulkan-aimagereader-backend`). */
-enum class VulkanFrameImport(
-  @StringRes val titleRes: Int,
-  val mpvValue: String,
-) {
-  Auto(R.string.pref_decoder_vulkan_import_auto, "auto"),
-  Direct(R.string.pref_decoder_vulkan_import_direct, "direct"),
-  Compute(R.string.pref_decoder_vulkan_import_compute, "compute"),
-  Fragment(R.string.pref_decoder_vulkan_import_fragment, "fragment"),
-}
-
 /** FongMi build: Dolby Vision Profile 7 handling (`--demuxer-dovi-profile7`). */
 enum class DolbyVisionProfile7(
   /** Null follows the output: matched to the phone's decoders for direct output, kept for the GPU renderer. */
@@ -92,12 +78,23 @@ internal data class DolbyVisionOptions(
   val fel: DolbyVisionFel = DolbyVisionFel.Off,
 )
 
-internal enum class DolbyVisionMode(
-  @StringRes val titleRes: Int,
-  val options: DolbyVisionOptions?,
-) {
-  Automatic(R.string.pref_decoder_dovi_recommended, DolbyVisionOptions()),
-  Direct(R.string.pref_decoder_dovi_direct, DolbyVisionOptions(direct = true)),
-  Hdr10(R.string.pref_decoder_dovi_hdr10, DolbyVisionOptions(profile7 = DolbyVisionProfile7.Hdr10)),
-  Legacy(R.string.pref_decoder_dovi_legacy, null),
-}
+/**
+ * The single Dolby Vision toggle. On asks for the best path this device and renderer support:
+ * direct MediaCodec output when a Dolby Vision decoder exists, otherwise dual-MediaCodec FEL
+ * reconstruction, otherwise the layer kept on the GPU (or stripped to HDR10 on zero-copy
+ * MediaCodec, see [DolbyVisionProfile7.mpvValueFor]). PlaybackSession resolves each step against
+ * the running output, so an unavailable step falls through to the next instead of failing. Off
+ * is plain configured GPU handling.
+ */
+internal fun resolveDolbyVisionOptions(enabled: Boolean): DolbyVisionOptions =
+  if (enabled) {
+    DolbyVisionOptions(direct = true, fel = DolbyVisionFel.Auto)
+  } else {
+    DolbyVisionOptions()
+  }
+
+/** Whether a migrated legacy combination counts as opting into Dolby Vision handling. */
+internal fun dolbyVisionToggleDefault(previous: DolbyVisionOptions): Boolean =
+  previous.direct ||
+    previous.fel != DolbyVisionFel.Off ||
+    previous.profile7 != DolbyVisionProfile7.Automatic

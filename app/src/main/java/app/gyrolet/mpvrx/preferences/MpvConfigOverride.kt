@@ -43,12 +43,7 @@ enum class MpvConfigOverride(
         "hwdec-codecs",
         "vd-lavc-dr",
         "vd-lavc-film-grain",
-      ) +
-        if (app.gyrolet.mpvrx.BuildConfig.MPV_SUPPORTS_FONGMI_EXTENSIONS) {
-          setOf("android-vulkan-aimagereader-backend")
-        } else {
-          emptySet()
-        },
+      ),
   ),
   HDR_AND_SHADERS(
     preferenceKey = "hdr_and_shaders",

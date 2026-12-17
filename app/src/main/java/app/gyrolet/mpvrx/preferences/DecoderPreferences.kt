@@ -31,25 +31,26 @@ class DecoderPreferences(
   val hdrScreenMode = preferenceStore.getEnum("hdr_screen_mode", HdrScreenMode.defaultMode)
   val lastHdrMode = preferenceStore.getEnum("hdr_last_selected_mode", HdrScreenMode.defaultMode)
 
-  // Keep old custom combinations until the user picks a preset; no fresh install exposes Legacy.
+  // The old per-option settings and mode preset only seed the single Dolby
+  // Vision toggle's initial value; the toggle is the source of truth after.
   private val previousDolbyVisionOptions =
-    DolbyVisionOptions(
-      direct = preferenceStore.getBoolean("dolby_vision_direct", false).get(),
-      profile7 = preferenceStore.getEnum("dovi_profile7", DolbyVisionProfile7.Automatic).get(),
-      fel = preferenceStore.getEnum("dovi_fel", DolbyVisionFel.Off).get(),
-    )
+    when (preferenceStore.getString("dolby_vision_mode", "").get()) {
+      "Direct" -> DolbyVisionOptions(direct = true)
+      "Hdr10" -> DolbyVisionOptions(profile7 = DolbyVisionProfile7.Hdr10)
+      "Automatic" -> DolbyVisionOptions()
+      else ->
+        DolbyVisionOptions(
+          direct = preferenceStore.getBoolean("dolby_vision_direct", false).get(),
+          profile7 = preferenceStore.getEnum("dovi_profile7", DolbyVisionProfile7.Automatic).get(),
+          fel = preferenceStore.getEnum("dovi_fel", DolbyVisionFel.Off).get(),
+        )
+    }
 
-  internal val dolbyVision =
-    preferenceStore.getEnum(
-      "dolby_vision_mode",
-      DolbyVisionMode.entries.firstOrNull { it.options == previousDolbyVisionOptions } ?: DolbyVisionMode.Legacy,
-    )
+  /** Single Dolby Vision toggle: on asks for the best path this device supports. */
+  val dolbyVision =
+    preferenceStore.getBoolean("dolby_vision", dolbyVisionToggleDefault(previousDolbyVisionOptions))
 
-  internal fun dolbyVisionOptions(mode: DolbyVisionMode = dolbyVision.get()): DolbyVisionOptions =
-    mode.options ?: previousDolbyVisionOptions
-
-  /** FongMi build: how hardware-decoded frames are imported into Vulkan. */
-  val vulkanFrameImport = preferenceStore.getEnum("vulkan_frame_import", VulkanFrameImport.Auto)
+  internal fun dolbyVisionOptions(): DolbyVisionOptions = resolveDolbyVisionOptions(dolbyVision.get())
 
   /** Boost SDR content into the HDR range when using the Linear HDR pipeline. */
   val boostSdrToHdr = preferenceStore.getBoolean("boost_sdr_to_hdr", true)

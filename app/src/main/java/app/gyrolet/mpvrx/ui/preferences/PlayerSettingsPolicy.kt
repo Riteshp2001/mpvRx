@@ -143,7 +143,6 @@ private val liveDecoderSettings =
         R.string.pref_decoder_gpu_next_title,
         R.string.pref_decoder_vulkan_experimental_title,
         // These take effect with the next decoder or file.
-        R.string.pref_decoder_vulkan_import_title,
         R.string.pref_decoder_dolby_vision_title,
       )
     } else {
@@ -176,7 +175,6 @@ private val settingNativeOptions =
     R.string.pref_decoder_dolby_vision_title to MpvConfigControlledFeatures.DOLBY_VISION,
     R.string.pref_decoder_gpu_next_title to setOf("gpu-api", "gpu-context"),
     R.string.pref_decoder_vulkan_experimental_title to setOf("gpu-api", "gpu-context"),
-    R.string.pref_decoder_vulkan_import_title to setOf("android-vulkan-aimagereader-backend"),
     R.string.pref_keep_video_frame_title to setOf("android-keep-video-frame"),
     R.string.pref_decoder_debanding_title to
       setOf(

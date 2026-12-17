@@ -528,10 +528,6 @@ class MPVView(
 
     // mpv.conf is parsed during init, after these, so its own values still win.
     if (FongMiMpv.isBuildSupported) {
-      PlaybackSession.setOptionString(
-        "android-vulkan-aimagereader-backend",
-        decoderPreferences.vulkanFrameImport.get().mpvValue,
-      )
       // FongMi's mpv only supplies the HLS MIME type after an extended M3U header, which keeps
       // probing intact for every other input.
       PlaybackSession.setOptionString("demuxer-lavf-hls-hint", "yes")
