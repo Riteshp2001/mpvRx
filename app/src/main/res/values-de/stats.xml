@@ -36,6 +36,12 @@
   <string name="stats_lua_resolution">Auflösung:</string>
   <string name="stats_lua_output_resolution">Ausgabeauflösung:</string>
   <string name="stats_lua_format">Format:</string>
+  <string name="stats_lua_render_target">Render-Ziel:</string>
+  <string name="stats_lua_dolby_vision">Dolby Vision:</string>
+  <string name="stats_lua_bl_decoder">BL-Decoder:</string>
+  <string name="stats_lua_el_decoder">EL-Decoder:</string>
+  <string name="stats_lua_fel_frames">FEL-Frames:</string>
+  <string name="stats_lua_decoder_output">Decoder-Ausgabe:</string>
   <string name="stats_lua_levels">Pegel:</string>
   <string name="stats_lua_chroma_loc">Chroma-Position:</string>
   <string name="stats_lua_colormatrix">Farbmatrix:</string>

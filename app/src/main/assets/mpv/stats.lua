@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- mpv master after v0.42.0: https://github.com/mpv-player/mpv/blob/d11ffba253def00b5172c4b8b47e6b2eb765cae1/player/lua/stats.lua
--- FongMi additions: https://github.com/FongMi/mpv/blob/f9e2f9a24b49bf4a899017f3a6061e13e94b1898/player/lua/stats.lua
+-- FongMi additions: https://github.com/FongMi/mpv/blob/89fd62b025ea20813a190be6d42fef1a1910f8a4/player/lua/stats.lua
 -- mpvRx adds explicit page selection and acknowledged console/overlay coordination.
 -- Display some stats.
 --
@@ -1272,7 +1272,7 @@ local function append_hdr(s, hdr, video_out)
 end
 
 
-local function append_img_params(s, r, ro)
+local function append_img_params(s, r, ro, format_prefix)
     if not r then
         return
     end
@@ -1289,7 +1289,7 @@ local function append_img_params(s, r, ro)
     r = ro or r
 
     local pixel_format = r["hw-pixelformat"] or r["pixelformat"]
-    append(s, pixel_format, {prefix=label("Format:")})
+    append(s, pixel_format, {prefix=format_prefix and label(format_prefix) or label("Format:")})
     append(s, r["colorlevels"], {prefix=label("Levels:"), nl="", indent=indent})
     if r["chroma-location"] and r["chroma-location"] ~= "unknown" then
         append(s, r["chroma-location"], {prefix=label("Chroma Loc:"), nl="", indent=indent})
@@ -1391,8 +1391,57 @@ local function add_video_out(s)
         return
     end
 
-    append_img_params(s, r)
+    append_img_params(s, r, nil, "Render Target:")
     append_hdr(s, r, true)
+end
+
+
+local function append_dolby_vision(s, track)
+    if not track then
+        return
+    end
+    local profile = track["dolby-vision-profile"]
+    local source = track["source-dolby-vision-profile"] or profile
+    if not source then
+        return
+    end
+
+    local route = format("P%d", source)
+    local fel = profile == 7 and mp.get_property_native("dolby-vision-fel-info")
+    if source == 7 and profile == 8 then
+        route = "P7 → P8.1"
+    elseif source == 7 and not profile then
+        route = "P7 → HDR10 (BL)"
+    elseif fel then
+        route = "P7 FEL · Dual MediaCodec + Vulkan"
+    elseif track.decoder and mp.get_property_native("vo-configured") and
+           mp.get_property("current-vo") == "mediacodec_embed" then
+        route = route .. " Native (MediaCodec)"
+    end
+    append(s, route, {prefix=label("Dolby Vision:")})
+    if fel then
+        append(s, fel["bl-decoder"], {prefix=label("BL Decoder:")})
+        append(s, fel["el-decoder"], {prefix=label("EL Decoder:")})
+        append(s, fel["rendered-frames"], {prefix=label("FEL Frames:")})
+    end
+end
+
+
+local function append_decoder_output(s)
+    local params = mp.get_property_native("video-dec-params")
+    if not params then
+        return
+    end
+    local fields = {}
+    for _, value in ipairs({params["hw-pixelformat"] or params["pixelformat"] or "",
+                            params.primaries or "", params.gamma or "", params.colorlevels or ""}) do
+        if value ~= "" and value ~= "unknown" then
+            fields[#fields + 1] = value
+        end
+    end
+    if #fields > 0 then
+        append(s, table.concat(fields, " / "), {prefix=label("Decoder Output:")})
+    end
 end
 
 
@@ -1421,6 +1470,8 @@ local function add_video(s)
                         indent=o.prefix_sep .. o.prefix_sep,
                         no_prefix_markup=false, suffix=""}, {no=true, [""]=true}, true)
     end
+    append_dolby_vision(s, track)
+    append_decoder_output(s)
     local has_prefix = false
     if o.show_frame_info then
         if append_property(s, "estimated-frame-number", {prefix=label("Frame:")}) then
@@ -1777,7 +1828,7 @@ local function add_track(c, t, i)
                                                nl="", indent=o.prefix_sep})
     end
     if t["dolby-vision-profile"] or t["dolby-vision-level"] then
-        append(c, "", {prefix="Dolby Vision:"})
+        append(c, "", {prefix=label("Dolby Vision:")})
         append(c, t["dolby-vision-profile"], {prefix=label("Profile:"), nl="", indent=""})
         append(c, t["dolby-vision-level"], {prefix=label("Level:"), nl="",
                                             indent=t["dolby-vision-profile"] and

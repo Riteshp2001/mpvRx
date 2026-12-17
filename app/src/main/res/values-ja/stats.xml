@@ -36,6 +36,12 @@
   <string name="stats_lua_resolution">解像度：</string>
   <string name="stats_lua_output_resolution">出力解像度：</string>
   <string name="stats_lua_format">形式：</string>
+  <string name="stats_lua_render_target">レンダリング対象:</string>
+  <string name="stats_lua_dolby_vision">Dolby Vision:</string>
+  <string name="stats_lua_bl_decoder">BL デコーダー:</string>
+  <string name="stats_lua_el_decoder">EL デコーダー:</string>
+  <string name="stats_lua_fel_frames">FEL フレーム:</string>
+  <string name="stats_lua_decoder_output">デコーダー出力:</string>
   <string name="stats_lua_levels">レンジ：</string>
   <string name="stats_lua_chroma_loc">クロマ位置：</string>
   <string name="stats_lua_colormatrix">色変換行列：</string>

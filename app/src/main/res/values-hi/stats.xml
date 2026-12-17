@@ -36,6 +36,12 @@
   <string name="stats_lua_resolution">रिज़ॉल्यूशन:</string>
   <string name="stats_lua_output_resolution">आउटपुट रिज़ॉल्यूशन:</string>
   <string name="stats_lua_format">फ़ॉर्मैट:</string>
+  <string name="stats_lua_render_target">रेंडर लक्ष्य:</string>
+  <string name="stats_lua_dolby_vision">Dolby Vision:</string>
+  <string name="stats_lua_bl_decoder">BL डिकोडर:</string>
+  <string name="stats_lua_el_decoder">EL डिकोडर:</string>
+  <string name="stats_lua_fel_frames">FEL फ़्रेम:</string>
+  <string name="stats_lua_decoder_output">डिकोडर आउटपुट:</string>
   <string name="stats_lua_levels">स्तर:</string>
   <string name="stats_lua_chroma_loc">क्रोमा स्थिति:</string>
   <string name="stats_lua_colormatrix">रंग मैट्रिक्स:</string>

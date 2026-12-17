@@ -1125,8 +1125,13 @@ object PlaybackSession : MPVLib.EventObserver {
     // and fail the whole video track when the device has none (for example HDR10-only phones
     // playing profile 8.1 through MediaCodec embed end up with audio and no picture). Only
     // request it when a DV decoder actually exists; "configured" keeps the embed output and lets
-    // the decoder fall back to the base layer.
-    setDolbyVisionOutputLocked(if (direct && DolbyVisionDirect.hasDolbyVisionDecoder) "direct" else "configured")
+    // the decoder fall back to the base layer. FongMi's TV policy "On" (AssumeSupported)
+    // overrides the probe: mpv then retries a failing direct track through the configured
+    // output instead of stranding it.
+    val forceDirect = decoderPreferences.dolbyVisionOptions().forceDirect
+    setDolbyVisionOutputLocked(
+      if (direct && (forceDirect || DolbyVisionDirect.hasDolbyVisionDecoder)) "direct" else "configured",
+    )
   }
 
   fun resizeOsdSurface(
@@ -1209,7 +1214,9 @@ object PlaybackSession : MPVLib.EventObserver {
     val felOption = "android-dovi-fel"
     val profileOwned = MpvConfigOverridePolicy.isOwnedByMpvConf(profileOption)
     val felOwned = MpvConfigOverridePolicy.isOwnedByMpvConf(felOption)
-    val (_, profile, fel) = decoderPreferences.dolbyVisionOptions()
+    val dolbyOptions = decoderPreferences.dolbyVisionOptions()
+    val profile = dolbyOptions.profile7
+    val fel = dolbyOptions.fel
     val explicitProfile = if (profileOwned) MPVLib.getPropertyString(profileOption) else profile.mpvValue
     val direct = dolbyVisionDirectOutputLocked()
     val zeroCopy = hwdecUsesZeroCopyMediaCodec(MPVLib.getPropertyString("hwdec"))

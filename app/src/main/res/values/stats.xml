@@ -246,7 +246,13 @@
     <item>@string/stats_lua_unknown</item>
     <item>@string/stats_lua_fresh</item>
     <item>@string/stats_lua_redraw</item>
-  </string-array>
+    <item>@string/stats_lua_render_target</item>
+    <item>@string/stats_lua_dolby_vision</item>
+    <item>@string/stats_lua_bl_decoder</item>
+    <item>@string/stats_lua_el_decoder</item>
+    <item>@string/stats_lua_fel_frames</item>
+    <item>@string/stats_lua_decoder_output</item>
+</string-array>
 
   <string name="stats_lua_default">Default</string>
   <string name="stats_lua_extended_frame_timings">Extended Frame Timings</string>
@@ -284,6 +290,12 @@
   <string name="stats_lua_resolution">Resolution:</string>
   <string name="stats_lua_output_resolution">Output Resolution:</string>
   <string name="stats_lua_format">Format:</string>
+  <string name="stats_lua_render_target">Render Target:</string>
+  <string name="stats_lua_dolby_vision">Dolby Vision:</string>
+  <string name="stats_lua_bl_decoder">BL Decoder:</string>
+  <string name="stats_lua_el_decoder">EL Decoder:</string>
+  <string name="stats_lua_fel_frames">FEL Frames:</string>
+  <string name="stats_lua_decoder_output">Decoder Output:</string>
   <string name="stats_lua_levels">Levels:</string>
   <string name="stats_lua_chroma_loc">Chroma Loc:</string>
   <string name="stats_lua_colormatrix">Colormatrix:</string>

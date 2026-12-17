@@ -49,6 +49,7 @@ import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
+import app.gyrolet.mpvrx.preferences.DolbyVisionOutputPolicy
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverride
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
@@ -602,7 +603,7 @@ private fun DolbyVisionPreference(
   preferences: DecoderPreferences,
   configOwnedOptions: Set<String>,
 ) {
-  val enabled by preferences.dolbyVision.collectAsState()
+  val policy by preferences.dolbyVisionPolicy.collectAsState()
   val mediaCodecEmbed by preferences.mediaCodecEmbed.collectAsState()
   val hwdec by preferences.tryHWDecoding.collectAsState()
   val hdrOutput by preferences.hdrScreenOutput.collectAsState()
@@ -611,39 +612,52 @@ private fun DolbyVisionPreference(
   val liquidGlassInHdr by appearance.liquidGlassInHdr.collectAsState()
   val configOwned = MpvConfigControlledFeatures.DOLBY_VISION.any(configOwnedOptions::contains)
   val hasDecoder = DolbyVisionDirect.hasDolbyVisionDecoder
-  // On asks for the best path the device supports; each unavailable step falls
-  // back to the next (direct, then FEL, then the GPU), so the notes below only
-  // explain why a step is skipped, never block the toggle.
+  // FongMi's TV policy: Auto takes the best supported path (direct when a DV decoder exists,
+  // then FEL, then the GPU), On forces direct output, Off never uses it. The notes only
+  // explain why a step is skipped, never block the choice.
+  val directRequested =
+    policy != DolbyVisionOutputPolicy.AssumeUnsupported &&
+      (policy == DolbyVisionOutputPolicy.AssumeSupported || hasDecoder)
   val note =
     when {
       configOwned && LocalPlayerSettingsPanel.current -> null
       configOwned -> R.string.mpv_config_owned_title
       mediaCodecEmbed -> R.string.pref_decoder_dovi_embed
-      enabled && !hasDecoder -> R.string.pref_decoder_dovi_no_decoder
-      enabled && !hwdec -> R.string.pref_decoder_dovi_direct_needs_hwdec
-      enabled && shouldUseTextureRendering(liquidGlass, hdrOutput, liquidGlassInHdr, mediaCodecEmbed) ->
+      policy == DolbyVisionOutputPolicy.Automatic && !hasDecoder -> R.string.pref_decoder_dovi_no_decoder
+      directRequested && !hwdec -> R.string.pref_decoder_dovi_direct_needs_hwdec
+      directRequested && shouldUseTextureRendering(liquidGlass, hdrOutput, liquidGlassInHdr, mediaCodecEmbed) ->
         R.string.pref_decoder_dolby_vision_direct_needs_surface
       else -> null
     }
 
-  SwitchPreference(
-    modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_dolby_vision_title),
-    // MediaCodec embed already sends every video, Dolby Vision included, straight to the screen.
-    value = enabled || mediaCodecEmbed,
-    enabled = !configOwned && !mediaCodecEmbed,
-    onValueChange = {
-      preferences.dolbyVision.set(it)
-      // Direct output follows through PlayerActivity; Profile 7/FEL apply here.
-      PlaybackSession.applyDolbyVisionProfile7()
-    },
-    title = { Text(stringResource(R.string.pref_decoder_dolby_vision_title)) },
-    summary = {
-      Column {
-        if (!configOwned) DecoderSettingNote(R.string.pref_decoder_dolby_vision_summary)
-        note?.let { DecoderSettingNote(it) }
-      }
-    },
-  )
+  ExpressivePreferenceItem {
+    ListPreference(
+      modifier = Modifier.settingsSearchTarget(R.string.pref_decoder_dolby_vision_title),
+      value = policy,
+      onValueChange = {
+        preferences.dolbyVisionPolicy.set(it)
+        // Direct output follows through PlayerActivity; Profile 7/FEL apply here.
+        PlaybackSession.applyDolbyVisionProfile7()
+      },
+      values = DolbyVisionOutputPolicy.entries,
+      valueToText = { AnnotatedString(stringResource(it.titleRes)) },
+      // MediaCodec embed already sends every video, Dolby Vision included, straight to the screen.
+      enabled = !configOwned && !mediaCodecEmbed,
+      title = { Text(stringResource(R.string.pref_decoder_dolby_vision_title)) },
+      summary = {
+        Column {
+          Text(
+            stringResource(policy.titleRes),
+            color = MaterialTheme.colorScheme.outline,
+          )
+          if (!configOwned && policy == DolbyVisionOutputPolicy.AssumeSupported) {
+            DecoderSettingNote(R.string.pref_decoder_dovi_policy_on_note)
+          }
+          note?.let { DecoderSettingNote(it) }
+        }
+      },
+    )
+  }
 }
 
 @Composable

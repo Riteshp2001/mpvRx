@@ -9,6 +9,9 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.annotation.StringRes
+import app.gyrolet.mpvrx.R
+
 /** FongMi build: Dolby Vision Profile 7 handling (`--demuxer-dovi-profile7`). */
 enum class DolbyVisionProfile7(
   /** Null follows the output: matched to the phone's decoders for direct output, kept for the GPU renderer. */
@@ -74,27 +77,43 @@ enum class DolbyVisionFel(
 
 internal data class DolbyVisionOptions(
   val direct: Boolean = false,
+  /**
+   * FongMi's TV app policy "On": request direct MediaCodec output even when the device does
+   * not report a Dolby Vision decoder. FongMi's mpv retries a failing direct track through the
+   * configured video output, so forcing it cannot strand playback on the GPU path.
+   */
+  val forceDirect: Boolean = false,
   val profile7: DolbyVisionProfile7 = DolbyVisionProfile7.Automatic,
   val fel: DolbyVisionFel = DolbyVisionFel.Off,
 )
 
 /**
- * The single Dolby Vision toggle. On asks for the best path this device and renderer support:
- * direct MediaCodec output when a Dolby Vision decoder exists, otherwise dual-MediaCodec FEL
- * reconstruction, otherwise the layer kept on the GPU (or stripped to HDR10 on zero-copy
- * MediaCodec, see [DolbyVisionProfile7.mpvValueFor]). PlaybackSession resolves each step against
- * the running output, so an unavailable step falls through to the next instead of failing. Off
- * is plain configured GPU handling.
+ * How Dolby Vision output is chosen, mirroring FongMi's TV app (`DolbyVisionOutputPolicy` in
+ * its output settings: Auto / On / Off, defaulting to Auto).
+ *
+ * [Automatic] asks for the best path this device and renderer support: direct MediaCodec
+ * output when a Dolby Vision decoder exists, otherwise dual-MediaCodec FEL reconstruction,
+ * otherwise the Profile 7 layer kept on the GPU (or stripped to HDR10 on zero-copy MediaCodec,
+ * see [DolbyVisionProfile7.mpvValueFor]). PlaybackSession resolves each step against the
+ * running output, so an unavailable step falls through to the next instead of failing.
+ * [AssumeSupported] forces direct output without probing first. [AssumeUnsupported] never
+ * uses direct output and renders through the configured GPU output.
  */
-internal fun resolveDolbyVisionOptions(enabled: Boolean): DolbyVisionOptions =
-  if (enabled) {
-    DolbyVisionOptions(direct = true, fel = DolbyVisionFel.Auto)
-  } else {
-    DolbyVisionOptions()
-  }
-
-/** Whether a migrated legacy combination counts as opting into Dolby Vision handling. */
-internal fun dolbyVisionToggleDefault(previous: DolbyVisionOptions): Boolean =
-  previous.direct ||
-    previous.fel != DolbyVisionFel.Off ||
-    previous.profile7 != DolbyVisionProfile7.Automatic
+internal enum class DolbyVisionOutputPolicy(
+  @StringRes val titleRes: Int,
+  val options: DolbyVisionOptions,
+) {
+  Automatic(
+    R.string.pref_decoder_dovi_policy_auto,
+    DolbyVisionOptions(direct = true, fel = DolbyVisionFel.Auto),
+  ),
+  AssumeSupported(
+    R.string.pref_decoder_dovi_policy_on,
+    DolbyVisionOptions(direct = true, forceDirect = true),
+  ),
+  AssumeUnsupported(
+    R.string.pref_decoder_dovi_policy_off,
+    DolbyVisionOptions(),
+  ),
+  ;
+}

@@ -31,8 +31,9 @@ class DecoderPreferences(
   val hdrScreenMode = preferenceStore.getEnum("hdr_screen_mode", HdrScreenMode.defaultMode)
   val lastHdrMode = preferenceStore.getEnum("hdr_last_selected_mode", HdrScreenMode.defaultMode)
 
-  // The old per-option settings and mode preset only seed the single Dolby
-  // Vision toggle's initial value; the toggle is the source of truth after.
+  // Older builds stored the per-option settings, a mode preset, or a single
+  // Dolby Vision toggle. Seed FongMi's output policy from whichever choice a
+  // device already made; the policy is the source of truth after this.
   private val previousDolbyVisionOptions =
     when (preferenceStore.getString("dolby_vision_mode", "").get()) {
       "Direct" -> DolbyVisionOptions(direct = true)
@@ -46,11 +47,30 @@ class DecoderPreferences(
         )
     }
 
-  /** Single Dolby Vision toggle: on asks for the best path this device supports. */
-  val dolbyVision =
-    preferenceStore.getBoolean("dolby_vision", dolbyVisionToggleDefault(previousDolbyVisionOptions))
+  private val initialDolbyVisionPolicy =
+    if (preferenceStore.getAll().containsKey("dolby_vision")) {
+      // The single toggle's "on" asked for the best supported path (Automatic) and
+      // "off" kept every track on the configured output (AssumeUnsupported).
+      if (preferenceStore.getBoolean("dolby_vision", false).get()) {
+        DolbyVisionOutputPolicy.Automatic
+      } else {
+        DolbyVisionOutputPolicy.AssumeUnsupported
+      }
+    } else if (previousDolbyVisionOptions.direct) {
+      DolbyVisionOutputPolicy.AssumeSupported
+    } else if (previousDolbyVisionOptions.profile7 == DolbyVisionProfile7.Hdr10) {
+      DolbyVisionOutputPolicy.AssumeUnsupported
+    } else {
+      DolbyVisionOutputPolicy.Automatic
+    }
 
-  internal fun dolbyVisionOptions(): DolbyVisionOptions = resolveDolbyVisionOptions(dolbyVision.get())
+  /** FongMi TV output policy: Auto / On / Off for Dolby Vision direct output. */
+  internal val dolbyVisionPolicy =
+    preferenceStore.getEnum("dolby_vision_policy", initialDolbyVisionPolicy)
+
+  internal fun dolbyVisionOptions(
+    policy: DolbyVisionOutputPolicy = dolbyVisionPolicy.get(),
+  ): DolbyVisionOptions = policy.options
 
   /** Boost SDR content into the HDR range when using the Linear HDR pipeline. */
   val boostSdrToHdr = preferenceStore.getBoolean("boost_sdr_to_hdr", true)

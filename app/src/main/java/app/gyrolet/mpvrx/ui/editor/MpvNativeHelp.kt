@@ -67,7 +67,7 @@ internal val mpvNativeHelpEntries =
       "demuxer-dovi-profile7=<preserve|hdr10|p81|auto|auto-hdr10>",
       "Profile 7 only: preserve keeps both layers and metadata; hdr10 uses just the base; p81 converts metadata " +
         "and drops the extra layer. auto chooses by device and stream layout; auto-hdr10 uses HDR10 as the FEL fallback. " +
-        "Native default: preserve. The app's Automatic preset uses its own renderer-aware policy.",
+        "Native default: preserve. The app's Auto policy uses its own renderer-aware policy.",
     ),
     option(
       "android-dovi-fel=<no|auto|require>",
@@ -149,6 +149,12 @@ internal val mpvNativeHelpEntries =
     property("secondary-sub-bitmap", "Decoded secondary bitmap subtitle frame, independently of visibility."),
     property("track-list/N/source-dolby-vision-profile", "Original Dolby Vision profile before any demuxer conversion."),
     property("track-list/N/source-dolby-vision-level", "Original Dolby Vision level before any demuxer conversion."),
+    property("dolby-vision-fel-active", "Whether gpu-next submitted video from the dual-MediaCodec Profile 7 FEL path."),
+    property(
+      "dolby-vision-fel-info",
+      "While dolby-vision-fel-active: bl-decoder and el-decoder names plus rendered-frames, the count of " +
+        "enhancement-layer frames reconstructed since the last output reset.",
+    ),
     property("track-list/N/albumart-data", "Encoded cover-art bytes for an attached-image track, exposed via the native API."),
     property("user-data/stats/text", "Plain-text stats from FongMi's stats script when it exports the general page."),
   )

@@ -36,6 +36,12 @@
   <string name="stats_lua_resolution">Разрешение:</string>
   <string name="stats_lua_output_resolution">Разрешение вывода:</string>
   <string name="stats_lua_format">Формат:</string>
+  <string name="stats_lua_render_target">Цель рендеринга:</string>
+  <string name="stats_lua_dolby_vision">Dolby Vision:</string>
+  <string name="stats_lua_bl_decoder">Декодер BL:</string>
+  <string name="stats_lua_el_decoder">Декодер EL:</string>
+  <string name="stats_lua_fel_frames">Кадры FEL:</string>
+  <string name="stats_lua_decoder_output">Вывод декодера:</string>
   <string name="stats_lua_levels">Уровни:</string>
   <string name="stats_lua_chroma_loc">Положение цветности:</string>
   <string name="stats_lua_colormatrix">Цветовая матрица:</string>

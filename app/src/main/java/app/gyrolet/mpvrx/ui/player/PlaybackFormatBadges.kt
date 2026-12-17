@@ -37,6 +37,63 @@ internal enum class BadgeArtwork { ThemeInk, Original }
 
 private const val HDR10_PLUS_LABEL = "HDR10+"
 
+/**
+ * FongMi mpv's `dolby-vision-fel-info` node, published only while the dual-MediaCodec
+ * Profile 7 FEL path renders frames.
+ */
+internal data class DolbyVisionFelInfo(
+  val blDecoder: String?,
+  val elDecoder: String?,
+  val renderedFrames: Long,
+)
+
+internal fun MPVNode?.dolbyVisionFelInfo(): DolbyVisionFelInfo? {
+  val map = this?.asMap().orEmpty()
+  if (map.isEmpty()) return null
+  return DolbyVisionFelInfo(
+    blDecoder = map["bl-decoder"]?.asString()?.takeIf(String::isNotBlank),
+    elDecoder = map["el-decoder"]?.asString()?.takeIf(String::isNotBlank),
+    renderedFrames = map["rendered-frames"]?.asInt() ?: 0L,
+  )
+}
+
+/**
+ * The route stats.lua prints for a Dolby Vision track: the source profile, Profile 7
+ * compatibility conversions, the active FEL reconstruction, or native MediaCodec output.
+ * Mirrors `append_dolby_vision` in stats.lua so every surface tells the same story.
+ */
+internal fun dolbyVisionRoute(
+  profile: Long?,
+  source: Long?,
+  fel: DolbyVisionFelInfo?,
+  nativeMediaCodec: Boolean,
+): String? {
+  val sourceProfile = source ?: profile ?: return null
+  return when {
+    sourceProfile == 7L && profile == 8L -> "P7 → P8.1"
+    sourceProfile == 7L && profile == null -> "P7 → HDR10 (BL)"
+    profile == 7L && fel != null -> "P7 FEL · Dual MediaCodec + Vulkan"
+    nativeMediaCodec -> "P$sourceProfile Native (MediaCodec)"
+    else -> "P$sourceProfile"
+  }
+}
+
+/** The current track's Dolby Vision route, read from the live playback properties. */
+internal fun PlaybackSession.PropertyReader.dolbyVisionRouteLabel(
+  track: Map<String, MPVNode>,
+): String? {
+  val nativeMediaCodec =
+    track.text("decoder") != null &&
+      (node("vo-configured") as? MPVNode.BooleanNode)?.value == true &&
+      string("current-vo") == "mediacodec_embed"
+  return dolbyVisionRoute(
+    profile = track["dolby-vision-profile"]?.asInt(),
+    source = track["source-dolby-vision-profile"]?.asInt(),
+    fel = node("dolby-vision-fel-info").dolbyVisionFelInfo(),
+    nativeMediaCodec = nativeMediaCodec,
+  )
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun observePlaybackFormatBadges(): Flow<List<PlaybackFormatBadge>> =
   PlaybackSession.state
@@ -250,9 +307,12 @@ internal fun PlaybackSession.PropertyReader.selectedVideoRangeBadges(
     transfer = transfer,
     primaries = decoded.text("primaries") ?: reported.text("primaries"),
     bitDepth = bitDepth,
+    // The effective profile decides the badge: a source profile alone means the demuxer
+    // converted the track away from Dolby Vision (stats route "P7 → HDR10 (BL)"), while a
+    // Profile 7 → 8.1 conversion keeps profile 8 and stays Dolby Vision.
     isDolbyVision =
       (decoded.text("colormatrix") ?: reported.text("colormatrix")) == "dolbyvision" ||
-        listOf("dolby-vision-profile", "source-dolby-vision-profile").any { (track[it]?.asInt() ?: 0L) > 0L },
+        (track["dolby-vision-profile"]?.asInt() ?: 0L) > 0L,
     isHdr10Plus = dynamicHdr,
   )
 }
