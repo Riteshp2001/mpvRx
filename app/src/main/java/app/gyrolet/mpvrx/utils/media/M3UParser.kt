@@ -13,6 +13,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import app.gyrolet.mpvrx.domain.network.NetworkPlaybackUri
 import app.gyrolet.mpvrx.network.awaitResponse
 import app.gyrolet.mpvrx.ui.player.resolveLocalPath
 import kotlinx.coroutines.CancellationException
@@ -431,6 +432,7 @@ object M3UParser {
       }
     }
 
+    NetworkPlaybackUri.resolveEntry(source, resource)?.let { return it + optionSuffix }
     if (File(resource).isAbsolute) return normalizeLocalMediaReference(resource + optionSuffix)
     if (parsedSource?.scheme == "content" && isPathBasedDocumentAuthority(parsedSource.authority)) {
       val sourceUri = Uri.parse(source)
