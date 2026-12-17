@@ -38,6 +38,7 @@ import app.gyrolet.mpvrx.presentation.crash.AppLogging
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpCookies
 import app.gyrolet.mpvrx.utils.logging.Log
+import app.gyrolet.mpvrx.utils.media.CueSheet
 import app.gyrolet.mpvrx.utils.media.HttpUtils
 import app.gyrolet.mpvrx.utils.media.VideoCodecSupportInspector
 import `is`.xyz.mpv.MPVLib
@@ -476,6 +477,9 @@ object PlaybackSession : MPVLib.EventObserver {
 
   @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
   private val teardownScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+  private val networkCueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private var networkCueJob: Job? = null
+  private var networkCueApplied = false
 
   @Volatile private var pendingAsyncStopJob: Job? = null
   private var sleepTimerJob: Job? = null
@@ -2092,6 +2096,7 @@ object PlaybackSession : MPVLib.EventObserver {
           "durationMs=${android.os.SystemClock.elapsedRealtime() - preparationStartedAt}",
         )
       }
+    val cueSheet = cueSheetFor(item)
     return try {
       var previous: NetworkStreamRegistration? = null
       var previousAuxiliary = emptyList<NetworkStreamRegistration>()
@@ -2105,6 +2110,7 @@ object PlaybackSession : MPVLib.EventObserver {
               positionRestoreOverride = positionRestoreOverride,
               initialPositionSeconds = initialPositionSeconds,
               flattenEditions = flattenEditions,
+              cueSheet = cueSheet,
             )
           if (generation >= 0L) {
             previous = activeNetworkStream
@@ -2140,6 +2146,7 @@ object PlaybackSession : MPVLib.EventObserver {
     positionRestoreOverride: PlaybackPositionRestoreOverride? = null,
     initialPositionSeconds: Double? = null,
     flattenEditions: Boolean = false,
+    cueSheet: File? = null,
   ): Long {
     val smbPath =
       item?.networkSource?.let { source ->
@@ -2303,6 +2310,7 @@ object PlaybackSession : MPVLib.EventObserver {
             },
           )
           initialPosition?.let { add("start=$it") }
+          cueSheet?.path?.let { add("chapters-file=%${it.toByteArray().size}%$it") }
           // Keep ordinary files on mpv's fast path. Only files with no indexed duration need
           // bounded stream probing; loadfile scopes these options to the current file.
           if (shouldProbeMissingDuration(resolvedItem, playableUri)) {
@@ -3830,6 +3838,7 @@ object PlaybackSession : MPVLib.EventObserver {
             loadedAudiobookEnded = false
             loadedAudiobookDurationMs = ((MPVLib.getPropertyDouble("duration") ?: 0.0) * 1000).toLong().coerceAtLeast(0)
             current.currentItem?.let { AudiobookPlayback.onFileLoaded(it, current.generation) }
+            loadNetworkCueSheetLocked(current.currentItem, current.generation)
             val restoringPosition = pendingPositionRestoreGeneration == current.generation
             val appliedPaused = restoringPosition || desiredPaused
             // Track/decoder replacement is now complete. Apply the latest user/service intent
@@ -4561,6 +4570,85 @@ object PlaybackSession : MPVLib.EventObserver {
     val scheme = substringBefore("://", missingDelimiterValue = "").lowercase()
     if (scheme.isEmpty()) return false
     return scheme in STREAMING_OPTION_SCHEMES
+  }
+
+  private fun cueSheetFor(item: PlaybackItem): File? {
+    if (item.audiobook != null || item.networkSource != null || !item.isDefinitelyAudioOnly()) return null
+    val context = applicationContext ?: return null
+    return runCatching {
+      val path = item.originalUri.takeIf { it.startsWith('/') } ?: Uri.parse(item.originalUri).resolveLocalPath(context)
+      path?.let(CueSheet::forAudioFile)
+    }.getOrNull()
+  }
+
+  private fun loadNetworkCueSheetLocked(
+    item: PlaybackItem?,
+    generation: Long,
+  ) {
+    networkCueJob?.cancel()
+    if (networkCueApplied) {
+      networkCueApplied = false
+      publishChapterCount(MPVLib.getPropertyInt("chapters") ?: 0, generation)
+    }
+    if (item == null || item.audiobook != null || !item.isDefinitelyAudioOnly()) return
+    val source =
+      item.networkSource
+        ?: NetworkPlaybackUri.parse(item.originalUri)?.let { NetworkPlaybackSource(it.connectionId, it.path.value) }
+        ?: return
+    networkCueJob =
+      networkCueScope.launch {
+        val tracks =
+          try {
+            CueSheet.tracksForNetworkFile(
+              org.koin.java.KoinJavaComponent
+                .get(app.gyrolet.mpvrx.repository.NetworkRepository::class.java),
+              source.connectionId,
+              source.relativePath,
+            )
+          } catch (cancelled: CancellationException) {
+            throw cancelled
+          } catch (error: Exception) {
+            Log.w(TAG, "Could not read a cue sheet for the network song", error)
+            emptyList()
+          }
+        if (tracks.isEmpty()) return@launch
+        val chapters =
+          tracks.map { track ->
+            MPVNode.MapNode(
+              mapOf(
+                "title" to MPVNode.StringNode(track.title),
+                "time" to MPVNode.DoubleNode(track.startSeconds),
+              ),
+            )
+          }
+        withCore(Unit) {
+          if (_state.value.generation != generation || loadedGeneration != generation) return@withCore
+          MPVLib.setPropertyNode("chapter-list", MPVNode.ArrayNode(chapters.toTypedArray()))
+          networkCueApplied = true
+          publishChapterCount(tracks.size, generation)
+        }
+      }
+  }
+
+  private fun publishChapterCount(
+    count: Int,
+    generation: Long,
+  ) {
+    nativeEvents.launch {
+      if (_state.value.generation == generation) eventProperty("chapters", count.toLong())
+    }
+  }
+
+  fun stepAudioChapter(next: Boolean): Boolean {
+    val item = _state.value.currentItem ?: return false
+    if (item.audiobook != null || !item.isDefinitelyAudioOnly()) return false
+    val count = getPropertyInt("chapters") ?: return false
+    val chapter = getPropertyInt("chapter") ?: return false
+    if (count < 2) return false
+    if (next && chapter >= count - 1) return false
+    if (!next && chapter <= 0 && (getPropertyDouble("time-pos") ?: 0.0) <= 3.0) return false
+    command("add", "chapter", if (next) "1" else "-1")
+    return true
   }
 
   private fun resolvePlayableUri(item: PlaybackItem): ResolvedPlayable {

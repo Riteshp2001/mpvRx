@@ -296,9 +296,11 @@ private fun MiniPlayerContent(
 ) {
   val sessionState by PlaybackSession.state.collectAsStateWithLifecycle()
   val queueState by PlaybackSession.queue.collectAsStateWithLifecycle()
-  val previousAvailable = PlaybackQueueReducer.hasPrevious(queueState)
-  val nextAvailable = PlaybackQueueReducer.hasNext(queueState)
   val currentItem = sessionState.currentItem
+  val chapterCount by PlaybackSession.propInt["chapters"].collectAsStateWithLifecycle()
+  val hasAudioChapters = isAudioOnlyItem && currentItem?.audiobook == null && (chapterCount ?: 0) > 1
+  val previousAvailable = hasAudioChapters || PlaybackQueueReducer.hasPrevious(queueState)
+  val nextAvailable = hasAudioChapters || PlaybackQueueReducer.hasNext(queueState)
   val paused by PlaybackSession.propBoolean["pause"].collectAsStateWithLifecycle()
   val rawMediaTitle by PlaybackSession.propString["media-title"].collectAsStateWithLifecycle()
   val duration by PlaybackSession.propInt["duration"].collectAsStateWithLifecycle()

@@ -28,6 +28,7 @@ import app.gyrolet.mpvrx.preferences.ThumbnailGenerator
 import app.gyrolet.mpvrx.preferences.ThumbnailMode
 import app.gyrolet.mpvrx.repository.NetworkRepository
 import app.gyrolet.mpvrx.ui.player.resolveLocalPath
+import app.gyrolet.mpvrx.utils.media.CueSheet
 import app.gyrolet.mpvrx.utils.memory.BitmapMemoryCache
 import `is`.xyz.mpv.FastThumbnails
 import kotlinx.coroutines.CancellationException
@@ -774,6 +775,9 @@ class ThumbnailRepository(
     maxSize: Int,
   ): Bitmap? {
     val canonicalPath = canonicalLocalPath(video)
+    if (isAudioArtwork(video) && CueSheet.forAudioFile(canonicalPath) != null) {
+      EmbeddedArtworkResolver.decodeAudioSidecar(canonicalPath, maxSize)?.let { return it.scaleToThumbnailMax(maxSize) }
+    }
     // Some Android retrievers reject Matroska attachments or SAF providers. Their failure must
     // not prevent the independent container/sidecar artwork paths from being tried.
     val retrieverArtwork =
