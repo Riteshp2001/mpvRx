@@ -47,6 +47,7 @@ import androidx.annotation.StringRes
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.PlaybackItem
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
 import app.gyrolet.mpvrx.ui.player.PlaybackQueueReducer
 import app.gyrolet.mpvrx.ui.player.PlaybackQueueState
@@ -56,10 +57,10 @@ import app.gyrolet.mpvrx.utils.logging.Log
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-internal fun PlaybackQueueState.hasPopupVideo(next: Boolean): Boolean {
-  if (items.size < 2 || currentItem == null) return false
+internal fun PlaybackQueueState.popupVideo(next: Boolean): PlaybackItem? {
+  if (items.size < 2 || currentItem == null) return null
   val adjacent = if (next) PlaybackQueueReducer.peekNext(this) else PlaybackQueueReducer.peekPrevious(this)
-  return adjacent != null && !adjacent.isDefinitelyAudioOnly() && !adjacent.requiresTorrentResolution()
+  return adjacent?.takeUnless { it.isDefinitelyAudioOnly() || it.requiresTorrentResolution() }
 }
 
 /**
@@ -688,8 +689,8 @@ internal class PopupPlayerWindow(
     }
 
   fun updateNavigation(queue: PlaybackQueueState) {
-    previousButton.isEnabled = queue.hasPopupVideo(next = false)
-    nextButton.isEnabled = queue.hasPopupVideo(next = true)
+    previousButton.isEnabled = queue.popupVideo(next = false) != null
+    nextButton.isEnabled = queue.popupVideo(next = true) != null
   }
 
   private fun updateChromeSize() {

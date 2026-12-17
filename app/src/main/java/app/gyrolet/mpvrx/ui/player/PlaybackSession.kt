@@ -544,6 +544,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private var pendingStopClearQueue = false
   private var supersededStopGeneration = 0L
   private var desiredPaused = true
+  private var startWhenLoadedGeneration: Long? = null
   private var loadedGeneration = 0L
   private var loadedPlaybackItem: PlaybackItem? = null
   private var loadedAudiobookDurationMs = 0L
@@ -2065,15 +2066,30 @@ object PlaybackSession : MPVLib.EventObserver {
     nativeLock.withLock {
       if (PlaybackQueueReducer.peekNext(_queue.value)?.requiresTorrentResolution() == true) return@withLock null
       val item = selectNext() ?: return@withLock null
-      load(item)
-      item
+      item.takeIf { load(it) >= 0L }
     }
 
   fun playPrevious(): PlaybackItem? =
     nativeLock.withLock {
       if (PlaybackQueueReducer.peekPrevious(_queue.value)?.requiresTorrentResolution() == true) return@withLock null
       val item = selectPrevious() ?: return@withLock null
-      load(item)
+      item.takeIf { load(it) >= 0L }
+    }
+
+  internal fun playPopupVideo(
+    next: Boolean,
+    expectedGeneration: Long,
+    expectedQueueEntryId: Long,
+    startPositionSeconds: Double?,
+  ): PlaybackItem? =
+    nativeLock.withLock {
+      if (!isCurrentGeneration(expectedGeneration)) return@withLock null
+      val queue = _queue.value
+      val selected = (if (next) PlaybackQueueReducer.next(queue) else PlaybackQueueReducer.previous(queue))
+        ?: return@withLock null
+      val item = selected.currentItem?.takeIf { it.queueEntryId == expectedQueueEntryId } ?: return@withLock null
+      if (load(item, initialPositionSeconds = startPositionSeconds, startWhenLoaded = true) < 0L) return@withLock null
+      _queue.value = selected
       item
     }
 
@@ -2083,6 +2099,7 @@ object PlaybackSession : MPVLib.EventObserver {
     positionRestoreOverride: PlaybackPositionRestoreOverride? = null,
     initialPositionSeconds: Double? = null,
     flattenEditions: Boolean = false,
+    startWhenLoaded: Boolean = false,
     commit: ((() -> Long) -> Long)? = null,
   ): Long {
     val preparationStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -2110,6 +2127,7 @@ object PlaybackSession : MPVLib.EventObserver {
               positionRestoreOverride = positionRestoreOverride,
               initialPositionSeconds = initialPositionSeconds,
               flattenEditions = flattenEditions,
+              startWhenLoaded = startWhenLoaded,
               cueSheet = cueSheet,
             )
           if (generation >= 0L) {
@@ -2146,6 +2164,7 @@ object PlaybackSession : MPVLib.EventObserver {
     positionRestoreOverride: PlaybackPositionRestoreOverride? = null,
     initialPositionSeconds: Double? = null,
     flattenEditions: Boolean = false,
+    startWhenLoaded: Boolean = false,
     cueSheet: File? = null,
   ): Long {
     val smbPath =
@@ -2230,6 +2249,7 @@ object PlaybackSession : MPVLib.EventObserver {
       if (!continuesCrossfade) beginPlaybackTransitionAudioGuardLocked(canRestore = true)
 
       val generation = _state.value.generation + 1L
+      startWhenLoadedGeneration = generation.takeIf { startWhenLoaded }
       _sleepAtSongEnd.value = false
       sleepTimerEofGeneration = null
       pendingPositionRestoreGeneration =
@@ -3841,6 +3861,12 @@ object PlaybackSession : MPVLib.EventObserver {
             loadNetworkCueSheetLocked(current.currentItem, current.generation)
             val restoringPosition = pendingPositionRestoreGeneration == current.generation
             val appliedPaused = restoringPosition || desiredPaused
+            // Popup skips already have a presentation surface. Release the load mute before
+            // starting instead of waiting for another renderer restart to lift the temporary pause.
+            if (startWhenLoadedGeneration == current.generation && !restoringPosition) {
+              startWhenLoadedGeneration = null
+              clearPlaybackTransitionAudioGuardLocked(restoreMute = true)
+            }
             // Track/decoder replacement is now complete. Apply the latest user/service intent
             // once instead of allowing pause writes to race the load operation. Saved-position
             // loads stay paused until PlayerActivity finishes the database lookup and seek.
