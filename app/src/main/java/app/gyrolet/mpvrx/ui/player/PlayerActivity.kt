@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.ui.player
 
 import android.animation.ValueAnimator
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -36,6 +37,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
+import android.widget.ImageView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
@@ -168,6 +170,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
 import java.io.File
@@ -496,6 +499,8 @@ class PlayerActivity :
   // the switch off, until the player is on screen again.
   private var backgroundPlaybackOnce = false
   private var popupPermissionRequestPending = false
+  private var finishingForPopupPlayer = false
+  private var popupHandoffFrame: ImageView? = null
   private var screenStateReceiverRegistered = false
   private var mpvInitialized = false // Track MPV initialization state
   private var viewModelHostAttached = false
@@ -2147,6 +2152,7 @@ class PlayerActivity :
   }
 
   override fun onDestroy() {
+    clearPopupHandoffFrame()
     releaseRendererRecoveryWakeLock()
     Log.d(TAG, "PlayerActivity onDestroy")
     val ownsPlaybackSession = ownsPlaybackSession()
@@ -2595,6 +2601,18 @@ class PlayerActivity :
   private fun completeFinish(sheetArrived: Boolean) {
     if (isFinishing) return
     if (sheetArrived) PlayerSheetTransitions.motion?.let { PlayerSheetTransitions.holdParked(it.id) }
+    if (finishingForPopupPlayer) {
+      val exit = if (animatePopupHandoff()) R.anim.popup_full_player_exit else 0
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, exit)
+      }
+      super.finish()
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, exit)
+      }
+      return
+    }
     super.finish()
 
     if (isMiniPlayerEnabled()) {
@@ -8336,11 +8354,13 @@ class PlayerActivity :
       externalDisplayManager?.isActive != true && !isAudioLayoutShown() && !isCurrentPlaybackAudio() &&
       !viewModel.isAudioOnly.value
 
-  internal fun openPopupPlayer() {
+  internal fun openPopupPlayer(goHome: Boolean) {
     if (!canOpenPopupPlayer()) {
       Log.w(TAG, "Popup play requires an active local video player")
       viewModel.showToast(getString(R.string.popup_play_failed))
-    } else if (!MediaPlaybackService.requestPopupPlayer(this, playbackOwnerToken, PlaybackSession.state.value.generation)) {
+    } else if (
+      !MediaPlaybackService.requestPopupPlayer(this, playbackOwnerToken, PlaybackSession.state.value.generation, goHome)
+    ) {
       viewModel.showToast(getString(R.string.popup_play_failed))
     }
   }
@@ -8351,7 +8371,59 @@ class PlayerActivity :
   ): Boolean =
     playbackOwnerToken == ownerToken && PlaybackSession.state.value.generation == generation && canOpenPopupPlayer()
 
+  private fun animatePopupHandoff(): Boolean = !playerPreferences.reduceMotion.get() && ValueAnimator.areAnimatorsEnabled()
+
+  internal suspend fun preparePopupPlayerSurface(
+    ownerToken: Long,
+    generation: Long,
+  ): Boolean {
+    if (!ownsPopupRequest(ownerToken, generation)) return false
+    val width = player.width
+    val height = player.height
+    val frame =
+      if (animatePopupHandoff() && !isSecureFolderLaunch && !MediaCodecEmbed.isActive() && width > 0 && height > 0) {
+        val scale = minOf(1f, 480f / maxOf(width, height))
+        // Hold one small frame while the shared renderer switches surfaces, rather than flashing black.
+        withTimeoutOrNull(120L) {
+          player.captureDirectVideoFrame(
+            width = (width * scale).toInt().coerceAtLeast(1),
+            height = (height * scale).toInt().coerceAtLeast(1),
+            includeOverlay = false,
+          )
+        }
+      } else {
+        null
+      }
+    if (!ownsPopupRequest(ownerToken, generation) ||
+      !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+      mediaPlaybackService?.isPopupPlayerOpen != true
+    ) {
+      frame?.recycle()
+      return false
+    }
+    if (frame != null) {
+      val root = binding.root
+      popupHandoffFrame =
+        ImageView(this).apply {
+          scaleType = ImageView.ScaleType.FIT_CENTER
+          setImageBitmap(frame)
+          layout(0, 0, root.width, root.height)
+          root.overlay.add(this)
+        }
+    }
+    setPopupPlayerSurfaceActive(true)
+    return true
+  }
+
+  private fun clearPopupHandoffFrame() {
+    val frame = popupHandoffFrame ?: return
+    popupHandoffFrame = null
+    binding.root.overlay.remove(frame)
+    frame.setImageDrawable(null)
+  }
+
   internal fun setPopupPlayerSurfaceActive(active: Boolean) {
+    if (!active && !finishingForPopupPlayer) clearPopupHandoffFrame()
     if (!mpvInitialized || !ownsPlaybackSession() || isFinishing || isDestroyed) return
     val allowFullPlayerSurface = !active && externalDisplayManager?.isActive != true
     if (player.surfaceBindingEnabled == allowFullPlayerSurface) return
@@ -8361,15 +8433,45 @@ class PlayerActivity :
     }
   }
 
-  internal fun minimizeForPopupPlayer(
+  internal fun leaveFullPlayerForPopup(
     ownerToken: Long,
     generation: Long,
+    goHome: Boolean,
   ): Boolean {
     if (!ownsPopupRequest(ownerToken, generation) || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
       return false
     }
-    if (!moveToBackgroundForOnePlayback()) return false
+    val nextScreen =
+      when {
+        goHome -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        isTaskRoot ->
+          Intent(this, app.gyrolet.mpvrx.MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        else -> null
+      }
+    val wasPlayingInBackground = backgroundPlaybackOnce
+    backgroundPlaybackOnce = true
+    pipHelper.updatePictureInPictureParams()
+    if (nextScreen != null) {
+      try {
+        startActivity(nextScreen)
+      } catch (error: ActivityNotFoundException) {
+        Log.w(TAG, "Could not open the popup player's destination", error)
+        backgroundPlaybackOnce = wasPlayingInBackground
+        pipHelper.updatePictureInPictureParams()
+        return false
+      } catch (error: SecurityException) {
+        Log.w(TAG, "Could not open the popup player's destination", error)
+        backgroundPlaybackOnce = wasPlayingInBackground
+        pipHelper.updatePictureInPictureParams()
+        return false
+      }
+    }
+    finishingForPopupPlayer = true
     isBackgroundPlaybackSessionActive = true
+    markPlaybackInBackground()
+    isUserFinishing = true
+    finish()
     return true
   }
 

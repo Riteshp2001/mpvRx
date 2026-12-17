@@ -33,7 +33,7 @@ enum class PlayerButton(
   FRAME_NAVIGATION(Icons.RoundedFilled.CameraAlt),
   VIDEO_ZOOM(Icons.RoundedFilled.ZoomIn),
   PICTURE_IN_PICTURE(Icons.RoundedFilled.PictureInPictureAlt),
-  POPUP_PLAY(AppIcon(R.drawable.ic_popup_play)),
+  POPUP_PLAY(AppIcon(R.drawable.ic_popup_play, neutralTint = true)),
   CAST(Icons.RoundedFilled.Cast),
   ASPECT_RATIO(Icons.RoundedFilled.AspectRatio),
   LOCK_CONTROLS(Icons.RoundedFilled.LockOpen),

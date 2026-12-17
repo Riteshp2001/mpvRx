@@ -3473,6 +3473,7 @@
   <string name="floating_lyrics_turn_off">Turn off floating lyrics</string>
   <string name="floating_lyrics_never">Never</string>
   <string name="popup_play_title">Popup play</string>
+  <string name="popup_play_go_home">Go to Home with the popup player</string>
   <string name="popup_play_permission_title">Display over other apps</string>
   <string name="popup_play_permission_text">Popup play shows the video in a floating window over other apps so it keeps playing while you use them.</string>
   <string name="popup_play_failed">Could not open the popup player</string>
@@ -3481,6 +3482,8 @@
   <string name="popup_play_close">Close popup</string>
   <string name="popup_play_play">Play</string>
   <string name="popup_play_pause">Pause</string>
+  <string name="popup_play_previous">Previous video</string>
+  <string name="popup_play_next">Next video</string>
   <string name="popup_play_toggle_controls">Show or hide popup controls</string>
   <string name="popup_play_seek">Seek playback</string>
   <string name="toast_media_file_missing">This file no longer exists; the list will refresh.</string>

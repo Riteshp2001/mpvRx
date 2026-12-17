@@ -12,10 +12,11 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
@@ -44,21 +45,33 @@ import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
+import app.gyrolet.mpvrx.ui.player.PlaybackQueueReducer
+import app.gyrolet.mpvrx.ui.player.PlaybackQueueState
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
+import app.gyrolet.mpvrx.ui.player.isDefinitelyAudioOnly
 import app.gyrolet.mpvrx.utils.logging.Log
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+
+internal fun PlaybackQueueState.hasPopupVideo(next: Boolean): Boolean {
+  if (items.size < 2 || currentItem == null) return false
+  val adjacent = if (next) PlaybackQueueReducer.peekNext(this) else PlaybackQueueReducer.peekPrevious(this)
+  return adjacent != null && !adjacent.isDefinitelyAudioOnly() && !adjacent.requiresTorrentResolution()
+}
 
 /**
  * A service-owned overlay that presents the shared mpv session without loading another file.
  */
 internal class PopupPlayerWindow(
   context: Context,
+  private val preferences: PlayerPreferences,
   private val onExpand: () -> Unit,
   private val onClose: () -> Unit,
   private val onPlayPause: () -> Unit,
+  private val onSkip: (Boolean) -> Unit,
   onReady: () -> Unit,
   private val onUnavailable: (String) -> Unit,
 ) {
@@ -83,6 +96,9 @@ internal class PopupPlayerWindow(
   private var videoSurface: Surface? = null
   private var surfaceVersion = 0L
   private var onInitialReady: (() -> Unit)? = onReady
+  private var rendererReady = false
+  private var framePresented = false
+  private var presented = false
   private var removed = false
   private var added = false
   private var callbacksRegistered = false
@@ -91,8 +107,13 @@ internal class PopupPlayerWindow(
   private var wasPaused: Boolean? = null
   private var scrubGeneration: Long? = null
   private var aspectRatio = DEFAULT_ASPECT
+  private var preferredWidthDp = preferences.popupPlayerWidthDp.get()
+  private var cornerTouchSize = dp(30f)
+  private var chromeSize: Triple<Int, Int, Float>? = null
 
   private fun dp(value: Float): Int = (value * density).roundToInt()
+
+  private fun animateMotion(): Boolean = !preferences.reduceMotion.get() && ValueAnimator.areAnimatorsEnabled()
 
   // Keep the video in the same clipped layer as the controls.
   private val videoView =
@@ -103,23 +124,42 @@ internal class PopupPlayerWindow(
   private val titleView =
     TextView(windowContext).apply {
       setTextColor(Color.WHITE)
-      textSize = 14f
       typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
       maxLines = 1
       ellipsize = TextUtils.TruncateAt.END
-      setPaddingRelative(dp(8f), 0, dp(4f), 0)
     }
   private val expandButton =
     iconButton(Icons.Platform.Fullscreen, R.string.popup_play_expand).apply { setOnClickListener { onExpand() } }
   private val closeButton =
     iconButton(Icons.Platform.Close, R.string.popup_play_close).apply { setOnClickListener { onClose() } }
   private val playPauseButton =
-    iconButton(Icons.Platform.Pause, R.string.popup_play_pause, 0x30FFFFFF).apply {
+    iconButton(Icons.Platform.Pause, R.string.popup_play_pause).apply {
       setOnClickListener {
         onPlayPause()
         setControlsVisible(true)
         refreshControls()
       }
+    }
+  private val previousButton =
+    iconButton(Icons.Platform.Previous, R.string.popup_play_previous).apply {
+      isEnabled = false
+      setOnClickListener {
+        postponeControlsHide()
+        onSkip(false)
+      }
+    }
+  private val nextButton =
+    iconButton(Icons.Platform.Next, R.string.popup_play_next).apply {
+      isEnabled = false
+      setOnClickListener {
+        postponeControlsHide()
+        onSkip(true)
+      }
+    }
+  private val controlsShade =
+    View(windowContext).apply {
+      visibility = View.INVISIBLE
+      setBackgroundColor(0x39000000)
     }
   private val topBar =
     LinearLayout(windowContext).apply {
@@ -127,17 +167,24 @@ internal class PopupPlayerWindow(
       gravity = Gravity.CENTER_VERTICAL
       visibility = View.INVISIBLE
       background = controlScrim(GradientDrawable.Orientation.TOP_BOTTOM)
-      setPadding(dp(8f), 0, dp(4f), 0)
       addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-      addView(expandButton, LinearLayout.LayoutParams(dp(48f), dp(CONTROL_HEIGHT)))
-      addView(closeButton, LinearLayout.LayoutParams(dp(48f), dp(CONTROL_HEIGHT)))
+      addView(expandButton)
+      addView(closeButton)
+    }
+  private val transport =
+    LinearLayout(windowContext).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER
+      layoutDirection = View.LAYOUT_DIRECTION_LTR
+      visibility = View.INVISIBLE
+      addView(previousButton)
+      addView(playPauseButton)
+      addView(nextButton)
     }
   private val seekTimeView =
     TextView(windowContext).apply {
       setTextColor(Color.WHITE)
-      textSize = 11f
       maxLines = 1
-      maxWidth = dp(106f)
       ellipsize = TextUtils.TruncateAt.END
       fontFeatureSettings = "tnum"
     }
@@ -149,7 +196,6 @@ internal class PopupPlayerWindow(
       progressBackgroundTintList = ColorStateList.valueOf(0x55FFFFFF)
       thumbTintList = ColorStateList.valueOf(Color.WHITE)
       contentDescription = windowContext.getString(R.string.popup_play_seek)
-      setPadding(dp(8f), 0, dp(8f), 0)
     }
   private val bottomBar =
     LinearLayout(windowContext).apply {
@@ -157,9 +203,7 @@ internal class PopupPlayerWindow(
       gravity = Gravity.CENTER_VERTICAL
       visibility = View.INVISIBLE
       background = controlScrim(GradientDrawable.Orientation.BOTTOM_TOP)
-      setPadding(dp(8f), 0, dp(12f), 0)
-      addView(playPauseButton, LinearLayout.LayoutParams(dp(44f), dp(44f)))
-      addView(seekBar, LinearLayout.LayoutParams(0, dp(CONTROL_HEIGHT), 1f))
+      addView(seekBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
       addView(seekTimeView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
   private val resizeHint =
@@ -167,6 +211,11 @@ internal class PopupPlayerWindow(
       setImageResource(R.drawable.ic_popup_resize_corner)
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       visibility = View.INVISIBLE
+    }
+  private val outline =
+    GradientDrawable().apply {
+      setColor(Color.BLACK)
+      cornerRadius = dp(16f).toFloat()
     }
   private val root =
     object : FrameLayout(windowContext) {
@@ -198,7 +247,7 @@ internal class PopupPlayerWindow(
           }
           MotionEvent.ACTION_POINTER_DOWN -> finishCornerTouch()
           MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-            finishCornerTouch()
+            finishCornerTouch(saveSize = event.actionMasked == MotionEvent.ACTION_UP)
             if (interceptingResize) {
               interceptingResize = false
               return true
@@ -208,15 +257,17 @@ internal class PopupPlayerWindow(
         return interceptingResize || super.dispatchTouchEvent(event)
       }
     }.apply {
-      background =
-        GradientDrawable().apply {
-          setColor(Color.BLACK)
-          cornerRadius = dp(16f).toFloat()
-        }
+      background = outline
+      // The texture must draw to get buffers before the window is revealed.
+      alpha = 0.01f
       clipToOutline = true
       isMotionEventSplittingEnabled = false
       addView(
         videoView,
+        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+      )
+      addView(
+        controlsShade,
         FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
       )
       addView(
@@ -228,12 +279,12 @@ internal class PopupPlayerWindow(
         ),
       )
       addView(
+        transport,
+        FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+      )
+      addView(
         bottomBar,
-        FrameLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT,
-          Gravity.BOTTOM,
-        ),
+        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
       )
       addView(
         resizeHint,
@@ -248,12 +299,14 @@ internal class PopupPlayerWindow(
       0,
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
         WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
         WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
       PixelFormat.TRANSLUCENT,
     ).apply {
       gravity = Gravity.TOP or Gravity.LEFT
+      alpha = 0.1f
       title = windowContext.getString(R.string.popup_play_title)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setFitInsetsTypes(0)
     }
@@ -275,6 +328,7 @@ internal class PopupPlayerWindow(
       }
     }
   private val startupTimeout = Runnable { onUnavailable("Timed out opening the popup player's video surface") }
+  private val revealFrame = Runnable { reveal() }
 
   private var downRawX = 0f
   private var downRawY = 0f
@@ -289,6 +343,7 @@ internal class PopupPlayerWindow(
     layoutPending = false
     if (removed || !added) return@Runnable
     try {
+      updateChromeSize()
       windows.updateViewLayout(root, params)
     } catch (error: IllegalArgumentException) {
       Log.w(TAG, "Could not move the popup player", error)
@@ -331,7 +386,11 @@ internal class PopupPlayerWindow(
           return true
         }
 
-        override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+        override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+          if (presented || framePresented) return
+          framePresented = true
+          if (rendererReady) scheduleReveal()
+        }
       }
     videoView.setOnTouchListener { view, event ->
       when (event.actionMasked) {
@@ -407,7 +466,7 @@ internal class PopupPlayerWindow(
     height: Int,
   ) {
     finishCornerTouch()
-    val corner = PopupCorner.at(event.x, event.y, width, height, dp(30f)) ?: return
+    val corner = PopupCorner.at(event.x, event.y, width, height, cornerTouchSize) ?: return
     cornerTouch =
       CornerTouch(
         corner,
@@ -439,9 +498,13 @@ internal class PopupPlayerWindow(
     placeWindow()
   }
 
-  private fun finishCornerTouch() {
+  private fun finishCornerTouch(saveSize: Boolean = false) {
     val touch = cornerTouch ?: return
     cornerTouch = null
+    if (saveSize && interceptingResize && params.width != touch.start.width) {
+      preferredWidthDp = params.width / density
+      preferences.popupPlayerWidthDp.set(preferredWidthDp)
+    }
     animateResizeHint(visible = false)
     if (interceptingResize && (touch.restoreControls || PlaybackSession.state.value.paused)) {
       setControlsVisible(true)
@@ -453,7 +516,7 @@ internal class PopupPlayerWindow(
   private fun animateResizeHint(visible: Boolean) {
     val hint = resizeHint
     hint.animate().cancel()
-    if (!ValueAnimator.areAnimatorsEnabled()) {
+    if (!animateMotion()) {
       hint.alpha = if (visible) 1f else 0f
       hint.scaleX = 1f
       hint.scaleY = 1f
@@ -495,11 +558,9 @@ internal class PopupPlayerWindow(
         ownerIsActive = ::isCurrentSurface,
         onRendererReady = {
           if (isCurrentSurface()) {
-            handler.removeCallbacks(startupTimeout)
-            val ready = onInitialReady
-            onInitialReady = null
-            ready?.invoke()
-            if (isCurrentSurface() && PlaybackSession.state.value.paused) PlaybackSession.redrawVideoFrame()
+            if (PlaybackSession.state.value.paused) PlaybackSession.redrawVideoFrame()
+            rendererReady = true
+            if (!presented) scheduleReveal(if (framePresented) 0L else FRAME_GRACE_MS)
           }
         },
         onRendererFailed = { if (isCurrentSurface()) onUnavailable("The popup video renderer failed to start") },
@@ -514,6 +575,9 @@ internal class PopupPlayerWindow(
   private fun releaseVideoSurface() {
     val surface = videoSurface ?: return
     videoSurface = null
+    rendererReady = false
+    framePresented = false
+    handler.removeCallbacks(revealFrame)
     try {
       PlaybackSession.unbindSurface(surfaceOwner)
     } finally {
@@ -525,15 +589,13 @@ internal class PopupPlayerWindow(
     if (removed) return false
     if (added) return true
     if (!refreshBounds(initial = true)) return false
+    updateChromeSize()
     handler.postDelayed(startupTimeout, STARTUP_TIMEOUT_MS)
     return try {
       windows.addView(root, params)
       added = true
       windowContext.registerComponentCallbacks(configuration)
       callbacksRegistered = true
-      setControlsVisible(true)
-      refreshControls()
-      handler.postDelayed(refreshRunnable, REFRESH_MS)
       true
     } catch (error: WindowManager.BadTokenException) {
       Log.w(TAG, "Could not show the popup player", error)
@@ -547,13 +609,52 @@ internal class PopupPlayerWindow(
     }
   }
 
+  private fun scheduleReveal(delayMs: Long = 0L) {
+    handler.removeCallbacks(revealFrame)
+    handler.postDelayed(revealFrame, delayMs)
+  }
+
+  private fun reveal() {
+    if (removed || presented || !rendererReady) return
+    handler.removeCallbacks(startupTimeout)
+    presented = true
+    val ready = onInitialReady
+    onInitialReady = null
+    ready?.invoke()
+    if (removed) return
+    params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+    params.alpha = 1f
+    placeWindow()
+    if (animateMotion()) {
+      root.scaleX = 0.9f
+      root.scaleY = 0.9f
+      root.translationY = dp(10f).toFloat()
+      root.animate()
+        .alpha(1f)
+        .scaleX(1f)
+        .scaleY(1f)
+        .translationY(0f)
+        .setDuration(240L)
+        .setInterpolator(overlayEase)
+        .start()
+    } else {
+      root.alpha = 1f
+    }
+    setControlsVisible(true)
+    refreshControls()
+    handler.postDelayed(refreshRunnable, REFRESH_MS)
+  }
+
   fun remove() {
     if (removed) return
     removed = true
     onInitialReady = null
     handler.removeCallbacksAndMessages(null)
     root.removeCallbacks(layoutFrame)
+    root.animate().cancel()
+    controlsShade.animate().cancel()
     topBar.animate().cancel()
+    transport.animate().cancel()
     bottomBar.animate().cancel()
     resizeHint.animate().cancel()
     releaseVideoSurface()
@@ -571,20 +672,94 @@ internal class PopupPlayerWindow(
   private fun iconButton(
     @DrawableRes iconRes: Int,
     @StringRes descriptionRes: Int,
-    fill: Int = Color.TRANSPARENT,
   ): ImageButton =
     ImageButton(windowContext).apply {
-      fun circle(color: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(color)
-      }
-      background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), circle(fill), circle(Color.WHITE))
+      background = null
+      stateListAnimator = null
       setImageResource(iconRes)
-      imageTintList = ColorStateList.valueOf(Color.WHITE)
-      scaleType = ImageView.ScaleType.CENTER
+      imageTintList =
+        ColorStateList(
+          arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_pressed), intArrayOf()),
+          intArrayOf(0x66FFFFFF, 0xBBFFFFFF.toInt(), Color.WHITE),
+        )
+      scaleType = ImageView.ScaleType.FIT_CENTER
       setPadding(0, 0, 0, 0)
       contentDescription = windowContext.getString(descriptionRes)
     }
+
+  fun updateNavigation(queue: PlaybackQueueState) {
+    previousButton.isEnabled = queue.hasPopupVideo(next = false)
+    nextButton.isEnabled = queue.hasPopupVideo(next = true)
+  }
+
+  private fun updateChromeSize() {
+    val width = params.width
+    val height = params.height
+    val metrics = Triple(width, height, density)
+    if (chromeSize == metrics) return
+    chromeSize = metrics
+    val scale = minOf(width / (280f * density), height / (165f * density)).coerceIn(0.55f, 1.4f)
+    val rowHeight = dp(48f * scale).coerceIn(1, (height / 3).coerceAtLeast(1))
+    val sideButton = rowHeight.coerceAtMost((width / 3).coerceAtLeast(1))
+    val mainButton = dp(60f * scale).coerceIn(1, (width - 2 * sideButton).coerceAtLeast(1))
+
+    fun resize(view: View, w: Int, h: Int) {
+      val layout = view.layoutParams
+      if (layout.width == w && layout.height == h) return
+      layout.width = w
+      layout.height = h
+      view.layoutParams = layout
+    }
+
+    fun resizeIcon(view: ImageButton, widthPx: Int, iconSize: Float) {
+      resize(view, widthPx, rowHeight)
+      val icon = dp(iconSize * scale)
+      val x = ((widthPx - icon) / 2).coerceAtLeast(0)
+      val y = ((rowHeight - icon) / 2).coerceAtLeast(0)
+      view.setPadding(x, y, x, y)
+    }
+
+    resize(topBar, ViewGroup.LayoutParams.MATCH_PARENT, rowHeight)
+    resize(bottomBar, ViewGroup.LayoutParams.MATCH_PARENT, rowHeight)
+    resizeIcon(expandButton, sideButton, 21f)
+    resizeIcon(closeButton, sideButton, 21f)
+    resizeIcon(previousButton, sideButton, 25f)
+    resizeIcon(nextButton, sideButton, 25f)
+    resizeIcon(playPauseButton, mainButton, 34f)
+    titleView.textSize = 14f * scale
+    titleView.setPaddingRelative(dp(8f * scale), 0, dp(4f * scale), 0)
+    seekTimeView.textSize = 11f * scale
+    seekTimeView.maxWidth = minOf(dp(113f * scale), (width * 0.45f).roundToInt())
+    topBar.setPaddingRelative(dp(8f * scale), 0, dp(4f * scale), 0)
+    bottomBar.setPaddingRelative(dp(8f * scale), 0, dp(12f * scale), 0)
+    val seekInset = dp(8f * scale)
+    seekBar.setPaddingRelative(seekInset, 0, seekInset, 0)
+    val thumbSize = dp(10f * scale).coerceAtLeast(1)
+    if (seekBar.thumb?.intrinsicWidth != thumbSize) {
+      seekBar.thumb =
+        GradientDrawable().apply {
+          shape = GradientDrawable.OVAL
+          setColor(Color.WHITE)
+          setSize(thumbSize, thumbSize)
+        }
+    }
+    cornerTouchSize = dp(30f * scale)
+    val hintSize = dp(24f * scale)
+    val hintInset = dp(5f * scale)
+    (resizeHint.layoutParams as FrameLayout.LayoutParams).let { layout ->
+      if (layout.width != hintSize || layout.leftMargin != hintInset) {
+        layout.width = hintSize
+        layout.height = hintSize
+        layout.setMargins(hintInset, hintInset, hintInset, hintInset)
+        resizeHint.layoutParams = layout
+      }
+    }
+    val radius = 16f * scale * density
+    if (outline.cornerRadius != radius) {
+      outline.cornerRadius = radius
+      root.invalidateOutline()
+    }
+  }
 
   private fun controlScrim(orientation: GradientDrawable.Orientation): GradientDrawable =
     GradientDrawable(orientation, intArrayOf(0xE0000000.toInt(), 0x8C000000.toInt(), Color.TRANSPARENT))
@@ -598,7 +773,9 @@ internal class PopupPlayerWindow(
     if (controlsVisible == visible) return
     controlsVisible = visible
     if (visible) refreshSeekBar()
+    animateControlBar(controlsShade, visible, 0f)
     animateControlBar(topBar, visible, -dp(6f).toFloat())
+    animateControlBar(transport, visible, dp(4f).toFloat())
     animateControlBar(bottomBar, visible, dp(6f).toFloat())
   }
 
@@ -608,26 +785,60 @@ internal class PopupPlayerWindow(
     hideOffset: Float,
   ) {
     bar.animate().cancel()
+    val animateIcons = bar === transport
     val targetAlpha = if (visible) 1f else 0f
     val targetOffset = if (visible) 0f else hideOffset
-    if (!ValueAnimator.areAnimatorsEnabled()) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animateIcons) bar.setRenderEffect(null)
+    if (!animateMotion()) {
       bar.visibility = if (visible) View.VISIBLE else View.INVISIBLE
       bar.alpha = targetAlpha
       bar.translationY = targetOffset
+      bar.scaleX = 1f
+      bar.scaleY = 1f
       return
     }
     if (visible && bar.visibility != View.VISIBLE) {
       bar.alpha = 0f
       bar.translationY = hideOffset
       bar.visibility = View.VISIBLE
+      if (animateIcons) {
+        bar.scaleX = 0.92f
+        bar.scaleY = 0.92f
+      }
     }
-    bar.animate()
+    val targetScale = if (!visible && animateIcons) 0.92f else 1f
+    val animator = bar.animate()
       .alpha(targetAlpha)
       .translationY(targetOffset)
-      .setDuration(if (visible) 180L else 140L)
+      .scaleX(targetScale)
+      .scaleY(targetScale)
+      .setDuration(if (visible) 210L else 140L)
       .setInterpolator(overlayEase)
-      .withEndAction { if (!controlsVisible) bar.visibility = View.INVISIBLE }
-      .start()
+      .withEndAction {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animateIcons) bar.setRenderEffect(null)
+        if (!controlsVisible) bar.visibility = View.INVISIBLE
+      }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animateIcons) {
+      // Only the moving glyphs are blurred, not the live decoder surface or the app behind it.
+      val shallow = RenderEffect.createBlurEffect(1.5f * density, 1.5f * density, Shader.TileMode.DECAL)
+      val deep = RenderEffect.createBlurEffect(3.5f * density, 3.5f * density, Shader.TileMode.DECAL)
+      var blurLevel = -1
+      animator.setUpdateListener { frame ->
+        val fraction = if (visible) 1f - frame.animatedFraction else frame.animatedFraction
+        val level = (fraction * 2f).roundToInt()
+        if (level != blurLevel) {
+          blurLevel = level
+          bar.setRenderEffect(
+            when (level) {
+              2 -> deep
+              1 -> shallow
+              else -> null
+            },
+          )
+        }
+      }
+    }
+    animator.start()
   }
 
   private fun durationSeconds(): Double {
@@ -667,9 +878,10 @@ internal class PopupPlayerWindow(
   private fun refreshControls() {
     if (removed) return
     val session = PlaybackSession.state.value
-    titleView.text =
+    val title =
       session.currentItem?.title?.takeIf { it.isNotBlank() }
         ?: windowContext.getString(R.string.popup_play_title)
+    if (titleView.text != title) titleView.text = title
     if (session.paused != wasPaused) {
       wasPaused = session.paused
       playPauseButton.setImageResource(if (session.paused) Icons.Platform.Play else Icons.Platform.Pause)
@@ -685,7 +897,7 @@ internal class PopupPlayerWindow(
       val videoAspect = videoAspect()
       if (videoAspect != null && videoAspect != aspectRatio && !draggingWindow && cornerTouch == null) {
         aspectRatio = videoAspect
-        sizeWindow(params.width)
+        sizeWindow(preferredWidth(params.width))
         placeWindow()
       }
     }
@@ -725,15 +937,18 @@ internal class PopupPlayerWindow(
     }
     if (initial) {
       aspectRatio = videoAspect() ?: DEFAULT_ASPECT
-      sizeWindow(minOf((safeBounds.width() * 0.72f).roundToInt(), dp(520f)))
+      sizeWindow(preferredWidth(minOf((safeBounds.width() * 0.72f).roundToInt(), dp(520f))))
       params.x = safeBounds.right - params.width - dp(12f)
       params.y = safeBounds.top + dp(12f)
     } else {
-      sizeWindow(params.width)
+      sizeWindow(preferredWidth(params.width))
     }
     placeWindow()
     return true
   }
+
+  private fun preferredWidth(fallback: Int): Int =
+    if (preferredWidthDp.isFinite() && preferredWidthDp > 0f) dp(preferredWidthDp) else fallback
 
   private fun sizeWindow(width: Int) {
     params.width = fittedPopupWidth(width, aspectRatio, safeBounds.width(), safeBounds.height(), dp(200f), dp(100f))
@@ -751,7 +966,7 @@ internal class PopupPlayerWindow(
   private companion object {
     const val TAG = "PopupPlayerWindow"
     const val DEFAULT_ASPECT = 16f / 9f
-    const val CONTROL_HEIGHT = 48f
+    const val FRAME_GRACE_MS = 200L
     const val STARTUP_TIMEOUT_MS = 8_000L
     const val REFRESH_MS = 1_000L
     const val CONTROLS_HIDE_DELAY_MS = 3_000L

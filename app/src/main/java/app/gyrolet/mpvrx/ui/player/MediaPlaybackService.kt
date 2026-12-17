@@ -75,6 +75,7 @@ import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.floating.FloatingLyricsController
 import app.gyrolet.mpvrx.ui.player.floating.PopupPlayerWindow
+import app.gyrolet.mpvrx.ui.player.floating.hasPopupVideo
 import app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.PlaybackStateEvents
@@ -180,6 +181,7 @@ class MediaPlaybackService :
     private const val ACTION_SHOW_POPUP = "app.gyrolet.mpvrx.action.SHOW_POPUP_PLAYER"
     private const val EXTRA_POPUP_OWNER = "popup_owner"
     private const val EXTRA_POPUP_GENERATION = "popup_generation"
+    private const val EXTRA_POPUP_GO_HOME = "popup_go_home"
     const val EXTRA_EXTERNAL_DISPLAY_ACTIVE = "external_display_active"
 
     @Volatile
@@ -205,12 +207,14 @@ class MediaPlaybackService :
       context: Context,
       ownerToken: Long,
       generation: Long,
+      goHome: Boolean,
     ): Boolean {
       val intent =
         Intent(context, MediaPlaybackService::class.java)
           .setAction(ACTION_SHOW_POPUP)
           .putExtra(EXTRA_POPUP_OWNER, ownerToken)
           .putExtra(EXTRA_POPUP_GENERATION, generation)
+          .putExtra(EXTRA_POPUP_GO_HOME, goHome)
       try {
         ContextCompat.startForegroundService(context, intent)
         return true
@@ -862,6 +866,7 @@ class MediaPlaybackService :
     serviceScope.launch {
       var previous: PlaybackQueueState? = null
       PlaybackSession.queue.collect { queue ->
+        popupWindow?.updateNavigation(queue)
         syncQueueState(queue, previous)
         previous = queue
       }
@@ -1073,6 +1078,7 @@ class MediaPlaybackService :
     val activity = owner?.get()
     val ownerToken = intent.getLongExtra(EXTRA_POPUP_OWNER, 0)
     val generation = intent.getLongExtra(EXTRA_POPUP_GENERATION, 0)
+    val goHome = intent.getBooleanExtra(EXTRA_POPUP_GO_HOME, false)
     if (!hasSessionMedia() || activity?.ownsPopupRequest(ownerToken, generation) != true) {
       failPopupPlayer("Popup play no longer has a visible player for the requested video")
       return
@@ -1081,14 +1087,20 @@ class MediaPlaybackService :
       try {
         PopupPlayerWindow(
           context = this,
+          preferences = playerPreferences,
           onExpand = ::openPlayerFromPopup,
           onClose = ::dismissPopupPlayer,
           onPlayPause = {
             val play = PlaybackSession.state.value.paused
             if (!play || takeAudioOwnership(reclaim = true)) setMediaPlayback(play)
           },
+          onSkip = { next ->
+            if (PlaybackSession.queue.value.hasPopupVideo(next)) {
+              if (next) playNextFromSession() else playPreviousFromSession()
+            }
+          },
           onReady = {
-            if (owner.get()?.minimizeForPopupPlayer(ownerToken, generation) == true) {
+            if (owner.get()?.leaveFullPlayerForPopup(ownerToken, generation, goHome) == true) {
               backgroundRequested = true
               stopBackgroundHandler.removeCallbacks(stopBackgroundRunnable)
             } else {
@@ -1103,10 +1115,12 @@ class MediaPlaybackService :
         return
       }
     popupWindow = window
-    // Both views use the same mpv renderer. Stop fullscreen surface callbacks from taking it
-    // back while the popup's native window is being attached.
-    activity.setPopupPlayerSurfaceActive(true)
-    if (!window.show()) failPopupPlayer("Could not attach the popup player window")
+    window.updateNavigation(PlaybackSession.queue.value)
+    serviceScope.launch {
+      val prepared = activity.preparePopupPlayerSurface(ownerToken, generation)
+      if (popupWindow !== window) return@launch
+      if (!prepared || !window.show()) failPopupPlayer("Could not attach the popup player window")
+    }
   }
 
   internal fun hidePopupPlayer() {
@@ -3134,9 +3148,9 @@ class MediaPlaybackService :
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
-    // A player still on screen (picture-in-picture lives in its own task) keeps playing when
-    // another mpvRx card is cleared.
-    if (activityForeground) {
+    // The popup is independent of the task that launched it. Finishing a task-root player
+    // can remove its Recents card even though the service still has a visible video.
+    if (activityForeground || isPopupPlayerOpen) {
       super.onTaskRemoved(rootIntent)
       return
     }

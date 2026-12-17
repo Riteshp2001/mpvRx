@@ -178,7 +178,7 @@ internal fun BottomPlayerControlsPortrait(
   onBackPress: () -> Unit,
   onOpenSheet: (Sheets) -> Unit,
   onOpenPanel: (Panels) -> Unit,
-  onOpenPopupPlayer: () -> Unit,
+  onOpenPopupPlayer: (Boolean) -> Unit,
   viewModel: PlayerViewModel,
   activity: PlayerActivity,
   alignToEnd: Boolean = false,

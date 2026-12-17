@@ -23,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,14 +41,16 @@ class AppIcon(
   private val rtlImageVector: ImageVector? = null,
   val mirrorInRtl: Boolean = false,
   @DrawableRes val drawableRes: Int? = null,
+  internal val neutralTint: Boolean = false,
 ) {
   constructor(imageVector: ImageVector, rtlImageVector: ImageVector? = null, mirrorInRtl: Boolean = false) :
     this(ltrImageVector = imageVector, rtlImageVector = rtlImageVector, mirrorInRtl = mirrorInRtl, drawableRes = null)
 
   constructor(
     @DrawableRes drawableRes: Int,
+    neutralTint: Boolean = false,
   ) :
-    this(ltrImageVector = null, rtlImageVector = null, mirrorInRtl = false, drawableRes = drawableRes)
+    this(ltrImageVector = null, rtlImageVector = null, mirrorInRtl = false, drawableRes = drawableRes, neutralTint = neutralTint)
 
   internal fun resolve(isRtl: Boolean): ImageVector? = if (isRtl) rtlImageVector ?: ltrImageVector else ltrImageVector
 
@@ -61,13 +66,20 @@ fun Icon(
 ) {
   val drawableRes = imageVector.drawableRes
   if (drawableRes != null) {
+    val drawableTint =
+      if (imageVector.neutralTint && tint.isSpecified) {
+        val gray = tint.luminance()
+        Color(gray, gray, gray, tint.alpha, ColorSpaces.LinearSrgb).convert(ColorSpaces.Srgb)
+      } else {
+        tint
+      }
     MaterialIcon(
       painter =
         androidx.compose.ui.res
           .painterResource(drawableRes),
       contentDescription = contentDescription,
       modifier = modifier.iconShadow(LocalIconShadow.current),
-      tint = tint,
+      tint = drawableTint,
     )
   } else {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl

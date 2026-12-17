@@ -130,6 +130,7 @@ class PlayerPreferences(
   val showSystemNavigationBar = preferenceStore.getBoolean("show_system_navigation_bar")
   val safeAreaWindow = preferenceStore.getBoolean("safe_area_window", false)
   val reduceMotion = preferenceStore.getBoolean("reduce_motion", false)
+  internal val popupPlayerWidthDp = preferenceStore.getFloat("popup_player_width_dp", 0f)
   val playerTimeToDisappear = preferenceStore.getInt("player_time_to_disappear", 4000)
   val clockFormat = preferenceStore.getEnum("player_clock_format", PlayerClockFormat.SYSTEM)
 

@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AudioPreferences
@@ -112,6 +115,7 @@ import app.gyrolet.mpvrx.ui.utils.isMpvOptionOwnedByConfig
 import app.gyrolet.mpvrx.utils.logging.Log
 import dev.vivvvek.seeker.Segment
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -130,28 +134,38 @@ internal fun Modifier.playerTitleMarquee(): Modifier =
   if (AppMotion.playerReducedMotion()) this else basicMarquee(iterations = Int.MAX_VALUE)
 
 @Composable
-internal fun rememberOpenPopupPlayer(activity: PlayerActivity): () -> Unit {
-  var showPermissionDialog by remember { mutableStateOf(false) }
+internal fun rememberOpenPopupPlayer(activity: PlayerActivity): (Boolean) -> Unit {
+  var pendingGoHome by rememberSaveable { mutableStateOf<Boolean?>(null) }
+  var showPermissionDialog by rememberSaveable { mutableStateOf(false) }
 
   val overlayPermissionLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
       activity.setPopupPermissionRequestPending(false)
-      if (Settings.canDrawOverlays(activity)) activity.openPopupPlayer()
+      val goHome = pendingGoHome
+      pendingGoHome = null
+      if (goHome != null && Settings.canDrawOverlays(activity)) {
+        activity.lifecycleScope.launch { activity.lifecycle.withResumed { activity.openPopupPlayer(goHome) } }
+      }
     }
 
   fun reportSettingsFailure(error: RuntimeException) {
+    pendingGoHome = null
     activity.setPopupPermissionRequestPending(false)
     Log.w("PopupPlayer", "Could not open overlay permission settings", error)
     AppToast.error(activity, activity.getString(R.string.popup_play_failed))
   }
 
   if (showPermissionDialog) {
+    val dismiss = {
+      showPermissionDialog = false
+      pendingGoHome = null
+    }
     AppAlertDialog(
-      onDismissRequest = { showPermissionDialog = false },
+      onDismissRequest = dismiss,
       title = { Text(stringResource(R.string.popup_play_permission_title)) },
       text = { Text(stringResource(R.string.popup_play_permission_text)) },
       dismissButton = {
-        AppDialogTextButton(onClick = { showPermissionDialog = false }) {
+        AppDialogTextButton(onClick = dismiss) {
           Text(stringResource(R.string.generic_cancel))
         }
       },
@@ -178,10 +192,11 @@ internal fun rememberOpenPopupPlayer(activity: PlayerActivity): () -> Unit {
     )
   }
 
-  return {
+  return { goHome ->
     if (Settings.canDrawOverlays(activity)) {
-      activity.openPopupPlayer()
+      activity.openPopupPlayer(goHome)
     } else {
+      pendingGoHome = goHome
       showPermissionDialog = true
     }
   }
@@ -203,7 +218,7 @@ fun RenderPlayerButton(
   onBackPress: () -> Unit,
   onOpenSheet: (Sheets) -> Unit,
   onOpenPanel: (Panels) -> Unit,
-  onOpenPopupPlayer: () -> Unit,
+  onOpenPopupPlayer: (Boolean) -> Unit,
   viewModel: PlayerViewModel,
   activity: PlayerActivity,
   buttonSize: Dp = 44.dp,
@@ -781,8 +796,12 @@ fun RenderPlayerButton(
         if (!isAudioOnly) {
           ControlsButton(
             icon = button.icon,
-            onClick =
-              if (button == PlayerButton.POPUP_PLAY) onOpenPopupPlayer else activity::enterPipModeHidingOverlay,
+            onClick = {
+              if (button == PlayerButton.POPUP_PLAY) onOpenPopupPlayer(false) else activity.enterPipModeHidingOverlay()
+            },
+            onLongClick = { if (button == PlayerButton.POPUP_PLAY) onOpenPopupPlayer(true) },
+            onLongClickLabel =
+              if (button == PlayerButton.POPUP_PLAY) stringResource(R.string.popup_play_go_home) else null,
             title = getPlayerButtonLabel(button),
             color = if (borderless) controlColor else buttonContentColor,
             modifier = Modifier.size(buttonSize),
