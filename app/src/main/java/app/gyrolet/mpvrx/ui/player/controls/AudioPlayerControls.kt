@@ -198,6 +198,7 @@ import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.controls.components.AbLoopIcon
 import app.gyrolet.mpvrx.ui.player.controls.components.BestPartArtworkBadge
 import app.gyrolet.mpvrx.ui.player.controls.components.FormatBadge
+import app.gyrolet.mpvrx.ui.player.controls.components.HorizontalSeekPlayerUpdate
 import app.gyrolet.mpvrx.ui.player.controls.components.MiniAudioVisualizer
 import app.gyrolet.mpvrx.ui.player.controls.components.SeekbarWithTimers
 import app.gyrolet.mpvrx.ui.player.controls.components.SweepingLyricText
@@ -1691,6 +1692,9 @@ fun AudioPlayerControls(
   val immersiveSurfaceColor = { immersiveSurface.value }
   val animatableOffsetX = remember { Animatable(0f) }
   val dragOffsetX = remember { mutableFloatStateOf(Float.NaN) }
+  val swipeArtworkToSeek by audioPreferences.swipeArtworkToSeek.collectAsState()
+  val swipeSeekSensitivity by playerPreferences.horizontalSwipeSensitivity.collectAsState()
+  var swipeSeekStart by remember { mutableStateOf<Float?>(null) }
   val currentSwipeOffset = remember { { dragOffsetX.floatValue.takeUnless(Float::isNaN) ?: animatableOffsetX.value } }
   val haptic = rememberAppHaptics()
   LaunchedEffect(queueState.currentItem?.queueEntryId, showImmersiveArtwork, isPortrait) {
@@ -2109,8 +2113,42 @@ fun AudioPlayerControls(
                         isAudiobook,
                         isPortrait,
                         containerWidthPx,
+                        swipeArtworkToSeek,
+                        swipeSeekSensitivity,
                       ) {
                         if (showVisualizer || isAudiobook || swipeWidth <= 0f) return@pointerInput
+                        if (swipeArtworkToSeek) {
+                          var seekTarget = 0f
+                          try {
+                            detectHorizontalDragGestures(
+                              onDragStart = {
+                                if (viewModel.preciseDuration.value > 0f) {
+                                  seekTarget = viewModel.precisePosition.value.coerceAtLeast(0f)
+                                  swipeSeekStart = seekTarget
+                                }
+                              },
+                              onDragEnd = {
+                                if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
+                                swipeSeekStart = null
+                              },
+                              onDragCancel = {
+                                if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
+                                swipeSeekStart = null
+                              },
+                              onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                if (swipeSeekStart != null) {
+                                  seekTarget = (seekTarget + dragAmount * swipeSeekSensitivity).coerceAtLeast(0f)
+                                  viewModel.gestureSeekTo(seekTarget)
+                                }
+                              },
+                            )
+                          } finally {
+                            if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
+                            swipeSeekStart = null
+                          }
+                          return@pointerInput
+                        }
                         val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                         val flingVelocityThreshold = 600f
                         detectHorizontalDragGestures(
@@ -2316,6 +2354,9 @@ fun AudioPlayerControls(
                         )
                       }
                     }
+                  }
+                  swipeSeekStart?.let { start ->
+                    HorizontalSeekPlayerUpdate(startPosition = start, position = viewModel.precisePosition)
                   }
                 }
               }

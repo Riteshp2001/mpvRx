@@ -72,6 +72,7 @@ class AudioPreferences(
   val dualPaneForTablet = preferenceStore.getBoolean("audio_dual_pane_for_tablet", true)
   val audioAmbientMode = preferenceStore.getBoolean("audio_ambient_mode", true)
   val immersiveArtwork = preferenceStore.getBoolean("audio_immersive_artwork", false)
+  val swipeArtworkToSeek = preferenceStore.getBoolean("audio_swipe_artwork_to_seek", false)
   val animatedAlbumArtwork = preferenceStore.getBoolean("audio_animated_album_artwork", false)
   val animatedArtworkAppleMusic = preferenceStore.getBoolean("audio_animated_artwork_apple_music", true)
   val animatedArtworkTidal = preferenceStore.getBoolean("audio_animated_artwork_tidal", true)

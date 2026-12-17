@@ -2143,6 +2143,10 @@ object SearchablePreferences {
           listOf("audio", "music", "immersive", "artwork", "album", "cover", "background"),
         ),
         SearchEntrySpec(
+          R.string.pref_audio_swipe_artwork_to_seek_title,
+          listOf("audio", "music", "swipe", "gesture", "seek", "artwork", "cover"),
+        ),
+        SearchEntrySpec(
           R.string.pref_audio_wavy_seekbar_title,
           listOf("audio", "wavy", "seekbar", "visualizer", "animation", "wave"),
         ),
