@@ -439,6 +439,21 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 )
 
                 PreferenceDivider()
+                val originalArtworkShape by preferences.originalArtworkShape.collectAsState()
+                SwitchPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_original_artwork_shape_title),
+                  value = originalArtworkShape,
+                  onValueChange = { preferences.originalArtworkShape.set(it) },
+                  title = { Text(stringResource(R.string.pref_audio_original_artwork_shape_title)) },
+                  summary = {
+                    Text(
+                      stringResource(R.string.pref_audio_original_artwork_shape_summary),
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                )
+
+                PreferenceDivider()
                 val swipeArtworkToSeek by preferences.swipeArtworkToSeek.collectAsState()
                 SwitchPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_audio_swipe_artwork_to_seek_title),

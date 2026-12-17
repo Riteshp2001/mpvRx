@@ -1389,6 +1389,7 @@ fun AudioPlayerControls(
   val audioPreferences = koinInject<AudioPreferences>()
   val gesturePreferences = koinInject<GesturePreferences>()
   val immersiveArtworkEnabled by audioPreferences.immersiveArtwork.collectAsState()
+  val originalArtworkShape by audioPreferences.originalArtworkShape.collectAsState()
   val animatedAlbumArtwork by audioPreferences.animatedAlbumArtwork.collectAsState()
   val highQualityArtwork by audioPreferences.highQualityArtwork.collectAsState()
   val artworkQuery =
@@ -2089,12 +2090,19 @@ fun AudioPlayerControls(
                   } else {
                     androidx.compose.ui.graphics.RectangleShape
                   }
-                val coverSize =
-                  if (isPortrait || useDualPane) {
+                val coverSize = { cover: Bitmap? ->
+                  if (originalArtworkShape) {
+                    Modifier.aspectRatio(
+                      cover?.let { it.width.toFloat() / it.height } ?: 1f,
+                      matchHeightConstraintsFirst = dualPaneLandscape,
+                    )
+                  } else if (isPortrait || useDualPane) {
                     Modifier.aspectRatio(1f, matchHeightConstraintsFirst = dualPaneLandscape)
                   } else {
                     Modifier.fillMaxSize()
                   }
+                }
+                val coverScale = if (isAudiobook || originalArtworkShape) ContentScale.Fit else ContentScale.Crop
                 val coverTopShade =
                   if (isPortrait) Modifier.artworkHeaderVignette(immersiveSurfaceColor, 120.dp) else Modifier
                 val density = LocalDensity.current
@@ -2325,7 +2333,7 @@ fun AudioPlayerControls(
                     Box(
                       modifier =
                         Modifier
-                          .then(coverSize)
+                          .then(coverSize(prevCoverBitmap))
                           .artworkParallaxFrame(
                             prevOffset,
                             stride,
@@ -2340,7 +2348,7 @@ fun AudioPlayerControls(
                           prevItem.artworkUri?.takeIf {
                             it.isNotBlank() && !isLocalArtworkSource(prevItem.originalUri)
                           },
-                        contentScale = if (isAudiobook) ContentScale.Fit else ContentScale.Crop,
+                        contentScale = coverScale,
                         modifier =
                           coverTopShade.artworkParallaxContent(prevOffset, stride, reducedMotion),
                       )
@@ -2353,7 +2361,7 @@ fun AudioPlayerControls(
                     Box(
                       modifier =
                         Modifier
-                          .then(coverSize)
+                          .then(coverSize(nextCoverBitmap))
                           .artworkParallaxFrame(
                             nextOffset,
                             stride,
@@ -2368,7 +2376,7 @@ fun AudioPlayerControls(
                           nextItem.artworkUri?.takeIf {
                             it.isNotBlank() && !isLocalArtworkSource(nextItem.originalUri)
                           },
-                        contentScale = if (isAudiobook) ContentScale.Fit else ContentScale.Crop,
+                        contentScale = coverScale,
                         modifier =
                           coverTopShade.artworkParallaxContent(nextOffset, stride, reducedMotion),
                       )
@@ -2380,7 +2388,7 @@ fun AudioPlayerControls(
                   Box(
                     modifier =
                       Modifier
-                        .then(coverSize)
+                        .then(coverSize(activeCoverOverride ?: albumArtBitmap))
                         .artworkParallaxFrame(currentOffset, stride, reducedMotion, scaleDown = true)
                         .clip(coverShape),
                   ) {
@@ -2389,7 +2397,7 @@ fun AudioPlayerControls(
                         CoverArtCardImage(
                           bitmap = activeCoverOverride ?: albumArtBitmap,
                           artworkUrl = currentArtworkUri?.takeUnless { isLocalArtworkSource(currentMediaSource) },
-                          contentScale = if (isAudiobook) ContentScale.Fit else ContentScale.Crop,
+                          contentScale = coverScale,
                           motionArtwork =
                             currentAudioPresentation?.motionArtwork?.takeIf {
                               activeCoverOverride == null

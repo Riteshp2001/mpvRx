@@ -248,6 +248,7 @@ mpvRx pushes the mpv-android experience further with deep customization, thermal
 | **Choose Your Music Source** | Switch the Music tab between local storage, Jellyfin, and Navidrome |
 | **Library Filters** | Exclude selected audio folders and set a minimum track duration |
 | **Dedicated Now Playing View** | Artwork, track metadata, playback controls, and an up-next queue in a music-focused layout |
+| **Original Artwork Shape** | Optional. Show the whole album artwork in the music player instead of cropping it to a square |
 | **Swipe Artwork to Seek** | Optional. Swipe the cover to rewind or fast forward, as in videos, instead of changing songs |
 | **Tap Artwork Sides to Seek** | Tap the left or right side of the cover to rewind or fast forward by the tap seek duration; sliding still changes songs |
 | **Lyrics** | View local or embedded lyrics, fetch online lyrics from LRCLIB, and switch between available sources |
