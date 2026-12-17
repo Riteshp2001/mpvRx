@@ -97,6 +97,7 @@ fun encodeNetworkPathForUrl(path: String): String = Uri.encode(path, "/")
  */
 object NetworkPlaybackUri {
   const val SCHEME = "mpvrx-network"
+  private val DRIVE_PREFIX = Regex("^[A-Za-z]:")
 
   data class Reference(
     val connectionId: Long,
@@ -110,6 +111,33 @@ object NetworkPlaybackUri {
     require(connectionId > 0L) { "A saved network connection is required" }
     val normalizedPath = NetworkPath.from(path)
     return "$SCHEME://$connectionId${encodeNetworkPathForUrl(normalizedPath.value)}"
+  }
+
+  fun resolveEntry(
+    sourceUri: String,
+    entry: String,
+  ): String? {
+    val source = parse(sourceUri) ?: return null
+    val entryPath = entry.replace('\\', '/')
+    if (entryPath.startsWith('/') || DRIVE_PREFIX.containsMatchIn(entryPath)) return null
+    val decodedPath =
+      runCatching { URI(entryPath.replace(" ", "%20")) }
+        .getOrNull()
+        ?.takeIf { it.scheme == null && it.rawQuery == null && it.rawFragment == null }
+        ?.path
+        ?: entryPath
+    val segments =
+      source.path.segments
+        .dropLast(1)
+        .toMutableList()
+    decodedPath.split('/').forEach { segment ->
+      when (segment) {
+        "", "." -> Unit
+        ".." -> segments.removeLastOrNull() ?: return null
+        else -> segments += segment
+      }
+    }
+    return runCatching { create(source.connectionId, segments.joinToString("/")) }.getOrNull()
   }
 
   fun parse(rawUri: String): Reference? =
