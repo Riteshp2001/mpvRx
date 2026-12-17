@@ -250,6 +250,7 @@ mpvRx pushes the mpv-android experience further with deep customization, thermal
 | **Swipe Artwork to Seek** | Optional. Swipe the cover to rewind or fast forward, as in videos, instead of changing songs |
 | **Lyrics** | View local or embedded lyrics, fetch online lyrics from LRCLIB, and switch between available sources |
 | **Four Audio Visualizers** | Choose Blob, Galaxy, Cuboid, or Particle visualizations, with an optional audio-reactive wavy seekbar |
+| **Cue Sheets** | A UTF-8 `.cue` beside a single-file album adds its tracks as chapters, for local files and saved network connections; previous and next step through them |
 | **Audio Playlists & Favorites** | Create local audio playlists, keep favorite tracks together, and start normal or shuffled playback |
 | **Audio Information** | Tap the format chip below the seekbar for a copyable source-to-output report. Analyze supported local files to measure levels and export a spectrogram. |
 | **Audiobook Library** | Open the book icon in Music to import a file, selected files, or one book folder including disc subfolders; M4B is recognized |

@@ -1533,6 +1533,16 @@ fun AudioPlayerControls(
       viewModel.resolveChapterIndex(chapters, seconds, pendingChapterSeekState.value)
     }
   }
+  val songChapters by viewModel.chapters.collectAsState()
+  val songChapterIndex by remember(isAudiobook, songChapters) {
+    derivedStateOf {
+      if (isAudiobook || songChapters.size < 2) {
+        -1
+      } else {
+        viewModel.resolveChapterIndex(songChapters, filePosition.value, pendingChapterSeekState.value)
+      }
+    }
+  }
   val seekbarChapters =
     remember(chapters, showChapterIndicators) {
       if (showChapterIndicators) chapters.toImmutableList() else persistentListOf()
@@ -2439,6 +2449,8 @@ fun AudioPlayerControls(
           val trackText =
             if (isAudiobook && bookChapterIndex >= 0) {
               "${stringResource(R.string.audiobook_chapter_number, bookChapterIndex + 1)} / ${chapters.size}"
+            } else if (songChapterIndex >= 0) {
+              "${songChapterIndex + 1} / ${songChapters.size} · ${songChapters[songChapterIndex].name}"
             } else if (playlistInfo != null) {
               "Track $playlistInfo"
             } else {
@@ -3183,12 +3195,13 @@ fun AudioPlayerControls(
         // The first track has no previous and the last no next, unless Repeat All wraps the queue
         // (in shuffle, first and last follow the shuffle order). Matches the artwork swipe and the
         // video player, which already stop at the ends.
-        val prevEnabled = if (isAudiobook) bookChapterIndex >= 0 else playlistModeEnabled && prevItem != null
+        val prevEnabled =
+          if (isAudiobook) bookChapterIndex >= 0 else songChapterIndex >= 0 || playlistModeEnabled && prevItem != null
         val nextEnabled =
           if (isAudiobook) {
             bookChapterIndex >= 0 && bookChapterIndex < chapters.lastIndex
           } else {
-            playlistModeEnabled && nextItem != null
+            songChapterIndex in 0 until songChapters.lastIndex || playlistModeEnabled && nextItem != null
           }
         val sideSize =
           when {
@@ -3281,7 +3294,7 @@ fun AudioPlayerControls(
         ) {
           ExpressiveTransportSideButton(
             onClick = {
-              if (isAudiobook) viewModel.stepPlaybackChapter(-1) else viewModel.playPrevious()
+              if (isAudiobook) viewModel.stepPlaybackChapter(-1) else viewModel.playPreviousTrack()
               actionHaptics.confirm()
             },
             enabled = prevEnabled,
@@ -3338,7 +3351,7 @@ fun AudioPlayerControls(
           }
           ExpressiveTransportSideButton(
             onClick = {
-              if (isAudiobook) viewModel.stepPlaybackChapter(1) else viewModel.playNext()
+              if (isAudiobook) viewModel.stepPlaybackChapter(1) else viewModel.playNextTrack()
               actionHaptics.confirm()
             },
             enabled = nextEnabled,

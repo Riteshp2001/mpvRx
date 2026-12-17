@@ -1480,11 +1480,20 @@ class MediaPlaybackService :
     return true
   }
 
+  private fun hasAudioChapters(): Boolean =
+    nativeChapterCount > 1 &&
+      notificationIsAudio &&
+      PlaybackSession.queue.value.currentItem
+        ?.audiobook == null
+
   private fun handleMediaSkipAction(next: Boolean) {
     if (!canHandleTransportAction()) return
     val gesture = if (next) gesturePreferences.mediaNextGesture else gesturePreferences.mediaPreviousGesture
     when (gesture.get()) {
-      SingleActionGesture.Seek -> if (next) playNextFromSession() else playPreviousFromSession()
+      SingleActionGesture.Seek ->
+        if (!PlaybackSession.stepAudioChapter(next)) {
+          if (next) playNextFromSession() else playPreviousFromSession()
+        }
       SingleActionGesture.PlayPause -> setMediaPlayback()
       SingleActionGesture.Custom -> {
         val key = if (next) CustomKeyCodes.MediaNext else CustomKeyCodes.MediaPrevious
@@ -2125,7 +2134,7 @@ class MediaPlaybackService :
           PlaybackStateCompat.ACTION_PLAY_PAUSE or
           PlaybackStateCompat.ACTION_PAUSE
       if (duration > 0L) actions = actions or PlaybackStateCompat.ACTION_SEEK_TO
-      if (queueState.items.size > 1) {
+      if (queueState.items.size > 1 || hasAudioChapters()) {
         actions = actions or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_SKIP_TO_NEXT
       }
       if (queueState.currentItem != null && queueState.currentItem?.audiobook == null) {
@@ -2390,7 +2399,7 @@ class MediaPlaybackService :
     val queue = PlaybackSession.queue.value
     val sideButtons =
       queue.currentItem?.let(::notificationSideButtons) ?: NotificationSideButtons(left = null, right = closeButton())
-    val hasSkipActions = queue.items.size > 1
+    val hasSkipActions = queue.items.size > 1 || hasAudioChapters()
     val actions = mutableListOf<NotificationCompat.Action>()
 
     fun add(action: NotificationCompat.Action): Int = actions.size.also { actions += action }
@@ -2615,6 +2624,7 @@ class MediaPlaybackService :
         if (nativeChapterCount == count) return@launch
         nativeChapterCount = count
         updateMediaSessionPlaybackState()
+        updateNotification()
       }
     }
   }
