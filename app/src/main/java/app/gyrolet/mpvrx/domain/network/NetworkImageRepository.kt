@@ -12,6 +12,9 @@ package app.gyrolet.mpvrx.domain.network
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.SystemClock
+import app.gyrolet.mpvrx.domain.thumbnail.EmbeddedArtworkCandidates
+import app.gyrolet.mpvrx.domain.thumbnail.scaleToThumbnailMax
 import app.gyrolet.mpvrx.repository.NetworkRepository
 import app.gyrolet.mpvrx.utils.device.DevicePerformance
 import app.gyrolet.mpvrx.utils.memory.BitmapMemoryCache
@@ -69,6 +72,8 @@ private const val THUMBNAIL_STORE_MIN_EDGE = 512
  */
 private const val MAX_CONCURRENT_TRANSFERS = 3
 
+private const val FOLDER_IMAGES_TTL_MS = 60_000L
+
 private const val DEFAULT_MAX_CACHE_BYTES = 500L * 1024 * 1024
 
 class NetworkImageRepository(
@@ -111,6 +116,72 @@ class NetworkImageRepository(
 
   private val transferSemaphore = Semaphore(MAX_CONCURRENT_TRANSFERS)
   private val decodeSemaphore = Semaphore(if (DevicePerformance.isLowEnd) 1 else 2)
+
+  private class FolderImages(
+    val loadedAt: Long,
+    val files: Deferred<List<NetworkFile>>,
+  )
+
+  private val folderImages = ConcurrentHashMap<String, FolderImages>()
+
+  suspend fun getFolderCover(
+    connectionId: Long,
+    audioPath: String,
+    maxSize: Int,
+  ): Bitmap? =
+    withContext(Dispatchers.IO) {
+      val candidates = EmbeddedArtworkCandidates.forVideoPath(audioPath)
+      if (candidates.isEmpty()) return@withContext null
+      val images = folderImages(connectionId, audioPath.substringBeforeLast('/'))
+      val cover =
+        candidates.firstNotNullOfOrNull { candidate ->
+          images.firstOrNull { it.path.equals(candidate, ignoreCase = true) }
+        } ?: return@withContext null
+      val key = cacheKey(connectionId, cover)
+      val memKey = "$key|cover|$maxSize"
+      memoryCache.get(memKey)?.let { return@withContext it }
+      if (key in undecodableKeys) return@withContext null
+      val file = getFullImageFile(connectionId, cover) ?: return@withContext null
+      decodeSemaphore.withPermit {
+        decodeScaledBitmap(file, maxSize, maxSize)?.scaleToThumbnailMax(maxSize)?.also { memoryCache.put(memKey, it) }
+      }
+    }
+
+  private suspend fun folderImages(
+    connectionId: Long,
+    folder: String,
+  ): List<NetworkFile> {
+    val now = SystemClock.elapsedRealtime()
+    val entry =
+      folderImages.compute("$connectionId|$folder") { _, current ->
+        current?.takeIf { now - it.loadedAt < FOLDER_IMAGES_TTL_MS }
+          ?: FolderImages(now, repositoryScope.async { listFolderImages(connectionId, folder) })
+      }
+    return entry?.files?.await().orEmpty()
+  }
+
+  private suspend fun listFolderImages(
+    connectionId: Long,
+    folder: String,
+  ): List<NetworkFile> =
+    try {
+      val connection = networkRepository.getConnectionById(connectionId)
+      if (connection == null || connection.protocol == NetworkProtocol.DLNA) {
+        emptyList()
+      } else {
+        val client = networkRepository.createClient(connectionId).getOrThrow()
+        try {
+          client.connect().getOrThrow()
+          client.listFiles(folder).getOrThrow().filter { it.isNetworkImageFile() }
+        } finally {
+          withContext(NonCancellable) { runCatching { client.disconnect() } }
+        }
+      }
+    } catch (cancellation: CancellationException) {
+      throw cancellation
+    } catch (_: Exception) {
+      emptyList()
+    }
 
   /**
    * Returns a thumbnail [Bitmap] for the given network image file.

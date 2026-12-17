@@ -24,6 +24,7 @@ import app.gyrolet.mpvrx.data.network.proxy.NetworkStreamingProxy
 import app.gyrolet.mpvrx.domain.archive.ZipArchiveMedia
 import app.gyrolet.mpvrx.domain.media.model.Video
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
+import app.gyrolet.mpvrx.domain.network.NetworkImageRepository
 import app.gyrolet.mpvrx.preferences.ThumbnailGenerator
 import app.gyrolet.mpvrx.preferences.ThumbnailMode
 import app.gyrolet.mpvrx.repository.NetworkRepository
@@ -101,6 +102,9 @@ class ThumbnailRepository(
   }
   private val networkRepository by lazy {
     KoinJavaComponent.get<NetworkRepository>(NetworkRepository::class.java)
+  }
+  private val networkImageRepository by lazy {
+    KoinJavaComponent.get<NetworkImageRepository>(NetworkImageRepository::class.java)
   }
 
   private val memoryCache = BitmapMemoryCache<String>(heapDivisor = 8, maxSizeMiB = 48)
@@ -1406,6 +1410,14 @@ class ThumbnailRepository(
       operation.await()
     }
 
+  suspend fun getNetworkAudioArtwork(
+    connectionId: Long,
+    path: String,
+    maxSize: Int,
+  ): Bitmap? =
+    networkImageRepository.getFolderCover(connectionId, path, maxSize)
+      ?: getThumbnailForNetworkSource(connectionId, path, minOf(maxSize, 512), minOf(maxSize, 512))
+
   suspend fun getThumbnailForNetworkSource(
     connectionId: Long,
     path: String,
@@ -1466,15 +1478,20 @@ class ThumbnailRepository(
       networkGenerationSemaphore.withPermit {
         (
           if (connection != null) {
-            extractNetworkVideoFrameViaProxy(
-              path = path,
-              connection = connection,
-              strategy = strategy,
-              targetWidth = widthPx,
-              targetHeight = heightPx,
-              fileSize = fileSize,
-              mimeType = mimeType,
-            )
+            connection
+              .takeIf {
+                app.gyrolet.mpvrx.utils.storage.FileTypeUtils
+                  .isAudioFile(File(path))
+              }?.let { networkImageRepository.getFolderCover(it.id, path, MAX_THUMBNAIL_SIZE) }
+              ?: extractNetworkVideoFrameViaProxy(
+                path = path,
+                connection = connection,
+                strategy = strategy,
+                targetWidth = widthPx,
+                targetHeight = heightPx,
+                fileSize = fileSize,
+                mimeType = mimeType,
+              )
           } else {
             generateFastNetworkThumbnail(path, widthPx, heightPx)
           }

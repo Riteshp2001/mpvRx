@@ -347,12 +347,7 @@ private object AudioPresentationMetadataCache {
           AudioPresentationMetadata(
             artwork =
               EmbeddedArtworkResolver.decodeArtworkUri(context, artworkUri)
-                ?: repository.getThumbnailForNetworkSource(
-                  networkSource.connectionId,
-                  networkSource.path.value,
-                  512,
-                  512,
-                ),
+                ?: repository.getNetworkAudioArtwork(networkSource.connectionId, networkSource.path.value, 960),
             artist = null,
           )
         synchronized(cache) { if (activeRevision == revision) cache.put(key, loaded) }

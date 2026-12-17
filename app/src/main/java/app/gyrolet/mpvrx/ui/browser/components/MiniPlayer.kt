@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.domain.network.NetworkPlaybackUri
 import app.gyrolet.mpvrx.domain.thumbnail.EmbeddedArtworkResolver
 import app.gyrolet.mpvrx.domain.thumbnail.getArtwork
 import app.gyrolet.mpvrx.domain.thumbnail.isLocalArtworkSource
@@ -884,6 +885,9 @@ private fun rememberMiniPlayerArtwork(
       withContext(Dispatchers.IO) {
         if (isLocalArtworkSource(pathOrUri) && generator != app.gyrolet.mpvrx.preferences.ThumbnailGenerator.Native) {
           return@withContext MiniPlayerArtwork(bitmap = repository.getArtwork(pathOrUri))
+        }
+        if (pathOrUri != null && NetworkPlaybackUri.parse(pathOrUri) != null) {
+          return@withContext MiniPlayerArtwork(bitmap = repository.getArtwork(pathOrUri, artworkUri))
         }
         runCatching {
           val nativeArtworkUri =
