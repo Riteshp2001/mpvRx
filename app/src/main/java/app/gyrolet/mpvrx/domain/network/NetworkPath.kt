@@ -130,7 +130,9 @@ object NetworkPlaybackUri {
       source.path.segments
         .dropLast(1)
         .toMutableList()
-    decodedPath.split('/').forEach { segment ->
+    // A percent-encoded backslash (%5C) decodes to a separator here too; a literal backslash
+    // cannot be a network path segment, so it can only have meant one.
+    decodedPath.replace('\\', '/').split('/').forEach { segment ->
       when (segment) {
         "", "." -> Unit
         ".." -> segments.removeLastOrNull() ?: return null

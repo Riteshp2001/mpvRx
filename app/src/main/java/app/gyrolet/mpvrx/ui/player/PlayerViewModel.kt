@@ -5718,8 +5718,9 @@ class PlayerViewModel(
 
   private fun refreshChapterDerivedSegments(chapters: List<dev.vivvvek.seeker.Segment>) {
     if (!playerPreferences.detectIntroOutroFromChapters.get() ||
-      PlaybackSession.state.value.currentItem
-        ?.isDefinitelyAudioOnly() == true
+      PlaybackSession.state.value.currentItem?.let {
+        it.isDefinitelyAudioOnly() && it.audiobook == null
+      } == true
     ) {
       chapterDerivedSegments = emptyList()
       mergeSkipSegments()

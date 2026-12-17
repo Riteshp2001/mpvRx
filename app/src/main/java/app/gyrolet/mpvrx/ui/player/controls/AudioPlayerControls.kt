@@ -169,6 +169,7 @@ import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.AudioVisualizerStyle
 import app.gyrolet.mpvrx.preferences.BrowserPreferences
+import app.gyrolet.mpvrx.preferences.GesturePreferences
 import app.gyrolet.mpvrx.preferences.LyricsTranslationDisplayMode
 import app.gyrolet.mpvrx.preferences.PlayerButton
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
@@ -245,6 +246,7 @@ import com.kyant.backdrop.Backdrop
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
@@ -1385,6 +1387,7 @@ fun AudioPlayerControls(
     }
 
   val audioPreferences = koinInject<AudioPreferences>()
+  val gesturePreferences = koinInject<GesturePreferences>()
   val immersiveArtworkEnabled by audioPreferences.immersiveArtwork.collectAsState()
   val animatedAlbumArtwork by audioPreferences.animatedAlbumArtwork.collectAsState()
   val highQualityArtwork by audioPreferences.highQualityArtwork.collectAsState()
@@ -1698,11 +1701,23 @@ fun AudioPlayerControls(
   val animatableOffsetX = remember { Animatable(0f) }
   val dragOffsetX = remember { mutableFloatStateOf(Float.NaN) }
   val swipeArtworkToSeek by audioPreferences.swipeArtworkToSeek.collectAsState()
+  val tapArtworkSideToSeek by audioPreferences.tapArtworkSideToSeek.collectAsState()
+  val doubleTapSeekAreaWidth by gesturePreferences.doubleTapSeekAreaWidth.collectAsState()
   val swipeSeekSensitivity by playerPreferences.horizontalSwipeSensitivity.collectAsState()
   var swipeSeekStart by remember { mutableStateOf<Float?>(null) }
+  var tapSeekStart by remember { mutableStateOf<Float?>(null) }
+  val artworkSeekState by viewModel.seekState.collectAsState()
+  LaunchedEffect(artworkSeekState.amount) {
+    if (artworkSeekState.amount != 0 && tapSeekStart != null) {
+      delay(1_200L)
+      tapSeekStart = null
+      viewModel.updateSeekAmount(0)
+    }
+  }
   val currentSwipeOffset = remember { { dragOffsetX.floatValue.takeUnless(Float::isNaN) ?: animatableOffsetX.value } }
   val haptic = rememberAppHaptics()
   LaunchedEffect(queueState.currentItem?.queueEntryId, showImmersiveArtwork, isPortrait) {
+    tapSeekStart = null
     if (!swipeHandoff.inFlight && dragOffsetX.floatValue.isNaN()) animatableOffsetX.snapTo(0f)
   }
   val nextItem = remember(queueState) { PlaybackQueueReducer.peekNext(queueState) }
@@ -2254,6 +2269,52 @@ fun AudioPlayerControls(
                               }
                           },
                         )
+                      }.pointerInput(
+                        viewModel,
+                        tapArtworkSideToSeek,
+                        showVisualizer,
+                        isAudiobook,
+                        doubleTapSeekAreaWidth,
+                      ) {
+                        if (!tapArtworkSideToSeek || showVisualizer || isAudiobook || size.width <= 0) {
+                          return@pointerInput
+                        }
+                        // A tap must lose to the slide detector above: anything that moves past
+                        // the touch slop (or is held into a long press) is left unconsumed for it,
+                        // which either changes the song or swipe-seeks. Only a quick release
+                        // inside the slop seeks, by the gesture tap-seek duration, on the same
+                        // side areas the video player's tap gestures use.
+                        awaitEachGesture {
+                          val down = awaitFirstDown(requireUnconsumed = true)
+                          val areaFraction = (doubleTapSeekAreaWidth / 100f).coerceIn(0.01f, 0.5f)
+                          val isLeftSide = down.position.x < size.width * areaFraction
+                          val isRightSide = down.position.x > size.width * (1f - areaFraction)
+                          if (!isLeftSide && !isRightSide) return@awaitEachGesture
+                          var releasedAsTap = false
+                          while (true) {
+                            val event = awaitPointerEvent()
+                            val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (event.changes.count { it.pressed } > 1) break
+                            if ((pointer.position - down.position).getDistance() >
+                              viewConfiguration.touchSlop
+                            ) {
+                              break
+                            }
+                            if (!pointer.pressed) {
+                              releasedAsTap =
+                                pointer.uptimeMillis - down.uptimeMillis <
+                                  viewConfiguration.longPressTimeoutMillis
+                              break
+                            }
+                          }
+                          if (releasedAsTap) {
+                            if (tapSeekStart == null) {
+                              tapSeekStart = viewModel.precisePosition.value.coerceAtLeast(0f)
+                            }
+                            haptic.confirm()
+                            if (isLeftSide) viewModel.leftSeek() else viewModel.rightSeek()
+                          }
+                        }
                       },
                   contentAlignment = Alignment.Center,
                 ) {
@@ -2361,6 +2422,9 @@ fun AudioPlayerControls(
                     }
                   }
                   swipeSeekStart?.let { start ->
+                    HorizontalSeekPlayerUpdate(startPosition = start, position = viewModel.precisePosition)
+                  }
+                  tapSeekStart?.let { start ->
                     HorizontalSeekPlayerUpdate(startPosition = start, position = viewModel.precisePosition)
                   }
                 }

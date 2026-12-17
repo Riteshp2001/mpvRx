@@ -479,7 +479,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private val teardownScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
   private val networkCueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private var networkCueJob: Job? = null
-  private var networkCueApplied = false
+  @Volatile private var networkCueApplied = false
 
   @Volatile private var pendingAsyncStopJob: Job? = null
   private var sleepTimerJob: Job? = null

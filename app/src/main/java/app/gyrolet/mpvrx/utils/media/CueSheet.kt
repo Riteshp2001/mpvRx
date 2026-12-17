@@ -17,6 +17,7 @@ import java.io.File
 
 object CueSheet {
   private const val MAX_BYTES = 1024L * 1024
+  private const val MAX_SHEETS_TO_READ = 32
   private const val FRAMES_PER_SECOND = 75.0
   private val fileLine =
     Regex("""^\s*FILE\s+(?:"([^"]+)"|(\S+))""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
@@ -36,7 +37,13 @@ object CueSheet {
     return audio.parentFile
       ?.listFiles { file -> file.extension.equals("cue", ignoreCase = true) && file.length() in 1..MAX_BYTES }
       ?.sortedBy(File::getName)
-      ?.firstOrNull { cue -> runCatching { referencedFile(cue.readText()) }.getOrNull() == audio.name }
+      // Bound the scan: this runs on every local load, and a folder can hold many sheets.
+      ?.take(MAX_SHEETS_TO_READ)
+      ?.firstOrNull { cue ->
+        runCatching { referencedFile(cue.readText()) }
+          .getOrNull()
+          ?.equals(audio.name, ignoreCase = true) == true
+      }
   }
 
   suspend fun tracksForNetworkFile(
@@ -55,9 +62,25 @@ object CueSheet {
           .getOrThrow()
           .filter { !it.isDirectory && it.name.endsWith(".cue", ignoreCase = true) && it.size <= MAX_BYTES }
           .sortedByDescending { it.name.substringBeforeLast('.') == audioName.substringBeforeLast('.') }
+          .take(MAX_SHEETS_TO_READ)
       for (sheet in sheets) {
-        val text = client.getFileStream(sheet.path).getOrThrow().use { it.readBytes().decodeToString() }
-        if (referencedFile(text) == audioName) return parseTracks(text)
+        // Read with a hard cap instead of trusting the server-reported size above.
+        val bytes =
+          client.getFileStream(sheet.path).getOrThrow().use { input ->
+            val buffer = ByteArray(8 * 1024)
+            val out = java.io.ByteArrayOutputStream()
+            var total = 0L
+            while (true) {
+              val read = input.read(buffer)
+              if (read < 0) break
+              total += read
+              if (total > MAX_BYTES) return@use null
+              out.write(buffer, 0, read)
+            }
+            out.toByteArray()
+          } ?: continue
+        val text = bytes.decodeToString()
+        if (referencedFile(text)?.equals(audioName, ignoreCase = true) == true) return parseTracks(text)
       }
       return emptyList()
     } finally {

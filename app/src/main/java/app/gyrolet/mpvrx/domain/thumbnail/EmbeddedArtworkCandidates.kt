@@ -39,8 +39,10 @@ object EmbeddedArtworkCandidates {
     if (path.isBlank() || path.isRemoteOrOpaqueUri()) return emptyList()
     val normalizedPath = path.replace('\\', '/')
     val parent =
-      normalizedPath.substringBeforeLast('/', missingDelimiterValue = "").takeIf { it.isNotBlank() }
-        ?: return emptyList()
+      normalizedPath.substringBeforeLast('/', missingDelimiterValue = "")
+    // A file in the root ("/song.mp3") has an empty parent segment; its sidecars live in "/".
+    // Relative paths without a slash keep returning no candidates.
+    if (parent.isBlank() && !normalizedPath.startsWith('/')) return emptyList()
     val fileName = normalizedPath.substringAfterLast('/')
     val baseName =
       fileName.substringBeforeLast('.', missingDelimiterValue = fileName).takeIf { it.isNotBlank() }

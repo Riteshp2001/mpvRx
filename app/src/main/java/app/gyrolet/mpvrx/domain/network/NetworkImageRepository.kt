@@ -73,6 +73,7 @@ private const val THUMBNAIL_STORE_MIN_EDGE = 512
 private const val MAX_CONCURRENT_TRANSFERS = 3
 
 private const val FOLDER_IMAGES_TTL_MS = 60_000L
+private const val MAX_CACHED_FOLDERS = 128
 
 private const val DEFAULT_MAX_CACHE_BYTES = 500L * 1024 * 1024
 
@@ -152,6 +153,11 @@ class NetworkImageRepository(
     folder: String,
   ): List<NetworkFile> {
     val now = SystemClock.elapsedRealtime()
+    // The map is keyed by folder and never shrinks on its own; sweep expired entries once it
+    // grows past a bound so a long browsing session cannot accumulate them indefinitely.
+    if (folderImages.size > MAX_CACHED_FOLDERS) {
+      folderImages.entries.removeIf { now - it.value.loadedAt >= FOLDER_IMAGES_TTL_MS }
+    }
     val entry =
       folderImages.compute("$connectionId|$folder") { _, current ->
         current?.takeIf { now - it.loadedAt < FOLDER_IMAGES_TTL_MS }
