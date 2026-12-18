@@ -27,7 +27,10 @@ class AudioPreferences(
   /** Music and audiobooks keep playing when mpvRx is removed from Recents; video always ends. */
   val keepAudioOnTaskRemoved = preferenceStore.getBoolean("audio_keep_on_task_removed", true)
   val volumeNormalization = preferenceStore.getBoolean("audio_volume_normalization", false)
-  val spatialAudio = preferenceStore.getBoolean("audio_spatial_audio", false)
+  val omniphonyEnabled = preferenceStore.getBoolean("audio_omniphony_enabled", false)
+  val omniphonyOutput = preferenceStore.getEnum("audio_omniphony_output", OmniphonyOutput.Headphones)
+  val omniphonyOsc = preferenceStore.getBoolean("audio_omniphony_osc", false)
+  val omniphonyOscPort = preferenceStore.getInt("audio_omniphony_osc_port", 9000)
   /** Lifts dialogue and quiet sounds so playback stays intelligible at a low volume. */
   val nightMode = preferenceStore.getEnum("audio_night_mode", AudioNightMode.OFF)
   /** Extra gain in dB applied after the EQ, on top of mpv's own volume. */
@@ -127,12 +130,24 @@ class AudioPreferences(
       preferenceStore.getStringSet("background_playback_video_ids"),
       preferenceStore.getBoolean("audio_player_background_playback"),
       preferenceStore.getBoolean("play_audio_after_screen_lock"),
+      preferenceStore.getBoolean("audio_spatial_audio"),
     ).filter { it.isSet() }.forEach { it.delete() }
   }
 
   companion object {
     const val MAX_CROSSFADE_SECONDS = 12
   }
+}
+
+enum class OmniphonyOutput(
+  @StringRes val title: Int,
+  val layout: String? = null,
+) {
+  Headphones(R.string.pref_audio_omniphony_headphones),
+  Surround512(R.string.pref_audio_omniphony_512, "5.1.2"),
+  Surround712(R.string.pref_audio_omniphony_712, "7.1.2"),
+  Surround714(R.string.pref_audio_omniphony_714, "7.1.4"),
+  Surround916(R.string.pref_audio_omniphony_916, "9.1.6"),
 }
 
 enum class LyricsTranslationDisplayMode(

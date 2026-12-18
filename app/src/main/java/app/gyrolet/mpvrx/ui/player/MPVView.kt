@@ -205,15 +205,27 @@ class MPVView(
     val scriptsKey = advancedPreferences.userScriptsConfigurationKey()
     // The audio output and passthrough are init options too; a reused core would keep the old ones.
     val audioKey = "${audioPreferences.audioOutput.get().name},${audioPreferences.audioPassthrough.get().name}"
+    val omniphony =
+      if (audioPreferences.omniphonyEnabled.get() && !MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.OMNIPHONY)) {
+        Omniphony(
+          output = audioPreferences.omniphonyOutput.get(),
+          oscPort = audioPreferences.omniphonyOscPort.get().coerceIn(1, 65535).takeIf { audioPreferences.omniphonyOsc.get() },
+        )
+      } else {
+        null
+      }
     val coreConfigurationKey =
       "${requestedBackend.configurationKey}|conf=${MpvConfigOverridePolicy.configurationKey()}" +
-        "|mpv=${mpvConfigCache.configurationKey()}|scripts=$scriptsKey|audio=$audioKey"
+        "|mpv=${mpvConfigCache.configurationKey()}|scripts=$scriptsKey|audio=$audioKey|omniphony=$omniphony"
     return PlaybackSession.initialize(
       context = context.applicationContext,
       configDir = configDir,
       cacheDir = cacheDir,
       coreConfigurationKey = coreConfigurationKey,
-      initOptions = ::initOptions,
+      initOptions = {
+        initOptions()
+        omniphony?.applyTo(context)
+      },
       postInitOptions = ::postInitOptions,
       observeProperties = ::observeProperties,
       userScriptsKey = scriptsKey,

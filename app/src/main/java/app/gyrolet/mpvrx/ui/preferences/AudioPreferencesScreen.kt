@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
@@ -44,6 +46,8 @@ import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.LyricsTranslationDisplayMode
 import app.gyrolet.mpvrx.preferences.MediaLibraryType
 import app.gyrolet.mpvrx.preferences.MediaServerPreferences
+import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
+import app.gyrolet.mpvrx.preferences.OmniphonyOutput
 import app.gyrolet.mpvrx.preferences.AudioNightMode
 import app.gyrolet.mpvrx.preferences.MusicSourceProvider
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
@@ -674,21 +678,10 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 },
               )
 
-              PreferenceDivider()
-              val spatialAudio by preferences.spatialAudio.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_spatial_title),
-                value = spatialAudio,
-                enabled = "af" !in configOwnedOptions,
-                onValueChange = { preferences.spatialAudio.set(it) },
-                title = { Text(stringResource(R.string.pref_audio_spatial_title)) },
-                summary = {
-                  Text(
-                    stringResource(R.string.pref_audio_spatial_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
+              if (!playerPanel) {
+                PreferenceDivider()
+                OmniphonyPreferences(preferences, configOwnedOptions)
+              }
 
               PreferenceDivider()
               val skipSilence by preferences.skipSilence.collectAsState()
@@ -1062,5 +1055,81 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
         }
       }
     }
+  }
+}
+
+@Composable
+private fun OmniphonyPreferences(
+  preferences: AudioPreferences,
+  configOwnedOptions: Set<String>,
+) {
+  val enabled by preferences.omniphonyEnabled.collectAsState()
+  val available = MpvConfigControlledFeatures.OMNIPHONY.none(configOwnedOptions::contains)
+  SwitchPreference(
+    modifier = Modifier.settingsSearchTarget(R.string.pref_audio_omniphony_title),
+    value = enabled,
+    enabled = available,
+    onValueChange = preferences.omniphonyEnabled::set,
+    title = { Text(stringResource(R.string.pref_audio_omniphony_title)) },
+    summary = { Text(stringResource(R.string.pref_audio_omniphony_summary)) },
+  )
+
+  PreferenceDivider()
+  val output by preferences.omniphonyOutput.collectAsState()
+  ExpressivePreferenceItem {
+    ListPreference(
+      modifier = Modifier.settingsSearchTarget(R.string.pref_audio_omniphony_output),
+      value = output,
+      onValueChange = preferences.omniphonyOutput::set,
+      values = OmniphonyOutput.entries,
+      enabled = available && enabled,
+      valueToText = { AnnotatedString(stringResource(it.title)) },
+      title = { Text(stringResource(R.string.pref_audio_omniphony_output)) },
+      summary = {
+        Column {
+          Text(stringResource(output.title))
+          if (output.layout != null) {
+            Text(stringResource(R.string.pref_audio_omniphony_speakers_summary))
+          }
+        }
+      },
+    )
+  }
+
+  PreferenceDivider()
+  val osc by preferences.omniphonyOsc.collectAsState()
+  SwitchPreference(
+    modifier = Modifier.settingsSearchTarget(R.string.pref_audio_omniphony_osc),
+    value = osc,
+    enabled = available && enabled,
+    onValueChange = preferences.omniphonyOsc::set,
+    title = { Text(stringResource(R.string.pref_audio_omniphony_osc)) },
+    summary = { Text(stringResource(R.string.pref_audio_omniphony_osc_summary)) },
+  )
+
+  PreferenceDivider()
+  val port by preferences.omniphonyOscPort.collectAsState()
+  ExpressivePreferenceItem {
+    TextFieldPreference(
+      modifier = Modifier.settingsSearchTarget(R.string.pref_audio_omniphony_osc_port),
+      value = port.toString(),
+      enabled = available && enabled && osc,
+      onValueChange = { input ->
+        input.toIntOrNull()?.takeIf { it in 1..65535 }?.let { preferences.omniphonyOscPort.set(it) }
+      },
+      textToValue = String::trim,
+      title = { Text(stringResource(R.string.pref_audio_omniphony_osc_port)) },
+      summary = { Text(port.toString()) },
+      textField = { value, onValueChange, _ ->
+        TextField(
+          value,
+          onValueChange,
+          modifier = Modifier.fillMaxWidth(),
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          supportingText = { Text(stringResource(R.string.pref_audio_omniphony_osc_port_summary)) },
+          singleLine = true,
+        )
+      },
+    )
   }
 }
