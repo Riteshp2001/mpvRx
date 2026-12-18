@@ -32,6 +32,13 @@
 # event type are invoked with the wrong event instance and their bridge casts crash
 # editor construction. Keep every Sora event class distinct and unmerged.
 -keep class io.github.rosemoe.sora.event.** { *; }
+# R8 merges OkHttp's IdnaMappingTable into the hostname canonicalization class in
+# release builds and drops its `ranges` table initialization, so the first URL parse
+# (for example the startup update check) dereferences a null ranges string: an NPE
+# in interpreted code, or a SIGSEGV at 0x8 in JIT-compiled code (#1182;
+# square/okhttp#8574). Keep the table and its singleton holder distinct and unmerged.
+-keep class okhttp3.internal.idn.IdnaMappingTable { *; }
+-keep class okhttp3.internal.idn.IdnaMappingTableInstanceKt { *; }
 # Native code resolves bridge classes, fields and callbacks by their original JNI names/signatures.
 # Keep private members too; they are entry points that are invisible to R8's Java call graph.
 -keep class is.xyz.mpv.** { *; }
