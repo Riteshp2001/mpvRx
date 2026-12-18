@@ -666,8 +666,8 @@
   <string name="pref_marker_provider_summary">IntroDB, TIDB, AniSkip, Anime Skip oder SkipDB auswählen. Hybrid verwendet das erste gültige Ergebnis.</string>
   <string name="pref_chapter_detect_title">Intro/Outro anhand von Kapiteltiteln erkennen</string>
   <string name="pref_chapter_detect_summary">Varianten wie Opening/Ending/Abspann analysieren und Sprungmarken erstellen</string>
-  <string name="pref_auto_skip_intro_title">Intro automatisch überspringen</string>
-  <string name="pref_auto_skip_intro_summary">Opening-Marken während der Wiedergabe automatisch überspringen</string>
+  <string name="pref_auto_skip_intro_title">Intros und Rückblicke automatisch überspringen</string>
+  <string name="pref_auto_skip_intro_summary">Intros und Rückblicke anhand von Kapiteln oder Online-Markierungen automatisch überspringen.</string>
   <string name="pref_auto_skip_outro_title">Outro automatisch überspringen</string>
   <string name="pref_auto_skip_outro_summary">Ending-Marken während der Wiedergabe automatisch überspringen</string>
 

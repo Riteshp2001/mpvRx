@@ -666,8 +666,8 @@
   <string name="pref_marker_provider_summary">Elige IntroDB, TIDB, AniSkip, Anime Skip o SkipDB. El modo híbrido usa el primer resultado válido.</string>
   <string name="pref_chapter_detect_title">Detectar introducción/cierre en los títulos de capítulos</string>
   <string name="pref_chapter_detect_summary">Analizar variantes de nombres de capítulos como apertura/final/créditos y crear marcadores de salto</string>
-  <string name="pref_auto_skip_intro_title">Saltar introducción automáticamente</string>
-  <string name="pref_auto_skip_intro_summary">Saltar automáticamente los marcadores de apertura durante la reproducción</string>
+  <string name="pref_auto_skip_intro_title">Saltar introducciones y resúmenes automáticamente</string>
+  <string name="pref_auto_skip_intro_summary">Salta automáticamente las introducciones y los resúmenes identificados por capítulos o marcadores en línea.</string>
   <string name="pref_auto_skip_outro_title">Saltar cierre automáticamente</string>
   <string name="pref_auto_skip_outro_summary">Saltar automáticamente los marcadores de final durante la reproducción</string>
 

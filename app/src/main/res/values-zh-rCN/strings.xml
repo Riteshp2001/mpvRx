@@ -669,8 +669,8 @@
   <string name="pref_marker_provider_summary">选择 IntroDB、TIDB、AniSkip、Anime Skip 或 SkipDB。Hybrid 使用首个有效结果。</string>
   <string name="pref_chapter_detect_title">从章节标题检测片头/片尾</string>
   <string name="pref_chapter_detect_summary">分析 opening/ending/credits 等章节名称变体并创建跳过标记</string>
-  <string name="pref_auto_skip_intro_title">自动跳过片头</string>
-  <string name="pref_auto_skip_intro_summary">播放时自动跳过开场标记</string>
+  <string name="pref_auto_skip_intro_title">自动跳过片头和前情回顾</string>
+  <string name="pref_auto_skip_intro_summary">自动跳过章节或在线跳过标记所标出的片头和前情回顾。</string>
   <string name="pref_auto_skip_outro_title">自动跳过片尾</string>
   <string name="pref_auto_skip_outro_summary">播放时自动跳过结束标记</string>
 

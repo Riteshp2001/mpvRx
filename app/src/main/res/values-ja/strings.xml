@@ -665,8 +665,8 @@
   <string name="pref_marker_provider_summary">IntroDB、TIDB、AniSkip、Anime Skip、SkipDBから選択します。Hybridは最初の有効な結果を使用します。</string>
   <string name="pref_chapter_detect_title">チャプター名からイントロ/アウトロを検出</string>
   <string name="pref_chapter_detect_summary">opening/ending/creditsなどのチャプター名を解析し、スキップマーカーを作成します</string>
-  <string name="pref_auto_skip_intro_title">イントロを自動スキップ</string>
-  <string name="pref_auto_skip_intro_summary">再生中にオープニングマーカーを自動的にスキップします</string>
+  <string name="pref_auto_skip_intro_title">イントロと前回のあらすじを自動スキップ</string>
+  <string name="pref_auto_skip_intro_summary">チャプターやオンラインのスキップマーカーで指定されたイントロと前回のあらすじを自動でスキップします。</string>
   <string name="pref_auto_skip_outro_title">アウトロを自動スキップ</string>
   <string name="pref_auto_skip_outro_summary">再生中にエンディングマーカーを自動的にスキップします</string>
 

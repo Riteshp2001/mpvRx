@@ -23,6 +23,9 @@ enum class SkipSegmentType(
   PREVIEW(R.string.player_skip_preview),
   ;
 
+  internal val isOpening: Boolean
+    get() = this == INTRO || this == RECAP
+
   val label: String
     get() =
       when (this) {

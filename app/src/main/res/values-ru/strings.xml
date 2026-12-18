@@ -668,8 +668,8 @@
   <string name="pref_marker_provider_summary">Выберите IntroDB, TIDB, AniSkip, Anime Skip или SkipDB. Hybrid использует первый корректный результат.</string>
   <string name="pref_chapter_detect_title">Определять вступление/концовку по названиям глав</string>
   <string name="pref_chapter_detect_summary">Анализировать варианты названий вроде opening/ending/credits и создавать метки пропуска</string>
-  <string name="pref_auto_skip_intro_title">Автоматически пропускать вступление</string>
-  <string name="pref_auto_skip_intro_summary">Автоматически пропускать метки начала при воспроизведении</string>
+  <string name="pref_auto_skip_intro_title">Автоматически пропускать вступления и пересказы</string>
+  <string name="pref_auto_skip_intro_summary">Автоматически пропускать вступления и краткие пересказы, отмеченные главами или онлайн-метками.</string>
   <string name="pref_auto_skip_outro_title">Автоматически пропускать концовку</string>
   <string name="pref_auto_skip_outro_summary">Автоматически пропускать метки окончания при воспроизведении</string>
 

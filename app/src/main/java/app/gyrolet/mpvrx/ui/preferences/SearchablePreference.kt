@@ -542,8 +542,8 @@ object SearchablePreferences {
       add(
         SearchablePreference(
           titleRes = R.string.pref_auto_skip_intro_title,
-          summary = "Skip opening markers automatically during playback.",
-          keywords = listOf("auto skip", "intro", "opening", "automatic", "skip op"),
+          summaryRes = R.string.pref_auto_skip_intro_summary,
+          keywords = listOf("auto skip", "intro", "recap", "previously on", "opening", "automatic", "skip op"),
           category = "Player",
           screen = PlayerPreferencesScreen,
         ),

@@ -666,8 +666,8 @@
   <string name="pref_marker_provider_summary">Choisir IntroDB, TIDB, AniSkip, Anime Skip ou SkipDB. Hybrid utilise le premier résultat valide.</string>
   <string name="pref_chapter_detect_title">Détecter l’introduction/la fin à partir des titres de chapitres</string>
   <string name="pref_chapter_detect_summary">Analyser les variantes de titres comme ouverture/fin/générique et créer des marqueurs de saut</string>
-  <string name="pref_auto_skip_intro_title">Ignorer automatiquement l’introduction</string>
-  <string name="pref_auto_skip_intro_summary">Ignorer automatiquement les marqueurs d’ouverture pendant la lecture</string>
+  <string name="pref_auto_skip_intro_title">Ignorer automatiquement les introductions et les résumés</string>
+  <string name="pref_auto_skip_intro_summary">Ignore automatiquement les introductions et les résumés signalés par des chapitres ou des marqueurs en ligne.</string>
   <string name="pref_auto_skip_outro_title">Ignorer automatiquement la fin</string>
   <string name="pref_auto_skip_outro_summary">Ignorer automatiquement les marqueurs de fin pendant la lecture</string>
 

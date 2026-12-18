@@ -653,8 +653,8 @@
   <string name="pref_marker_provider_summary">IntroDB, TIDB, AniSkip, Anime Skip या SkipDB चुनें। Hybrid पहले मान्य परिणाम का उपयोग करता है।</string>
   <string name="pref_chapter_detect_title">चैप्टर टाइटल से इंट्रो/आउट्रो पहचानें</string>
   <string name="pref_chapter_detect_summary">opening/ending/credits जैसे चैप्टर नाम वेरिएंट का विश्लेषण करके स्किप मार्कर बनाएं</string>
-  <string name="pref_auto_skip_intro_title">इंट्रो ऑटो-स्किप करें</string>
-  <string name="pref_auto_skip_intro_summary">प्लेबैक के दौरान ओपनिंग मार्कर अपने आप स्किप करें</string>
+  <string name="pref_auto_skip_intro_title">इंट्रो और रिकैप अपने आप छोड़ें</string>
+  <string name="pref_auto_skip_intro_summary">चैप्टर या ऑनलाइन स्किप मार्कर वाले इंट्रो और रिकैप अपने आप छोड़ें।</string>
   <string name="pref_auto_skip_outro_title">आउट्रो ऑटो-स्किप करें</string>
   <string name="pref_auto_skip_outro_summary">प्लेबैक के दौरान एंडिंग मार्कर अपने आप स्किप करें</string>
   <string name="pref_section_display_controls">डिस्प्ले और कंट्रोल्स</string>

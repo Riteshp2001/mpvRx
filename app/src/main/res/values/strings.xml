@@ -935,8 +935,8 @@
   <string name="pref_marker_provider_summary">Choose IntroDB, TIDB, AniSkip, Anime Skip, or SkipDB. Hybrid uses the first valid result.</string>
   <string name="pref_chapter_detect_title">Detect intro/outro from chapter titles</string>
   <string name="pref_chapter_detect_summary">Analyze chapter name variants like opening/ending/credits and create skip markers</string>
-  <string name="pref_auto_skip_intro_title">Auto-skip intro</string>
-  <string name="pref_auto_skip_intro_summary">Automatically skip opening markers during playback</string>
+  <string name="pref_auto_skip_intro_title">Auto-skip intros and recaps</string>
+  <string name="pref_auto_skip_intro_summary">Automatically skip intros and recaps marked by chapters or online skip markers.</string>
   <string name="pref_auto_skip_outro_title">Auto-skip outro</string>
   <string name="pref_auto_skip_outro_summary">Automatically skip ending markers during playback</string>
 

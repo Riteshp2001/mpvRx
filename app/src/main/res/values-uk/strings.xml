@@ -793,8 +793,8 @@
   <string name="pref_marker_provider_summary">Виберіть IntroDB, TIDB, AniSkip, Anime Skip або SkipDB. «Гібридний» використовує перший дійсний результат.</string>
   <string name="pref_chapter_detect_title">Визначати вступ/кінцівку за назвами розділів</string>
   <string name="pref_chapter_detect_summary">Аналізувати варіанти назв розділів на кшталт opening/ending/credits і створювати маркери пропуску</string>
-  <string name="pref_auto_skip_intro_title">Автопропуск вступу</string>
-  <string name="pref_auto_skip_intro_summary">Автоматично пропускати маркери опенінгу під час відтворення</string>
+  <string name="pref_auto_skip_intro_title">Автопропуск вступів і переказів</string>
+  <string name="pref_auto_skip_intro_summary">Автоматично пропускати вступи й короткі перекази, позначені розділами або онлайн-маркерами.</string>
   <string name="pref_auto_skip_outro_title">Автопропуск кінцівки</string>
   <string name="pref_auto_skip_outro_summary">Автоматично пропускати маркери ендінгу під час відтворення</string>
   <string name="pref_section_display_controls">Дисплей і елементи керування</string>

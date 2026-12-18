@@ -5327,10 +5327,10 @@ class PlayerViewModel(
       }
 
     val autoSkipEnabled =
-      when (activeSegment?.type) {
-        SkipSegmentType.INTRO, SkipSegmentType.RECAP -> playerPreferences.autoSkipIntro.get()
-        SkipSegmentType.OUTRO, SkipSegmentType.CREDITS, SkipSegmentType.PREVIEW -> playerPreferences.autoSkipOutro.get()
-        null -> false
+      when {
+        activeSegment == null -> false
+        activeSegment.type.isOpening -> playerPreferences.autoSkipIntro.get()
+        else -> playerPreferences.autoSkipOutro.get()
       }
     val manualSegment = activeSegment?.takeUnless { autoSkipEnabled }
     val showChip =
@@ -5381,7 +5381,8 @@ class PlayerViewModel(
         providerSegments.none { provider ->
           provider.type == chapter.type ||
             (provider.type in endingTypes && chapter.type in endingTypes) ||
-            (provider.startSeconds < chapter.endSeconds && chapter.startSeconds < provider.endSeconds)
+            (!(provider.type.isOpening && chapter.type.isOpening) &&
+              provider.startSeconds < chapter.endSeconds && chapter.startSeconds < provider.endSeconds)
         }
       }
     val merged = SkipMarkerResolver.merge(providerSegments + chapterFallbacks)

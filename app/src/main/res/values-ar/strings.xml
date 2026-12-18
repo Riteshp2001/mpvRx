@@ -670,8 +670,8 @@
   <string name="pref_marker_provider_summary">اختر IntroDB أو TIDB أو AniSkip أو Anime Skip أو SkipDB. يستخدم وضع Hybrid أول نتيجة صالحة.</string>
   <string name="pref_chapter_detect_title">اكتشاف المقدمة/النهاية من عناوين الفصول</string>
   <string name="pref_chapter_detect_summary">تحليل صيغ أسماء الفصول مثل البداية/النهاية/الشارات وإنشاء علامات تخطٍ</string>
-  <string name="pref_auto_skip_intro_title">تخطي المقدمة تلقائيًا</string>
-  <string name="pref_auto_skip_intro_summary">تخطي علامات البداية تلقائيًا أثناء التشغيل</string>
+  <string name="pref_auto_skip_intro_title">تخطي المقدمات والملخصات تلقائيًا</string>
+  <string name="pref_auto_skip_intro_summary">تخطي المقدمات والملخصات المحددة بفصول أو بعلامات تخطٍ من الإنترنت تلقائيًا.</string>
   <string name="pref_auto_skip_outro_title">تخطي النهاية تلقائيًا</string>
   <string name="pref_auto_skip_outro_summary">تخطي علامات النهاية تلقائيًا أثناء التشغيل</string>
 

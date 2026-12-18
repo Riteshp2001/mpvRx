@@ -194,14 +194,31 @@ internal object SkipMarkerResolver {
     }
 
   fun merge(segments: Iterable<SkipSegment>): List<SkipSegment> {
-    val merged = mutableListOf<SkipSegment>()
-    segments
-      .filter { segment ->
+    val valid =
+      segments.filter { segment ->
         segment.startSeconds.isFinite() &&
           segment.endSeconds.isFinite() &&
           segment.startSeconds >= 0.0 &&
           segment.isValid
-      }.sortedWith(
+      }
+    val openings = mutableListOf<SkipSegment>()
+    // Providers and embedded chapters can describe different parts of the same opening sequence.
+    // Skip across both when the markers overlap or touch, without bridging a gap of actual content.
+    for (segment in valid.filter { it.type.isOpening }.sortedBy(SkipSegment::startSeconds)) {
+      val previous = openings.lastOrNull()
+      if (previous != null && segment.startSeconds <= previous.endSeconds) {
+        openings[openings.lastIndex] =
+          previous.copy(
+            type = if (previous.type == SkipSegmentType.INTRO) previous.type else segment.type,
+            endSeconds = maxOf(previous.endSeconds, segment.endSeconds),
+          )
+      } else {
+        openings += segment
+      }
+    }
+    val merged = mutableListOf<SkipSegment>()
+    (valid.filterNot { it.type.isOpening } + openings)
+      .sortedWith(
         compareBy<SkipSegment> { it.endSeconds - it.startSeconds }
           .thenBy(SkipSegment::startSeconds)
           .thenBy { it.type.ordinal },
