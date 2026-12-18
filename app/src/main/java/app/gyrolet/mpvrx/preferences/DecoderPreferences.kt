@@ -118,7 +118,6 @@ class DecoderPreferences(
   /** Which motion backend drives interpolation where a build ships both (FongMi). */
   val motionEngine = preferenceStore.getEnum("motion_interpolation_engine", MotionEnginePreference.FONGMI)
 
-  /** Upstream libplacebo tuning (`--motion-algo` / `--motion-strength`), upstream backend only. */
+  /** Upstream libplacebo tuning (`--motion-algo`), upstream backend only. */
   val motionUpstreamAlgo = preferenceStore.getEnum("motion_upstream_algo", MotionUpstreamAlgo.GATHER)
-  val motionUpstreamStrength = preferenceStore.getFloat("motion_upstream_strength", 0f)
 }

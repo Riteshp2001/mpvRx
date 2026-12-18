@@ -98,7 +98,6 @@ class MotionInterpolationController(
         preferences.motionInterpolationTargetFps.changes(),
         preferences.motionEngine.changes(),
         preferences.motionUpstreamAlgo.changes(),
-        preferences.motionUpstreamStrength.changes(),
         // Leaving GPU Next + Vulkan switches motion interpolation off.
         preferences.gpuNext.changes(),
         preferences.useVulkan.changes(),
@@ -248,11 +247,6 @@ class MotionInterpolationController(
         }
         val algo = preferences.motionUpstreamAlgo.get().mpvValue
         if (PlaybackSession.getPropertyString("motion-algo") != algo) setOption("motion-algo", algo)
-        val strength = preferences.motionUpstreamStrength.get()
-        val currentStrength = PlaybackSession.getPropertyDouble("motion-strength")
-        if (currentStrength == null || abs(currentStrength - strength) > 0.001) {
-          setOption("motion-strength", String.format(Locale.US, "%.3f", strength))
-        }
         MotionInterpolation.appApplied = true
         PlaybackSession.getPropertyString(MotionInterpolation.UPSTREAM_OPTION) ==
           MotionInterpolation.UPSTREAM_ENABLED_VALUE
