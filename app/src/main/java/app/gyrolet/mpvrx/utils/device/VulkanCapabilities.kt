@@ -37,6 +37,18 @@ object VulkanCapabilities {
   /** Returns whether this APK and the device can both use mpv's Vulkan renderer. */
   fun isAvailable(context: Context): Boolean = isBackendIncluded && isDeviceSupported(context)
 
+  /** Returns whether the device offers OpenGL ES 3.1, needed by the OpenGL renderer paths. */
+  fun isOpenGlEsSupported(context: Context): Boolean {
+    try {
+      val packageManager = context.packageManager
+      val configInfo = packageManager.systemAvailableFeatures.firstOrNull { it.name == null }
+      return (configInfo?.reqGlEsVersion ?: 0) >= MIN_OPEN_GL_ES_VERSION
+    } catch (error: Exception) {
+      Log.e(TAG, "Failed to check OpenGL ES support", error)
+      return false
+    }
+  }
+
   /** Returns whether the device meets mpvRx's Vulkan renderer requirements. */
   fun isDeviceSupported(context: Context): Boolean {
     try {
@@ -45,16 +57,13 @@ object VulkanCapabilities {
         return false
       }
 
-      val packageManager = context.packageManager
-      val configInfo = packageManager.systemAvailableFeatures.firstOrNull { it.name == null }
-      val openGlEsVersion = configInfo?.reqGlEsVersion ?: 0
-      if (openGlEsVersion < MIN_OPEN_GL_ES_VERSION) {
+      if (!isOpenGlEsSupported(context)) {
         Log.d(TAG, "Vulkan unavailable: OpenGL ES version is below 3.1")
         return false
       }
 
       val supported =
-        packageManager.hasSystemFeature(
+        context.packageManager.hasSystemFeature(
           PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,
           minVulkanVersion,
         )

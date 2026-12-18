@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,8 +40,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.motion.MotionAvailability
+import app.gyrolet.mpvrx.domain.motion.MotionEnginePreference
+import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.domain.motion.MotionState
 import app.gyrolet.mpvrx.domain.motion.MotionTargetMode
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
@@ -122,6 +126,25 @@ fun MotionInterpolationSheet(
       }
 
       if (optionsEnabled) {
+        if (MotionInterpolation.supportsBothEngines) {
+          SectionLabel(stringResource(R.string.motion_engine_title))
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.medium),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            FilterChip(
+              selected = state.engine == MotionEnginePreference.FONGMI,
+              onClick = { preferences.motionEngine.set(MotionEnginePreference.FONGMI) },
+              label = { Text(stringResource(R.string.motion_engine_fongmi)) },
+            )
+            FilterChip(
+              selected = state.engine == MotionEnginePreference.UPSTREAM,
+              onClick = { preferences.motionEngine.set(MotionEnginePreference.UPSTREAM) },
+              label = { Text(stringResource(R.string.motion_engine_upstream)) },
+            )
+          }
+        }
+
         Divider()
 
         SectionLabel(stringResource(R.string.motion_target_title))
@@ -277,7 +300,15 @@ private fun BarrierCard(
       }
       if (availability == MotionAvailability.NEEDS_RENDERER) {
         FilledTonalButton(onClick = onEnableRenderer, modifier = Modifier.align(Alignment.End)) {
-          Text(stringResource(R.string.motion_use_gpu_next_vulkan))
+          Text(
+            stringResource(
+              if (BuildConfig.MPV_SUPPORTS_VULKAN) {
+                R.string.motion_use_gpu_next_vulkan
+              } else {
+                R.string.motion_use_gpu_next
+              }
+            )
+          )
         }
       }
     }

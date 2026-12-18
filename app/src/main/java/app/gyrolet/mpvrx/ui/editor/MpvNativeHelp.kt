@@ -86,8 +86,14 @@ internal val mpvNativeHelpEntries =
     ),
     option(
       "motion-interpolation=<0..240>",
-      "Generate motion-compensated frames on a supported gpu-next/Vulkan renderer with display sync. " +
-        "The number is a target FPS; 0 disables it. This is separate from upstream interpolation frame mixing.",
+      "FongMi builds: generate motion-compensated frames on a supported gpu-next/Vulkan renderer with " +
+        "display sync. The number is a target FPS; 0 disables it. Separate from upstream interpolation.",
+    ),
+    option(
+      "interpolation=<no|yes|motion>",
+      "Frame interpolation mode. \"motion\" generates motion-compensated frames through libplacebo " +
+        "(needs PL_API_VER >= 418 and display sync); \"yes\" is the older frame mixing. mpvRx drives " +
+        "\"motion\" for motion interpolation on Standard/No-Vulkan builds.",
     ),
     option(
       "demuxer-lavf-hls-hint=<yes|no>",

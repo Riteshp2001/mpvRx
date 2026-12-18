@@ -37,6 +37,32 @@ data class MotionConfig(
   val targetFps: Int,
 )
 
+/** Which mpv motion frame generation backend this build drives. */
+enum class MotionBackend {
+  /** FongMi fork's custom core: `--motion-interpolation=<fps>` on gpu-next + Vulkan. */
+  FONGMI_CUSTOM,
+
+  /** Upstream libplacebo frame interpolation: `--interpolation=motion`. */
+  UPSTREAM_LIBPLACEBO,
+}
+
+/** Which motion backend the user picked where a build ships both (FongMi). */
+enum class MotionEnginePreference(
+  @StringRes val titleRes: Int,
+) {
+  FONGMI(R.string.motion_engine_fongmi),
+  UPSTREAM(R.string.motion_engine_upstream),
+}
+
+/** Upstream libplacebo frame interpolation algorithm (`--motion-algo`). */
+enum class MotionUpstreamAlgo(
+  val mpvValue: String,
+  @StringRes val titleRes: Int,
+) {
+  GATHER("gather", R.string.motion_upstream_algo_gather),
+  VISUALIZE("visualize", R.string.motion_upstream_algo_visualize),
+}
+
 /**
  * Whether motion interpolation can run, checked in this order. The hard requirements
  * ([blocksEnabling]) keep it switched off; the rest are checked against the running player.
@@ -47,7 +73,7 @@ enum class MotionAvailability(
 ) {
   READY(null, false),
 
-  /** Only FongMi's mpv carries the GPU motion core. */
+  /** This build's mpvlib has no motion frame generation backend. */
   UNSUPPORTED_BUILD(R.string.motion_status_unsupported_build, true),
 
   /** The motion core runs on mpvRx's Vulkan renderer, which needs Vulkan 1.2 (Android 10+). */
@@ -96,17 +122,23 @@ enum class MotionState(
 }
 
 /**
- * GPU motion interpolation from FongMi's mpv (`vo=gpu-next`, `--motion-interpolation=<fps>`).
+ * GPU motion frame generation. The FongMi build drives FongMi mpv's custom core
+ * (`vo=gpu-next` on Vulkan, `--motion-interpolation=<fps>`); Standard/No-Vulkan builds track
+ * latest upstream mpv and drive libplacebo's frame interpolation (`--interpolation=motion`,
+ * needs libplacebo PL_API_VER >= 418).
  *
- * The motion core estimates motion between two real frames and synthesizes the frames in
- * between, up to the target rate. It replaces mpv's `interpolation` frame mixing, works with HW+
- * decoding and needs display-synced playback. It checks every source frame itself: SDR, HDR10 and
+ * Both estimate motion between two real frames and synthesize the frames in between, up to the
+ * target rate, replacing mpv's `interpolation` frame mixing. They work with HW+ decoding and
+ * need display-synced playback. The FongMi core checks every source frame itself: SDR, HDR10 and
  * Dolby Vision video is interpolated whatever the HDR output setting, while formats it cannot
  * capture, such as HLG, play through unchanged.
  */
 object MotionInterpolation {
   const val OPTION = "motion-interpolation"
   const val INFO_PROPERTY = "motion-interpolation-info"
+  const val UPSTREAM_OPTION = "interpolation"
+  const val UPSTREAM_ENABLED_VALUE = "motion"
+  const val UPSTREAM_DISABLED_VALUE = "no"
   const val MIN_TARGET_FPS = 15
   const val MAX_TARGET_FPS = 240
   const val DEFAULT_TARGET_FPS = 60
@@ -114,22 +146,84 @@ object MotionInterpolation {
   /** The rates a fixed target can use; each has its own Material symbol in the player sheet. */
   val FIXED_TARGET_FPS = listOf(60, 30, 24)
 
-  /** Only the FongMi APK ships the motion core. */
-  val isBuildSupported: Boolean
+  /** Whether this build's mpvlib ships FongMi's custom motion core. */
+  val supportsCustom: Boolean
     get() = BuildConfig.MPV_SUPPORTS_MOTION_INTERPOLATION
+
+  /** Whether this build's mpvlib ships upstream libplacebo motion frame generation. */
+  val supportsUpstream: Boolean
+    get() = BuildConfig.MPV_SUPPORTS_UPSTREAM_MOTION_INTERPOLATION
+
+  /** Whether both motion backends are available to pick from (FongMi builds). */
+  val supportsBothEngines: Boolean
+    get() = supportsCustom && supportsUpstream
+
+  /** The default motion backend when no preference is available. */
+  val backend: MotionBackend?
+    get() =
+      when {
+        supportsCustom -> MotionBackend.FONGMI_CUSTOM
+        supportsUpstream -> MotionBackend.UPSTREAM_LIBPLACEBO
+        else -> null
+      }
+
+  /** The backend the user's engine preference selects on this build. */
+  fun activeBackend(preferences: DecoderPreferences): MotionBackend? =
+    when {
+      supportsBothEngines ->
+        if (preferences.motionEngine.get() == MotionEnginePreference.UPSTREAM) {
+          MotionBackend.UPSTREAM_LIBPLACEBO
+        } else {
+          MotionBackend.FONGMI_CUSTOM
+        }
+      else -> backend
+    }
+
+  val isBuildSupported: Boolean
+    get() = backend != null
+
+  /** The mpv option that switches [backend] on and off. */
+  val optionName: String
+    get() = if (backend == MotionBackend.UPSTREAM_LIBPLACEBO) UPSTREAM_OPTION else OPTION
+
+  /** The mpv option that switches [activeBackend] on and off. */
+  fun optionName(preferences: DecoderPreferences): String =
+    if (activeBackend(preferences) == MotionBackend.UPSTREAM_LIBPLACEBO) UPSTREAM_OPTION else OPTION
 
   /** Whether mpvRx switched the motion core on in the current mpv core, as opposed to mpv.conf. */
   @Volatile var appApplied: Boolean = false
 
   @Volatile private var deviceSupported: Boolean? = null
 
-  /** Vulkan support cannot change while the app runs, so it is checked once. */
+  /** Device support cannot change while the app runs, so it is checked once. */
   fun isDeviceSupported(context: Context): Boolean =
-    deviceSupported ?: VulkanCapabilities.isDeviceSupported(context).also { deviceSupported = it }
+    deviceSupported ?: computeDeviceSupported(context).also { deviceSupported = it }
 
-  /** Like FongMi's own player, motion interpolation runs on gpu-next with Vulkan. */
+  private fun computeDeviceSupported(context: Context): Boolean =
+    if (backend == MotionBackend.UPSTREAM_LIBPLACEBO && !BuildConfig.MPV_SUPPORTS_VULKAN) {
+      // No-Vulkan builds render through OpenGL ES; libplacebo frame interpolation
+      // only needs its shaders there.
+      VulkanCapabilities.isOpenGlEsSupported(context)
+    } else {
+      VulkanCapabilities.isDeviceSupported(context)
+    }
+
+  /**
+   * The renderer selection motion interpolation needs: GPU Next on Vulkan where the build has
+   * Vulkan (the FongMi core only runs there, like FongMi's own player); GPU Next on OpenGL for
+   * No-Vulkan upstream builds.
+   */
   fun isRendererSelected(preferences: DecoderPreferences): Boolean =
-    !preferences.mediaCodecEmbed.get() && preferences.gpuNext.get() && preferences.useVulkan.get()
+    when (activeBackend(preferences)) {
+      MotionBackend.UPSTREAM_LIBPLACEBO ->
+        if (BuildConfig.MPV_SUPPORTS_VULKAN) {
+          !preferences.mediaCodecEmbed.get() && preferences.gpuNext.get() && preferences.useVulkan.get()
+        } else {
+          !preferences.mediaCodecEmbed.get() && preferences.gpuNext.get()
+        }
+      else ->
+        !preferences.mediaCodecEmbed.get() && preferences.gpuNext.get() && preferences.useVulkan.get()
+    }
 
   /** The first unmet hard requirement, or [MotionAvailability.READY]. */
   fun barrier(
@@ -180,7 +274,7 @@ object MotionInterpolation {
       ?: currentDisplayRefreshRate(context)
   }
 
-  /** The value for `--motion-interpolation`. */
+  /** The requested generation rate: Auto follows the display, Fixed uses the picked rate. */
   fun mpvTargetFps(
     config: MotionConfig,
     context: Context,
@@ -218,4 +312,17 @@ object MotionInterpolation {
   /** Android's mpv contexts cannot report the refresh rate, which display sync needs. */
   fun displayFpsOverride(context: Context): String? =
     currentDisplayRefreshRate(context)?.let { String.format(Locale.US, "%.3f", it) }
+
+  /**
+   * The vsync clock to feed display sync while motion runs for [config]. The upstream
+   * libplacebo path generates frames up to the vsync rate it is given, so a Fixed target
+   * becomes the clock itself; Auto and the FongMi core (which takes its target as an
+   * option) use the display's current refresh rate.
+   */
+  fun displayFpsOverride(config: MotionConfig, context: Context): String? =
+    if (backend == MotionBackend.UPSTREAM_LIBPLACEBO && config.mode == MotionTargetMode.FIXED) {
+      String.format(Locale.US, "%.3f", config.targetFps.toFloat())
+    } else {
+      displayFpsOverride(context)
+    }
 }

@@ -10,8 +10,10 @@
 package app.gyrolet.mpvrx.preferences
 
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
+import app.gyrolet.mpvrx.domain.motion.MotionEnginePreference
 import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.domain.motion.MotionTargetMode
+import app.gyrolet.mpvrx.domain.motion.MotionUpstreamAlgo
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
 import app.gyrolet.mpvrx.ui.player.Debanding
@@ -107,9 +109,16 @@ class DecoderPreferences(
   val anime4kThin = preferenceStore.getBoolean("anime4k_thin", false)
   val anime4kDeblur = preferenceStore.getBoolean("anime4k_deblur", false)
 
-  // GPU motion interpolation (FongMi's mpv motion core, FongMi build only)
+  // GPU motion frame generation (backend chosen per build in MotionInterpolation.activeBackend)
   val motionInterpolationEnabled = preferenceStore.getBoolean("motion_interpolation_enabled", false)
   val motionInterpolationMode = preferenceStore.getEnum("motion_interpolation_mode", MotionTargetMode.AUTO)
   val motionInterpolationTargetFps =
     preferenceStore.getInt("motion_interpolation_target_fps", MotionInterpolation.DEFAULT_TARGET_FPS)
+
+  /** Which motion backend drives interpolation where a build ships both (FongMi). */
+  val motionEngine = preferenceStore.getEnum("motion_interpolation_engine", MotionEnginePreference.FONGMI)
+
+  /** Upstream libplacebo tuning (`--motion-algo` / `--motion-strength`), upstream backend only. */
+  val motionUpstreamAlgo = preferenceStore.getEnum("motion_upstream_algo", MotionUpstreamAlgo.GATHER)
+  val motionUpstreamStrength = preferenceStore.getFloat("motion_upstream_strength", 0f)
 }

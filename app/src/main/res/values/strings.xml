@@ -1188,11 +1188,20 @@
   <!-- Motion interpolation (FongMi) -->
   <string name="motion_title">Motion interpolation</string>
   <string name="motion_configure">Motion settings</string>
-  <string name="motion_summary">Smoother motion with GPU frame interpolation. Needs GPU Next + Vulkan.</string>
+  <string name="motion_summary">Smoother motion with GPU frame interpolation. Needs GPU Next (Vulkan where supported).</string>
   <string name="motion_toast_on">Motion interpolation: %1$s</string>
   <string name="motion_toast_off">Motion interpolation off</string>
   <string name="motion_renderer_enabled">GPU Next + Vulkan on. Reopen the video.</string>
+  <string name="motion_renderer_enabled_gl">GPU Next on. Reopen the video.</string>
   <string name="motion_use_gpu_next_vulkan">Use GPU Next + Vulkan</string>
+  <string name="motion_use_gpu_next">Use GPU Next</string>
+  <string name="motion_engine_title">Motion engine</string>
+  <string name="motion_engine_fongmi">FongMi core</string>
+  <string name="motion_engine_upstream">Upstream (libplacebo)</string>
+  <string name="motion_upstream_algo_title">Motion algorithm</string>
+  <string name="motion_upstream_algo_gather">Gather</string>
+  <string name="motion_upstream_algo_visualize">Visualize</string>
+  <string name="motion_upstream_strength_title">Motion strength</string>
   <string name="motion_target_title">Target FPS</string>
   <string name="motion_target_auto">Auto</string>
   <string name="motion_target_auto_summary">Up to the display\'s max refresh rate</string>
@@ -1203,9 +1212,9 @@
   <string name="motion_status_waiting">Waiting for requirements</string>
   <string name="motion_rate_unknown">–</string>
   <string name="motion_rates">%1$s → %2$s fps · %3$s Hz</string>
-  <string name="motion_status_unsupported_build">FongMi build only</string>
+  <string name="motion_status_unsupported_build">Motion interpolation not supported in this build</string>
   <string name="motion_status_unsupported_device">Needs Vulkan 1.2 (Android 10+)</string>
-  <string name="motion_status_needs_renderer">Needs GPU Next + Vulkan</string>
+  <string name="motion_status_needs_renderer">Needs GPU Next (Vulkan where supported)</string>
   <string name="motion_status_unsupported_libmpv">Not in this mpv build. Update mpvRx.</string>
   <string name="motion_status_config_owned">Set by your mpv.conf</string>
   <string name="motion_status_renderer_restart">Reopen the video to apply</string>

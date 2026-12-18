@@ -178,6 +178,10 @@ android {
       buildConfigField("boolean", "MPV_SUPPORTS_MEDIACODEC_VULKAN", usesFongMi)
       // FongMi's mpv ships the GPU motion interpolation core.
       buildConfigField("boolean", "MPV_SUPPORTS_MOTION_INTERPOLATION", usesFongMi)
+      // Every variant's mpv carries upstream libplacebo motion frame generation
+      // (--interpolation=motion, needs PL_API_VER >= 418); FongMi builds additionally
+      // ship FongMi's custom motion core above, selectable in motion settings.
+      buildConfigField("boolean", "MPV_SUPPORTS_UPSTREAM_MOTION_INTERPOLATION", "true")
       // FongMi's mpv can send Dolby Vision straight to MediaCodec with a separate subtitle Surface.
       buildConfigField("boolean", "MPV_SUPPORTS_DOLBY_VISION_DIRECT", usesFongMi)
       // FongMi's mpv swaps the Android Surface inside the running video output.

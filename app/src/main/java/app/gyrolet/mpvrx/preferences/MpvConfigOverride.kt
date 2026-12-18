@@ -192,9 +192,13 @@ enum class MpvConfigOverride(
         add("hr-seek-framedrop")
         add("video-sync")
         add("framedrop")
-        // Only FongMi's mpv has the motion core; display sync for it needs the refresh rate.
+        // Motion frame generation (either backend); display sync for it needs the refresh rate.
         if (app.gyrolet.mpvrx.BuildConfig.MPV_SUPPORTS_MOTION_INTERPOLATION) {
           add("motion-interpolation")
+          add("display-fps-override")
+        }
+        if (app.gyrolet.mpvrx.BuildConfig.MPV_SUPPORTS_UPSTREAM_MOTION_INTERPOLATION) {
+          add("interpolation")
           add("display-fps-override")
         }
       },

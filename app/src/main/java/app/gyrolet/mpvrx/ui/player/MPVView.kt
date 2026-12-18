@@ -23,6 +23,7 @@ import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.domain.hdr.HdrToysManager
 import app.gyrolet.mpvrx.domain.motion.MotionAvailability
+import app.gyrolet.mpvrx.domain.motion.MotionBackend
 import app.gyrolet.mpvrx.domain.motion.MotionConfig
 import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
@@ -559,28 +560,40 @@ class MPVView(
     // match the video frame rate (e.g., 24fps content on 60Hz display).
     PlaybackSession.setOptionString("video-sync", "audio")
 
-    // FongMi's GPU motion core renders through gpu-next on Vulkan and needs display sync; on every
-    // other renderer playback keeps the defaults above. Changes after startup come from
-    // MotionInterpolationController.
+    // Motion frame generation needs display sync. The FongMi core renders through gpu-next on
+    // Vulkan; the upstream libplacebo path renders through either gpu VO (Vulkan or OpenGL).
+    // On every other renderer playback keeps the defaults above. Changes after startup come
+    // from MotionInterpolationController.
     val motion = inputs.motionInterpolation
+    val motionBackend = MotionInterpolation.activeBackend(decoderPreferences)
     val motionStarts =
       motion.enabled &&
         MotionInterpolation.barrier(context, decoderPreferences) == MotionAvailability.READY &&
-        backend.vo == "gpu-next" &&
-        useVulkan
+        when (motionBackend) {
+          MotionBackend.FONGMI_CUSTOM -> backend.vo == "gpu-next" && useVulkan
+          MotionBackend.UPSTREAM_LIBPLACEBO -> backend.vo == "gpu-next" || backend.vo == "gpu"
+          null -> false
+        }
     // A new core starts without mpvRx's motion settings; mpv.conf may still enable it.
     MotionInterpolation.appApplied =
-      motionStarts &&
-      !MpvConfigOverridePolicy.isOwnedByMpvConf(MotionInterpolation.OPTION)
+      motionStarts && !MpvConfigOverridePolicy.isOwnedByMpvConf(MotionInterpolation.optionName(decoderPreferences))
     if (motionStarts) {
-      MotionInterpolation.displayFpsOverride(context)?.let {
+      MotionInterpolation.displayFpsOverride(motion, context)?.let {
         PlaybackSession.setOptionString("display-fps-override", it)
       }
       PlaybackSession.setOptionString("video-sync", "display-resample")
-      PlaybackSession.setOptionString(
-        MotionInterpolation.OPTION,
-        MotionInterpolation.mpvTargetFps(motion, context).toString(),
-      )
+      when (motionBackend) {
+        MotionBackend.UPSTREAM_LIBPLACEBO ->
+          PlaybackSession.setOptionString(
+            MotionInterpolation.UPSTREAM_OPTION,
+            MotionInterpolation.UPSTREAM_ENABLED_VALUE,
+          )
+        else ->
+          PlaybackSession.setOptionString(
+            MotionInterpolation.OPTION,
+            MotionInterpolation.mpvTargetFps(motion, context).toString(),
+          )
+      }
     }
 
     // These are native property/command operations (shader list changes), not mpv options.
@@ -942,7 +955,14 @@ class MPVView(
   private fun applyFrameRate() = updateFrameRate()
 
   private fun isMotionInterpolationRunning(): Boolean =
-    MotionInterpolation.isBuildSupported && (PlaybackSession.getPropertyInt(MotionInterpolation.OPTION) ?: 0) > 0
+    when (MotionInterpolation.activeBackend(decoderPreferences)) {
+      MotionBackend.UPSTREAM_LIBPLACEBO ->
+        PlaybackSession.getPropertyString(MotionInterpolation.UPSTREAM_OPTION) ==
+          MotionInterpolation.UPSTREAM_ENABLED_VALUE
+      MotionBackend.FONGMI_CUSTOM ->
+        (PlaybackSession.getPropertyInt(MotionInterpolation.OPTION) ?: 0) > 0
+      null -> false
+    }
 
   /** mpv cannot query Android's refresh rate; keep display sync in step with mode switches. */
   private val displayListener =
@@ -953,7 +973,7 @@ class MPVView(
 
       override fun onDisplayChanged(displayId: Int) {
         if (displayId != Display.DEFAULT_DISPLAY || isExiting || !isMotionInterpolationRunning()) return
-        MotionInterpolation.displayFpsOverride(context)?.let {
+        MotionInterpolation.displayFpsOverride(MotionInterpolation.config(decoderPreferences), context)?.let {
           PlaybackSession.setOptionString("display-fps-override", it)
         }
       }
