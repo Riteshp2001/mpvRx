@@ -75,7 +75,7 @@ enum class DolbyVisionFel(
     }
 }
 
-internal data class DolbyVisionOptions(
+data class DolbyVisionOptions(
   val direct: Boolean = false,
   /**
    * FongMi's TV app policy "On": request direct MediaCodec output even when the device does
@@ -99,7 +99,7 @@ internal data class DolbyVisionOptions(
  * [AssumeSupported] forces direct output without probing first. [AssumeUnsupported] never
  * uses direct output and renders through the configured GPU output.
  */
-internal enum class DolbyVisionOutputPolicy(
+enum class DolbyVisionOutputPolicy(
   @StringRes val titleRes: Int,
   val options: DolbyVisionOptions,
 ) {

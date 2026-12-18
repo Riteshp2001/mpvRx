@@ -227,6 +227,11 @@ internal class PopupPlayerWindow(
             startCornerTouch(event, width, height)
           }
           MotionEvent.ACTION_MOVE -> {
+            val pinchTouch = pinch
+            if (pinchTouch != null) {
+              resizeFromPinch(pinchTouch, event)
+              return true
+            }
             val touch = cornerTouch
             if (touch != null) {
               val dx = event.rawX - touch.rawX
@@ -246,8 +251,24 @@ internal class PopupPlayerWindow(
               if (interceptingResize) resizeFromCorner(touch, dx, dy)
             }
           }
-          MotionEvent.ACTION_POINTER_DOWN -> finishCornerTouch()
+          MotionEvent.ACTION_POINTER_DOWN -> {
+            if (event.pointerCount >= 2) {
+              startPinch(event)
+            } else {
+              finishCornerTouch()
+            }
+          }
+          MotionEvent.ACTION_POINTER_UP -> {
+            if (pinch != null && event.pointerCount < 2) {
+              finishPinch(event)
+              return true
+            }
+          }
           MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            if (pinch != null) {
+              finishPinch(event, saveSize = event.actionMasked == MotionEvent.ACTION_UP)
+              return true
+            }
             finishCornerTouch(saveSize = event.actionMasked == MotionEvent.ACTION_UP)
             if (interceptingResize) {
               interceptingResize = false
@@ -255,7 +276,7 @@ internal class PopupPlayerWindow(
             }
           }
         }
-        return interceptingResize || super.dispatchTouchEvent(event)
+        return pinch != null || interceptingResize || super.dispatchTouchEvent(event)
       }
     }.apply {
       background = outline
@@ -337,6 +358,7 @@ internal class PopupPlayerWindow(
   private var startY = 0
   private var draggingWindow = false
   private var cornerTouch: CornerTouch? = null
+  private var pinch: PinchTouch? = null
   private var interceptingResize = false
   private val overlayEase = PathInterpolator(0.2f, 0f, 0f, 1f)
   private var layoutPending = false
@@ -358,6 +380,18 @@ internal class PopupPlayerWindow(
     val rawY: Float,
     val start: PopupWindowBounds,
     val screen: PopupWindowBounds,
+    val restoreControls: Boolean,
+  )
+
+  /** A two-finger resize: the gesture centre stays over the same point of the video. */
+  private data class PinchTouch(
+    val firstId: Int,
+    val secondId: Int,
+    val startDistance: Float,
+    val start: PopupWindowBounds,
+    val screen: PopupWindowBounds,
+    val fractionX: Float,
+    val fractionY: Float,
     val restoreControls: Boolean,
   )
 
@@ -499,6 +533,118 @@ internal class PopupPlayerWindow(
     placeWindow()
   }
 
+  private fun startPinch(event: MotionEvent) {
+    if (pinch != null || event.pointerCount < 2) return
+    val startDistance =
+      hypot(
+        event.getRawX(0) - event.getRawX(1),
+        event.getRawY(0) - event.getRawY(1),
+      )
+    if (startDistance < slop) return
+    if (interceptingResize) {
+      // A corner drag that turns into a pinch keeps the size it had reached.
+      finishCornerTouch(saveSize = true)
+      interceptingResize = false
+    } else {
+      finishCornerTouch()
+    }
+    // The first finger may have been dragging the window. Pinch owns the gesture now;
+    // finishPinch re-anchors the remaining finger so it cannot jump the window.
+    draggingWindow = false
+    val start = PopupWindowBounds(params.x, params.y, params.width, params.height)
+    val screen = PopupWindowBounds(safeBounds.left, safeBounds.top, safeBounds.width(), safeBounds.height())
+    val centerX = (event.getRawX(0) + event.getRawX(1)) / 2f
+    val centerY = (event.getRawY(0) + event.getRawY(1)) / 2f
+    pinch =
+      PinchTouch(
+        firstId = event.getPointerId(0),
+        secondId = event.getPointerId(1),
+        startDistance = startDistance,
+        start = start,
+        screen = screen,
+        fractionX = ((centerX - start.x) / start.width).coerceIn(0f, 1f),
+        fractionY = ((centerY - start.y) / start.height).coerceIn(0f, 1f),
+        restoreControls = controlsVisible,
+      )
+    setControlsVisible(false)
+  }
+
+  private fun resizeFromPinch(
+    touch: PinchTouch,
+    event: MotionEvent,
+  ) {
+    val first = event.findPointerIndex(touch.firstId)
+    val second = event.findPointerIndex(touch.secondId)
+    if (first < 0 || second < 0) return
+    val distance =
+      hypot(
+        event.getRawX(first) - event.getRawX(second),
+        event.getRawY(first) - event.getRawY(second),
+      )
+    val scale = distance / touch.startDistance
+    val centerX = (event.getRawX(first) + event.getRawX(second)) / 2f
+    val centerY = (event.getRawY(first) + event.getRawY(second)) / 2f
+
+    // Keep the gesture centre anchored even when the fingers drift or the popup
+    // is already touching a screen edge, then let placeWindow() do final clamping.
+    val maxWidthByX =
+      minOf(
+        if (touch.fractionX > 0f) (centerX - touch.screen.x) / touch.fractionX else Float.MAX_VALUE,
+        if (touch.fractionX < 1f) (touch.screen.right - centerX) / (1f - touch.fractionX) else Float.MAX_VALUE,
+      )
+    val maxHeightByY =
+      minOf(
+        if (touch.fractionY > 0f) (centerY - touch.screen.y) / touch.fractionY else Float.MAX_VALUE,
+        if (touch.fractionY < 1f) (touch.screen.bottom - centerY) / (1f - touch.fractionY) else Float.MAX_VALUE,
+      )
+    val width =
+      fittedPopupWidth(
+        (touch.start.width * scale).roundToInt(),
+        aspectRatio,
+        maxWidthByX.roundToInt().coerceAtLeast(1),
+        maxHeightByY.roundToInt().coerceAtLeast(1),
+        dp(200f),
+        dp(100f),
+      )
+    val height = (width / aspectRatio).roundToInt().coerceIn(1, touch.screen.height)
+    params.x = (centerX - touch.fractionX * width).roundToInt()
+    params.y = (centerY - touch.fractionY * height).roundToInt()
+    params.width = width
+    params.height = height
+    placeWindow()
+  }
+
+  private fun finishPinch(
+    event: MotionEvent? = null,
+    saveSize: Boolean = false,
+  ) {
+    val touch = pinch ?: return
+    pinch = null
+    if (saveSize && params.width != touch.start.width) {
+      preferredWidthDp = params.width / density
+      preferences.popupPlayerWidthDp.set(preferredWidthDp)
+    }
+    if (event?.actionMasked == MotionEvent.ACTION_POINTER_UP) {
+      // One finger remains: start its window drag from where it is now, not from
+      // the position it had before the pinch.
+      val liftedId = event.getPointerId(event.actionIndex)
+      val remainingId = if (liftedId == touch.firstId) touch.secondId else touch.firstId
+      val index = event.findPointerIndex(remainingId)
+      if (index >= 0) {
+        downRawX = event.getRawX(index)
+        downRawY = event.getRawY(index)
+        startX = params.x
+        startY = params.y
+      }
+    }
+    draggingWindow = false
+    if (touch.restoreControls || PlaybackSession.state.value.paused) {
+      setControlsVisible(true)
+    } else if (controlsVisible) {
+      postponeControlsHide()
+    }
+  }
+
   private fun finishCornerTouch(saveSize: Boolean = false) {
     val touch = cornerTouch ?: return
     cornerTouch = null
@@ -592,6 +738,9 @@ internal class PopupPlayerWindow(
     if (!refreshBounds(initial = true)) return false
     updateChromeSize()
     handler.postDelayed(startupTimeout, STARTUP_TIMEOUT_MS)
+    // The overlay is the reason the device should stay awake, so the flag belongs
+    // to this window, not the activity that happened to launch it.
+    setKeepAwake(true)
     return try {
       windows.addView(root, params)
       added = true
@@ -600,14 +749,23 @@ internal class PopupPlayerWindow(
       true
     } catch (error: WindowManager.BadTokenException) {
       Log.w(TAG, "Could not show the popup player", error)
+      setKeepAwake(false)
       false
     } catch (error: WindowManager.InvalidDisplayException) {
       Log.w(TAG, "The popup player display is unavailable", error)
+      setKeepAwake(false)
       false
     } catch (error: SecurityException) {
       Log.w(TAG, "Overlay permission denied for the popup player", error)
+      setKeepAwake(false)
       false
     }
+  }
+
+  /** Keep the screen on only while the popup overlay is actually attached. */
+  private fun setKeepAwake(enabled: Boolean) {
+    val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+    params.flags = if (enabled) params.flags or flag else params.flags and flag.inv()
   }
 
   private fun scheduleReveal(delayMs: Long = 0L) {
@@ -662,6 +820,7 @@ internal class PopupPlayerWindow(
     if (callbacksRegistered) windowContext.unregisterComponentCallbacks(configuration)
     if (added) {
       added = false
+      setKeepAwake(false)
       try {
         windows.removeViewImmediate(root)
       } catch (error: IllegalArgumentException) {
@@ -888,15 +1047,15 @@ internal class PopupPlayerWindow(
       playPauseButton.setImageResource(if (session.paused) Icons.Platform.Play else Icons.Platform.Pause)
       playPauseButton.contentDescription =
         windowContext.getString(if (session.paused) R.string.popup_play_play else R.string.popup_play_pause)
-      if (!interceptingResize) setControlsVisible(true)
-    } else if (!session.paused && controlsVisible && cornerTouch == null &&
+      if (!interceptingResize && pinch == null) setControlsVisible(true)
+    } else if (!session.paused && controlsVisible && cornerTouch == null && pinch == null &&
       scrubGeneration == null && SystemClock.uptimeMillis() >= controlsHideAt
     ) {
       setControlsVisible(false)
     }
     if (session.phase == PlaybackPhase.READY || session.phase == PlaybackPhase.BACKGROUND) {
       val videoAspect = videoAspect()
-      if (videoAspect != null && videoAspect != aspectRatio && !draggingWindow && cornerTouch == null) {
+      if (videoAspect != null && videoAspect != aspectRatio && !draggingWindow && cornerTouch == null && pinch == null) {
         aspectRatio = videoAspect
         sizeWindow(preferredWidth(params.width))
         placeWindow()
@@ -934,6 +1093,13 @@ internal class PopupPlayerWindow(
         screen.width != safeBounds.width() || screen.height != safeBounds.height()
       ) {
         finishCornerTouch()
+      }
+    }
+    pinch?.screen?.let { screen ->
+      if (screen.x != safeBounds.left || screen.y != safeBounds.top ||
+        screen.width != safeBounds.width() || screen.height != safeBounds.height()
+      ) {
+        finishPinch(saveSize = true)
       }
     }
     if (initial) {

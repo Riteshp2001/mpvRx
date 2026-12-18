@@ -45,8 +45,8 @@ internal data class PopupWindowBounds(
   val width: Int,
   val height: Int,
 ) {
-  private val right: Int get() = x + width
-  private val bottom: Int get() = y + height
+  val right: Int get() = x + width
+  val bottom: Int get() = y + height
 
   fun resizeFrom(
     corner: PopupCorner,
