@@ -6208,6 +6208,17 @@ class PlayerActivity :
         if (!initialPositionApplied) {
           restorePlaybackPosition(state, loadGeneration)
         } else if (
+          // mpv can drop `start=` on some files (an MKV whose index is not read yet starts at 0
+          // and reports no error), so seek again when the file really began at the beginning.
+          PlaybackSession.requestedStartSeconds(loadGeneration)?.let { requested ->
+            val current = PlaybackSession.getPropertyDouble("time-pos")
+            requested > 3.0 && current != null && current < requested - 3.0
+          } == true
+        ) {
+          PlaybackSession.requestedStartSeconds(loadGeneration)?.let { requested ->
+            PlaybackSession.commandForGeneration(loadGeneration, "seek", requested.toString(), "absolute")
+          }
+        } else if (
           state != null &&
           playerPreferences.resumePlaybackMode.get() == ResumePlaybackMode.Always &&
           state.lastPosition > 3 &&
