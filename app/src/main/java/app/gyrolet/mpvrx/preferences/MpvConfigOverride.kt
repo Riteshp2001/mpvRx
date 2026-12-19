@@ -259,6 +259,7 @@ object MpvConfigControlledFeatures {
       "ad-orender-config",
       "ad-orender-library",
       "ad-orender-bridge-path",
+      "ad-orender-channel-mode",
     )
 
   val DOLBY_VISION = setOf("android-dolby-vision-output", "demuxer-dovi-profile7", "android-dovi-fel")

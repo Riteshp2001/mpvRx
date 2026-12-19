@@ -44,8 +44,6 @@ import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.LyricsTranslationDisplayMode
 import app.gyrolet.mpvrx.preferences.MediaLibraryType
 import app.gyrolet.mpvrx.preferences.MediaServerPreferences
-import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
-import app.gyrolet.mpvrx.preferences.OmniphonyOutput
 import app.gyrolet.mpvrx.preferences.AudioNightMode
 import app.gyrolet.mpvrx.preferences.MusicSourceProvider
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
@@ -1054,44 +1052,4 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
       }
     }
   }
-}
-
-@Composable
-private fun OmniphonyPreferences(
-  preferences: AudioPreferences,
-  configOwnedOptions: Set<String>,
-) {
-  val enabled by preferences.omniphonyEnabled.collectAsState()
-  val available = MpvConfigControlledFeatures.OMNIPHONY.none(configOwnedOptions::contains)
-  SwitchPreference(
-    modifier = Modifier.settingsSearchTarget(R.string.pref_audio_omniphony_title),
-    value = enabled,
-    enabled = available,
-    onValueChange = preferences.omniphonyEnabled::set,
-    title = { Text(stringResource(R.string.pref_audio_omniphony_title)) },
-    summary = { Text(stringResource(R.string.pref_audio_omniphony_summary)) },
-  )
-
-  PreferenceDivider()
-  val output by preferences.omniphonyOutput.collectAsState()
-  ExpressivePreferenceItem {
-    ListPreference(
-      modifier = Modifier.settingsSearchTarget(R.string.pref_audio_omniphony_output),
-      value = output,
-      onValueChange = preferences.omniphonyOutput::set,
-      values = OmniphonyOutput.entries,
-      enabled = available && enabled,
-      valueToText = { AnnotatedString(stringResource(it.title)) },
-      title = { Text(stringResource(R.string.pref_audio_omniphony_output)) },
-      summary = {
-        Column {
-          Text(stringResource(output.title))
-          if (output.layout != null) {
-            Text(stringResource(R.string.pref_audio_omniphony_speakers_summary))
-          }
-        }
-      },
-    )
-  }
-
 }
