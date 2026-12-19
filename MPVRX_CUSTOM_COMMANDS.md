@@ -92,6 +92,7 @@ mpvRx also syncs `script-opts/` from the selected mpv config folder.
 | `video_filters` | Opens video filter controls. |
 | `lua_scripts` | Opens the scripts panel. |
 | `hdr_screen_output` | Opens HDR screen output controls. |
+| `video_alignment` | Opens the horizontal video alignment bottom sheet. |
 
 ### Reserved Observer Properties
 

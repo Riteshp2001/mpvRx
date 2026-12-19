@@ -7121,6 +7121,10 @@ class PlayerViewModel(
       "frame_navigation" -> {
         sheetShown.value = Sheets.FrameNavigation
       }
+      "video_alignment" -> {
+        panelShown.value = Panels.None
+        sheetShown.value = Sheets.VideoAlignment
+      }
       else -> {
         panelShown.value =
           when (data) {
