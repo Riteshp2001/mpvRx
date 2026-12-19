@@ -3314,6 +3314,11 @@
   <string name="jellyfin_top_picks_subtitle">Popular and trending on your server</string>
   <string name="jellyfin_music_subtitle">Albums and tracks</string>
   <string name="jellyfin_connect_message">Stream your library with mpvRx hardware decoding, no transcoding needed.</string>
+  <string name="jellyfin_discovery_title">Local servers</string>
+  <string name="jellyfin_discovery_scan">Scan LAN</string>
+  <string name="jellyfin_discovery_scanning">Scanning…</string>
+  <string name="jellyfin_discovery_none_found">No Jellyfin servers found on your local network. You can still enter the address manually.</string>
+  <string name="jellyfin_discovery_unavailable">Local discovery is unavailable. Enter the server address manually.</string>
   <string name="jellyfin_empty_folder_message">There\'s no media in this folder yet.</string>
   <string name="jellyfin_no_results_message">Nothing matched “%1$s”. Try another title or category.</string>
   <string name="jellyfin_filter_all">All</string>

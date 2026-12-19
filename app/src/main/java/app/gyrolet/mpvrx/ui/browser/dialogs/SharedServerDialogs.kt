@@ -107,6 +107,7 @@ fun SharedAddServerDialog(
   onDismiss: () -> Unit,
   onSubmit: () -> Unit,
   headerIcon: (@Composable () -> Unit)? = null,
+  serverDiscoveryContent: (@Composable () -> Unit)? = null,
   additionalFields: (@Composable () -> Unit)? = null,
 ) {
   if (!isOpen) return
@@ -134,6 +135,8 @@ fun SharedAddServerDialog(
           .navigationBarsPadding(),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+      serverDiscoveryContent?.invoke()
+
       // Server URL Input
       OutlinedTextField(
         value = serverUrl,
