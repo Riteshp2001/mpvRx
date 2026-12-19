@@ -16,6 +16,7 @@ import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import app.gyrolet.mpvrx.App
 import app.gyrolet.mpvrx.BuildConfig
+import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -175,13 +176,29 @@ object UpdateInstaller {
   ) {
     if (!BuildConfig.ENABLE_UPDATE_FEATURE) return
     if (!hasPermission(context)) {
+      // Some TVs (Hisense Google TV, for one) hide the per-app "Install unknown apps" page: Settings
+      // opens but only says it cannot find it. Android's installer asks for the permission itself
+      // with a Settings button that works there, so TVs hand the APK to it instead.
+      if (DeviceFormFactor.isTelevision(context)) {
+        resumeAfterPermission = false
+        manualInstall(context, release)
+        return
+      }
       resumeAfterPermission = true
       UpdateWork.update(context) { it.copy(stage = UpdateStage.PERMISSION, automatic = false) }
-      withContext(Dispatchers.Main) {
-        context.startActivity(
-          Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+      val opened =
+        withContext(Dispatchers.Main) {
+          runCatching {
+            context.startActivity(
+              Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+          }.isSuccess
+        }
+      if (!opened) {
+        // No settings page at all: the system installer asks for the permission instead.
+        resumeAfterPermission = false
+        manualInstall(context, release)
       }
       return
     }
