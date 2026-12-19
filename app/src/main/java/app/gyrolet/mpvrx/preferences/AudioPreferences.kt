@@ -27,7 +27,9 @@ class AudioPreferences(
   /** Music and audiobooks keep playing when mpvRx is removed from Recents; video always ends. */
   val keepAudioOnTaskRemoved = preferenceStore.getBoolean("audio_keep_on_task_removed", true)
   val volumeNormalization = preferenceStore.getBoolean("audio_volume_normalization", false)
-  val omniphonyEnabled = preferenceStore.getBoolean("audio_omniphony_enabled", false)
+  // On by default: supported tracks render spatially (passthrough still wins
+  // when the output accepts it, and engine failures fall back to native decoding).
+  val omniphonyEnabled = preferenceStore.getBoolean("audio_omniphony_enabled", true)
   val omniphonyOutput = preferenceStore.getEnum("audio_omniphony_output", OmniphonyOutput.Headphones)
   val omniphonyOsc = preferenceStore.getBoolean("audio_omniphony_osc", false)
   val omniphonyOscPort = preferenceStore.getInt("audio_omniphony_osc_port", 9000)
