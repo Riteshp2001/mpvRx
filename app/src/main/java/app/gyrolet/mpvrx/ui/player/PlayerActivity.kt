@@ -6207,27 +6207,26 @@ class PlayerActivity :
       if (positionRestoreOverride == null) {
         if (!initialPositionApplied) {
           restorePlaybackPosition(state, loadGeneration)
-        } else if (
-          // mpv can drop `start=` on some files (an MKV whose index is not read yet starts at 0
-          // and reports no error), so seek again when the file really began at the beginning.
+        } else {
+          // mpv can drop `start=` on some files and start at 0 without reporting an error, so
+          // check the real position and seek again when the file began at the beginning.
           PlaybackSession.requestedStartSeconds(loadGeneration)?.let { requested ->
             val current = PlaybackSession.getPropertyDouble("time-pos")
-            requested > 3.0 && current != null && current < requested - 3.0
-          } == true
-        ) {
-          PlaybackSession.requestedStartSeconds(loadGeneration)?.let { requested ->
-            PlaybackSession.commandForGeneration(loadGeneration, "seek", requested.toString(), "absolute")
+            if (requested > 3.0 && current != null && current < requested - 3.0) {
+              PlaybackSession.commandForGeneration(loadGeneration, "seek", requested.toString(), "absolute")
+            }
           }
-        } else if (
-          state != null &&
-          playerPreferences.resumePlaybackMode.get() == ResumePlaybackMode.Always &&
-          state.lastPosition > 3 &&
-          !viewModel.isAudioOnly.value &&
-          !isCurrentMediaKnownAudio() &&
-          playerPreferences.showResumeIndicatorOverlay.get()
-        ) {
-          withContext(Dispatchers.Main) {
-            viewModel.playerUpdate.value = PlayerUpdates.ResumedFrom(state.lastPosition)
+          if (
+            state != null &&
+            playerPreferences.resumePlaybackMode.get() == ResumePlaybackMode.Always &&
+            state.lastPosition > 3 &&
+            !viewModel.isAudioOnly.value &&
+            !isCurrentMediaKnownAudio() &&
+            playerPreferences.showResumeIndicatorOverlay.get()
+          ) {
+            withContext(Dispatchers.Main) {
+              viewModel.playerUpdate.value = PlayerUpdates.ResumedFrom(state.lastPosition)
+            }
           }
         }
       }
