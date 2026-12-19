@@ -39,6 +39,9 @@ internal data class Omniphony(
       // AtomicFile does not create parent directories; without this the write
       // fails and no Omniphony options are ever applied.
       config.baseFile.parentFile.mkdirs()
+      // The engine restores a live-state sidecar over config.yaml when one
+      // exists; drop it so the output chosen here is the one that boots.
+      config.baseFile.resolveSibling("config.live.yaml").delete()
       val stream = config.startWrite()
       try {
         stream.write(yaml.toByteArray())
