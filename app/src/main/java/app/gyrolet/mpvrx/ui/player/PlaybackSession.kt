@@ -573,7 +573,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private var pendingPositionRestoreOverride: Pair<Long, PlaybackPositionRestoreOverride>? = null
   private var shutdownPositionRestore: Pair<String, PlaybackPositionRestoreOverride>? = null
   private var initialPositionGeneration = 0L
-  private var initialPositionSeconds = 0.0
+  private var requestedStartPositionSeconds = 0.0
   private var playbackTransitionAudioGuardToken = 0L
   private var playbackTransitionAudioGuardPreviousMute: Boolean? = null
   private var playbackTransitionAudioGuardCanRestore = false
@@ -2259,7 +2259,7 @@ object PlaybackSession : MPVLib.EventObserver {
         } ?: 0L
       pendingPositionRestoreOverride = positionRestoreOverride?.let { generation to it }
       initialPositionGeneration = generation.takeIf { initialPosition != null } ?: 0L
-      initialPositionSeconds = initialPosition ?: 0.0
+      requestedStartPositionSeconds = initialPosition ?: 0.0
       val holdForPositionRestore = pendingPositionRestoreGeneration == generation
       deferredVideoSelectionGeneration =
         generation.takeIf { deferVideoSelectionUntilSurface }
@@ -2393,7 +2393,7 @@ object PlaybackSession : MPVLib.EventObserver {
   /** The `start=` position this load asked mpv for, or null when none was requested. */
   fun requestedStartSeconds(generation: Long): Double? =
     nativeLock.withLock {
-      initialPositionSeconds.takeIf { generation > 0L && initialPositionGeneration == generation && it > 0.0 }
+      requestedStartPositionSeconds.takeIf { generation > 0L && initialPositionGeneration == generation && it > 0.0 }
     }
 
   fun completePositionRestore(generation: Long) {
