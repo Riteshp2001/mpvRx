@@ -1244,7 +1244,7 @@ object SearchablePreferences {
         SearchablePreference(
           titleRes = R.string.pref_audio_omniphony_title,
           summaryRes = R.string.pref_audio_omniphony_summary,
-          keywords = listOf("spatial", "binaural", "headphones", "surround", "atmos", "dts", "iamf", "eclipsa", "osc"),
+          keywords = listOf("spatial", "binaural", "headphones", "surround", "atmos", "dts", "iamf", "eclipsa"),
           category = "Audio",
           screen = AudioPreferencesScreen,
         ),

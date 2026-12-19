@@ -411,10 +411,6 @@
   <string name="pref_audio_omniphony_714">7.1.4 speakers</string>
   <string name="pref_audio_omniphony_916">9.1.6 speakers</string>
   <string name="pref_audio_omniphony_speakers_summary">Use Auto under Audio channels and an output that supports your speaker layout.</string>
-  <string name="pref_audio_omniphony_osc">Omniphony OSC control</string>
-  <string name="pref_audio_omniphony_osc_summary">Allow local OSC clients to control the renderer on this device.</string>
-  <string name="pref_audio_omniphony_osc_port">OSC receive port</string>
-  <string name="pref_audio_omniphony_osc_port_summary">Enter a port from 1 to 65535. Default: 9000.</string>
   <string name="pref_audio_skip_silence_title">Skip silence</string>
   <string name="pref_audio_skip_silence_summary">Shortens silent stretches, such as pauses in podcasts and audiobooks</string>
   <string name="pref_audio_crossfade_title">Crossfade</string>

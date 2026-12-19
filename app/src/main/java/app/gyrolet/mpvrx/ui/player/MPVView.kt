@@ -207,10 +207,7 @@ class MPVView(
     val audioKey = "${audioPreferences.audioOutput.get().name},${audioPreferences.audioPassthrough.get().name}"
     val omniphony =
       if (audioPreferences.omniphonyEnabled.get() && !MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.OMNIPHONY)) {
-        Omniphony(
-          output = audioPreferences.omniphonyOutput.get(),
-          oscPort = audioPreferences.omniphonyOscPort.get().coerceIn(1, 65535).takeIf { audioPreferences.omniphonyOsc.get() },
-        )
+        Omniphony(output = audioPreferences.omniphonyOutput.get())
       } else {
         null
       }

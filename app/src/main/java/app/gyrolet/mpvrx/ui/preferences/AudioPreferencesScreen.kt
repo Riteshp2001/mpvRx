@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -31,7 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
@@ -1096,40 +1094,4 @@ private fun OmniphonyPreferences(
     )
   }
 
-  PreferenceDivider()
-  val osc by preferences.omniphonyOsc.collectAsState()
-  SwitchPreference(
-    modifier = Modifier.settingsSearchTarget(R.string.pref_audio_omniphony_osc),
-    value = osc,
-    enabled = available && enabled,
-    onValueChange = preferences.omniphonyOsc::set,
-    title = { Text(stringResource(R.string.pref_audio_omniphony_osc)) },
-    summary = { Text(stringResource(R.string.pref_audio_omniphony_osc_summary)) },
-  )
-
-  PreferenceDivider()
-  val port by preferences.omniphonyOscPort.collectAsState()
-  ExpressivePreferenceItem {
-    TextFieldPreference(
-      modifier = Modifier.settingsSearchTarget(R.string.pref_audio_omniphony_osc_port),
-      value = port.toString(),
-      enabled = available && enabled && osc,
-      onValueChange = { input ->
-        input.toIntOrNull()?.takeIf { it in 1..65535 }?.let { preferences.omniphonyOscPort.set(it) }
-      },
-      textToValue = String::trim,
-      title = { Text(stringResource(R.string.pref_audio_omniphony_osc_port)) },
-      summary = { Text(port.toString()) },
-      textField = { value, onValueChange, _ ->
-        TextField(
-          value,
-          onValueChange,
-          modifier = Modifier.fillMaxWidth(),
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-          supportingText = { Text(stringResource(R.string.pref_audio_omniphony_osc_port_summary)) },
-          singleLine = true,
-        )
-      },
-    )
-  }
 }

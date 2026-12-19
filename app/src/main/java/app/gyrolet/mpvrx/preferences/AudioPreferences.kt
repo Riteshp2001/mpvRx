@@ -31,8 +31,6 @@ class AudioPreferences(
   // when the output accepts it, and engine failures fall back to native decoding).
   val omniphonyEnabled = preferenceStore.getBoolean("audio_omniphony_enabled", true)
   val omniphonyOutput = preferenceStore.getEnum("audio_omniphony_output", OmniphonyOutput.Headphones)
-  val omniphonyOsc = preferenceStore.getBoolean("audio_omniphony_osc", false)
-  val omniphonyOscPort = preferenceStore.getInt("audio_omniphony_osc_port", 9000)
   /** Lifts dialogue and quiet sounds so playback stays intelligible at a low volume. */
   val nightMode = preferenceStore.getEnum("audio_night_mode", AudioNightMode.OFF)
   /** Extra gain in dB applied after the EQ, on top of mpv's own volume. */
