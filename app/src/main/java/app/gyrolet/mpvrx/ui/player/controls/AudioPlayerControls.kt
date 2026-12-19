@@ -130,6 +130,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -895,6 +896,9 @@ private fun AudioSpectrumCaptureEffect(
   }
 }
 
+/** A pinch that ends below this share of its starting span shows the whole artwork. */
+private const val PINCH_FULL_ARTWORK_ZOOM = 0.8f
+
 @Composable
 private fun CoverArtCardImage(
   bitmap: Bitmap?,
@@ -1389,6 +1393,7 @@ fun AudioPlayerControls(
   val audioPreferences = koinInject<AudioPreferences>()
   val gesturePreferences = koinInject<GesturePreferences>()
   val immersiveArtworkEnabled by audioPreferences.immersiveArtwork.collectAsState()
+  val fullArtwork by audioPreferences.fullArtwork.collectAsState()
   val animatedAlbumArtwork by audioPreferences.animatedAlbumArtwork.collectAsState()
   val highQualityArtwork by audioPreferences.highQualityArtwork.collectAsState()
   val artworkQuery =
@@ -2089,12 +2094,21 @@ fun AudioPlayerControls(
                   } else {
                     androidx.compose.ui.graphics.RectangleShape
                   }
-                val coverSize =
-                  if (isPortrait || useDualPane) {
+                // Pinched in, a cover keeps its own shape instead of being cropped to fill the card.
+                val showFullArtwork = fullArtwork && !showImmersiveArtwork
+                val coverSize = { cover: Bitmap? ->
+                  if (showFullArtwork) {
+                    Modifier.aspectRatio(
+                      cover?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height } ?: 1f,
+                      matchHeightConstraintsFirst = dualPaneLandscape || !(isPortrait || useDualPane),
+                    )
+                  } else if (isPortrait || useDualPane) {
                     Modifier.aspectRatio(1f, matchHeightConstraintsFirst = dualPaneLandscape)
                   } else {
                     Modifier.fillMaxSize()
                   }
+                }
+                val coverScale = if (isAudiobook || showFullArtwork) ContentScale.Fit else ContentScale.Crop
                 val coverTopShade =
                   if (isPortrait) Modifier.artworkHeaderVignette(immersiveSurfaceColor, 120.dp) else Modifier
                 val density = LocalDensity.current
@@ -2315,6 +2329,41 @@ fun AudioPlayerControls(
                             if (isLeftSide) viewModel.leftSeek() else viewModel.rightSeek()
                           }
                         }
+                      }.pointerInput(audioPreferences, showImmersiveArtwork, showVisualizer) {
+                        if (showImmersiveArtwork || showVisualizer) return@pointerInput
+                        // Pinch in for the whole artwork, out for the square crop. Seen in the
+                        // Initial pass, so once two fingers are down their moves are consumed
+                        // before the slide and tap detectors above can change the song or seek.
+                        awaitEachGesture {
+                          awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                          var startSpan = 0f
+                          var switched = false
+                          while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+                            if (startSpan == 0f && pressed.size < 2) continue
+                            event.changes.forEach { it.consume() }
+                            if (switched || pressed.size < 2) continue
+                            val span = (pressed[0].position - pressed[1].position).getDistance()
+                            if (startSpan == 0f) {
+                              startSpan = span.coerceAtLeast(1f)
+                              continue
+                            }
+                            val zoom = span / startSpan
+                            val full =
+                              when {
+                                zoom < PINCH_FULL_ARTWORK_ZOOM -> true
+                                zoom > 1f / PINCH_FULL_ARTWORK_ZOOM -> false
+                                else -> continue
+                              }
+                            switched = true
+                            if (audioPreferences.fullArtwork.get() != full) {
+                              audioPreferences.fullArtwork.set(full)
+                              haptic.confirm()
+                            }
+                          }
+                        }
                       },
                   contentAlignment = Alignment.Center,
                 ) {
@@ -2325,7 +2374,7 @@ fun AudioPlayerControls(
                     Box(
                       modifier =
                         Modifier
-                          .then(coverSize)
+                          .then(coverSize(prevCoverBitmap))
                           .artworkParallaxFrame(
                             prevOffset,
                             stride,
@@ -2340,7 +2389,7 @@ fun AudioPlayerControls(
                           prevItem.artworkUri?.takeIf {
                             it.isNotBlank() && !isLocalArtworkSource(prevItem.originalUri)
                           },
-                        contentScale = if (isAudiobook) ContentScale.Fit else ContentScale.Crop,
+                        contentScale = coverScale,
                         modifier =
                           coverTopShade.artworkParallaxContent(prevOffset, stride, reducedMotion),
                       )
@@ -2353,7 +2402,7 @@ fun AudioPlayerControls(
                     Box(
                       modifier =
                         Modifier
-                          .then(coverSize)
+                          .then(coverSize(nextCoverBitmap))
                           .artworkParallaxFrame(
                             nextOffset,
                             stride,
@@ -2368,7 +2417,7 @@ fun AudioPlayerControls(
                           nextItem.artworkUri?.takeIf {
                             it.isNotBlank() && !isLocalArtworkSource(nextItem.originalUri)
                           },
-                        contentScale = if (isAudiobook) ContentScale.Fit else ContentScale.Crop,
+                        contentScale = coverScale,
                         modifier =
                           coverTopShade.artworkParallaxContent(nextOffset, stride, reducedMotion),
                       )
@@ -2380,7 +2429,7 @@ fun AudioPlayerControls(
                   Box(
                     modifier =
                       Modifier
-                        .then(coverSize)
+                        .then(coverSize(activeCoverOverride ?: albumArtBitmap))
                         .artworkParallaxFrame(currentOffset, stride, reducedMotion, scaleDown = true)
                         .clip(coverShape),
                   ) {
@@ -2389,7 +2438,7 @@ fun AudioPlayerControls(
                         CoverArtCardImage(
                           bitmap = activeCoverOverride ?: albumArtBitmap,
                           artworkUrl = currentArtworkUri?.takeUnless { isLocalArtworkSource(currentMediaSource) },
-                          contentScale = if (isAudiobook) ContentScale.Fit else ContentScale.Crop,
+                          contentScale = coverScale,
                           motionArtwork =
                             currentAudioPresentation?.motionArtwork?.takeIf {
                               activeCoverOverride == null

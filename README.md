@@ -250,6 +250,7 @@ mpvRx pushes the mpv-android experience further with deep customization, thermal
 | **Dedicated Now Playing View** | Artwork, track metadata, playback controls, and an up-next queue in a music-focused layout |
 | **Swipe Artwork to Seek** | Optional. Swipe the cover to rewind or fast forward, as in videos, instead of changing songs |
 | **Tap Artwork Sides to Seek** | Tap the left or right side of the cover to rewind or fast forward by the tap seek duration; sliding still changes songs |
+| **Pinch Artwork** | Pinch the cover in to see the whole artwork in its own shape, and out to fill the square again. Not in immersive mode |
 | **Lyrics** | View local or embedded lyrics, fetch online lyrics from LRCLIB, and switch between available sources |
 | **Four Audio Visualizers** | Choose Blob, Galaxy, Cuboid, or Particle visualizations, with an optional audio-reactive wavy seekbar |
 | **Cue Sheets** | A UTF-8 `.cue` beside a single-file album adds its tracks as chapters, for local files and saved network connections; previous and next step through them |
