@@ -6207,16 +6207,26 @@ class PlayerActivity :
       if (positionRestoreOverride == null) {
         if (!initialPositionApplied) {
           restorePlaybackPosition(state, loadGeneration)
-        } else if (
-          state != null &&
-          playerPreferences.resumePlaybackMode.get() == ResumePlaybackMode.Always &&
-          state.lastPosition > 3 &&
-          !viewModel.isAudioOnly.value &&
-          !isCurrentMediaKnownAudio() &&
-          playerPreferences.showResumeIndicatorOverlay.get()
-        ) {
-          withContext(Dispatchers.Main) {
-            viewModel.playerUpdate.value = PlayerUpdates.ResumedFrom(state.lastPosition)
+        } else {
+          // mpv can drop `start=` on some files and start at 0 without reporting an error, so
+          // check the real position and seek again when the file began at the beginning.
+          PlaybackSession.requestedStartSeconds(loadGeneration)?.let { requested ->
+            val current = PlaybackSession.getPropertyDouble("time-pos")
+            if (requested > 3.0 && current != null && current < requested - 3.0) {
+              PlaybackSession.commandForGeneration(loadGeneration, "seek", requested.toString(), "absolute")
+            }
+          }
+          if (
+            state != null &&
+            playerPreferences.resumePlaybackMode.get() == ResumePlaybackMode.Always &&
+            state.lastPosition > 3 &&
+            !viewModel.isAudioOnly.value &&
+            !isCurrentMediaKnownAudio() &&
+            playerPreferences.showResumeIndicatorOverlay.get()
+          ) {
+            withContext(Dispatchers.Main) {
+              viewModel.playerUpdate.value = PlayerUpdates.ResumedFrom(state.lastPosition)
+            }
           }
         }
       }
