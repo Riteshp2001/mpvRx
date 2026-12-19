@@ -952,10 +952,11 @@ fun FileSystemBrowserScreen(path: String? = null) {
               onBreadcrumbClick = { component ->
                 val target = FileSystemDirectoryScreen(component.fullPath)
                 when {
-                  !ZipArchiveMedia.isBrowserPath(component.fullPath) -> backstack.navigateTo(target)
                   component.fullPath == path -> Unit
-                  // Unwind to an ancestor already on the stack instead of stacking duplicates.
+                  // Unwind to an ancestor already on the stack instead of stacking duplicates,
+                  // so back keeps following the folder hierarchy rather than looping.
                   target in backstack -> backstack.popUpTo { it == target }
+                  !ZipArchiveMedia.isBrowserPath(component.fullPath) -> backstack.navigateTo(target)
                   // The archive root is hosted by its playlist page, not a directory screen.
                   ZipArchiveMedia.isArchiveRoot(component.fullPath) ->
                     backstack.popUpTo { !(it is FileSystemDirectoryScreen && ZipArchiveMedia.isBrowserPath(it.path)) }
