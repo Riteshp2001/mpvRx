@@ -205,34 +205,15 @@ class MPVView(
     val scriptsKey = advancedPreferences.userScriptsConfigurationKey()
     // The audio output and passthrough are init options too; a reused core would keep the old ones.
     val audioKey = "${audioPreferences.audioOutput.get().name},${audioPreferences.audioPassthrough.get().name}"
-    val omniphony =
-      if (audioPreferences.omniphonyEnabled.get() && !MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.OMNIPHONY)) {
-        Omniphony(
-          output = audioPreferences.omniphonyOutput.get(),
-          virtualRoomLayout = audioPreferences.omniphonyVirtualRoomLayout.get(),
-          objectsOnly = audioPreferences.omniphonyObjectsOnly.get(),
-          keepConfig = audioPreferences.omniphonyKeepConfig.get(),
-          hrtf = audioPreferences.omniphonyHrtf.get(),
-          placement = audioPreferences.omniphonyPlacement.get(),
-          heightGen = audioPreferences.omniphonyHeightGen.get(),
-          headTracking = audioPreferences.omniphonyHeadTracking.get() && HeadTrackingSender.isSupported(context),
-        )
-      } else {
-        null
-      }
     val coreConfigurationKey =
       "${requestedBackend.configurationKey}|conf=${MpvConfigOverridePolicy.configurationKey()}" +
-        "|mpv=${mpvConfigCache.configurationKey()}|scripts=$scriptsKey|audio=$audioKey|omniphony=${omniphony?.configurationKey(context)}"
-    trackOmniphonyHeadMotion = omniphony?.tracksHeadMotion == true
+        "|mpv=${mpvConfigCache.configurationKey()}|scripts=$scriptsKey|audio=$audioKey"
     return PlaybackSession.initialize(
       context = context.applicationContext,
       configDir = configDir,
       cacheDir = cacheDir,
       coreConfigurationKey = coreConfigurationKey,
-      initOptions = {
-        initOptions()
-        omniphony?.applyTo(context)
-      },
+      initOptions = ::initOptions,
       postInitOptions = ::postInitOptions,
       observeProperties = ::observeProperties,
       userScriptsKey = scriptsKey,
@@ -240,18 +221,10 @@ class MPVView(
     )
   }
 
-  @Volatile private var trackOmniphonyHeadMotion = false
-  private val headTrackingSender = HeadTrackingSender()
-
   /** Binds this Android view to an initialized core. Must be called on the main thread. */
   internal fun attachSessionSurface() {
     renderCallbacksEnabled = true
     ensureSurfaceAttached()
-    bindHeadTracking()
-  }
-
-  private fun bindHeadTracking() {
-    if (renderCallbacksEnabled && trackOmniphonyHeadMotion) headTrackingSender.attach(this) else headTrackingSender.detach()
   }
 
   /**
@@ -265,7 +238,6 @@ class MPVView(
   }
 
   fun releaseSurface() {
-    headTrackingSender.detach()
     PlaybackSession.unbindOsdSurface(this)
     renderCallbacksEnabled = false
     cancelSurfaceRecovery()
@@ -1009,14 +981,12 @@ class MPVView(
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    bindHeadTracking()
     if (MotionInterpolation.isBuildSupported) {
       context.getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, handler)
     }
   }
 
   override fun onDetachedFromWindow() {
-    headTrackingSender.detach()
     if (MotionInterpolation.isBuildSupported) {
       context.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
     }

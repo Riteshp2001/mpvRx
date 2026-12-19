@@ -118,7 +118,7 @@ enum class MpvConfigOverride(
         "ao",
         "audio-spdif",
         "audio-crossfade",
-      ) + MpvConfigControlledFeatures.OMNIPHONY,
+      ),
   ),
   AUDIO_FILTERS(
     preferenceKey = "audio_filters",
@@ -253,15 +253,6 @@ enum class MpvConfigOverride(
 }
 
 object MpvConfigControlledFeatures {
-  val OMNIPHONY =
-    setOf(
-      "ad",
-      "ad-orender-config",
-      "ad-orender-library",
-      "ad-orender-bridge-path",
-      "ad-orender-channel-mode",
-    )
-
   val DOLBY_VISION = setOf("android-dolby-vision-output", "demuxer-dovi-profile7", "android-dovi-fel")
 
   val HDR_OUTPUT =

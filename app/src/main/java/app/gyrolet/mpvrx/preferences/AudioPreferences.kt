@@ -27,20 +27,7 @@ class AudioPreferences(
   /** Music and audiobooks keep playing when mpvRx is removed from Recents; video always ends. */
   val keepAudioOnTaskRemoved = preferenceStore.getBoolean("audio_keep_on_task_removed", true)
   val volumeNormalization = preferenceStore.getBoolean("audio_volume_normalization", false)
-  // On by default: supported tracks render spatially (passthrough still wins
-  // when the output accepts it, and engine failures fall back to native decoding).
-  val omniphonyEnabled = preferenceStore.getBoolean("audio_omniphony_enabled", true)
-  val omniphonyOutput = preferenceStore.getEnum("audio_omniphony_output", OmniphonyOutput.Headphones)
-  val omniphonyVirtualRoomLayout = preferenceStore.getEnum("audio_omniphony_virtual_room_layout", OmniphonyOutput.Surround714)
-  val omniphonyObjectsOnly = preferenceStore.getBoolean("audio_omniphony_objects_only", false)
-  val omniphonyKeepConfig = preferenceStore.getBoolean("audio_omniphony_keep_config", false)
-  val omniphonyHrtf = preferenceStore.getEnum("audio_omniphony_hrtf", OmniphonyHrtf.Kemar)
-  val omniphonyPlacement = preferenceStore.getEnum("audio_omniphony_placement", OmniphonyPlacement.Default)
-  val omniphonyHeightGen = preferenceStore.getEnum("audio_omniphony_height_gen", OmniphonyHeightGen.Off)
-  val omniphonyHeadTracking = preferenceStore.getBoolean("audio_omniphony_head_tracking", false)
-  val omniphonyCustomLayoutName = preferenceStore.getString("audio_omniphony_custom_layout_name")
-  val omniphonyHrtfFileName = preferenceStore.getString("audio_omniphony_hrtf_file_name")
-  val omniphonyBrirFileName = preferenceStore.getString("audio_omniphony_brir_file_name")
+  val spatialAudio = preferenceStore.getBoolean("audio_spatial_audio", false)
   /** Lifts dialogue and quiet sounds so playback stays intelligible at a low volume. */
   val nightMode = preferenceStore.getEnum("audio_night_mode", AudioNightMode.OFF)
   /** Extra gain in dB applied after the EQ, on top of mpv's own volume. */
@@ -144,66 +131,12 @@ class AudioPreferences(
       preferenceStore.getStringSet("background_playback_video_ids"),
       preferenceStore.getBoolean("audio_player_background_playback"),
       preferenceStore.getBoolean("play_audio_after_screen_lock"),
-      preferenceStore.getBoolean("audio_spatial_audio"),
-      preferenceStore.getBoolean("audio_omniphony_osc"),
-      preferenceStore.getInt("audio_omniphony_osc_port"),
     ).filter { it.isSet() }.forEach { it.delete() }
   }
 
   companion object {
     const val MAX_CROSSFADE_SECONDS = 12
   }
-}
-
-enum class OmniphonyOutput(
-  @StringRes val title: Int,
-  /** Bundled layout asset stem under assets/orender/layouts/, null for plain binaural. */
-  val layout: String? = null,
-) {
-  Headphones(R.string.pref_audio_omniphony_headphones),
-  VirtualRoom(R.string.pref_audio_omniphony_virtual_room),
-  Surround512(R.string.pref_audio_omniphony_512, "5.1.2"),
-  Surround712(R.string.pref_audio_omniphony_712, "7.1.2"),
-  Surround714(R.string.pref_audio_omniphony_714, "7.1.4"),
-  Surround916(R.string.pref_audio_omniphony_916, "9.1.6"),
-  Custom(R.string.pref_audio_omniphony_custom),
-  ;
-
-  val isBinaural: Boolean get() = this == Headphones || this == VirtualRoom
-}
-
-/** HRTF source for the binaural stage; [configValue] is `render.binaural.hrir_source`. */
-enum class OmniphonyHrtf(
-  @StringRes val title: Int,
-  val configValue: String,
-) {
-  Kemar(R.string.pref_audio_omniphony_hrtf_kemar, "saf"),
-  Synthetic(R.string.pref_audio_omniphony_hrtf_synthetic, "synthetic"),
-  Pinna(R.string.pref_audio_omniphony_hrtf_pinna, "pinna"),
-  Prtf(R.string.pref_audio_omniphony_hrtf_prtf, "prtf"),
-  SofaFile(R.string.pref_audio_omniphony_hrtf_sofa, "sofa"),
-  BrirRoom(R.string.pref_audio_omniphony_hrtf_brir, "brir"),
-}
-
-/** Where channel-bed sources sit; null keeps the engine defaults per family. */
-enum class OmniphonyPlacement(
-  @StringRes val title: Int,
-  val configValue: String?,
-) {
-  Default(R.string.pref_audio_omniphony_placement_default, null),
-  Sphere(R.string.pref_audio_omniphony_placement_sphere, "sphere"),
-  Room(R.string.pref_audio_omniphony_placement_room, "room"),
-}
-
-/** Bed→height object generator for height-capable layouts; empty id disables it. */
-enum class OmniphonyHeightGen(
-  @StringRes val title: Int,
-  val configValue: String,
-) {
-  Off(R.string.pref_audio_omniphony_height_off, ""),
-  CopyUp(R.string.pref_audio_omniphony_height_copy, "copy_up"),
-  Pad(R.string.pref_audio_omniphony_height_pad, "pad"),
-  Dirac(R.string.pref_audio_omniphony_height_dirac, "dirac"),
 }
 
 enum class LyricsTranslationDisplayMode(
