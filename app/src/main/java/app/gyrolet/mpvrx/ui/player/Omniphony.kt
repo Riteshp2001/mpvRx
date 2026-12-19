@@ -36,6 +36,9 @@ internal data class Omniphony(
             speakers.lineSequence().filter(String::isNotBlank).forEach { appendLine("    $it") }
           }
         }
+      // AtomicFile does not create parent directories; without this the write
+      // fails and no Omniphony options are ever applied.
+      config.baseFile.parentFile.mkdirs()
       val stream = config.startWrite()
       try {
         stream.write(yaml.toByteArray())
