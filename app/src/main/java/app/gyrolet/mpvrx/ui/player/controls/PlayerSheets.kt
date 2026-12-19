@@ -65,6 +65,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.sheets.ScopesSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.SleepTimerSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.SubtitlesSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VideoQualitySheet
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VideoAlignmentSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VideoZoomSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VisualizerStyleSheet
 import app.gyrolet.mpvrx.ui.tv.TvDocumentUris
@@ -527,6 +528,10 @@ fun PlayerSheets(
         onDownload = qualityDownloadAction,
         onDismissRequest = onDismissRequest,
       )
+    }
+
+    Sheets.VideoAlignment -> {
+      VideoAlignmentSheet(onDismissRequest = onDismissRequest)
     }
 
     Sheets.Chapters -> {

@@ -1,4 +1,7 @@
 <resources>
+  <string name="video_alignment_title">Video alignment</string>
+  <string name="video_alignment_position">Horizontal position: %1$.2f</string>
+  <string name="video_alignment_config_owned">This value is controlled by mpv.conf.</string>
   <string name="player_switch_to_audio">Switch to audio player</string>
   <string name="player_switch_to_video">Switch to video player</string>
   <string name="app_icon_create_custom_shortcut">Add exact custom icon to home screen</string>

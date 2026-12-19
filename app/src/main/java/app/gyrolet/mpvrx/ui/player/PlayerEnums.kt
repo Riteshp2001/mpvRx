@@ -175,6 +175,7 @@ enum class Sheets {
   LyricsEditor,
   LyricsTranslate,
   Scopes,
+  VideoAlignment,
   PostProcessingConfig,
   MotionInterpolation,
   BookmarkEditor,
