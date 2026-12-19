@@ -1283,6 +1283,12 @@ val DatabaseModule =
     }
 
     single {
+      app.gyrolet.mpvrx.data.torrserver.TorrServerClient(
+        httpClient = get(),
+      )
+    }
+
+    single {
       app.gyrolet.mpvrx.repository.JellyfinRepository(
         dao = get(),
         client = get(),

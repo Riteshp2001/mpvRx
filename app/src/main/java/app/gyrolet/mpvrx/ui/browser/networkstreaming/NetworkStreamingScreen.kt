@@ -106,6 +106,7 @@ import app.gyrolet.mpvrx.ui.torrent.TorrentSelectionScreen
 import app.gyrolet.mpvrx.ui.torrent.TorrentSelectionViewModel
 import app.gyrolet.mpvrx.ui.torrent.loadViewedFileIndices
 import app.gyrolet.mpvrx.ui.torrent.saveViewedFileIndices
+import app.gyrolet.mpvrx.ui.torrserver.TorrServerScreen
 import app.gyrolet.mpvrx.ui.utils.BottomOverlayAwareScreen
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.NavigationPager
@@ -555,6 +556,7 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
                   )
                 },
                 onManageBookmarks = { backstack.navigateTo(NetworkBookmarksScreen) },
+                onOpenTorrServer = { backstack.navigateTo(TorrServerScreen) },
               )
             }
             NetworkTab.MEDIA -> {
@@ -799,6 +801,7 @@ private fun LocalNetworkContent(
   onAutoConnectChange: (NetworkConnection, Boolean) -> Unit,
   onOpenBookmark: (ResolvedNetworkFolderBookmark) -> Unit,
   onManageBookmarks: () -> Unit,
+  onOpenTorrServer: () -> Unit,
 ) {
   val navBarHeight = app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight.current
   val bottomOverlayClearance = navBarHeight
@@ -867,6 +870,53 @@ private fun LocalNetworkContent(
     }
 
     if (streamLinkLast) streamLinkItem()
+
+    // 3. Remote TorrServer entry (sideload builds: Play builds omit torrent streaming).
+    if (app.gyrolet.mpvrx.BuildConfig.ENABLE_TORRENT) {
+      item(key = "torrserver_entry") {
+        TorrServerEntryCard(onClick = onOpenTorrServer)
+      }
+    }
+  }
+}
+
+@Composable
+private fun TorrServerEntryCard(onClick: () -> Unit) {
+  Card(
+    onClick = onClick,
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(12.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Icon(
+        imageVector = Icons.RoundedFilled.CloudDownload,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.size(28.dp),
+      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = stringResource(R.string.torrserver_title),
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+          text = stringResource(R.string.torrserver_summary),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Icon(
+        imageVector = Icons.RoundedFilled.ArrowForward,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
   }
 }
 
