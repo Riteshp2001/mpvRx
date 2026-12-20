@@ -88,6 +88,8 @@
   <string name="pref_tree_flatten_depth_summary">Se omiten %1$s por paso de navegación en carpetas con un solo elemento hijo</string>
   <string name="toast_playback_load_failed">No se pudo cargar este enlace</string>
     <string name="toast_press_back_again_to_exit">Pulsa Atrás de nuevo para salir</string>
+    <string name="toast_hwplus_requires_vulkan">Activa Vulkan para HW+</string>
+    <string name="toast_hwplus_unsupported_build">HW+ no está disponible en esta compilación</string>
   <string name="video_label_new">NUEVO</string>
   <string name="video_label_watched">Visto</string>
   <string name="video_action_mark_watched">Marcar como visto</string><string name="video_action_mark_unwatched">Marcar como no visto</string>

@@ -103,6 +103,8 @@
   <string name="player_video_quality_button">Якість відео</string>
   <string name="toast_playback_load_failed">Не вдалося завантажити це посилання</string>
     <string name="toast_press_back_again_to_exit">Натисніть «Назад» ще раз, щоб вийти</string>
+    <string name="toast_hwplus_requires_vulkan">Увімкніть Vulkan для HW+</string>
+    <string name="toast_hwplus_unsupported_build">HW+ недоступний у цій збірці</string>
   <string name="video_label_new">НОВЕ</string>
   <string name="video_label_watched">Переглянуто</string>
   <string name="video_action_mark_watched">Позначити як переглянуте</string>

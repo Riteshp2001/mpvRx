@@ -88,6 +88,8 @@
   <string name="pref_tree_flatten_depth_summary">تم تخطي %1$s في كل خطوة تنقل للمجلدات ذات العنصر الوحيد</string>
   <string name="toast_playback_load_failed">تعذر تحميل هذا الرابط</string>
     <string name="toast_press_back_again_to_exit">اضغط رجوع مرة أخرى للخروج</string>
+    <string name="toast_hwplus_requires_vulkan">فعّل Vulkan لـ HW+</string>
+    <string name="toast_hwplus_unsupported_build">HW+ غير متاح في هذا الإصدار</string>
   <string name="video_label_new">جديد</string>
   <string name="video_label_watched">تمت المشاهدة</string>
   <string name="video_action_mark_watched">وضع علامة تمت المشاهدة</string><string name="video_action_mark_unwatched">وضع علامة لم تتم المشاهدة</string>

@@ -87,6 +87,8 @@
   <string name="pref_tree_flatten_depth_summary">सिंगल-चाइल्ड फोल्डर्स के लिए हर नेविगेशन स्टेप में %1$s छोड़े गए</string>
   <string name="toast_playback_load_failed">यह लिंक लोड नहीं हो सका</string>
     <string name="toast_press_back_again_to_exit">बाहर निकलने के लिए फिर से Back दबाएं</string>
+    <string name="toast_hwplus_requires_vulkan">HW+ के लिए Vulkan सक्षम करें</string>
+    <string name="toast_hwplus_unsupported_build">इस बिल्ड में HW+ उपलब्ध नहीं है</string>
   <string name="video_label_new">नया</string>
   <string name="video_label_watched">देखा गया</string>
   <string name="video_action_mark_watched">देखा गया चिह्नित करें</string><string name="video_action_mark_unwatched">नहीं देखा गया चिह्नित करें</string>

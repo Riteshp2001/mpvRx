@@ -88,6 +88,8 @@
   <string name="pref_tree_flatten_depth_summary">子が1つだけのフォルダーでは、ナビゲーションごとに%1$sを省略します</string>
   <string name="toast_playback_load_failed">このリンクを読み込めませんでした</string>
     <string name="toast_press_back_again_to_exit">もう一度戻るを押すと終了します</string>
+    <string name="toast_hwplus_requires_vulkan">HW+ を使うには Vulkan を有効にしてください</string>
+    <string name="toast_hwplus_unsupported_build">このビルドでは HW+ は利用できません</string>
   <string name="video_label_new">新着</string>
   <string name="video_label_watched">視聴済み</string>
   <string name="video_action_mark_watched">視聴済みにする</string><string name="video_action_mark_unwatched">未視聴にする</string>

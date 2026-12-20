@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.BuildConfig
@@ -42,6 +44,7 @@ fun DecodersSheet(
     )
   // MediaCodec embed shows only MediaCodec's own buffers.
   val mediaCodecEmbed = MediaCodecEmbed.isActive()
+  val context = LocalContext.current
 
   PlayerSheet(onDismissRequest, title = stringResource(R.string.btn_label_decoder)) {
     val decoders = Decoder.entries.minusElement(Decoder.Auto)
@@ -53,9 +56,22 @@ fun DecodersSheet(
         AudioTrackRow(
           title = stringResource(R.string.player_sheets_decoder_formatted, decoder.title, decoder.value),
           isSelected = selectedDecoder == decoder,
-          enabled =
-            if (mediaCodecEmbed) decoder == Decoder.HWPlus else decoder != Decoder.HWPlus || directMediaCodecAllowed,
-          onClick = { onSelect(decoder) },
+          // HW+ stays tappable when unavailable so the tap can explain why (below)
+          // instead of the row silently doing nothing.
+          enabled = if (mediaCodecEmbed) decoder == Decoder.HWPlus else true,
+          onClick = {
+            if (decoder == Decoder.HWPlus && !mediaCodecEmbed && !directMediaCodecAllowed) {
+              val messageRes =
+                if (isVulkanActive && !BuildConfig.MPV_SUPPORTS_MEDIACODEC_VULKAN) {
+                  R.string.toast_hwplus_unsupported_build
+                } else {
+                  R.string.toast_hwplus_requires_vulkan
+                }
+              Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
+            } else {
+              onSelect(decoder)
+            }
+          },
           groupIndex = index,
           groupSize = decoders.size,
         )

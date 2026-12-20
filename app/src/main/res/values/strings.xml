@@ -136,6 +136,8 @@
   <string name="player_video_quality_button">Video quality</string>
   <string name="toast_playback_load_failed">Could not load this link</string>
   <string name="toast_press_back_again_to_exit">Press Back again to exit</string>
+  <string name="toast_hwplus_requires_vulkan">Enable Vulkan for HW+</string>
+  <string name="toast_hwplus_unsupported_build">HW+ is not available in this build</string>
   <string name="video_label_new">NEW</string>
   <string name="video_label_watched">Watched</string>
   <string name="grayscale_watched_thumbnails">Grayscale watched thumbnails</string>

@@ -88,6 +88,8 @@
   <string name="pref_tree_flatten_depth_summary">%1$s pro Navigationsschritt bei Ordnern mit nur einem Unterordner übersprungen</string>
   <string name="toast_playback_load_failed">Dieser Link konnte nicht geladen werden</string>
     <string name="toast_press_back_again_to_exit">Zum Beenden erneut Zurück drücken</string>
+    <string name="toast_hwplus_requires_vulkan">Vulkan für HW+ aktivieren</string>
+    <string name="toast_hwplus_unsupported_build">HW+ ist in diesem Build nicht verfügbar</string>
   <string name="video_label_new">NEU</string>
   <string name="video_label_watched">Gesehen</string>
   <string name="video_action_mark_watched">Als gesehen markieren</string><string name="video_action_mark_unwatched">Als ungesehen markieren</string>

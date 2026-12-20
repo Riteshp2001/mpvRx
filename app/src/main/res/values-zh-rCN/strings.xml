@@ -88,6 +88,8 @@
   <string name="pref_tree_flatten_depth_summary">对于仅有一个子项的文件夹，每次导航跳过 %1$s</string>
   <string name="toast_playback_load_failed">无法加载此链接</string>
     <string name="toast_press_back_again_to_exit">再按一次返回键退出</string>
+    <string name="toast_hwplus_requires_vulkan">为 HW+ 启用 Vulkan</string>
+    <string name="toast_hwplus_unsupported_build">此版本不支持 HW+</string>
   <string name="video_label_new">新</string>
   <string name="video_label_watched">已观看</string>
   <string name="video_action_mark_watched">标记为已观看</string><string name="video_action_mark_unwatched">标记为未观看</string>

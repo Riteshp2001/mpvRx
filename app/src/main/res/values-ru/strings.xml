@@ -88,6 +88,8 @@
   <string name="pref_tree_flatten_depth_summary">Пропущено %1$s за шаг навигации для папок с единственным дочерним элементом</string>
   <string name="toast_playback_load_failed">Не удалось загрузить эту ссылку</string>
     <string name="toast_press_back_again_to_exit">Нажмите «Назад» ещё раз для выхода</string>
+    <string name="toast_hwplus_requires_vulkan">Включите Vulkan для HW+</string>
+    <string name="toast_hwplus_unsupported_build">HW+ недоступен в этой сборке</string>
   <string name="video_label_new">НОВОЕ</string>
   <string name="video_label_watched">Просмотрено</string>
   <string name="video_action_mark_watched">Отметить как просмотренное</string><string name="video_action_mark_unwatched">Отметить как непросмотренное</string>
