@@ -24,11 +24,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,16 +86,17 @@ internal fun lyricWordSpans(
  * Splits [romanization] into whitespace-separated token ranges, keeping the
  * original spacing/punctuation intact for drawing.
  */
-internal fun romanizationTokenSpans(romanization: String): List<Pair<Int, Int>> = buildList {
-  var index = 0
-  while (index < romanization.length) {
-    while (index < romanization.length && romanization[index].isWhitespace()) index++
-    if (index >= romanization.length) break
-    val start = index
-    while (index < romanization.length && !romanization[index].isWhitespace()) index++
-    add(start to index)
+internal fun romanizationTokenSpans(romanization: String): List<Pair<Int, Int>> =
+  buildList {
+    var index = 0
+    while (index < romanization.length) {
+      while (index < romanization.length && romanization[index].isWhitespace()) index++
+      if (index >= romanization.length) break
+      val start = index
+      while (index < romanization.length && !romanization[index].isWhitespace()) index++
+      add(start to index)
+    }
   }
-}
 
 /**
  * Maps every romanization token onto the slice of the original line it belongs
@@ -257,18 +262,15 @@ internal fun SweepingLyricText(
 }
 
 /**
- * Draws a soft shadow glow behind each span, clipped to that span's glyphs.
- *
- * The glow is a pure function of the playback position, evaluated in the draw
- * phase: it grows continuously from nothing while its span is sung, then
- * settles to the halo ([haloAlpha]/[haloBlurRadius]) over [settleMs] once the
- * span passes — the value at the end of the span equals the peak, so there is
- * no pop at either boundary. The glyphs themselves are drawn transparent so
- * only the blurred shadow shows; the caller draws the real fill underneath.
+ * The glow shadow for one word span at [positionMs], as a pure function of the
+ * playback position: it grows continuously from nothing while the word is
+ * sung, then settles to the halo ([haloAlpha]/[haloBlurRadius]) over
+ * [settleMs] once the word passes — the value at the end of the word equals
+ * the peak, so there is no pop at either boundary. Returns null before the
+ * word starts.
  */
-internal fun DrawScope.drawLyricWordGlow(
-  layout: TextLayoutResult,
-  spans: List<LyricWordSpan>,
+internal fun lyricSpanGlow(
+  span: LyricWordSpan,
   positionMs: Long,
   glowColor: Color,
   peakAlpha: Float,
@@ -276,64 +278,125 @@ internal fun DrawScope.drawLyricWordGlow(
   haloAlpha: Float,
   haloBlurRadius: Float,
   settleMs: Long = 450L,
-) {
-  val settle = settleMs.coerceAtLeast(1L)
-  for (span in spans) {
-    val duration = (span.end - span.start).coerceAtLeast(1L)
-    val glowAlpha: Float
-    val glowBlur: Float
-    when {
-      positionMs in span.start until span.end -> {
-        val fill = ((positionMs - span.start).toFloat() / duration).coerceIn(0f, 1f)
-        glowAlpha = peakAlpha * fill
-        glowBlur = peakBlurRadius * fill
-      }
-      positionMs >= span.end -> {
-        val decay = ((positionMs - span.end).toFloat() / settle).coerceIn(0f, 1f)
-        val eased = 1f - (1f - decay) * (1f - decay)
-        glowAlpha = peakAlpha + (haloAlpha - peakAlpha) * eased
-        glowBlur = peakBlurRadius + (haloBlurRadius - peakBlurRadius) * eased
-      }
-      else -> continue
-    }
-    if (glowAlpha <= 0.01f || glowBlur <= 0.5f) continue
+): Shadow? {
+  if (positionMs < span.start) return null
+  val duration = (span.end - span.start).coerceAtLeast(1L)
+  val alpha: Float
+  val blur: Float
+  if (positionMs < span.end) {
+    val fill = ((positionMs - span.start).toFloat() / duration).coerceIn(0f, 1f)
+    alpha = peakAlpha * fill
+    blur = peakBlurRadius * fill
+  } else {
+    val decay =
+      ((positionMs - span.end).toFloat() / settleMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
+    val eased = 1f - (1f - decay) * (1f - decay)
+    alpha = peakAlpha + (haloAlpha - peakAlpha) * eased
+    blur = peakBlurRadius + (haloBlurRadius - peakBlurRadius) * eased
+  }
+  if (alpha <= 0.01f || blur <= 0.5f) return null
+  return Shadow(color = glowColor.copy(alpha = alpha), offset = Offset.Zero, blurRadius = blur)
+}
 
-    // Clip per visual-line segment of the span (a span can wrap onto the next
-    // line); the pad only lets this span's own shadow spill out of the clip,
-    // the transparent glyphs paint nothing over neighbouring words.
-    val shadow = Shadow(color = glowColor.copy(alpha = glowAlpha), offset = Offset.Zero, blurRadius = glowBlur)
-    var charIndex = span.from
-    while (charIndex < span.to) {
-      val lineIndex = layout.getLineForOffset(charIndex)
-      var lineEnd = charIndex + 1
-      while (lineEnd < span.to && layout.getLineForOffset(lineEnd) == lineIndex) lineEnd++
-      var left = Float.MAX_VALUE
-      var right = Float.MIN_VALUE
-      for (index in charIndex until lineEnd) {
-        val box = layout.getBoundingBox(index)
-        left = minOf(left, box.left)
-        right = maxOf(right, box.right)
+/**
+ * Builds the glowing text: one span per character so colour fills
+ * continuously as the sweep head passes ([lyricCharacterPosition] interpolated
+ * per character), each character carrying its word's [lyricSpanGlow] shadow.
+ *
+ * Span shadows are painted by the text layout itself, following the glyph
+ * shapes with no clipping — the blur spills smoothly in every direction
+ * instead of being cut into rectangles. Colour and shadow do not affect
+ * measurement, and callers keep one constant weight/size, so rebuilding this
+ * per frame as the position advances never shifts glyphs sideways.
+ */
+internal fun buildLyricGlowText(
+  text: String,
+  spans: List<LyricWordSpan>,
+  positionMs: Long,
+  baseColor: Color,
+  activeAlpha: Float,
+  inactiveAlpha: Float,
+  glowColor: Color,
+  peakAlpha: Float,
+  peakBlurRadius: Float,
+  haloAlpha: Float,
+  haloBlurRadius: Float,
+  settleMs: Long = 450L,
+): AnnotatedString {
+  if (text.isEmpty()) return AnnotatedString("")
+  if (spans.isEmpty()) {
+    return buildAnnotatedString {
+      withStyle(SpanStyle(color = baseColor.copy(alpha = activeAlpha))) { append(text) }
+    }
+  }
+  val charShadows = arrayOfNulls<Shadow>(text.length)
+  for (span in spans) {
+    val shadow =
+      lyricSpanGlow(
+        span,
+        positionMs,
+        glowColor,
+        peakAlpha,
+        peakBlurRadius,
+        haloAlpha,
+        haloBlurRadius,
+        settleMs,
+      ) ?: continue
+    for (index in span.from until span.to.coerceAtMost(text.length)) charShadows[index] = shadow
+  }
+  val head = lyricCharacterPosition(text.length, spans, positionMs)
+  return buildAnnotatedString {
+    for (index in text.indices) {
+      val fill = (head - index).coerceIn(0f, 1f)
+      val alpha = inactiveAlpha + (activeAlpha - inactiveAlpha) * fill
+      withStyle(SpanStyle(color = baseColor.copy(alpha = alpha), shadow = charShadows[index])) {
+        append(text[index])
       }
-      clipRect(
-        left = left - glowBlur,
-        top = layout.getLineTop(lineIndex) - glowBlur,
-        right = right + glowBlur,
-        bottom = layout.getLineBottom(lineIndex) + glowBlur,
-      ) {
-        drawText(layout, color = Color.Transparent, shadow = shadow)
-      }
-      charIndex = lineEnd
     }
   }
 }
 
 /**
- * Glowing word rendering on top of the proven per-character sweep: the sung
- * portion fills left-to-right exactly like [SweepingLyricText] (the head is
- * interpolated per character in the draw phase, so nothing recomposes per
- * frame and the glyphs never change weight/size mid-word), while a shadow
- * glow grows behind the word being sung and settles to a faint halo on the
- * words already passed. With a romanization line shown the glow runs hotter.
+ * Redraws the glyphs at the sweep head with a gradient feather fading to
+ * transparent, so the fill wipes intra-glyph (left-to-right through the
+ * boundary letter) instead of stepping per character. Only the head's visual
+ * line up to the feather end is repainted; the gradient reaches full
+ * transparency exactly at the clip edge, so no seam is visible. Skipped for
+ * RTL, where the per-character spans already fill correctly.
+ */
+internal fun DrawScope.drawLyricHeadFeather(
+  layout: TextLayoutResult,
+  head: Float,
+  rtl: Boolean,
+  activeColor: Color,
+) {
+  val length = layout.layoutInput.text.length
+  if (rtl || head <= 0f || head >= length || length == 0) return
+  val x = lyricSweepX(layout, head, rtl)
+  val feather =
+    layout.layoutInput.style.fontSize
+      .toPx() * 0.55f
+  val endX = x + 2.dp.toPx()
+  val brush =
+    Brush.horizontalGradient(
+      0f to activeColor,
+      1f to activeColor.copy(alpha = 0f),
+      startX = x - feather,
+      endX = endX,
+    )
+  val line = layout.getLineForOffset(head.toInt().coerceIn(0, length - 1))
+  clipRect(left = 0f, top = layout.getLineTop(line), right = endX, bottom = layout.getLineBottom(line)) {
+    drawText(layout, brush = brush, alpha = 1f)
+  }
+}
+
+/**
+ * Glowing word rendering: [buildLyricGlowText] per-character fill with a
+ * glyph-shaped shadow glow that grows behind the sung word and settles to a
+ * faint halo on passed words, plus a gradient feather at the sweep head
+ * ([drawLyricHeadFeather]) for a pixel-smooth fill edge. One constant weight
+ * and size throughout — only colour/shadow repaint as the position advances.
+ * With a romanization line shown the glow runs hotter.
  */
 @Composable
 internal fun GlowingLyricText(
@@ -364,9 +427,26 @@ internal fun GlowingLyricText(
   }
   var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
   val rtl = remember(text) { text.hasRtlDirection() }
+  // Read in composition: the span shadows are part of the text style. Weight
+  // and size stay constant, so remeasuring cannot move glyphs — only their
+  // colour and shadow repaint.
+  val position = positionMs.value
+  val styledText =
+    buildLyricGlowText(
+      text = text,
+      spans = spans,
+      positionMs = position,
+      baseColor = activeColor,
+      activeAlpha = 1f,
+      inactiveAlpha = inactiveColor.alpha,
+      glowColor = glowColor,
+      peakAlpha = if (hasRomanization) 0.55f else 0.45f,
+      peakBlurRadius = if (hasRomanization) 26f else 20f,
+      haloAlpha = if (hasRomanization) 0.30f else 0.22f,
+      haloBlurRadius = if (hasRomanization) 12f else 9f,
+    )
   Text(
-    text = text,
-    color = inactiveColor,
+    text = styledText,
     style =
       MaterialTheme.typography.headlineSmall.copy(
         fontWeight = FontWeight.Black,
@@ -381,23 +461,12 @@ internal fun GlowingLyricText(
         if (measured == null) {
           drawContent()
         } else {
-          val position = positionMs.value
-          drawLyricFill(
+          drawContent()
+          drawLyricHeadFeather(
             measured,
             lyricCharacterPosition(text.length, spans, position),
             rtl,
             activeColor,
-            inactiveColor,
-          )
-          drawLyricWordGlow(
-            measured,
-            spans,
-            position,
-            glowColor,
-            peakAlpha = if (hasRomanization) 0.55f else 0.45f,
-            peakBlurRadius = if (hasRomanization) 26f else 20f,
-            haloAlpha = if (hasRomanization) 0.30f else 0.22f,
-            haloBlurRadius = if (hasRomanization) 12f else 9f,
           )
         }
       },
@@ -408,12 +477,10 @@ internal fun GlowingLyricText(
  * The romanization (romaji/pinyin/…) line shown on top of the lyric line:
  * small (16sp) text whose tokens are mapped onto the slices of the original
  * line they belong to (see [romanizationWordIntervals]) and lit in step with
- * those slices — the sweep head moves per character through the token, and a
- * soft shadow grows on the token being sung. Everything is evaluated in the
- * draw phase from the shared smoothed position, so the line neither
- * recomposes per frame nor changes glyph metrics while it lights up. Without
- * word timings, off the active line, or under reduced motion it rests as one
- * dim line.
+ * those slices — per-character fill with a growing glyph-shaped shadow on the
+ * token being sung, settling away as it passes. Without word timings, off
+ * the active line, or under reduced motion it rests as one dim line (and the
+ * position is not subscribed at all in that state, so nothing recomposes).
  */
 @Composable
 internal fun AnimatedRomanizationText(
@@ -439,9 +506,34 @@ internal fun AnimatedRomanizationText(
   var layout by remember(romanization) { mutableStateOf<TextLayoutResult?>(null) }
   val rtl = remember(romanization) { romanization.hasRtlDirection() }
   val restingColor = baseColor.copy(alpha = if (isActiveLine) 0.6f else 0.5f)
+  val animated = isActiveLine && !reducedMotion && spans.isNotEmpty()
+  var animatedPosition = 0L
+  val styledText =
+    if (animated) {
+      animatedPosition = positionMs.value
+      buildLyricGlowText(
+        text = romanization,
+        spans = spans,
+        positionMs = animatedPosition,
+        baseColor = baseColor,
+        activeAlpha = 0.85f,
+        inactiveAlpha = 0.4f,
+        glowColor = glowColor,
+        peakAlpha = 0.5f,
+        peakBlurRadius = 10f,
+        haloAlpha = 0f,
+        haloBlurRadius = 0f,
+        settleMs = 300L,
+      )
+    } else {
+      buildAnnotatedString {
+        withStyle(SpanStyle(color = restingColor)) { append(romanization) }
+      }
+    }
+  val headPosition = animatedPosition
+  val showFeather = animated
   Text(
-    text = romanization,
-    color = restingColor,
+    text = styledText,
     fontSize = 16.sp,
     fontWeight = FontWeight.Normal,
     fontFamily = fontFamilyForText(romanization),
@@ -452,30 +544,17 @@ internal fun AnimatedRomanizationText(
         val measured = layout
         if (measured == null) {
           drawContent()
-        } else if (spans.isEmpty() || reducedMotion || !isActiveLine) {
-          drawText(measured, color = restingColor)
         } else {
-          val position = positionMs.value
-          drawLyricFill(
-            measured,
-            lyricCharacterPosition(romanization.length, spans, position),
-            rtl,
-            activeColor = baseColor.copy(alpha = 0.85f),
-            inactiveColor = baseColor.copy(alpha = 0.4f),
-          )
-          drawLyricWordGlow(
-            measured,
-            spans,
-            position,
-            glowColor,
-            peakAlpha = 0.5f,
-            peakBlurRadius = 10f,
-            haloAlpha = 0f,
-            haloBlurRadius = 0f,
-            settleMs = 300L,
-          )
+          drawContent()
+          if (showFeather) {
+            drawLyricHeadFeather(
+              measured,
+              lyricCharacterPosition(romanization.length, spans, headPosition),
+              rtl,
+              baseColor.copy(alpha = 0.85f),
+            )
+          }
         }
       },
   )
 }
-
