@@ -12,9 +12,11 @@ package app.gyrolet.mpvrx.database.entities
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 // Six DAO queries filter or update by filePath and the history views order by timestamp; without
 // these the table is scanned end to end every time.
+@Serializable
 @Entity(
   indices = [
     Index(value = ["filePath"]),

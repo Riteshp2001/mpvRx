@@ -2,6 +2,10 @@ package app.gyrolet.mpvrx.ui.icons
 
 import androidx.annotation.DrawableRes
 import com.composables.icons.materialsymbols.MaterialSymbols
+import com.composables.icons.materialsymbols.roundedfilled.Devices
+import com.composables.icons.materialsymbols.roundedfilled.Smartphone
+import com.composables.icons.materialsymbols.roundedfilled.Sync
+import com.composables.icons.materialsymbols.roundedfilled.Upload
 import com.composables.icons.materialsymbols.roundedfilled.`24fps_select`
 import com.composables.icons.materialsymbols.roundedfilled.`30fps_select`
 import com.composables.icons.materialsymbols.roundedfilled.`60fps_select`
@@ -343,6 +347,10 @@ object Icons {
     val Translate by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Translate) }
     val LinkOff by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Link_off) }
     val Lock by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Lock) }
+    val Devices by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Devices) }
+    val Smartphone by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Smartphone) }
+    val Sync by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Sync) }
+    val Upload by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Upload) }
     val LockOpen by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Lock_open) }
     val Lyrics by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Lyrics) }
     val MediaOutput by lazy(LazyThreadSafetyMode.NONE) { AppIcon(MaterialSymbols.RoundedFilled.Media_output) }

@@ -5,15 +5,16 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import android.os.Build
 import android.os.SystemClock
-import android.provider.Settings
+import app.gyrolet.mpvrx.sync.DeviceSyncManager
+import app.gyrolet.mpvrx.sync.DeviceSyncStore
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import app.gyrolet.mpvrx.utils.logging.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.koin.core.context.GlobalContext
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -26,12 +27,17 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
-/** Listens only on Android TV while MPVRX is in the foreground; every new phone is approved on the TV. */
+/**
+ * Listens while MPVRX is in the foreground, on Android TV for remote control and on any device that
+ * accepts sync. Every new device is approved on screen by comparing a code.
+ */
 object TvRemoteServer {
   data class PairingRequest(
     val id: Long,
     val deviceName: String,
     val code: String,
+    /** True when the device wants to sync rather than control this one. */
+    val sync: Boolean = false,
   )
 
   private const val TAG = "TvRemoteServer"
@@ -63,14 +69,13 @@ object TvRemoteServer {
   // A denied address cannot reopen the prompt at once, so a LAN device cannot spam the TV.
   private val deniedAt = ConcurrentHashMap<String, Long>()
   private var serverSocket: ServerSocket? = null
-  private var registration: NsdManager.RegistrationListener? = null
+  private var registrations: List<NsdManager.RegistrationListener> = emptyList()
   private var pendingDecision: CompletableFuture<Boolean>? = null
   private var wantRunning = false
 
   fun onAppForeground(context: Context) {
-    if (!DeviceFormFactor.isTelevision(context)) return
     val appContext = context.applicationContext
-    if (!RemoteControlStore(appContext).serverEnabled) return
+    if (!remoteControlEnabled(appContext) && !DeviceSyncStore(appContext).acceptIncoming) return
     synchronized(lock) { wantRunning = true }
     thread(name = "mpvrx-remote-start", isDaemon = true) { start(appContext) }
   }
@@ -86,7 +91,18 @@ object TvRemoteServer {
   ) {
     val appContext = context.applicationContext
     RemoteControlStore(appContext).serverEnabled = enabled
-    if (enabled) onAppForeground(appContext) else onAppBackground(appContext)
+    refresh(appContext)
+  }
+
+  /**
+   * Applies a change to what this device accepts: starts, stops or re-announces the server. Call it
+   * while the app is in the foreground.
+   */
+  fun refresh(context: Context) {
+    val appContext = context.applicationContext
+    synchronized(lock) { wantRunning = false }
+    stop(appContext)
+    onAppForeground(appContext)
   }
 
   fun respondToPairing(
@@ -107,12 +123,34 @@ object TvRemoteServer {
     _revision.update { it + 1 }
   }
 
+  fun removeSyncPeer(
+    context: Context,
+    deviceId: String,
+  ) {
+    val store = RemoteControlStore(context)
+    val pairId = store.syncPeer(deviceId)?.pairId
+    store.removeSyncPeer(deviceId)
+    if (pairId != null) {
+      sessions.entries.filter { it.value == pairId }.forEach { val _ = runCatching { it.key.close() } }
+    }
+    _revision.update { it + 1 }
+  }
+
+  private fun remoteControlEnabled(context: Context): Boolean =
+    DeviceFormFactor.isTelevision(context) && RemoteControlStore(context).serverEnabled
+
   private fun start(context: Context) {
     synchronized(lock) {
       if (!wantRunning || serverSocket != null) return
       val server = bind() ?: return
       serverSocket = server
-      registration = register(context, server.localPort)
+      // Sync is announced as its own service, so phones never list a sync-only device as a TV to control.
+      val syncAccepted = DeviceSyncStore(context).acceptIncoming
+      registrations =
+        listOfNotNull(
+          if (remoteControlEnabled(context)) register(context, REMOTE_SERVICE_TYPE, server.localPort) else null,
+          if (syncAccepted) register(context, REMOTE_SYNC_SERVICE_TYPE, server.localPort) else null,
+        )
       _address.value = localAddress(context)?.let { "$it:${server.localPort}" }
       thread(name = "mpvrx-remote-accept", isDaemon = true) { acceptLoop(context, server) }
     }
@@ -120,21 +158,19 @@ object TvRemoteServer {
 
   private fun stop(context: Context) {
     val server: ServerSocket?
-    val listener: NsdManager.RegistrationListener?
+    val listeners: List<NsdManager.RegistrationListener>
     synchronized(lock) {
       server = serverSocket
-      listener = registration
+      listeners = registrations
       serverSocket = null
-      registration = null
+      registrations = emptyList()
       _address.value = null
       pendingDecision?.complete(false)
     }
     val _ = runCatching { server?.close() }
     sessions.keys.forEach { val _ = runCatching { it.close() } }
-    if (listener != null) {
-      context.getSystemService(NsdManager::class.java)?.let { manager ->
-        val _ = runCatching { manager.unregisterService(listener) }
-      }
+    context.getSystemService(NsdManager::class.java)?.let { manager ->
+      listeners.forEach { listener -> val _ = runCatching { manager.unregisterService(listener) } }
     }
   }
 
@@ -195,6 +231,13 @@ object TvRemoteServer {
     require(hello.type == RemoteMessageType.HELLO && hello.version == REMOTE_PROTOCOL_VERSION) {
       "Unsupported remote protocol"
     }
+    val syncIntent = hello.mode == RemoteMode.SYNC
+    // A sync device only gets to sync, and a phone only gets to control a TV that accepts it.
+    val accepted = if (syncIntent) DeviceSyncStore(context).acceptIncoming else remoteControlEnabled(context)
+    if (!accepted) {
+      channel.send(RemoteMessage(type = RemoteMessageType.ERROR, reason = RemoteReason.UNSUPPORTED))
+      return
+    }
     val clientKey = hello.publicKey.fromBase64()
     val keyPair = RemoteCrypto.generateKeyPair()
     val serverKey = keyPair.public.encoded
@@ -216,7 +259,15 @@ object TvRemoteServer {
     val nonceMessage = channel.receive()
     require(nonceMessage.type == RemoteMessageType.NONCE) { "Expected remote nonce" }
     val clientNonce = nonceMessage.nonce.fromBase64(REMOTE_NONCE_BYTES)
-    val paired = nonceMessage.pairId?.let(store::pairedPhone)
+    val paired =
+      nonceMessage.pairId?.let { id ->
+        if (syncIntent) {
+          store.syncPeerByPairId(id)?.let { PairedPhone(it.pairId, it.name, it.secret) }
+        } else {
+          store.pairedPhone(id)
+        }
+      }
+    var syncPeerId: String? = null
     channel.send(
       RemoteMessage(
         type = RemoteMessageType.NONCE,
@@ -242,6 +293,7 @@ object TvRemoteServer {
       )
       channel.cipher = RemoteCrypto.sessionCipher(shared, secret, transcript, server = true)
       sessions[socket] = paired.id
+      if (syncIntent) syncPeerId = store.syncPeerByPairId(paired.id)?.deviceId
     } else {
       channel.cipher = RemoteCrypto.sessionCipher(shared, null, transcript, server = true)
       val device =
@@ -250,13 +302,18 @@ object TvRemoteServer {
           .trim()
           .take(MAX_NAME_LENGTH)
           .ifBlank { "Phone" }
+      val peerDeviceId = hello.tvId?.takeIf { it.isNotBlank() }
+      if (syncIntent && peerDeviceId == null) {
+        channel.send(RemoteMessage(type = RemoteMessageType.ERROR, reason = RemoteReason.UNSUPPORTED))
+        return
+      }
       val remoteAddress = socket.inetAddress?.hostAddress.orEmpty()
       val lastDenied = deniedAt[remoteAddress]
       val approved =
         if (lastDenied != null && SystemClock.elapsedRealtime() - lastDenied < DENIAL_COOLDOWN_MS) {
           false
         } else {
-          requestApproval(device, RemoteCrypto.pairingCode(transcript))
+          requestApproval(device, RemoteCrypto.pairingCode(transcript), syncIntent)
         }
       if (approved == false) deniedAt[remoteAddress] = SystemClock.elapsedRealtime()
       if (approved != true) {
@@ -275,13 +332,23 @@ object TvRemoteServer {
           name = tvName,
         ),
       )
-      store.addPairedPhone(phone)
+      if (syncIntent) {
+        // Sync pairings go both ways, so this side keeps the secret as a peer it can also call.
+        store.saveSyncPeer(SyncPeer(requireNotNull(peerDeviceId), device, phone.id, phone.secret, remoteAddress))
+        syncPeerId = peerDeviceId
+      } else {
+        store.addPairedPhone(phone)
+      }
       sessions[socket] = phone.id
       _revision.update { it + 1 }
     }
 
     socket.soTimeout = 0
     socket.keepAlive = true
+    if (syncIntent) {
+      GlobalContext.get().get<DeviceSyncManager>().serve(channel, syncPeerId)
+      return
+    }
     while (true) {
       val failure = TvInputDispatcher.perform(context, channel.receive())
       channel.send(RemoteMessage(type = RemoteMessageType.ACK, ok = failure == null, reason = failure))
@@ -292,12 +359,13 @@ object TvRemoteServer {
   private fun requestApproval(
     device: String,
     code: String,
+    sync: Boolean,
   ): Boolean? {
     val decision = CompletableFuture<Boolean>()
     synchronized(lock) {
       if (pendingDecision != null || serverSocket == null) return null
       pendingDecision = decision
-      _pairingRequest.value = PairingRequest(requestIds.incrementAndGet(), device, code)
+      _pairingRequest.value = PairingRequest(requestIds.incrementAndGet(), device, code, sync)
     }
     return try {
       decision.get(APPROVAL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -315,13 +383,14 @@ object TvRemoteServer {
 
   private fun register(
     context: Context,
+    type: String,
     servicePort: Int,
   ): NsdManager.RegistrationListener? {
     val manager = context.getSystemService(NsdManager::class.java) ?: return null
     val info =
       NsdServiceInfo().apply {
         serviceName = deviceName(context)
-        serviceType = REMOTE_SERVICE_TYPE
+        serviceType = type
         port = servicePort
         setAttribute("id", RemoteControlStore(context).tvId)
       }
@@ -360,11 +429,5 @@ object TvRemoteServer {
       ?.hostAddress
   }
 
-  private fun deviceName(context: Context): String =
-    (
-      Settings.Global
-        .getString(context.contentResolver, Settings.Global.DEVICE_NAME)
-        ?.takeIf { it.isNotBlank() }
-        ?: Build.MODEL.orEmpty().ifBlank { "Android TV" }
-    ).take(MAX_NAME_LENGTH)
+  private fun deviceName(context: Context): String = remoteDeviceName(context, "Android TV")
 }
