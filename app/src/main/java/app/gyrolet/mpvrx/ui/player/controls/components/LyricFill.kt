@@ -8,6 +8,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components
 
+import android.icu.text.BreakIterator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.domain.lyrics.SyncedWord
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
+import java.util.Locale
 
 internal data class LyricWordSpan(
   val from: Int,
@@ -299,9 +301,94 @@ internal fun lyricSpanGlow(
 }
 
 /**
- * Builds the glowing text: one span per character so colour fills
- * continuously as the sweep head passes ([lyricCharacterPosition] interpolated
- * per character), each character carrying its word's [lyricSpanGlow] shadow.
+ * Indic virama/link code points (major scripts): a cluster ending in one of
+ * these must stay in the same shaping run as the following consonant or the
+ * conjunct (e.g. क्ष क्+ष) breaks apart.
+ */
+private val indicViramaCodePoints =
+  intArrayOf(
+    0x094D,
+    0x09CD,
+    0x0A4D,
+    0x0ACD,
+    0x0BCD,
+    0x0C4D,
+    0x0CCD,
+    0x0D4D,
+    0x0DCA,
+    0x17D1,
+    0x1B45,
+    0xA986,
+    0x110B9,
+    0x111C2,
+    0x11241,
+    0x11722,
+  )
+
+private fun Int.isIndicVirama(): Boolean = indicViramaCodePoints.contains(this)
+
+private fun Int.isCombiningMarkStart(): Boolean =
+  when (Character.getType(this)) {
+    Character.NON_SPACING_MARK.toInt(),
+    Character.COMBINING_SPACING_MARK.toInt(),
+    Character.ENCLOSING_MARK.toInt(),
+    -> true
+    // Variation selectors and emoji skin-tone modifiers (category Sk).
+    else -> this in 0xFE00..0xFE0F || this in 0x1F3FB..0x1F3FF
+  }
+
+/**
+ * Splits [text] into grapheme-cluster ranges (UTF-16 indices) that are safe
+ * to use as separate text-style runs. Splitting inside a cluster — per code
+ * unit or per code point — breaks shaping: Devanagari combining marks (matras,
+ * virama, nukta, anusvara) separated from their base consonant render as a
+ * dotted circle (◌) and conjuncts fall apart; surrogate pairs split into
+ * replacement glyphs. ICU grapheme segmentation keeps each cluster together,
+ * and a safety merge re-joins pieces an older ICU may split after a virama or
+ * before a combining mark, at the cost of coarser fill granularity there. If
+ * segmentation does not tile the text exactly, falls back to a single range.
+ */
+internal fun graphemeClusterRanges(text: String): List<IntRange> {
+  if (text.isEmpty()) return emptyList()
+  val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
+  iterator.setText(text)
+  val raw = mutableListOf<IntRange>()
+  var start = iterator.first()
+  var next = iterator.next()
+  while (start >= 0 && next != BreakIterator.DONE) {
+    raw += start until next
+    start = next
+    next = iterator.next()
+  }
+  if (raw.isEmpty() || raw.first().first != 0 || raw.last().last != text.length - 1) {
+    return listOf(0 until text.length)
+  }
+  val merged = mutableListOf<IntRange>()
+  for (range in raw) {
+    val previous = merged.lastOrNull()
+    val merge =
+      previous != null &&
+        (
+          text.codePointAt(range.first).isCombiningMarkStart() ||
+            text.codePointAt(range.first) == 0x200D ||
+            text.codePointBefore(range.first).isIndicVirama() ||
+            text.codePointBefore(range.first) == 0x200D
+        )
+    if (merge && previous != null) {
+      merged[merged.lastIndex] = previous.first until range.last + 1
+    } else {
+      merged += range
+    }
+  }
+  return merged
+}
+
+/**
+ * Builds the glowing text: one span per grapheme cluster (see
+ * [graphemeClusterRanges] — never split a cluster, or combining marks render
+ * as dotted circles) so colour fills continuously as the sweep head passes
+ * ([lyricCharacterPosition] interpolated), each cluster carrying its word's
+ * [lyricSpanGlow] shadow.
  *
  * Span shadows are painted by the text layout itself, following the glyph
  * shapes with no clipping — the blur spills smoothly in every direction
@@ -346,11 +433,13 @@ internal fun buildLyricGlowText(
   }
   val head = lyricCharacterPosition(text.length, spans, positionMs)
   return buildAnnotatedString {
-    for (index in text.indices) {
-      val fill = (head - index).coerceIn(0f, 1f)
+    for (cluster in graphemeClusterRanges(text)) {
+      val clusterLength = cluster.last - cluster.first + 1
+      val fill = (head - cluster.first).coerceIn(0f, clusterLength.toFloat()) / clusterLength
       val alpha = inactiveAlpha + (activeAlpha - inactiveAlpha) * fill
-      withStyle(SpanStyle(color = baseColor.copy(alpha = alpha), shadow = charShadows[index])) {
-        append(text[index])
+      val shadow = charShadows[cluster.first]
+      withStyle(SpanStyle(color = baseColor.copy(alpha = alpha), shadow = shadow)) {
+        append(text.substring(cluster.first, cluster.last + 1))
       }
     }
   }
@@ -362,7 +451,7 @@ internal fun buildLyricGlowText(
  * boundary letter) instead of stepping per character. Only the head's visual
  * line up to the feather end is repainted; the gradient reaches full
  * transparency exactly at the clip edge, so no seam is visible. Skipped for
- * RTL, where the per-character spans already fill correctly.
+ * RTL, where the per-cluster spans already fill correctly.
  */
 internal fun DrawScope.drawLyricHeadFeather(
   layout: TextLayoutResult,
