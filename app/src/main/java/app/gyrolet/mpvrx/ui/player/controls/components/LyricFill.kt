@@ -18,20 +18,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.domain.lyrics.SyncedWord
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
+import kotlin.math.PI
+import kotlin.math.sin
 
 internal data class LyricWordSpan(
   val from: Int,
@@ -194,5 +203,212 @@ internal fun SweepingLyricText(
           )
         }
       },
+  )
+}
+
+/**
+ * ArchiveTune GLOW word rendering (ditto): each word fills with a smoothstep
+ * progress, brightens from 45% to full alpha as it is sung, and carries a
+ * coloured shadow glow that builds while the word is active
+ * (blur 16 + 12 * fill^2, alpha 0.5 + 0.3 * fill^2) then settles to a faint
+ * halo (blur 8, alpha 0.25) once passed. Words not yet sung sit at 35% alpha.
+ * With a romanization line shown the glow runs hotter (alpha 0.6 + 0.3 * fill^2,
+ * blur 20 + 12 * fill^2; passed blur 12, alpha 0.35) and every word is Bold.
+ */
+@Composable
+internal fun GlowingLyricText(
+  text: String,
+  words: List<SyncedWord>,
+  endTimeMs: Long,
+  positionMs: State<Long>,
+  activeColor: Color,
+  glowColor: Color,
+  fontSize: TextUnit,
+  textAlign: TextAlign,
+  hasRomanization: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  val spans = remember(text, words, endTimeMs) { lyricWordSpans(text, words, endTimeMs) }
+  if (spans.isEmpty()) {
+    Text(
+      text = text,
+      color = activeColor,
+      fontSize = fontSize,
+      fontWeight = FontWeight.Black,
+      fontFamily = fontFamilyForText(text),
+      textAlign = textAlign,
+      modifier = modifier,
+    )
+    return
+  }
+  val position = positionMs.value
+  val styledText =
+    buildAnnotatedString {
+      var cursor = 0
+      for (span in spans) {
+        if (span.from > cursor) {
+          // Gaps the word timings do not cover (spaces, punctuation between
+          // syllables): dim like a word that has not been sung yet.
+          withStyle(SpanStyle(color = activeColor.copy(alpha = 0.35f), fontWeight = FontWeight.Medium)) {
+            append(text.substring(cursor, span.from))
+          }
+        }
+        val duration = span.end - span.start
+        val isWordActive = position in span.start..span.end
+        val hasWordPassed = position > span.end
+        val fillProgress =
+          if (isWordActive && duration > 0) {
+            val linear = ((position - span.start).toFloat() / duration).coerceIn(0f, 1f)
+            linear * linear * (3f - 2f * linear)
+          } else if (hasWordPassed) {
+            1f
+          } else {
+            0f
+          }
+        val glowIntensity = fillProgress * fillProgress
+        val brightness = 0.45f + (0.55f * fillProgress)
+        val wordColor =
+          when {
+            isWordActive || hasWordPassed -> activeColor.copy(alpha = brightness)
+            else -> activeColor.copy(alpha = 0.35f)
+          }
+        val wordWeight =
+          if (hasRomanization) {
+            FontWeight.Bold
+          } else {
+            when {
+              isWordActive -> FontWeight.ExtraBold
+              hasWordPassed -> FontWeight.Bold
+              else -> FontWeight.Medium
+            }
+          }
+        val floatOffset =
+          if (isWordActive && fillProgress > 0.1f) {
+            Offset(0f, -sin(fillProgress * PI).toFloat() * 0.5f)
+          } else {
+            Offset.Zero
+          }
+        val wordShadow =
+          if (isWordActive && glowIntensity > 0.05f) {
+            Shadow(
+              color =
+                glowColor.copy(
+                  alpha = if (hasRomanization) 0.6f + (0.3f * glowIntensity) else 0.5f + (0.3f * glowIntensity)
+                ),
+              offset = floatOffset,
+              blurRadius = if (hasRomanization) 20f + (12f * glowIntensity) else 16f + (12f * glowIntensity),
+            )
+          } else if (hasWordPassed) {
+            Shadow(
+              color = glowColor.copy(alpha = if (hasRomanization) 0.35f else 0.25f),
+              offset = Offset.Zero,
+              blurRadius = if (hasRomanization) 12f else 8f,
+            )
+          } else {
+            null
+          }
+        withStyle(SpanStyle(color = wordColor, fontWeight = wordWeight, shadow = wordShadow)) {
+          append(text.substring(span.from, span.to))
+        }
+        cursor = span.to
+      }
+      if (cursor < text.length) {
+        withStyle(SpanStyle(color = activeColor.copy(alpha = 0.35f), fontWeight = FontWeight.Medium)) {
+          append(text.substring(cursor))
+        }
+      }
+    }
+  Text(
+    text = styledText,
+    fontSize = fontSize,
+    fontWeight = FontWeight.Black,
+    fontFamily = fontFamilyForText(text),
+    textAlign = textAlign,
+    modifier = modifier,
+  )
+}
+
+/**
+ * The romanization (romaji/pinyin/…) line shown on top of the lyric line,
+ * ditto ArchiveTune: small (16sp) text whose words are mapped proportionally
+ * onto the original line's word timings and lit up in step with them — in
+ * GLOW style, alpha 0.4 + 0.4 * fill with a growing shadow
+ * (alpha 0.5 * fill, blur 10 * fill) on the word being sung. Without word
+ * timings, or off the active line, it rests as one dim line.
+ */
+@Composable
+internal fun AnimatedRomanizationText(
+  romanization: String,
+  words: List<SyncedWord>,
+  endTimeMs: Long,
+  positionMs: State<Long>,
+  baseColor: Color,
+  glowColor: Color,
+  isActiveLine: Boolean,
+  textAlign: TextAlign,
+  modifier: Modifier = Modifier,
+) {
+  val reducedMotion = AppMotion.playerReducedMotion()
+  if (words.isEmpty() || !isActiveLine || reducedMotion) {
+    Text(
+      text = romanization,
+      color = baseColor.copy(alpha = if (isActiveLine) 0.6f else 0.5f),
+      fontSize = 16.sp,
+      fontWeight = FontWeight.Normal,
+      fontFamily = fontFamilyForText(romanization),
+      textAlign = textAlign,
+      modifier = modifier,
+    )
+    return
+  }
+  val position = positionMs.value
+  val romanizedWords = remember(romanization) { romanization.split(" ").filter(String::isNotEmpty) }
+  val styledText =
+    buildAnnotatedString {
+      romanizedWords.forEachIndexed { romIndex, romWord ->
+        val wordIndex =
+          (romIndex.toFloat() / romanizedWords.size * words.size).toInt().coerceIn(0, words.size - 1)
+        val wordStartMs = words[wordIndex].time.toLong()
+        val wordEndMs = lyricWordEndTime(words, wordIndex, endTimeMs)
+        val wordDuration = wordEndMs - wordStartMs
+        val isWordActive = position in wordStartMs..wordEndMs
+        val hasWordPassed = position > wordEndMs
+        val fillProgress =
+          if (isWordActive && wordDuration > 0) {
+            ((position - wordStartMs).toFloat() / wordDuration).coerceIn(0f, 1f)
+          } else if (hasWordPassed) {
+            1f
+          } else {
+            0f
+          }
+        val romAlpha = 0.4f + (0.4f * fillProgress)
+        val romShadow =
+          if (isWordActive && fillProgress > 0.05f) {
+            Shadow(
+              color = glowColor.copy(alpha = 0.5f * fillProgress),
+              offset = Offset.Zero,
+              blurRadius = 10f * fillProgress,
+            )
+          } else {
+            null
+          }
+        withStyle(
+          SpanStyle(
+            color = baseColor.copy(alpha = romAlpha),
+            fontWeight = if (isWordActive) FontWeight.Medium else FontWeight.Normal,
+            shadow = romShadow,
+          )
+        ) {
+          append(romWord)
+        }
+        if (romIndex < romanizedWords.size - 1) append(" ")
+      }
+    }
+  Text(
+    text = styledText,
+    fontSize = 16.sp,
+    fontFamily = fontFamilyForText(romanization),
+    textAlign = textAlign,
+    modifier = modifier,
   )
 }
