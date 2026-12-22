@@ -6,6 +6,7 @@ package app.gyrolet.mpvrx.ui.player.controls.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -40,6 +41,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -85,7 +87,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -122,14 +126,72 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.math.sin
 
 private const val BACKING_LEAD_IN_MS = 120L
 private const val BACKING_TAIL_MS = 350L
 private const val LEAD_DONE_GRACE_MS = 150L
+private const val AMLL_DOT3_TRAILING_MS = 750f
+private const val AMLL_EXIT_PHASE1_MS = 750f
+private const val AMLL_EXIT_PHASE2_MS = 250f
+private const val AMLL_EXIT_TOTAL_MS = 1_000L
+private const val AMLL_EXIT_FADE_MS = 250f
+private const val AMLL_ENTER_HOLD_MS = 500L
+private const val AMLL_ENTER_FADE_MS = 180f
+private const val AMLL_DOT_ENTER_FADE_MS = 750f
+private const val AMLL_DOT_ENTER_STAGGER_MS = 80f
+private const val AMLL_DOT_ENTER_TOTAL_MS = 910L
+private const val AMLL_BREATHE_BASE_PERIOD_MS = 4_000L
+private const val AMLL_FALLBACK_HOLD_THRESHOLD_MS = 3_000L
+private const val AMLL_BREATHE_MAX_SCALE = 1.25f
+private const val AMLL_BREATHE_MIN_SCALE = 0.40f
+private const val AMLL_DOT_INACTIVE_OPACITY = 0.20f
+private const val AMLL_DOT_ACTIVE_OPACITY = 0.90f
+
+private val AmllLightingEasing = CubicBezierEasing(0.56f, 0.01f, 0.45f, 1f)
+private val AmllEnterFadeEasing = CubicBezierEasing(0.59f, 0.02f, 0.07f, 1f)
+private val AmllExitPhase1Easing = CubicBezierEasing(0.14f, 0.06f, 0.25f, 1f)
+private val AmllExitPhase2Easing = CubicBezierEasing(0.29f, 0.03f, 1f, 0.38f)
+private val AmllExitFadeEasing = CubicBezierEasing(0.43f, 0.08f, 0.83f, 0.31f)
+
+private fun amllBreathingProgress(t: Double): Double {
+  if (t <= 0.0) return 0.0
+  if (t >= 1.0) return 1.0
+  val angle = 4.0 * Math.PI * t
+  val s = sin(angle)
+  val c = cos(angle)
+  return t - 0.084 * s + 0.008 * (1.0 - c) + 0.0046 * s * (c - s)
+}
+
+private fun amllDotEnterAlpha(
+  index: Int,
+  internalMs: Float,
+): Float {
+  val t = ((internalMs - index * AMLL_DOT_ENTER_STAGGER_MS) / AMLL_DOT_ENTER_FADE_MS).coerceIn(0f, 1f)
+  return t * t
+}
+
+private fun amllDotFraction(
+  startDelayMs: Float,
+  durationMs: Float,
+  internalMs: Float,
+  target: Float,
+): Float {
+  if (internalMs <= startDelayMs || durationMs <= 0f) return 0f
+  val localT = ((internalMs - startDelayMs) / durationMs).coerceIn(0f, 1f)
+  return AmllLightingEasing.transform(localT) * target
+}
+
 private const val INSTRUMENTAL_DOT_STEP_MS = 350L
+private const val SCROLL_ANTICIPATION_MS = 100L
+private val AppleEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val AppleFadeEaseOut = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+private val BalancedLineBreak = LineBreak.Paragraph.copy(strategy = LineBreak.Strategy.Balanced)
 
 @Composable
 fun LyricsView(
@@ -143,6 +205,7 @@ fun LyricsView(
 ) {
   val audioPreferences = koinInject<AudioPreferences>()
   val translationDisplayMode by audioPreferences.lyricsTranslationDisplayMode.collectAsState()
+  val estimatedWordAnimation by audioPreferences.lyricsEstimatedWordAnimation.collectAsState()
   val state by viewModel.lyricsUiState.collectAsState()
   val playbackState by PlaybackSession.state.collectAsState()
   val isAudiobook = playbackState.currentItem?.audiobook != null
@@ -154,6 +217,7 @@ fun LyricsView(
   var isSyncExpanded by rememberSaveable { mutableStateOf(false) }
   val density = LocalDensity.current
   var lyricsViewportPx by remember { mutableIntStateOf(0) }
+  var lyricsViewportWidthPx by remember { mutableIntStateOf(0) }
   // When a sheet-level callback is provided the translate dialog is shown at the top-level
   // PlayerSheets composable (no nested PlayerSheet scrim). Fall back to local state for
   // call-sites that do not wire the callback (e.g. the in-sheet lyrics panel).
@@ -182,6 +246,18 @@ fun LyricsView(
       }
     }
   }
+  // Anticipate the next line by 100ms so the list glides into place just before singing starts.
+  val scrollLineIndex by remember(state.lyrics, smoothPositionMs) {
+    derivedStateOf {
+      val synced = state.lyrics?.synced
+      if (synced.isNullOrEmpty()) {
+        state.activeLineIndex
+      } else {
+        app.gyrolet.mpvrx.utils.media.LyricsUtils
+          .getActiveLineIndex(synced, smoothPositionMs.value + SCROLL_ANTICIPATION_MS, 0)
+      }
+    }
+  }
 
   // The list follows the sung line and keeps it centered as playback advances,
   // until the reader swipes away to look around; a manual scroll must not be
@@ -206,7 +282,7 @@ fun LyricsView(
   }
   val jumpToActiveLine: () -> Unit = {
     coroutineScope.launch {
-      val target = activeLineIndex
+      val target = scrollLineIndex
       if (target < 0) return@launch
       try {
         withFrameNanos {}
@@ -221,7 +297,11 @@ fun LyricsView(
             ?.toInt()
             ?: with(density) { 48.dp.roundToPx() }
         val centeredOffset = (estimatedItemHeight / 2f - viewportCenter).roundToInt()
-        listState.animateScrollToItem(target, scrollOffset = centeredOffset)
+        if (lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 3) {
+          listState.scrollToItem(target, scrollOffset = centeredOffset)
+        } else {
+          listState.animateScrollToItem(target, scrollOffset = centeredOffset)
+        }
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
@@ -249,8 +329,8 @@ fun LyricsView(
   }
   // Keep the active lyric centered as playback advances, unless the reader has
   // scrolled away (see followingActiveLine above).
-  LaunchedEffect(activeLineIndex, followingActiveLine, isLyricsFullscreen, lyricsViewportPx) {
-    val target = activeLineIndex
+  LaunchedEffect(scrollLineIndex, followingActiveLine, isLyricsFullscreen, lyricsViewportPx) {
+    val target = scrollLineIndex
     // Landing lines away from where following left off is a seek, not the next
     // sung line: take the reader there instead of leaving the list behind.
     if (target >= 0 && lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 1) {
@@ -284,7 +364,10 @@ fun LyricsView(
         modifier =
           Modifier
             .fillMaxSize()
-            .onSizeChanged { lyricsViewportPx = it.height }
+            .onSizeChanged {
+              lyricsViewportPx = it.height
+              lyricsViewportWidthPx = it.width
+            }
             .then(if (hasLyrics) Modifier.hazeSource(lyricsBackdrop).lyricsEdgeFade() else Modifier),
         contentAlignment = Alignment.Center,
       ) {
@@ -319,7 +402,7 @@ fun LyricsView(
               itemsIndexed(
                 items = activeLyrics.synced,
                 key = { index, line -> "${line.time}_$index" },
-                contentType = { _, _ -> "lyric_synced_line" },
+                contentType = { _, line -> if (line.line.isBlank()) "lyric_gap_dots" else "lyric_synced_line" },
               ) { index, line ->
                 val isPrimaryLine = index == activeLineIndex
                 // Voices overlap: a line whose words are still being sung stays lit
@@ -328,11 +411,9 @@ fun LyricsView(
                   derivedStateOf {
                     val end = line.endTime
                     end != null &&
-                      !line.words.isNullOrEmpty() &&
                       smoothPositionMs.value in line.time.toLong() until end.toLong()
                   }
                 }
-                val isActiveLine = isPrimaryLine || stillSinging
                 // The backing voice shows only while it is itself being sung (a short
                 // lead-in and tail keep it from flickering at the edges).
                 val backingSinging by remember(line) {
@@ -345,6 +426,7 @@ fun LyricsView(
                     smoothPositionMs.value in start until end
                   }
                 }
+                val isActiveLine = isPrimaryLine || stillSinging || backingSinging
                 // Once the lead has finished and the backing voice carries on, the lead
                 // stops being lit even though it still owns the line cursor.
                 val leadFinished by remember(line) {
@@ -411,62 +493,42 @@ fun LyricsView(
 
                 val distanceFromActive =
                   if (activeLineIndex >= 0) kotlin.math.abs(index - activeLineIndex) else 0
+                val isPastLine = activeLineIndex >= 0 && index < activeLineIndex && !isActiveLine
 
                 val lineAlpha by animateFloatAsState(
                   targetValue =
                     when {
                       isActiveLine -> 1.0f
-                      distanceFromActive == 1 -> 0.74f
-                      distanceFromActive == 2 -> 0.52f
-                      else -> 0.34f
+                      isPastLine && distanceFromActive == 1 -> 0.24f
+                      isPastLine -> 0.16f
+                      distanceFromActive == 1 -> 0.35f
+                      distanceFromActive == 2 -> 0.26f
+                      else -> 0.18f
                     },
-                  animationSpec = tween(durationMillis = if (isActiveLine) 320 else 460, easing = FastOutSlowInEasing),
+                  animationSpec = tween(durationMillis = if (isActiveLine) 340 else 480, easing = AppleFadeEaseOut),
                   label = "LineAlpha",
                 )
 
-                val lineScale by animateFloatAsState(
-                  targetValue = if (isActiveLine) 1.025f else 0.985f,
-                  animationSpec = spring(dampingRatio = 0.86f, stiffness = 220f),
-                  label = "LineScale",
-                )
-
-                val lineBlur by animateDpAsState(
-                  targetValue =
-                    when {
-                      isActiveLine || activeLineIndex < 0 -> 0.dp
-                      distanceFromActive == 1 -> 0.6.dp
-                      distanceFromActive == 2 -> 1.0.dp
-                      else -> 0.dp
-                    },
-                  animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
-                  label = "LineBlur",
+                // AMLL-style overdamped smooth lift (no bounce) that stays lifted once started/finished.
+                val hasStartedOrFinished = isActiveLine || (activeLineIndex >= 0 && index <= activeLineIndex)
+                val lineLift by animateDpAsState(
+                  targetValue = if (hasStartedOrFinished) (-2.dp) else 0.dp,
+                  animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 195f),
+                  label = "LineLift",
                 )
 
                 val activeColor = MaterialTheme.colorScheme.onSurface
-                val inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f)
+                val inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
 
                 val lineColor by animateColorAsState(
                   targetValue = if (leadLit) activeColor else inactiveColor,
-                  animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                  animationSpec = tween(durationMillis = 420, easing = AppleFadeEaseOut),
                   label = "LineColor",
                 )
 
-                // The active line expands smoothly instead of stepping straight
-                // from the resting size to the sung size. Every branch below
-                // (dots, glow, sweep, plain) reads this same animated value,
-                // so crossing between them mid-expansion never pops the size.
-                val lyricFontSizeValue by animateFloatAsState(
-                  targetValue =
-                    when {
-                      leadLit && isLyricsFullscreen -> 30f
-                      leadLit -> 26f
-                      isLyricsFullscreen -> 24f
-                      else -> 22f
-                    },
-                  animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                  label = "LyricFontSize",
-                )
-                val lyricFontSize = lyricFontSizeValue.sp
+                // Uniform font size across active and inactive lines so lines never
+                // reflow or swell/shrink mid-transition.
+                val lyricFontSize = if (isLyricsFullscreen) 30.sp else 26.sp
 
                 val translationFontSizeValue by animateFloatAsState(
                   targetValue = if (isActiveLine) 18f else 16f,
@@ -478,34 +540,15 @@ fun LyricsView(
                   modifier =
                     Modifier
                       .fillMaxWidth()
-                      // The same layer Modifier.blur builds for a shaped edge, but reading the
-                      // animated radius while drawing so neighbouring lines do not recompose.
                       .graphicsLayer {
-                        val blurPx = lineBlur.toPx()
-                        if (blurPx > 0f) {
-                          renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
-                          shape = RoundedCornerShape(8.dp)
-                          clip = true
-                        }
-                      }.graphicsLayer {
-                        alpha = lineAlpha
-                        scaleX = lineScale
-                        scaleY = lineScale
-                        transformOrigin =
-                          TransformOrigin(
-                            when {
-                              !hasDuet -> 0.5f
-                              line.alignEnd -> 1f
-                              else -> 0f
-                            },
-                            0.5f,
-                          )
+                        alpha = if (isBlankLine && !isActiveLine) 0f else lineAlpha
+                        translationY = lineLift.toPx()
                       }.clip(RoundedCornerShape(8.dp))
-                      .clickable {
+                      .clickable(enabled = !isBlankLine) {
                         onTap?.invoke()
                         val targetSeconds = line.time / 1000f
                         PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
-                      }.padding(vertical = 4.dp, horizontal = 6.dp),
+                      }.padding(vertical = if (isBlankLine && !isActiveLine) 0.dp else 4.dp, horizontal = 6.dp),
                   horizontalAlignment = rowAlignment,
                 ) {
                   val words = line.words.orEmpty()
@@ -515,8 +558,21 @@ fun LyricsView(
                       ?.time
                       ?.toLong()
                       ?.coerceAtMost(line.time.toLong() + 8_000L)
+                  val lineFontSize = if (isLyricsFullscreen) 30.sp else 26.sp
+                  val isDevanagari = remember(displayText) { containsDevanagari(displayText) }
+                  val lineFontWeight = if (isDevanagari) FontWeight.Bold else FontWeight.Black
+                  // In duets (v1/v2), keep each singer's column up to ~70% of the viewport width
+                  // so lines feel balanced on phones, foldables, and tablets without stretching.
+                  val duetWidthModifier =
+                    if (hasDuet && lyricsViewportWidthPx > 0) {
+                      Modifier.widthIn(max = with(density) { (lyricsViewportWidthPx * 0.72f).toDp() })
+                    } else {
+                      Modifier.fillMaxWidth()
+                    }
+                  val hasRealWordTiming = words.any { !it.estimated }
                   val hasOriginalWordTiming =
                     words.isNotEmpty() &&
+                      (hasRealWordTiming || estimatedWordAnimation) &&
                       (
                         translationDisplayMode != LyricsTranslationDisplayMode.Replace ||
                           line.translation.isNullOrBlank()
@@ -537,20 +593,24 @@ fun LyricsView(
                       glowColor = activeColor,
                       isActiveLine = leadLit,
                       textAlign = rowTextAlign,
-                      modifier = Modifier.fillMaxWidth(),
+                      modifier = duetWidthModifier,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                   }
                   if (isBlankLine) {
-                    // No vocal here (intro, or backing-only stretch between
-                    // lines): pulse the instrumental dots instead of leaving
-                    // the finished line lit until the next vocal.
+                    val gapEndMs =
+                      line.endTime?.toLong()
+                        ?: activeLyrics.synced.getOrNull(index + 1)?.time?.toLong()
                     InstrumentalDots(
                       positionMs = smoothPositionMs,
                       active = isActiveLine,
-                      color = if (isActiveLine) activeColor else inactiveColor,
+                      isPlaying = paused == false,
                       fontSize = lyricFontSize,
+                      color = activeColor,
                       textAlign = rowTextAlign,
+                      gapStartMs = line.time.toLong(),
+                      gapEndMs = gapEndMs,
+                      isIntro = index == 0,
                       modifier = Modifier.fillMaxWidth(),
                     )
                   } else if (leadLit && hasOriginalWordTiming && !reducedMotion) {
@@ -568,7 +628,8 @@ fun LyricsView(
                       fontSize = lyricFontSize,
                       textAlign = rowTextAlign,
                       hasRomanization = hasRomanization,
-                      modifier = Modifier.fillMaxWidth(),
+                      fontWeight = lineFontWeight,
+                      modifier = duetWidthModifier,
                     )
                   } else if (leadLit && hasOriginalWordTiming) {
                     SweepingLyricText(
@@ -580,20 +641,26 @@ fun LyricsView(
                       inactiveColor = activeColor.copy(alpha = 0.42f),
                       fontSize = lyricFontSize,
                       textAlign = rowTextAlign,
-                      modifier = Modifier.fillMaxWidth(),
+                      style = MaterialTheme.typography.headlineSmall.copy(fontWeight = lineFontWeight),
+                      modifier = duetWidthModifier,
                     )
                   } else {
                     Text(
                       text = displayText,
                       color = lineColor,
                       fontSize = lyricFontSize,
-                      // One weight in every state/branch: changing weight on
-                      // activation would re-measure the glyphs and jump the
-                      // centred text sideways while the size is expanding.
-                      fontWeight = FontWeight.Black,
+                      // One weight per script in every state/branch so activation
+                      // never jumps text sideways while the size animates.
+                      fontWeight = lineFontWeight,
                       fontFamily = fontFamilyForText(displayText),
                       textAlign = rowTextAlign,
-                      modifier = Modifier.fillMaxWidth(),
+                      style =
+                        MaterialTheme.typography.headlineSmall.copy(
+                          lineHeight = lyricFontSize * 1.32f,
+                          lineBreak = BalancedLineBreak,
+                          platformStyle = PlatformTextStyle(includeFontPadding = true),
+                        ),
+                      modifier = duetWidthModifier,
                     )
                   }
 
@@ -603,8 +670,8 @@ fun LyricsView(
                     AnimatedVisibility(
                       visible = backingSinging,
                       enter =
-                        fadeIn(tween(340, easing = FastOutSlowInEasing)) +
-                          slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow)) { it / 2 } +
+                        fadeIn(tween(340, easing = AppleFadeEaseOut)) +
+                          slideInVertically(spring(dampingRatio = 0.78f, stiffness = 180f)) { it / 2 } +
                           scaleIn(
                             initialScale = 0.9f,
                             transformOrigin =
@@ -618,13 +685,13 @@ fun LyricsView(
                                 },
                                 0f,
                               ),
-                            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
+                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 180f),
                           ) +
-                          expandVertically(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow)),
+                          expandVertically(spring(dampingRatio = 0.78f, stiffness = 180f)),
                       exit =
-                        fadeOut(tween(300, easing = FastOutSlowInEasing)) +
-                          slideOutVertically(tween(380, easing = FastOutSlowInEasing)) { it / 4 } +
-                          shrinkVertically(tween(420, easing = FastOutSlowInEasing)),
+                        fadeOut(tween(320, easing = AppleFadeEaseOut)) +
+                          slideOutVertically(tween(380, easing = AppleEaseOut)) { it / 4 } +
+                          shrinkVertically(tween(420, easing = AppleEaseOut)),
                     ) {
                       BackingVoice(
                         backing = backing,
@@ -665,14 +732,29 @@ fun LyricsView(
                   }
                 }
               }
+              val songwriters = activeLyrics.songwriters.orEmpty()
+              if (songwriters.isNotEmpty()) {
+                item(key = "songwriters_footer", contentType = "lyric_songwriters") {
+                  Text(
+                    text = "Written by ${songwriters.joinToString(", ")}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.34f),
+                    textAlign = TextAlign.Center,
+                    modifier =
+                      Modifier
+                        .fillMaxWidth()
+                        .padding(top = 24.dp, bottom = 12.dp, start = 16.dp, end = 16.dp),
+                  )
+                }
+              }
             }
           }
 
           activeLyrics != null && !activeLyrics.plain.isNullOrEmpty() -> {
             LazyColumn(
               modifier = Modifier.fillMaxSize(),
-              verticalArrangement = Arrangement.spacedBy(14.dp),
-              contentPadding = PaddingValues(top = 16.dp, bottom = 220.dp),
+              verticalArrangement = Arrangement.spacedBy(16.dp),
+              contentPadding = PaddingValues(top = 24.dp, bottom = 220.dp, start = 12.dp, end = 12.dp),
             ) {
               itemsIndexed(
                 items = activeLyrics.plain,
@@ -682,13 +764,29 @@ fun LyricsView(
                 val textToDisplay = if (lineText.isBlank()) "•••" else lineText
                 Text(
                   text = textToDisplay,
-                  color = MaterialTheme.colorScheme.onSurface,
-                  fontSize = 24.sp,
+                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                  fontSize = if (isLyricsFullscreen) 30.sp else 26.sp,
                   fontWeight = FontWeight.Black,
                   fontFamily = fontFamilyForText(textToDisplay),
                   textAlign = TextAlign.Center,
+                  style = MaterialTheme.typography.headlineSmall.copy(lineBreak = BalancedLineBreak),
                   modifier = Modifier.fillMaxWidth(),
                 )
+              }
+              val songwriters = activeLyrics.songwriters.orEmpty()
+              if (songwriters.isNotEmpty()) {
+                item(key = "plain_songwriters_footer", contentType = "lyric_songwriters") {
+                  Text(
+                    text = "Written by ${songwriters.joinToString(", ")}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.34f),
+                    textAlign = TextAlign.Center,
+                    modifier =
+                      Modifier
+                        .fillMaxWidth()
+                        .padding(top = 24.dp, bottom = 12.dp, start = 16.dp, end = 16.dp),
+                  )
+                }
               }
             }
           }
@@ -1337,27 +1435,33 @@ private fun JumpToActiveLineButton(
  * travelling pulse: each dot grows and brightens as the wave crosses it),
  * and dim and still when it is not.
  */
+/**
+ * Port of AMLL's `InterludeDots` (amll-dev/applemusic-like-lyrics):
+ * `0.30em` diameter, `0.18em` gap, 500ms hold (0ms on intro), 180ms container fade,
+ * 80ms-staggered `t²` 750ms dot fade-in, integer-cycle 4s harmonic double-wave breathing
+ * (`1.0 → 1.25 → 1.0`), Dot 3 trailing into the 750ms exit swell, then 250ms snap-shrink
+ * (`1.25 → 0.40`) + fade-out.
+ */
 @Composable
 private fun InstrumentalDots(
   positionMs: State<Long>,
   active: Boolean,
-  color: Color,
+  isPlaying: Boolean,
   fontSize: TextUnit,
+  color: Color,
   textAlign: TextAlign,
+  gapStartMs: Long = 0L,
+  gapEndMs: Long? = null,
+  isIntro: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   val reducedMotion = AppMotion.playerReducedMotion()
-  // Continuous phase in [0, 3): fractional position along the dot cycle, so the
-  // pulse travels smoothly instead of stepping dot-to-dot.
-  val phase by remember(positionMs) {
-    derivedStateOf { (positionMs.value.toFloat() / INSTRUMENTAL_DOT_STEP_MS) % 3f }
-  }
-  val density = LocalDensity.current
-  val baseRadius = with(density) { (fontSize.value * 0.16f).dp }
-  val spacing = 6.dp
-  val maxRadius = baseRadius * 1.3f
+  val dotDiameter = (fontSize.value * 0.30f).dp
+  val spacing = (fontSize.value * 0.18f).dp
+  val baseWidth = dotDiameter * 3 + spacing * 2
+  val containerHeight = (fontSize.value * 0.50f).dp.coerceAtLeast(dotDiameter * 1.4f)
   Box(
-    modifier = modifier,
+    modifier = modifier.height(containerHeight),
     contentAlignment =
       when (textAlign) {
         TextAlign.End -> Alignment.CenterEnd
@@ -1368,36 +1472,111 @@ private fun InstrumentalDots(
     Canvas(
       modifier =
         Modifier.size(
-          width = maxRadius * 2 * 3 + spacing * 2,
-          height = maxRadius * 2 * 1.15f,
+          width = baseWidth * AMLL_BREATHE_MAX_SCALE,
+          height = containerHeight,
         ),
     ) {
-      val centerY = size.height / 2f
-      val baseRadiusPx = baseRadius.toPx()
-      val maxRadiusPx = maxRadius.toPx()
-      val spacingPx = spacing.toPx()
-      for (dot in 0 until 3) {
-        val distance = kotlin.math.abs(phase - dot)
-        val cyclicDistance = minOf(distance, 3f - distance)
-        val wave =
-          if (active && !reducedMotion) {
-            val t = (1f - cyclicDistance).coerceIn(0f, 1f)
-            t * t * (3f - 2f * t)
+      if (!active) return@Canvas
+      val endMs = gapEndMs ?: return@Canvas
+      val delayEndMs = if (isIntro) 0L else AMLL_ENTER_HOLD_MS
+      val totalDurationMs = (endMs - gapStartMs).coerceAtLeast(0L)
+      val bodyMs = totalDurationMs - delayEndMs - AMLL_EXIT_TOTAL_MS
+      if (bodyMs < AMLL_DOT_ENTER_TOTAL_MS) return@Canvas
+
+      val elapsedMs = (positionMs.value - gapStartMs).coerceAtLeast(0L)
+      val bodyEndMs = delayEndMs + bodyMs
+      val totalEndMs = bodyEndMs + AMLL_EXIT_TOTAL_MS
+      if (elapsedMs >= totalEndMs || elapsedMs < delayEndMs) return@Canvas
+
+      val internalMs = (elapsedMs - delayEndMs).toFloat()
+      val enterAlpha = AmllEnterFadeEasing.transform((internalMs / AMLL_ENTER_FADE_MS).coerceIn(0f, 1f))
+      val fallbackHold = bodyMs < AMLL_FALLBACK_HOLD_THRESHOLD_MS
+
+      val segmentMs =
+        if (fallbackHold) {
+          0f
+        } else {
+          ((bodyMs + AMLL_DOT3_TRAILING_MS) / 3f).roundToInt().toFloat()
+        }
+      val dot3DurationMs = if (fallbackHold) 0f else (bodyMs - segmentMs * 2f)
+      val dot3Target = if (fallbackHold || segmentMs <= 0f) 1f else (dot3DurationMs / segmentMs).coerceIn(0f, 1f)
+
+      val containerOpacity: Float
+      val containerScale: Float
+      val f0: Float
+      val f1: Float
+      val f2: Float
+
+      if (elapsedMs >= bodyEndMs) {
+        // Exit phase [bodyEndMs, totalEndMs): 750ms opaque swell (1.0 -> 1.25), then 250ms shrink (1.25 -> 0.40) + fade.
+        val exitElapsedMs = (elapsedMs - bodyEndMs).toFloat()
+        val fadeT =
+          ((exitElapsedMs - (AMLL_EXIT_TOTAL_MS - AMLL_EXIT_FADE_MS)) / AMLL_EXIT_FADE_MS)
+            .coerceIn(0f, 1f)
+        containerOpacity = enterAlpha * (1f - AmllExitFadeEasing.transform(fadeT))
+        containerScale =
+          if (exitElapsedMs < AMLL_EXIT_PHASE1_MS) {
+            1f + AmllExitPhase1Easing.transform(exitElapsedMs / AMLL_EXIT_PHASE1_MS) * (AMLL_BREATHE_MAX_SCALE - 1f)
           } else {
-            0f
+            val phase2T = ((exitElapsedMs - AMLL_EXIT_PHASE1_MS) / AMLL_EXIT_PHASE2_MS).coerceIn(0f, 1f)
+            AMLL_BREATHE_MAX_SCALE -
+              AmllExitPhase2Easing.transform(phase2T) * (AMLL_BREATHE_MAX_SCALE - AMLL_BREATHE_MIN_SCALE)
           }
-        val radius = baseRadiusPx * (0.75f + 0.55f * wave)
-        val alpha =
-          when {
-            !active -> 0.7f
-            reducedMotion -> if (dot == phase.toInt()) 1f else 0.45f
-            else -> 0.4f + 0.6f * wave
-          }
-        drawCircle(
-          color = color.copy(alpha = alpha),
-          radius = radius,
-          center = Offset(maxRadiusPx + dot * (maxRadiusPx * 2 + spacingPx), centerY),
-        )
+        val trailing = (exitElapsedMs / AMLL_DOT3_TRAILING_MS).coerceIn(0f, 1f)
+        f0 = 1f
+        f1 = 1f
+        f2 = dot3Target + (1f - dot3Target) * trailing
+      } else {
+        // Performing body [delayEndMs, bodyEndMs).
+        containerOpacity = enterAlpha
+        if (fallbackHold || reducedMotion) {
+          containerScale = 1f
+          f0 = 1f
+          f1 = 1f
+          f2 = 1f
+        } else {
+          val cycles = maxOf(1.0, floor(bodyMs.toDouble() / AMLL_BREATHE_BASE_PERIOD_MS.toDouble()))
+          val periodMs = bodyMs.toDouble() / cycles
+          val cycleT = (internalMs.toDouble() % periodMs) / periodMs
+          val p = amllBreathingProgress(cycleT).toFloat()
+          containerScale =
+            if (isPlaying) {
+              if (p <= 0.5f) {
+                1f + (p / 0.5f) * (AMLL_BREATHE_MAX_SCALE - 1f)
+              } else {
+                AMLL_BREATHE_MAX_SCALE - ((p - 0.5f) / 0.5f) * (AMLL_BREATHE_MAX_SCALE - 1f)
+              }
+            } else {
+              1f
+            }
+          f0 = amllDotFraction(0f, segmentMs, internalMs, 1f)
+          f1 = amllDotFraction(segmentMs, segmentMs, internalMs, 1f)
+          f2 = amllDotFraction(segmentMs * 2f, dot3DurationMs, internalMs, dot3Target)
+        }
+      }
+
+      val centerX = size.width / 2f
+      val centerY = size.height / 2f
+      val radiusPx = (dotDiameter.toPx() / 2f) * containerScale
+      val stepPx = (dotDiameter.toPx() + spacing.toPx()) * containerScale
+      for (dot in 0 until 3) {
+        val frac =
+          when (dot) {
+            0 -> f0
+            1 -> f1
+            else -> f2
+          }.coerceIn(0f, 1f)
+        val dotAlpha =
+          (AMLL_DOT_INACTIVE_OPACITY + (AMLL_DOT_ACTIVE_OPACITY - AMLL_DOT_INACTIVE_OPACITY) * frac) *
+            amllDotEnterAlpha(dot, internalMs) *
+            containerOpacity
+        if (dotAlpha > 0.001f && radiusPx > 0.1f) {
+          drawCircle(
+            color = color.copy(alpha = dotAlpha.coerceIn(0f, 1f)),
+            radius = radiusPx,
+            center = Offset(centerX + (dot - 1) * stepPx, centerY),
+          )
+        }
       }
     }
   }
@@ -1428,6 +1607,7 @@ private fun BackingVoice(
       fontWeight = FontWeight.Bold,
       fontFamily = fontFamilyForText(translated),
       textAlign = textAlign,
+      style = MaterialTheme.typography.headlineSmall.copy(lineBreak = BalancedLineBreak),
       modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
     )
     return
@@ -1440,6 +1620,7 @@ private fun BackingVoice(
       fontWeight = FontWeight.Bold,
       fontFamily = fontFamilyForText(backing.line),
       textAlign = textAlign,
+      style = MaterialTheme.typography.headlineSmall.copy(lineBreak = BalancedLineBreak),
       modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
     )
     return

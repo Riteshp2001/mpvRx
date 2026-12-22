@@ -999,6 +999,21 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 },
               )
 
+              PreferenceDivider()
+              val lyricsEstimatedWordAnimation by preferences.lyricsEstimatedWordAnimation.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_lyrics_estimated_word_animation),
+                value = lyricsEstimatedWordAnimation,
+                onValueChange = { preferences.lyricsEstimatedWordAnimation.set(it) },
+                title = { Text(stringResource(R.string.pref_lyrics_estimated_word_animation)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_lyrics_estimated_word_animation_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+
               DevicePreference(R.string.pref_floating_lyrics_title) {
                 PreferenceDivider()
                 FloatingLyricsPreference(preferences)

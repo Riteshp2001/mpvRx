@@ -23,6 +23,11 @@ enum class LyricsProvider(
   val detail: String,
   val wordSynced: Boolean,
 ) {
+  BETTER_LYRICS(
+    label = "BetterLyrics",
+    detail = "Cached Apple Music timings; uncached songs may require authorization",
+    wordSynced = true,
+  ),
   LRC_RED(
     label = "lrc.red",
     detail = "Apple Music TTML matched by recording ID or title and artist",
@@ -31,11 +36,6 @@ enum class LyricsProvider(
   BINI_LYRICS(
     label = "BiniLyrics",
     detail = "Apple Music TTML matched by metadata or ISRC",
-    wordSynced = true,
-  ),
-  BETTER_LYRICS(
-    label = "BetterLyrics",
-    detail = "Cached Apple Music timings; uncached songs may require authorization",
     wordSynced = true,
   ),
   BETTER_LYRICS_PORTATO(

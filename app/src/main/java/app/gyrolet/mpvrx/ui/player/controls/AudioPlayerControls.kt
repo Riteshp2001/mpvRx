@@ -3063,7 +3063,13 @@ fun AudioPlayerControls(
                   contentAlignment = Alignment.CenterStart,
                   modifier = Modifier.fillMaxWidth(),
                 ) { (line, nextLineTime, text) ->
-                  val words = if (line != null && text == line.line.trim()) line.words else null
+                  val estimatedWordAnimation by audioPreferences.lyricsEstimatedWordAnimation.collectAsState()
+                  val words =
+                    if (line != null && text == line.line.trim()) {
+                      line.words?.takeIf { list -> list.any { !it.estimated } || estimatedWordAnimation }
+                    } else {
+                      null
+                    }
                   val scrollState = rememberScrollState()
                   val lyricLayout = remember(line, text) { mutableStateOf<TextLayoutResult?>(null) }
                   val isRtl = text.hasRtlDirection()

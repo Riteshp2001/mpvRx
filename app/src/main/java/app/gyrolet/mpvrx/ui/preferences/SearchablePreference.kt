@@ -2590,6 +2590,10 @@ object SearchablePreferences {
           R.string.pref_lyrics_auto_fetch_online,
           listOf("lyrics", "online", "automatic", "fetch", "local"),
         ),
+        SearchEntrySpec(
+          R.string.pref_lyrics_estimated_word_animation,
+          listOf("lyrics", "word", "estimated", "fake", "lrc", "ttml", "animation", "karaoke"),
+        ),
       )
       addSearchEntries(
         category = "Audio",

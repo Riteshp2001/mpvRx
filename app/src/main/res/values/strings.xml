@@ -2461,6 +2461,12 @@
   <string name="lyrics_editor_clear_times">Clear all timestamps</string>
   <string name="lyrics_editor_clear_times_message">Make every line untimed. Save to keep plain lyrics, or cancel the editor to keep the original timing.</string>
   <string name="lyrics_editor_paste">Paste lyrics</string>
+  <string name="lyrics_save_sidecar">Save to song folder</string>
+  <string name="lyrics_save_sidecar_success">Saved %1$s</string>
+  <string name="lyrics_save_sidecar_failed">Could not save lyrics: %1$s</string>
+  <string name="lyrics_embed_file">Embed in audio file</string>
+  <string name="lyrics_embed_success">Embedded lyrics in %1$s</string>
+  <string name="lyrics_embed_failed">Could not embed lyrics: %1$s</string>
   <string name="lyrics_editor_paste_hint">Plain text or LRC lyrics, such as [00:12.345] Words</string>
   <string name="lyrics_editor_paste_empty">Enter lyric text or valid LRC lyrics.</string>
   <string name="lyrics_editor_time_hint">mm:ss.SSS</string>
@@ -2498,6 +2504,8 @@
   <string name="pref_lyrics_sources_category">Lyrics</string>
   <string name="pref_lyrics_auto_fetch_online">Automatically fetch online lyrics</string>
   <string name="pref_lyrics_auto_fetch_online_summary">Find online lyrics when embedded or local lyrics are missing.</string>
+  <string name="pref_lyrics_estimated_word_animation">Estimate word-by-word animation</string>
+  <string name="pref_lyrics_estimated_word_animation_summary">Animate line-synced lyrics (like LRC) word by word using guessed timings.</string>
   <string name="pref_lyrics_auto_translate">Auto-translate foreign lyrics</string>
   <string name="pref_lyrics_auto_translate_summary">Automatically translate foreign language lyrics</string>
   <string name="pref_lyrics_target_language">Default target language</string>
