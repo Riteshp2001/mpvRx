@@ -2459,6 +2459,12 @@
   <string name="lyrics_editor_clear_times">Clear all timestamps</string>
   <string name="lyrics_editor_clear_times_message">Make every line untimed. Save to keep plain lyrics, or cancel the editor to keep the original timing.</string>
   <string name="lyrics_editor_paste">Paste lyrics</string>
+  <string name="lyrics_save_sidecar">Save to song folder</string>
+  <string name="lyrics_save_sidecar_success">Saved %1$s</string>
+  <string name="lyrics_save_sidecar_failed">Could not save lyrics: %1$s</string>
+  <string name="lyrics_embed_file">Embed in audio file</string>
+  <string name="lyrics_embed_success">Embedded lyrics in %1$s</string>
+  <string name="lyrics_embed_failed">Could not embed lyrics: %1$s</string>
   <string name="lyrics_editor_paste_hint">Plain text or LRC lyrics, such as [00:12.345] Words</string>
   <string name="lyrics_editor_paste_empty">Enter lyric text or valid LRC lyrics.</string>
   <string name="lyrics_editor_time_hint">mm:ss.SSS</string>

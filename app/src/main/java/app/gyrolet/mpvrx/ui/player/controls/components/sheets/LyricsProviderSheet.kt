@@ -11,6 +11,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import android.widget.Toast
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,16 +28,21 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -45,10 +51,13 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.lyrics.LyricsProvider
 import app.gyrolet.mpvrx.domain.lyrics.LyricsTiming
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
@@ -57,6 +66,8 @@ import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
+import app.gyrolet.mpvrx.utils.media.LyricsExporter
+import kotlinx.coroutines.launch
 
 /**
  * Every online source as a row, with one plain line saying what a tap will do.
@@ -77,11 +88,86 @@ fun LyricsProviderSheet(
   modifier: Modifier = Modifier,
 ) {
   val state by viewModel.lyricsUiState.collectAsState()
+  val playback by PlaybackSession.state.collectAsState()
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
 
   PlayerSheet(
     onDismissRequest,
     title = stringResource(R.string.lyrics_provider_sheet_title),
-    actions = { LyricsEditAction(viewModel, origin = Sheets.LyricsProvider) },
+    actions = {
+      val currentLyrics = state.lyrics
+      if (currentLyrics != null && currentLyrics.isValid()) {
+        var exportMenuExpanded by remember { mutableStateOf(false) }
+        Box {
+          IconButton(onClick = { exportMenuExpanded = true }) {
+            Icon(
+              Icons.RoundedFilled.Download,
+              contentDescription = stringResource(R.string.lyrics_save_sidecar),
+            )
+          }
+          AppDropdownMenu(exportMenuExpanded, onDismissRequest = { exportMenuExpanded = false }) {
+            AppDropdownMenuItem(
+              text = { Text(stringResource(R.string.lyrics_save_sidecar)) },
+              index = 0,
+              itemCount = 2,
+              onClick = {
+                exportMenuExpanded = false
+                val mediaPath = playback.currentItem?.originalUri
+                scope.launch {
+                  LyricsExporter
+                    .saveSidecar(context, mediaPath, currentLyrics)
+                    .onSuccess { file ->
+                      Toast
+                        .makeText(
+                          context,
+                          context.getString(R.string.lyrics_save_sidecar_success, file.name),
+                          Toast.LENGTH_SHORT,
+                        ).show()
+                    }.onFailure { error ->
+                      Toast
+                        .makeText(
+                          context,
+                          context.getString(R.string.lyrics_save_sidecar_failed, error.message ?: "error"),
+                          Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+              },
+            )
+            AppDropdownMenuItem(
+              text = { Text(stringResource(R.string.lyrics_embed_file)) },
+              index = 1,
+              itemCount = 2,
+              onClick = {
+                exportMenuExpanded = false
+                val mediaPath = playback.currentItem?.originalUri
+                scope.launch {
+                  LyricsExporter
+                    .embedInAudioFile(context, mediaPath, currentLyrics)
+                    .onSuccess { summary ->
+                      Toast
+                        .makeText(
+                          context,
+                          context.getString(R.string.lyrics_embed_success, summary),
+                          Toast.LENGTH_SHORT,
+                        ).show()
+                    }.onFailure { error ->
+                      Toast
+                        .makeText(
+                          context,
+                          context.getString(R.string.lyrics_embed_failed, error.message ?: "error"),
+                          Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+              },
+            )
+          }
+        }
+      }
+      LyricsEditAction(viewModel, origin = Sheets.LyricsProvider)
+    },
   ) {
     LazyColumn(
       modifier = modifier.fillMaxWidth(),

@@ -154,4 +154,45 @@ class TtmlLyricsTest {
     // v2000 (other) -> right, v1 -> left, v2 -> right, v1 -> left, v2 -> right, v1000 (group) -> left, v3 -> flips from v2 -> left
     assertEquals(listOf(true, false, true, false, true, false, false), lines.map { it.alignEnd })
   }
+
+  @Test
+  fun exportsAndRoundTripsWordSyncedTtml() {
+    val source =
+      app.gyrolet.mpvrx.domain.lyrics.Lyrics(
+        synced =
+          listOf(
+            app.gyrolet.mpvrx.domain.lyrics.SyncedLine(
+              time = 1_000,
+              endTime = 3_500,
+              line = "Hello world",
+              section = "Chorus",
+              words =
+                listOf(
+                  app.gyrolet.mpvrx.domain.lyrics.SyncedWord(time = 1_000, endTime = 1_800, word = "Hello"),
+                  app.gyrolet.mpvrx.domain.lyrics.SyncedWord(time = 1_900, endTime = 2_700, word = "world"),
+                ),
+              background =
+                app.gyrolet.mpvrx.domain.lyrics.SyncedLine(
+                  time = 2_600,
+                  endTime = 3_400,
+                  line = "yeah",
+                  words =
+                    listOf(
+                      app.gyrolet.mpvrx.domain.lyrics.SyncedWord(time = 2_600, endTime = 3_400, word = "yeah"),
+                    ),
+                ),
+            ),
+          ),
+        songwriters = listOf("The Weeknd"),
+      )
+
+    assertEquals("ttml", app.gyrolet.mpvrx.utils.media.LyricsExporter.preferredExtension(source))
+    val xml = app.gyrolet.mpvrx.utils.media.LyricsExporter.toTtml(source)
+    val parsed = TtmlLyrics.parse(xml)!!.first { it.line.isNotBlank() }
+    assertEquals("Hello world", parsed.line)
+    assertEquals("Chorus", parsed.section)
+    assertEquals(1_800, parsed.words!![0].endTime)
+    assertEquals("yeah", parsed.background!!.line)
+    assertEquals(listOf("The Weeknd"), TtmlLyrics.parseSongwriters(xml))
+  }
 }

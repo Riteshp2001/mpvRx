@@ -402,6 +402,7 @@ configurations.configureEach {
 }
 
 dependencies {
+  implementation("io.github.kyant0:taglib:1.0.6")
   testImplementation("junit:junit:4.13.2")
   implementation(libs.androidx.activity.compose)
   implementation(platform(libs.androidx.compose.bom))
