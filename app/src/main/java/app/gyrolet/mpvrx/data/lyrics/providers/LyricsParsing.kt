@@ -24,7 +24,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * instrumental dots instead of leaving the finished line lit. Shorter pauses
  * between phrases are just pacing, and the line stays up through them.
  */
-internal const val MIN_GAP_MS = 2_500
+internal const val MIN_GAP_MS = 7_000
 
 /** A line with the stamp at which it stops being sung, used to find the silences. */
 internal data class TimedLine(
@@ -78,7 +78,19 @@ internal fun lyricsFromPlain(text: String): Lyrics? {
 internal fun parseProviderText(raw: String): Lyrics? {
   val content = unwrapEnvelope(raw) ?: return null
   return when {
-    TtmlLyrics.looksLike(content) -> TtmlLyrics.parse(content)?.let(::lyricsFromSynced)
+    TtmlLyrics.looksLike(content) -> {
+      val songwriters = TtmlLyrics.parseSongwriters(content).takeIf { it.isNotEmpty() }
+      TtmlLyrics.parse(content)?.let { lyricsFromSynced(it)?.copy(songwriters = songwriters) }
+        ?: TtmlLyrics.parsePlain(content)?.takeIf { it.isNotEmpty() }?.let { lines ->
+          Lyrics(
+            plain = lines,
+            synced = null,
+            areFromRemote = true,
+            sourceType = LyricsSourceType.ONLINE,
+            songwriters = songwriters,
+          )
+        }
+    }
     KaraokeLrc.looksLike(content) -> lyricsFromSynced(KaraokeLrc.parse(content))
     content.trimStart().startsWith("<") -> null
     else -> parseLrcText(content)

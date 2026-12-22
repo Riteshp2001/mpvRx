@@ -18,6 +18,7 @@ data class Lyrics(
   val synced: List<SyncedLine>? = null,
   val areFromRemote: Boolean = false,
   val sourceType: LyricsSourceType = LyricsSourceType.ONLINE,
+  val songwriters: List<String>? = null,
 ) {
   fun isValid(): Boolean = synced.orEmpty().any { it.line.isNotBlank() } || plain.orEmpty().any { it.isNotBlank() }
 
@@ -80,6 +81,8 @@ data class SyncedLine(
   val background: SyncedLine? = null,
   /** Second singer of a duet: drawn on the opposite edge from the lead. */
   val alignEnd: Boolean = false,
+  /** Optional song section from TTML `itunes:songPart` (e.g. Verse, Chorus, Outro). */
+  val section: String? = null,
 )
 
 @Serializable
@@ -89,4 +92,6 @@ data class SyncedWord(
   val startsNewWord: Boolean = true,
   /** Display-only interpolation must not outrank timestamps supplied by a provider. */
   val estimated: Boolean = false,
+  /** When this word or syllable stops being sung, if the source supplies it. */
+  val endTime: Int? = null,
 )

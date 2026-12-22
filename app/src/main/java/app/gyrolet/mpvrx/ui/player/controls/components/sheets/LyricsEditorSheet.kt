@@ -87,7 +87,9 @@ import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColor
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
+import app.gyrolet.mpvrx.utils.media.LyricsExporter
 import app.gyrolet.mpvrx.utils.media.LyricsUtils
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 import kotlin.math.roundToLong
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
@@ -191,6 +193,8 @@ fun LyricsEditorSheet(
   val speed by PlaybackSession.propFloat["speed"].collectAsState()
   val seekable by PlaybackSession.propBoolean["seekable"].collectAsState()
   val context = LocalContext.current
+  val lyricsState by viewModel.lyricsUiState.collectAsState()
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
   val density = LocalDensity.current
   val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
   val reducedMotion = AppMotion.playerReducedMotion()
@@ -273,7 +277,9 @@ fun LyricsEditorSheet(
           IconButton(onClick = { optionsExpanded = true }, enabled = !editState.isSaving) {
             Icon(Icons.RoundedFilled.MoreVert, contentDescription = stringResource(R.string.lyrics_editor_options))
           }
-          val optionCount = if (target.hasSavedEdits) 3 else 2
+          val activeLyrics = lyricsState.lyrics
+          val canExportSidecar = activeLyrics != null && activeLyrics.isValid()
+          val optionCount = 2 + (if (canExportSidecar) 2 else 0) + (if (target.hasSavedEdits) 1 else 0)
           AppDropdownMenu(optionsExpanded, onDismissRequest = { optionsExpanded = false }) {
             AppDropdownMenuItem(
               text = { Text(stringResource(R.string.lyrics_editor_paste)) },
@@ -284,9 +290,68 @@ fun LyricsEditorSheet(
                 pasteDialog = true
               },
             )
+            var nextIndex = 1
+            if (canExportSidecar) {
+              val exportIndex = nextIndex++
+              AppDropdownMenuItem(
+                text = { Text(stringResource(R.string.lyrics_save_sidecar)) },
+                index = exportIndex,
+                itemCount = optionCount,
+                onClick = {
+                  optionsExpanded = false
+                  scope.launch {
+                    LyricsExporter
+                      .saveSidecar(context, target.mediaPath, activeLyrics)
+                      .onSuccess { file ->
+                        android.widget.Toast
+                          .makeText(
+                            context,
+                            context.getString(R.string.lyrics_save_sidecar_success, file.name),
+                            android.widget.Toast.LENGTH_SHORT,
+                          ).show()
+                      }.onFailure { error ->
+                        android.widget.Toast
+                          .makeText(
+                            context,
+                            context.getString(R.string.lyrics_save_sidecar_failed, error.message ?: "error"),
+                            android.widget.Toast.LENGTH_SHORT,
+                          ).show()
+                      }
+                  }
+                },
+              )
+              val embedIndex = nextIndex++
+              AppDropdownMenuItem(
+                text = { Text(stringResource(R.string.lyrics_embed_file)) },
+                index = embedIndex,
+                itemCount = optionCount,
+                onClick = {
+                  optionsExpanded = false
+                  scope.launch {
+                    LyricsExporter
+                      .embedInAudioFile(context, target.mediaPath, activeLyrics)
+                      .onSuccess { summary ->
+                        android.widget.Toast
+                          .makeText(
+                            context,
+                            context.getString(R.string.lyrics_embed_success, summary),
+                            android.widget.Toast.LENGTH_SHORT,
+                          ).show()
+                      }.onFailure { error ->
+                        android.widget.Toast
+                          .makeText(
+                            context,
+                            context.getString(R.string.lyrics_embed_failed, error.message ?: "error"),
+                            android.widget.Toast.LENGTH_SHORT,
+                          ).show()
+                      }
+                  }
+                },
+              )
+            }
             AppDropdownMenuItem(
               text = { Text(stringResource(R.string.lyrics_editor_clear_times)) },
-              index = 1,
+              index = nextIndex++,
               itemCount = optionCount,
               enabled = draft.lines.any { it.timeMs != null },
               onClick = {
@@ -299,7 +364,7 @@ fun LyricsEditorSheet(
                 text = {
                   Text(stringResource(R.string.lyrics_editor_restore_title), color = MaterialTheme.colorScheme.error)
                 },
-                index = 2,
+                index = nextIndex,
                 itemCount = optionCount,
                 onClick = {
                   optionsExpanded = false

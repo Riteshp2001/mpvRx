@@ -34,8 +34,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  * separates words. That is the whole trick to reading this format.
  */
 internal object TtmlLyrics {
-  /** Roles that are not this line at all: alternate renderings of the same words. */
-  private val SKIPPED_ROLES = setOf("x-translation", "x-roman")
+  /** Roles that are not sung lead text: alternate renderings attached as metadata. */
+  private const val TRANSLATION_ROLE = "x-translation"
+  private const val ROMANIZATION_ROLE = "x-roman"
 
   /** Apple's marker for the backing or answering voice. */
   private const val BACKGROUND_ROLE = "x-bg"
@@ -74,13 +75,83 @@ internal object TtmlLyrics {
           setEntityResolver { _, _ -> InputSource(StringReader("")) }
         }
       val document = builder.parse(InputSource(StringReader(content)))
+      val agentTypes = parseAgentTypes(document)
       val paragraphs = timedParagraphs(document)
       val lines = ArrayList<TimedLine>(paragraphs.size)
       for (paragraph in paragraphs) {
         lineFrom(paragraph)?.let(lines::add)
       }
-      lines.withDuetAlignment().withInstrumentalGaps()
+      lines.withDuetAlignment(agentTypes).withInstrumentalGaps()
     }.getOrNull()?.takeIf { lines -> lines.any { it.line.isNotBlank() } }
+
+  /** Extracts untimed `<p>` lines from an unsynced TTML document as plain lyrics. */
+  fun parsePlain(ttml: String): List<String>? =
+    runCatching {
+      require(!ttml.contains("<!ENTITY", ignoreCase = true))
+      val content = stripDoctype(unescapeTtml(ttml))
+      val factory =
+        DocumentBuilderFactory.newInstance().apply {
+          isNamespaceAware = false
+          harden("http://apache.org/xml/features/disallow-doctype-decl")
+          harden("http://xml.org/sax/features/external-general-entities", false)
+          harden("http://xml.org/sax/features/external-parameter-entities", false)
+          harden(XMLConstants.FEATURE_SECURE_PROCESSING)
+          val _ = runCatching { isExpandEntityReferences = false }
+        }
+      val builder =
+        factory.newDocumentBuilder().apply {
+          setEntityResolver { _, _ -> InputSource(StringReader("")) }
+        }
+      val document = builder.parse(InputSource(StringReader(content)))
+      timedParagraphs(document)
+        .mapNotNull { paragraph ->
+          val sb = StringBuilder()
+          appendPlainText(paragraph, sb)
+          sb.toString().replace(Regex("\\s+"), " ").trim().takeIf { it.isNotEmpty() }
+        }
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+  private fun appendPlainText(
+    node: Node,
+    out: StringBuilder,
+  ) {
+    val children = node.childNodes
+    for (i in 0 until children.length) {
+      when (val child = children.item(i)) {
+        is Element -> {
+          val role = child.qualified("ttm:role")
+          if (role == TRANSLATION_ROLE || role == ROMANIZATION_ROLE) continue
+          appendPlainText(child, out)
+        }
+        else -> if (child.nodeType == Node.TEXT_NODE) out.append(child.textContent.orEmpty())
+      }
+    }
+  }
+
+  /** Reads `<iTunesMetadata><songwriters><songwriter>` credits if present. */
+  fun parseSongwriters(ttml: String): List<String> =
+    runCatching {
+      require(!ttml.contains("<!ENTITY", ignoreCase = true))
+      val content = stripDoctype(unescapeTtml(ttml))
+      val factory =
+        DocumentBuilderFactory.newInstance().apply {
+          isNamespaceAware = false
+          harden("http://apache.org/xml/features/disallow-doctype-decl")
+          harden("http://xml.org/sax/features/external-general-entities", false)
+          harden("http://xml.org/sax/features/external-parameter-entities", false)
+          harden(XMLConstants.FEATURE_SECURE_PROCESSING)
+          val _ = runCatching { isExpandEntityReferences = false }
+        }
+      val builder =
+        factory.newDocumentBuilder().apply {
+          setEntityResolver { _, _ -> InputSource(StringReader("")) }
+        }
+      val document = builder.parse(InputSource(StringReader(content)))
+      val nodes = document.getElementsByTagName("songwriter")
+      (0 until nodes.length)
+        .mapNotNull { nodes.item(it)?.textContent?.trim()?.takeIf { name -> name.isNotEmpty() } }
+        .distinct()
+    }.getOrDefault(emptyList())
 
   /** Removes a `<!DOCTYPE ...>` declaration, honouring quoted strings and an internal subset. */
   private fun stripDoctype(content: String): String {
@@ -144,24 +215,71 @@ internal object TtmlLyrics {
     return ""
   }
 
+  private fun parseAgentTypes(document: org.w3c.dom.Document): Map<String, String> {
+    val map = HashMap<String, String>()
+    val nodes = document.getElementsByTagName("*")
+    for (i in 0 until nodes.length) {
+      val el = nodes.item(i) as? Element ?: continue
+      if (!el.tagName.equals("agent", ignoreCase = true) && !el.tagName.endsWith(":agent", ignoreCase = true)) {
+        continue
+      }
+      val id = el.qualified("xml:id").ifEmpty { el.getAttribute("id") }
+      val type = el.getAttribute("type").lowercase()
+      if (id.isNotEmpty() && type.isNotEmpty()) map[id] = type
+    }
+    return map
+  }
+
   /**
-   * Second and later singers go to the opposite edge, but only when the document
-   * really has two of them. The group agent (`v1000`) is everybody at once and
-   * stays with the lead.
+   * Apple Music / AMLL alternating duet alignment:
+   * - `group` agents (`v1000` / `type="group"`) always stay on the lead side (left)
+   *   and do NOT affect alternation between solo singers.
+   * - First non-group line starts on the right (`alignEnd = true`) if `type="other"`
+   *   (e.g. `v2000`), otherwise left.
+   * - Each subsequent non-group line flips sides when the agent ID changes and keeps
+   *   its side when the same agent continues singing.
    */
-  private fun List<TimedLine>.withDuetAlignment(): List<TimedLine> {
-    val voices = map { it.agent }.filter { it.isNotEmpty() && !it.endsWith("1000") }.distinct()
-    if (voices.size < 2) return this
-    val answering = voices.drop(1).toSet()
+  private fun List<TimedLine>.withDuetAlignment(agentTypes: Map<String, String>): List<TimedLine> {
+    val distinctNonGroup =
+      mapNotNull { timed ->
+        val id = timed.agent
+        if (id.isEmpty()) return@mapNotNull null
+        val type = agentTypes[id]
+        if (type == "group" || id.endsWith("1000")) null else id
+      }.distinct()
+    if (distinctNonGroup.size < 2) return this
+
+    var lastPersonAgentId: String? = null
+    var lastPersonIsDuet = false
     return map { timed ->
-      if (timed.agent in answering) timed.copy(line = timed.line.copy(alignEnd = true)) else timed
+      val id = timed.agent.ifEmpty { "v1" }
+      val type = agentTypes[id]
+      val isGroup = type == "group" || id.endsWith("1000")
+      val isOther = type == "other" || id.endsWith("2000")
+      val alignEnd =
+        if (isGroup) {
+          false
+        } else if (lastPersonAgentId == null) {
+          lastPersonAgentId = id
+          lastPersonIsDuet = isOther
+          lastPersonIsDuet
+        } else if (lastPersonAgentId == id) {
+          lastPersonIsDuet
+        } else {
+          lastPersonAgentId = id
+          lastPersonIsDuet = !lastPersonIsDuet
+          lastPersonIsDuet
+        }
+      timed.copy(line = timed.line.copy(alignEnd = alignEnd))
     }
   }
 
   private fun lineFrom(paragraph: Element): TimedLine? {
     val pieces = mutableListOf<Piece>()
     val backing = mutableListOf<Piece>()
-    collect(paragraph, pieces, backing)
+    val translations = mutableListOf<String>()
+    val romanizations = mutableListOf<String>()
+    collect(paragraph, pieces, backing, translations, romanizations)
     var words = mergeIntoWords(pieces)
     var backingWords = mergeIntoWords(backing)
     // A paragraph that is only the backing voice is just a line.
@@ -170,6 +288,12 @@ internal object TtmlLyrics {
       backingWords = emptyList()
     }
     val agent = paragraph.qualified("ttm:agent")
+    val section =
+      (paragraph.parentNode as? Element)
+        ?.qualified("itunes:songPart")
+        ?.takeIf { it.isNotBlank() }
+    val translation = translations.joinToString(" ").trim().takeIf { it.isNotEmpty() }
+    val romanization = romanizations.joinToString(" ").trim().takeIf { it.isNotEmpty() }
 
     if (words.isEmpty()) {
       // Line-synced TTML: a <p> with a stamp and bare text, no spans.
@@ -177,7 +301,18 @@ internal object TtmlLyrics {
       val begin = time(paragraph.getAttribute("begin")) ?: return null
       if (text.isEmpty()) return null
       val end = time(paragraph.getAttribute("end"))?.takeIf { it > begin } ?: begin
-      return TimedLine(SyncedLine(time = begin, line = text, endTime = end), end, agent)
+      return TimedLine(
+        SyncedLine(
+          time = begin,
+          line = text,
+          endTime = end,
+          translation = translation,
+          romanization = romanization,
+          section = section,
+        ),
+        end,
+        agent,
+      )
     }
 
     // Prefer the paragraph's own stamp: Apple sets it a hair before the first
@@ -192,7 +327,7 @@ internal object TtmlLyrics {
       unbracketed(backingWords).takeIf { it.isNotEmpty() }?.let { bw ->
         SyncedLine(
           time = bw.first().time,
-          line = bw.joinToString(" ") { it.word },
+          line = joinWords(bw),
           words = bw,
           endTime = backing.filterIsInstance<Piece.Timed>().maxOfOrNull { it.end },
         )
@@ -201,10 +336,13 @@ internal object TtmlLyrics {
       line =
         SyncedLine(
           time = minOf(begin, words.first().time),
-          line = words.joinToString(" ") { it.word },
+          line = joinWords(words),
           words = words,
+          translation = translation,
+          romanization = romanization,
           endTime = leadEnd ?: end,
           background = backingLine,
+          section = section,
         ),
       endMs = maxOf(end, begin),
       agent = agent,
@@ -233,13 +371,22 @@ internal object TtmlLyrics {
     node: Node,
     out: MutableList<Piece>,
     backing: MutableList<Piece>,
+    translations: MutableList<String>,
+    romanizations: MutableList<String>,
   ) {
     val children = node.childNodes
     for (i in 0 until children.length) {
       when (val child = children.item(i)) {
         is Element -> {
           val role = child.qualified("ttm:role")
-          if (role in SKIPPED_ROLES) continue
+          if (role == TRANSLATION_ROLE) {
+            child.textContent?.trim()?.takeIf { it.isNotEmpty() }?.let(translations::add)
+            continue
+          }
+          if (role == ROMANIZATION_ROLE) {
+            child.textContent?.trim()?.takeIf { it.isNotEmpty() }?.let(romanizations::add)
+            continue
+          }
           val begin = time(child.getAttribute("begin"))
           // Some writers give a span `begin` + `dur` instead of an explicit end.
           val end =
@@ -251,12 +398,12 @@ internal object TtmlLyrics {
             if (begin != null && end != null && !hasTimedChild(child)) {
               backing += Piece.Timed(child.textContent.orEmpty(), begin, end)
             } else {
-              collect(child, backing, backing)
+              collect(child, backing, backing, translations, romanizations)
             }
           } else if (begin != null && end != null && !hasTimedChild(child)) {
             out += Piece.Timed(child.textContent.orEmpty(), begin, end)
           } else {
-            collect(child, out, backing)
+            collect(child, out, backing, translations, romanizations)
           }
         }
         else ->
@@ -278,48 +425,63 @@ internal object TtmlLyrics {
   }
 
   /**
-   * Glues syllables back into words. A word ends at the first whitespace after
-   * it — whether that whitespace is a text node between two spans or part of a
-   * span's own text — and runs from its first syllable's start to its last one's
-   * end. Each word takes the start of the first syllable that fed it; the end
-   * is recovered from the following word when the panel draws it.
+   * Preserves per-syllable timings from TTML spans while marking word boundaries
+   * with [SyncedWord.startsNewWord]. Adjacent timed spans with no whitespace
+   * between them ("sep" + "a" + "ra" + "ted") stay glued as one word visually,
+   * while each syllable keeps its own `begin` and `end` timestamps.
    */
   private fun mergeIntoWords(pieces: List<Piece>): List<SyncedWord> {
     val words = mutableListOf<SyncedWord>()
-    val current = StringBuilder()
-    var start = 0
-    // Untimed text is punctuation hanging off a span, or a line that was never
-    // word-timed at all. Either way it cannot carry a word of its own.
-    var timed = false
-
-    fun flush() {
-      val text = current.toString().trim()
-      current.setLength(0)
-      if (text.isNotEmpty() && timed) words += SyncedWord(time = start, word = text, startsNewWord = true)
-      timed = false
-    }
+    var sawSpace = true
 
     pieces.forEach { piece ->
       when (piece) {
-        is Piece.Text ->
-          when {
-            piece.text.isBlank() -> flush()
-            timed -> current.append(piece.text)
-            else -> Unit
+        is Piece.Text -> {
+          if (piece.text.isBlank()) {
+            sawSpace = true
+          } else {
+            val trimmed = piece.text.trim()
+            if (words.isNotEmpty() && !piece.text.first().isWhitespace()) {
+              val last = words.last()
+              words[words.lastIndex] = last.copy(word = last.word + trimmed)
+            }
+            if (piece.text.last().isWhitespace()) sawSpace = true
           }
+        }
         is Piece.Timed -> {
-          if (piece.text.isBlank()) return@forEach
-          if (piece.text.first().isWhitespace()) flush()
-          if (current.isEmpty()) start = piece.start
-          current.append(piece.text.trim())
-          timed = true
-          if (piece.text.last().isWhitespace()) flush()
+          if (piece.text.isBlank()) {
+            sawSpace = true
+            return@forEach
+          }
+          val leadingSpace = piece.text.first().isWhitespace()
+          val trailingSpace = piece.text.last().isWhitespace()
+          val clean = piece.text.trim()
+          if (clean.isEmpty()) {
+            sawSpace = true
+            return@forEach
+          }
+          val startsNew = words.isEmpty() || sawSpace || leadingSpace
+          words +=
+            SyncedWord(
+              time = piece.start,
+              word = clean,
+              startsNewWord = startsNew,
+              endTime = piece.end.takeIf { it > piece.start },
+            )
+          sawSpace = trailingSpace
         }
       }
     }
-    flush()
     return words
   }
+
+  private fun joinWords(words: List<SyncedWord>): String =
+    buildString {
+      words.forEachIndexed { index, word ->
+        if (index > 0 && word.startsNewWord) append(' ')
+        append(word.word)
+      }
+    }
 
   /**
    * TTML clock values: `27.395`, `1:05.20`, `1:02:03.4`, or a plain number with
