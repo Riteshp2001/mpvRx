@@ -61,12 +61,16 @@ object MusicLibraryScanner {
 
   suspend fun scanSongs(
     context: Context,
+    forceRefresh: Boolean = false,
     onSongsIndexed: (suspend (List<MusicSong>) -> Unit)? = null,
   ): List<MusicSong> =
     withContext(Dispatchers.IO) {
       val songs = mutableListOf<MusicSong>()
       val pendingFileTags = mutableListOf<PendingFileTags>()
       ensureFileTagCacheLoaded(context)
+      if (forceRefresh) {
+        synchronized(fileTagCacheLock) { fileTagCache.clear() }
+      }
       val usedTagKeys = HashSet<String>()
       var libraryQueryCompleted = false
       val projection =
@@ -169,9 +173,13 @@ object MusicLibraryScanner {
                 indexedAlbum == null || folderName == null || indexedAlbum.equals(folderName, ignoreCase = true)
               val needsTagProbe =
                 indexedArtist == null || needsAlbumVerification || isMatroska
+              val diskModified = file?.takeIf(File::exists)?.let { it.lastModified() / 1000L } ?: dateModified
+              val diskSize = file?.takeIf(File::exists)?.length() ?: size
+              val effectiveModified = maxOf(dateModified, diskModified)
+              val effectiveSize = if (diskSize > 0L) diskSize else size
               val cachedTags =
-                if (needsTagProbe) {
-                  val tagKey = fileTagCacheKey(contentUri, indexedArtist, indexedAlbum, dateModified, size)
+                if (!forceRefresh && needsTagProbe) {
+                  val tagKey = fileTagCacheKey(contentUri, indexedArtist, indexedAlbum, effectiveModified, effectiveSize)
                   usedTagKeys.add(tagKey)
                   fileTagCache[tagKey]
                 } else {

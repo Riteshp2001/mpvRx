@@ -97,6 +97,8 @@ object MediaFileRepository : KoinComponent {
       minimumMediaFileSizeBytes = foldersPreferences.minimumMediaFileSizeBytes.get(),
       whitelistEnabled = foldersPreferences.whitelistEnabled.get(),
       whitelistedPaths = foldersPreferences.whitelistedFolders.get(),
+      audioWhitelistEnabled = foldersPreferences.audioWhitelistEnabled.get(),
+      whitelistedAudioPaths = foldersPreferences.whitelistedAudioFolders.get(),
       includeTreeFolderDurations = scope != HiddenScanScope.TREE || browserPreferences.showTotalDurationChip.get(),
       videoBlacklist = if (applyBlacklist) foldersPreferences.blacklistedFolders.get() else emptySet(),
       audioBlacklist = if (applyBlacklist) foldersPreferences.blacklistedAudioFolders.get() else emptySet(),

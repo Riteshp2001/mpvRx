@@ -910,7 +910,7 @@ fun MusicLibraryContent(
       ) {
         PullRefreshBox(
           isRefreshing = isRefreshing,
-          onRefresh = { musicViewModel.refreshLibrary(context) },
+          onRefresh = { musicViewModel.refreshLibrary(context, forceRefresh = false) },
           modifier = Modifier.fillMaxSize(),
         ) {
           // Playlists are not part of the condition: the Favorites playlist always exists, which kept

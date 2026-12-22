@@ -3350,6 +3350,11 @@
   <string name="pref_blacklist_title">Blacklist</string>
   <string name="pref_whitelist_title">Whitelist</string>
   <string name="pref_whitelist_enable">Enable whitelist</string>
+  <string name="pref_audio_whitelist_enable">Enable audio-only whitelist</string>
+  <string name="pref_audio_whitelist_add">Add audio folder</string>
+  <string name="pref_audio_whitelist_empty">No audio whitelist folders</string>
+  <string name="pref_audio_whitelist_count">%1$d audio folder(s) whitelisted</string>
+  <string name="folder_whitelist_scope">Whitelist for</string>
   <string name="pref_whitelist_empty">No whitelisted folders</string>
   <string name="pref_whitelist_count">%1$d whitelisted folders</string>
   <string name="pref_whitelist_add">Add folder to whitelist</string>
