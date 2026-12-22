@@ -80,6 +80,7 @@ object MediaUtils {
     context: Context,
     queueItems: List<PlaybackItem>,
     startIndex: Int = 0,
+    forceResumeAudioPosition: Boolean = false,
   ) {
     if (queueItems.isEmpty()) return
     val selectedIndex = startIndex.coerceIn(queueItems.indices)
@@ -101,7 +102,11 @@ object MediaUtils {
     }
     PlaybackSession.replaceQueue(queueItems, selectedIndex, isExplicitQueue = true)
     val item = queueItems[selectedIndex]
-    PlaybackSession.load(item, resumeAudioPosition = true)
+    PlaybackSession.load(
+      item,
+      resumeAudioPosition = true,
+      forceResumeAudioPosition = forceResumeAudioPosition,
+    )
     PlaybackSession.setPropertyBoolean("pause", false)
     PlaybackSession.markBackground()
     NavigationBarState.isMiniPlayerVisible = true
@@ -371,7 +376,14 @@ object MediaUtils {
             ),
           )
         }
-      playInMiniPlayer(context, queueItems, playlistIndex)
+      playInMiniPlayer(
+        context,
+        queueItems,
+        playlistIndex,
+        // The history/FAB resume buttons are an explicit request to continue this file;
+        // do not let the audio-resume kind gate restart it at zero (#1204).
+        forceResumeAudioPosition = launchSource.isHistoryResumeLaunch(),
+      )
       return
     }
 

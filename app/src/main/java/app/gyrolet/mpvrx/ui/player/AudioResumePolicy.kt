@@ -31,9 +31,20 @@ internal object AudioResumePolicy {
 
   fun mode(): AudioResumeMode = preferences.audioResumeMode.get()
 
-  /** True when this item may resume: audio only, and its kind is enabled by the setting. */
-  fun resumes(item: PlaybackItem?): Boolean {
+  /**
+   * True when this item may resume: audio only, and its kind is enabled by the setting.
+   * [forceResume] is for launches that are themselves an explicit resume request (the
+   * history/FAB "Resume last audio"): the user already asked to continue this exact file, so
+   * the kind gate — which exists to keep ordinary song taps starting at the beginning — must
+   * not override it. Plain long-form audio (a long audio-story mp3) is not an imported
+   * audiobook, so without this it could never resume under the Audiobooks mode (#1204).
+   */
+  fun resumes(
+    item: PlaybackItem?,
+    forceResume: Boolean = false,
+  ): Boolean {
     if (item == null || !item.isDefinitelyAudioOnly()) return false
+    if (forceResume) return true
     return when (mode()) {
       AudioResumeMode.PlayFromStart -> false
       AudioResumeMode.Always -> true
@@ -43,8 +54,11 @@ internal object AudioResumePolicy {
   }
 
   /** Saved song position in seconds, or null when this item must start at the beginning. */
-  suspend fun savedSongPositionSeconds(item: PlaybackItem): Double? {
-    if (item.audiobook != null || item.stableId.isBlank() || !resumes(item)) return null
+  suspend fun savedSongPositionSeconds(
+    item: PlaybackItem,
+    forceResume: Boolean = false,
+  ): Double? {
+    if (item.audiobook != null || item.stableId.isBlank() || !resumes(item, forceResume)) return null
     val state = playbackStateRepository.getVideoDataByTitle(item.stableId) ?: return null
     return state.lastPosition.takeIf { it > MIN_RESUME_SECONDS }?.toDouble()
   }
@@ -54,6 +68,9 @@ internal object AudioResumePolicy {
    * [PlaybackSession.load]). The single indexed row read runs on the IO dispatcher while the
    * caller waits, mirroring how PlaybackSession resolves its network source.
    */
-  fun savedSongPositionSecondsBlocking(item: PlaybackItem): Double? =
-    runBlocking { withContext(Dispatchers.IO) { savedSongPositionSeconds(item) } }
+  fun savedSongPositionSecondsBlocking(
+    item: PlaybackItem,
+    forceResume: Boolean = false,
+  ): Double? =
+    runBlocking { withContext(Dispatchers.IO) { savedSongPositionSeconds(item, forceResume) } }
 }

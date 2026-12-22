@@ -2107,6 +2107,7 @@ object PlaybackSession : MPVLib.EventObserver {
     positionRestoreOverride: PlaybackPositionRestoreOverride? = null,
     initialPositionSeconds: Double? = null,
     resumeAudioPosition: Boolean = false,
+    forceResumeAudioPosition: Boolean = false,
     flattenEditions: Boolean = false,
     startWhenLoaded: Boolean = false,
     commit: ((() -> Long) -> Long)? = null,
@@ -2115,10 +2116,14 @@ object PlaybackSession : MPVLib.EventObserver {
     PlaybackPerformanceTrace.mark("MEDIA_PREPARATION_START")
     // User-initiated audio opens pass resumeAudioPosition: the audio resume setting decides
     // whether to start from the saved position. Automatic advances leave it off and start at 0.
+    // An explicit history/FAB resume also passes forceResumeAudioPosition, which overrides the
+    // setting's kind gate for this one launched item (#1204).
     val effectiveInitialPosition =
       initialPositionSeconds
         ?: if (resumeAudioPosition) {
-          runCatching { AudioResumePolicy.savedSongPositionSecondsBlocking(item) }.getOrNull()
+          runCatching {
+            AudioResumePolicy.savedSongPositionSecondsBlocking(item, forceResumeAudioPosition)
+          }.getOrNull()
         } else {
           null
         }
