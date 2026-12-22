@@ -4,7 +4,17 @@ on:
   push:
     branches:
       - master
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+      - 'website/**'
+      - 'fastlane/**'
   pull_request:
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+      - 'website/**'
+      - 'fastlane/**'
   workflow_dispatch:
     inputs:
       rollback_sha:
@@ -157,7 +167,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          # Pull requests only read the cache; master writes it for later runs.
+          cache-read-only: ${{ github.ref != 'refs/heads/master' }}
 
       - name: Install compile SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"'
@@ -174,14 +189,23 @@ jobs:
           if [[ -n "$CI_UPDATE_CODE" && "$DISTRIBUTION" != playstore ]]; then
             update_args+=("-PciUpdateBaseCode=$CI_UPDATE_CODE" "-PciStableVersion=$CI_STABLE_VERSION")
           fi
-          ./gradlew "assemble${GRADLE_FLAVOR}Release" "${update_args[@]}" --stacktrace --no-daemon --max-workers=2
+          abi_args=()
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            # Pull requests validate the shared code path with two ABIs; releases keep every ABI.
+            abi_args+=("-PtargetAbi=arm64-v8a,armeabi-v7a")
+          fi
+          ./gradlew "assemble${GRADLE_FLAVOR}Release" "${update_args[@]}" "${abi_args[@]}" --build-cache --stacktrace --no-daemon --max-workers=2
 
       - name: Build release bundle
         if: ${{ matrix.distribution.package == 'aab' }}
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew "bundle${GRADLE_FLAVOR}Release" --stacktrace --no-daemon --max-workers=2
+          abi_args=()
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            abi_args+=("-PtargetAbi=arm64-v8a,armeabi-v7a")
+          fi
+          ./gradlew "bundle${GRADLE_FLAVOR}Release" "${abi_args[@]}" --build-cache --stacktrace --no-daemon --max-workers=2
 
       - name: Sign bundle when signing secrets are available
         if: ${{ matrix.distribution.package == 'aab' }}
@@ -293,6 +317,9 @@ jobs:
             standard)
               release_dir="app/build/outputs/apk/standard/release"
               architectures=(universal arm64-v8a armeabi-v7a x86 x86_64)
+              if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+                architectures=(universal arm64-v8a armeabi-v7a)
+              fi
               for abi in "${architectures[@]}"; do
                 if ! compgen -G "$release_dir/app-standard-${abi}-release*.apk" >/dev/null; then
                   echo "No standard release APK found for $abi"
@@ -369,7 +396,7 @@ jobs:
           compression-level: 0
 
       - name: Upload x86 APK
-        if: ${{ matrix.distribution.id == 'standard' }}
+        if: ${{ matrix.distribution.id == 'standard' && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@v7
         with:
           name: app-standard-x86-release-${{ steps.metadata.outputs.short_sha }}
@@ -379,7 +406,7 @@ jobs:
           compression-level: 0
 
       - name: Upload x86_64 APK
-        if: ${{ matrix.distribution.id == 'standard' }}
+        if: ${{ matrix.distribution.id == 'standard' && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@v7
         with:
           name: app-standard-x86_64-release-${{ steps.metadata.outputs.short_sha }}
