@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -64,7 +63,6 @@ import app.gyrolet.mpvrx.ui.components.InlineSearchBar
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
-import app.gyrolet.mpvrx.ui.theme.LocalEmphasizedTypography
 import app.gyrolet.mpvrx.ui.tv.isTelevision
 import app.gyrolet.mpvrx.ui.tv.tvContentFocus
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
@@ -83,7 +81,6 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
     val backstack = LocalBackStack.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
-    val emphasizedTypography = LocalEmphasizedTypography.current
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val secureFolderPreferences = org.koin.compose.koinInject<SecureFolderPreferences>()
@@ -120,23 +117,9 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
 
     Scaffold(
       topBar = {
-        TopAppBar(
-          title = {
-            Text(
-              text = stringResource(R.string.settings_search_title),
-              style = emphasizedTypography.titleLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-          },
-          navigationIcon = {
-            IconButton(onClick = { backstack.popSafely() }) {
-              Icon(
-                Icons.RoundedFilled.ArrowBack,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
-              )
-            }
-          },
+        SettingsTopAppBar(
+          title = stringResource(R.string.settings_search_title),
+          onBack = { backstack.popSafely() },
         )
       },
     ) { padding ->

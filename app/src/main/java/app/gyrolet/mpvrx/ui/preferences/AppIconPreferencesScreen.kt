@@ -627,7 +627,10 @@ private fun SectionLabel(
   text: String,
   supportingText: String,
 ) {
-  Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+  Column(
+    Modifier.padding(horizontal = SettingsLayout.horizontalMargin),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
     Text(
       text = text,
       style = MaterialTheme.typography.titleMedium,
@@ -656,7 +659,7 @@ private fun CustomBackgroundTile(
       modifier
         .clip(shape)
         .background(
-          if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+          if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         ).border(
           if (selected) 2.dp else 1.dp,
           if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -666,11 +669,28 @@ private fun CustomBackgroundTile(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
   ) {
-    Icon(Icons.RoundedFilled.Palette, null, modifier = Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+      Icon(
+        Icons.RoundedFilled.Palette,
+        null,
+        modifier = Modifier.size(44.dp),
+        tint = MaterialTheme.colorScheme.primary,
+      )
+      if (selected) {
+        Icon(
+          Icons.RoundedFilled.CheckCircle,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.align(Alignment.TopEnd).size(18.dp),
+        )
+      }
+    }
     Text(
       stringResource(R.string.app_icon_custom_background),
       style = MaterialTheme.typography.bodySmall,
       fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+      color =
+        if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
       textAlign = TextAlign.Center,
     )
   }
@@ -701,7 +721,7 @@ private fun MarkTile(
       if (selected) {
         MaterialTheme.colorScheme.secondaryContainer
       } else {
-        MaterialTheme.colorScheme.surfaceContainer
+        MaterialTheme.colorScheme.surfaceContainerLow
       },
     animationSpec = if (reduceMotion) snap() else AppMotion.Effect.Color,
     label = "iconLogoSelectionSurface",

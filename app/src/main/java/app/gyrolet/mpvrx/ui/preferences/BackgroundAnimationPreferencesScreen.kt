@@ -212,7 +212,7 @@ object BackgroundAnimationPreferencesScreen : ScrollableSettingsScreen {
                 }
                 Surface(
                   shape = rememberConnectedShape(1, 2, ConnectedLayout.Vertical),
-                  color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                   Column(
                     Modifier.fillMaxWidth().padding(
@@ -472,7 +472,11 @@ private fun ChoiceTile(
         )
       }
       Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier =
+          Modifier.fillMaxSize().padding(
+            horizontal = SettingsLayout.rowHorizontalPadding,
+            vertical = SettingsLayout.rowVerticalPadding,
+          ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = if (artwork == null) Arrangement.Center else Arrangement.Bottom,
       ) {

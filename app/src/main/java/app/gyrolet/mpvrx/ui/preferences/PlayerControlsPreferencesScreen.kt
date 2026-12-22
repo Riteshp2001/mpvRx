@@ -255,7 +255,11 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
 
               Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                  modifier =
+                    Modifier.fillMaxWidth().padding(
+                      horizontal = SettingsLayout.rowHorizontalPadding,
+                      vertical = SettingsLayout.rowVerticalPadding,
+                    ),
                   verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                   Text(
@@ -290,7 +294,7 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
                             onClick = { appearancePrefs.seekbarStyle.set(style) },
                           ),
                       ) {
-                        Text(style.name)
+                        Text(style.name, style = MaterialTheme.typography.bodyLargeEmphasized)
                       }
                     }
                   }
@@ -366,7 +370,7 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
                     summary = {
                       Text(
                         text = "${(playerButtonsBackgroundOpacity.coerceIn(0f, 1f) * 100).roundToInt()}%",
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                   )
@@ -516,13 +520,18 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
       modifier =
         modifier
           .fillMaxWidth()
-          .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+          .padding(
+            start = SettingsLayout.rowHorizontalPadding,
+            end = SettingsLayout.rowHorizontalPadding,
+            top = SettingsLayout.rowVerticalPadding,
+            bottom = SettingsLayout.rowVerticalPadding,
+          ),
       // Apply padding to Row - minimal padding for tighter appearance
       verticalAlignment = Alignment.CenterVertically, // Align items vertically
     ) {
       Text(
         text = title,
-        style = MaterialTheme.typography.bodyLarge,
+        style = MaterialTheme.typography.bodyLargeEmphasized,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.weight(1f), // Text takes all available space, pushing button to end
       )
@@ -554,7 +563,7 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
         Text(
           stringResource(R.string.pref_none),
           style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.outline,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       } else {
         buttons.forEach { button ->

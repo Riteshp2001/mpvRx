@@ -79,6 +79,7 @@ fun LazyListScope.liquidGlassPreferences(
       PreferenceDivider()
       LiquidGlassSwitch(preferences.liquidGlassChromaticAberration, R.string.pref_liquid_glass_chromatic, lensActive)
       if (!lensSupported) {
+        PreferenceDivider()
         Text(
           stringResource(R.string.pref_liquid_glass_lens_unavailable),
           style = MaterialTheme.typography.bodySmall,
@@ -93,14 +94,21 @@ fun LazyListScope.liquidGlassPreferences(
     PreferenceSectionHeader(title = stringResource(R.string.pref_liquid_glass_colors))
   }
   item {
+    val vibrancy by preferences.liquidGlassVibrancy.collectAsState()
+    val colorEnabled = enabled && vibrancy
     PreferenceCard {
       LiquidGlassSwitch(preferences.liquidGlassVibrancy, R.string.pref_liquid_glass_vibrancy, enabled)
       PreferenceDivider()
-      LiquidGlassSlider(preferences.liquidGlassSaturation, R.string.player_sheets_filters_Saturation, enabled)
+      LiquidGlassSlider(preferences.liquidGlassSaturation, R.string.player_sheets_filters_Saturation, colorEnabled)
       PreferenceDivider()
-      LiquidGlassSlider(preferences.liquidGlassBrightness, R.string.player_sheets_filters_brightness, enabled, -1f..1f)
+      LiquidGlassSlider(
+        preferences.liquidGlassBrightness,
+        R.string.player_sheets_filters_brightness,
+        colorEnabled,
+        -1f..1f,
+      )
       PreferenceDivider()
-      LiquidGlassSlider(preferences.liquidGlassContrast, R.string.player_sheets_filters_contrast, enabled)
+      LiquidGlassSlider(preferences.liquidGlassContrast, R.string.player_sheets_filters_contrast, colorEnabled)
     }
   }
 
@@ -124,21 +132,32 @@ fun LazyListScope.liquidGlassPreferences(
           values = LiquidGlassHighlightStyle.entries,
           valueToText = { AnnotatedString(highlightLabels.getValue(it)) },
           title = { Text(stringResource(R.string.pref_liquid_glass_highlight_style)) },
-          summary = { Text(highlightLabels.getValue(highlightStyle), color = MaterialTheme.colorScheme.outline) },
+          summary = {
+            Text(highlightLabels.getValue(highlightStyle), color = MaterialTheme.colorScheme.onSurfaceVariant)
+          },
           enabled = enabled,
           modifier = Modifier.settingsSearchTarget(R.string.pref_liquid_glass_highlight_style),
         )
       }
       PreferenceDivider()
+      val highlightSliderEnabled = enabled && highlightStyle != LiquidGlassHighlightStyle.Plain
       LiquidGlassSlider(
         preferences.liquidGlassHighlightStrength,
         R.string.pref_liquid_glass_highlight_strength,
-        enabled,
+        highlightSliderEnabled,
       )
       PreferenceDivider()
-      LiquidGlassSlider(preferences.liquidGlassHighlightWidth, R.string.pref_liquid_glass_highlight_width, enabled)
+      LiquidGlassSlider(
+        preferences.liquidGlassHighlightWidth,
+        R.string.pref_liquid_glass_highlight_width,
+        highlightSliderEnabled,
+      )
       PreferenceDivider()
-      LiquidGlassSlider(preferences.liquidGlassHighlightBlur, R.string.pref_liquid_glass_highlight_blur, enabled)
+      LiquidGlassSlider(
+        preferences.liquidGlassHighlightBlur,
+        R.string.pref_liquid_glass_highlight_blur,
+        highlightSliderEnabled,
+      )
     }
   }
   item {
@@ -191,7 +210,7 @@ private fun LiquidGlassSlider(
     summary = {
       Text(
         NumberFormat.getPercentInstance(locale).format(value),
-        color = MaterialTheme.colorScheme.outline,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     },
     enabled = enabled,

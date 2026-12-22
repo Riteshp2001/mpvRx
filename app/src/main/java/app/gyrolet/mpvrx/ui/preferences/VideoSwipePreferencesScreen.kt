@@ -293,12 +293,17 @@ private fun SwipeDirectionPreference(
       zoneSteps,
       listOf(BrowserPreferences.DEFAULT_VIDEO_SWIPE_ZONE_PERCENT.toFloat()),
     )
-  Column(modifier.fillMaxWidth().padding(horizontal = SettingsLayout.rowHorizontalPadding, vertical = 16.dp)) {
+  Column(
+    modifier.fillMaxWidth().padding(
+      horizontal = SettingsLayout.rowHorizontalPadding,
+      vertical = SettingsLayout.rowVerticalPadding,
+    ),
+  ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Column(Modifier.weight(1f)) {
         Text(
           stringResource(if (right) R.string.pref_video_swipe_right else R.string.pref_video_swipe_left),
-          style = MaterialTheme.typography.titleMedium,
+          style = MaterialTheme.typography.bodyLargeEmphasized,
         )
         Text(
           stringResource(action.labelRes(null)),

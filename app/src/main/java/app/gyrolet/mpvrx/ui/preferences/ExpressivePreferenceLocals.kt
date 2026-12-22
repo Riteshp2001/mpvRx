@@ -49,7 +49,9 @@ internal fun ProvideExpressivePreferenceLocals(
         iconContainerMinWidth = 52.dp,
         iconColor = colors.primary,
         titleColor = colors.onSurface,
-        titleTextStyle = typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+        // Same title weight as SwitchPreference (bodyLargeEmphasized) so switch, list and
+        // slider rows in one card do not alternate between Medium and SemiBold titles.
+        titleTextStyle = typography.bodyLargeEmphasized,
         summaryColor = colors.onSurfaceVariant,
         summaryTextStyle = typography.bodyMedium,
         dividerHeight = 20.dp,

@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.PersistentStatusPosition
@@ -159,6 +158,7 @@ object PersistentStatusBarPreferencesScreen : ScrollableSettingsScreen {
                 onValueChange = prefs.persistentStatusProgressLine::set,
                 modifier = Modifier.settingsSearchTarget(R.string.pref_persistent_status_progress_line),
                 title = { Text(stringResource(R.string.pref_persistent_status_progress_line)) },
+                enabled = enabled,
               )
             }
           }
@@ -176,6 +176,7 @@ object PersistentStatusBarPreferencesScreen : ScrollableSettingsScreen {
                   onValueChange = prefs.persistentStatusPosition::set,
                   values = PersistentStatusPosition.entries,
                   valueToText = { AnnotatedString(resources.getString(positionLabel(it))) },
+                  enabled = enabled,
                   title = { Text(stringResource(R.string.pref_persistent_status_position)) },
                   summary = {
                     Text(
@@ -199,18 +200,21 @@ object PersistentStatusBarPreferencesScreen : ScrollableSettingsScreen {
                 label = stringResource(R.string.pref_persistent_status_left),
                 value = left,
                 onValueChange = prefs.persistentStatusLeftSlot::set,
+                enabled = enabled,
               )
               PreferenceDivider()
               StatusSlotPreference(
                 label = stringResource(R.string.pref_persistent_status_center),
                 value = center,
                 onValueChange = prefs.persistentStatusCenterSlot::set,
+                enabled = enabled,
               )
               PreferenceDivider()
               StatusSlotPreference(
                 label = stringResource(R.string.pref_persistent_status_right),
                 value = right,
                 onValueChange = prefs.persistentStatusRightSlot::set,
+                enabled = enabled,
               )
             }
           }
@@ -227,12 +231,14 @@ object PersistentStatusBarPreferencesScreen : ScrollableSettingsScreen {
                 onValueChange = prefs.persistentStatusPreferFinishTime::set,
                 title = { Text(stringResource(R.string.pref_persistent_status_finish_time)) },
                 summary = { Text(stringResource(R.string.pref_persistent_status_finish_summary)) },
+                enabled = enabled,
               )
               PreferenceDivider()
               SwitchPreference(
                 value = showSpeed,
                 onValueChange = prefs.persistentStatusShowSpeed::set,
                 title = { Text(stringResource(R.string.pref_persistent_status_speed)) },
+                enabled = enabled,
               )
               DevicePreference(R.string.pref_persistent_status_micro_battery) {
                 PreferenceDivider()
@@ -240,6 +246,7 @@ object PersistentStatusBarPreferencesScreen : ScrollableSettingsScreen {
                   value = microBattery,
                   onValueChange = prefs.persistentStatusMicroBattery::set,
                   title = { Text(stringResource(R.string.pref_persistent_status_micro_battery)) },
+                  enabled = enabled,
                 )
               }
             }
@@ -270,6 +277,7 @@ private fun StatusSlotPreference(
   label: String,
   value: PersistentStatusSlot,
   onValueChange: (PersistentStatusSlot) -> Unit,
+  enabled: Boolean,
 ) {
   val resources = LocalResources.current
   val television = isTelevision()
@@ -281,7 +289,8 @@ private fun StatusSlotPreference(
       onValueChange = onValueChange,
       values = slots,
       valueToText = { AnnotatedString(resources.getString(slotLabel(it))) },
-      title = { Text(label, fontWeight = FontWeight.SemiBold) },
+      enabled = enabled,
+      title = { Text(label) },
       summary = {
         Text(resources.getString(slotLabel(displayedValue)), color = MaterialTheme.colorScheme.onSurfaceVariant)
       },

@@ -86,7 +86,7 @@ internal fun ReorderableTabPreferences(
             )
           }
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(tab.title, style = MaterialTheme.typography.bodyLarge)
+            Text(tab.title, style = MaterialTheme.typography.bodyLargeEmphasized)
             if (tab.summary.isNotBlank()) {
               Text(
                 tab.summary,

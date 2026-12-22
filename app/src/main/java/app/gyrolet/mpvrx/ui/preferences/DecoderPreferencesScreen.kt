@@ -146,7 +146,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       currentProfile.displayName,
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -194,7 +194,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                   Column {
                     Text(
                       stringResource(R.string.pref_decoder_mediacodec_embed_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     // Only FongMi's mpv draws subtitles and OSD beside this output.
                     if (!DolbyVisionDirect.isBuildSupported) {
@@ -233,7 +233,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                   } else {
                     Text(
                       stringResource(R.string.pref_decoder_gpu_next_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   }
                 },
@@ -365,7 +365,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                     } else {
                       Text(
                         debanding.name,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     }
                   },
@@ -389,7 +389,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                   } else {
                     Text(
                       stringResource(R.string.pref_decoder_yuv420p_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   }
                 },
@@ -419,7 +419,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                     } else {
                       Text(
                         stringResource(R.string.pref_anime4k_summary),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     }
                     Text(
@@ -447,23 +447,17 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
 
                 PreferenceDivider()
 
-                Surface(
-                  modifier =
-                    Modifier
-                      .fillMaxWidth()
-                      .padding(horizontal = 8.dp, vertical = 4.dp),
-                  shape =
-                    androidx.compose.foundation.shape
-                      .RoundedCornerShape(12.dp),
-                  color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                   Column {
                     Row(
                       modifier =
                         Modifier
                           .fillMaxWidth()
                           .clickable { anime4kExpanded = !anime4kExpanded }
-                          .padding(vertical = 12.dp, horizontal = 16.dp),
+                          .padding(
+                            horizontal = SettingsLayout.rowHorizontalPadding,
+                            vertical = SettingsLayout.rowVerticalPadding,
+                          ),
                       horizontalArrangement = Arrangement.SpaceBetween,
                       verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -472,14 +466,13 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                           androidx.compose.ui.res.stringResource(
                             app.gyrolet.mpvrx.R.string.ui_anime4k_shaders_options,
                           ),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyLargeEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface,
                       )
                       Icon(
                         Icons.RoundedFilled.KeyboardArrowDown,
                         contentDescription = if (anime4kExpanded) "Collapse" else "Expand",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.graphicsLayer { rotationZ = rotationState },
                       )
                     }
@@ -495,7 +488,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                           summary = {
                             Text(
                               stringResource(R.string.pref_anime4k_in_4k_summary),
-                              color = MaterialTheme.colorScheme.outline,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                           },
                         )
@@ -514,7 +507,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                             summary = {
                               Text(
                                 stringResource(anime4kQuality.titleRes),
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                               )
                             },
                           )
@@ -531,7 +524,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                           summary = {
                             Text(
                               stringResource(R.string.pref_anime4k_darken_summary),
-                              color = MaterialTheme.colorScheme.outline,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                           },
                         )
@@ -547,7 +540,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                           summary = {
                             Text(
                               stringResource(R.string.pref_anime4k_thin_summary),
-                              color = MaterialTheme.colorScheme.outline,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                           },
                         )
@@ -563,7 +556,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                           summary = {
                             Text(
                               stringResource(R.string.pref_anime4k_deblur_summary),
-                              color = MaterialTheme.colorScheme.outline,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                           },
                         )
@@ -648,7 +641,7 @@ private fun DolbyVisionPreference(
         Column {
           Text(
             stringResource(policy.titleRes),
-            color = MaterialTheme.colorScheme.outline,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           if (!configOwned && policy == DolbyVisionOutputPolicy.AssumeSupported) {
             DecoderSettingNote(R.string.pref_decoder_dovi_policy_on_note)
@@ -664,6 +657,6 @@ private fun DolbyVisionPreference(
 private fun DecoderSettingNote(textRes: Int) {
   Text(
     stringResource(textRes),
-    color = MaterialTheme.colorScheme.outline,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
 }

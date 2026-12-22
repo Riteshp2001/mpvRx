@@ -216,6 +216,23 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
+              val centerVerticalSubtitlePositionGesture by preferences.centerVerticalSubtitlePositionGesture
+                .collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_center_vertical_subtitle_position_title),
+                value = centerVerticalSubtitlePositionGesture,
+                onValueChange = { preferences.centerVerticalSubtitlePositionGesture.set(it) },
+                title = { Text(text = stringResource(R.string.pref_gesture_center_vertical_subtitle_position_title)) },
+                summary = {
+                  Text(
+                    text = stringResource(R.string.pref_gesture_center_vertical_subtitle_position_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
               val horizontalSwipeToSeek by playerPreferences.horizontalSwipeToSeek.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_player_gestures_horizontal_swipe_to_seek),
@@ -223,6 +240,35 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                 onValueChange = playerPreferences.horizontalSwipeToSeek::set,
                 title = { Text(stringResource(R.string.pref_player_gestures_horizontal_swipe_to_seek)) },
               )
+
+              PreferenceDivider()
+
+              val horizontalSwipeSensitivity by playerPreferences.horizontalSwipeSensitivity.collectAsState()
+              ExpressivePreferenceItem {
+                SliderPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_player_gestures_horizontal_swipe_sensitivity),
+                  value = horizontalSwipeSensitivity,
+                  onValueChange = { playerPreferences.horizontalSwipeSensitivity.set(it.toFixed(3)) },
+                  title = { Text(stringResource(R.string.pref_player_gestures_horizontal_swipe_sensitivity)) },
+                  valueRange = 0.020f..0.1f,
+                  summary = {
+                    val pct = (horizontalSwipeSensitivity * 1000).toInt()
+                    val level =
+                      when {
+                        pct < 30 -> stringResource(R.string.pref_sensitivity_low)
+                        pct < 55 -> stringResource(R.string.pref_sensitivity_medium)
+                        else -> stringResource(R.string.pref_sensitivity_high)
+                      }
+                    Text(
+                      stringResource(R.string.pref_swipe_sensitivity_summary, pct, level),
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  },
+                  onSliderValueChange = { playerPreferences.horizontalSwipeSensitivity.set(it.toFixed(3)) },
+                  sliderValue = horizontalSwipeSensitivity,
+                  enabled = horizontalSwipeToSeek,
+                )
+              }
 
               PreferenceDivider()
 
@@ -249,34 +295,6 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
-              val horizontalSwipeSensitivity by playerPreferences.horizontalSwipeSensitivity.collectAsState()
-              ExpressivePreferenceItem {
-                SliderPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_player_gestures_horizontal_swipe_sensitivity),
-                  value = horizontalSwipeSensitivity,
-                  onValueChange = { playerPreferences.horizontalSwipeSensitivity.set(it.toFixed(3)) },
-                  title = { Text(stringResource(R.string.pref_player_gestures_horizontal_swipe_sensitivity)) },
-                  valueRange = 0.020f..0.1f,
-                  summary = {
-                    val pct = (horizontalSwipeSensitivity * 1000).toInt()
-                    val level =
-                      when {
-                        pct < 30 -> stringResource(R.string.pref_sensitivity_low)
-                        pct < 55 -> stringResource(R.string.pref_sensitivity_medium)
-                        else -> stringResource(R.string.pref_sensitivity_high)
-                      }
-                    Text(
-                      stringResource(R.string.pref_swipe_sensitivity_summary, pct, level),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                  onSliderValueChange = { playerPreferences.horizontalSwipeSensitivity.set(it.toFixed(3)) },
-                  sliderValue = horizontalSwipeSensitivity,
-                )
-              }
-
-              PreferenceDivider()
-
               val holdForMultipleSpeed by playerPreferences.holdForMultipleSpeed.collectAsState()
               val holdSpeedSliderValue = snapHoldSpeedBoost(holdForMultipleSpeed)
               ExpressivePreferenceItem {
@@ -293,7 +311,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                       } else {
                         stringResource(R.string.pref_hold_speed_summary_format, holdSpeedSliderValue)
                       },
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                   onSliderValueChange = {
@@ -361,7 +379,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                         } else {
                           "${doubleTapSeekDuration}s"
                         },
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -424,11 +442,60 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       text = stringResource(R.string.pref_double_tap_seek_area_width_summary, doubleTapSeekAreaWidth),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
               }
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_use_single_tap_for_left_title),
+                value = useSingleTapForLeft,
+                onValueChange = preferences.useSingleTapForLeft::set,
+                title = { Text(stringResource(R.string.pref_gesture_use_single_tap_for_left_title)) },
+                summary = {
+                  Text(
+                    text = stringResource(R.string.pref_gesture_use_single_tap_for_left_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_use_single_tap_for_center_title),
+                value = useSingleTapForCenter,
+                onValueChange = { preferences.useSingleTapForCenter.set(it) },
+                title = {
+                  Text(
+                    text = stringResource(id = R.string.pref_gesture_use_single_tap_for_center_title),
+                  )
+                },
+                summary = {
+                  Text(
+                    text = stringResource(R.string.pref_gesture_use_single_tap_for_center_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_use_single_tap_for_right_title),
+                value = useSingleTapForRight,
+                onValueChange = preferences.useSingleTapForRight::set,
+                title = { Text(stringResource(R.string.pref_gesture_use_single_tap_for_right_title)) },
+                summary = {
+                  Text(
+                    text = stringResource(R.string.pref_gesture_use_single_tap_for_right_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
 
               PreferenceDivider()
 
@@ -454,7 +521,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       text = stringResource(leftDoubleTap.titleRes),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -490,7 +557,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       text = stringResource(centerDoubleTap.titleRes),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -520,77 +587,11 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       text = stringResource(rightDoubleTap.titleRes),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
               }
-
-              PreferenceDivider()
-
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_use_single_tap_for_left_title),
-                value = useSingleTapForLeft,
-                onValueChange = preferences.useSingleTapForLeft::set,
-                title = { Text(stringResource(R.string.pref_gesture_use_single_tap_for_left_title)) },
-                summary = {
-                  Text(
-                    text = stringResource(R.string.pref_gesture_use_single_tap_for_left_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              PreferenceDivider()
-
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_use_single_tap_for_center_title),
-                value = useSingleTapForCenter,
-                onValueChange = { preferences.useSingleTapForCenter.set(it) },
-                title = {
-                  Text(
-                    text = stringResource(id = R.string.pref_gesture_use_single_tap_for_center_title),
-                  )
-                },
-                summary = {
-                  Text(
-                    text = stringResource(R.string.pref_gesture_use_single_tap_for_center_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              PreferenceDivider()
-
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_use_single_tap_for_right_title),
-                value = useSingleTapForRight,
-                onValueChange = preferences.useSingleTapForRight::set,
-                title = { Text(stringResource(R.string.pref_gesture_use_single_tap_for_right_title)) },
-                summary = {
-                  Text(
-                    text = stringResource(R.string.pref_gesture_use_single_tap_for_right_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
-
-              PreferenceDivider()
-
-              val centerVerticalSubtitlePositionGesture by preferences.centerVerticalSubtitlePositionGesture
-                .collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_center_vertical_subtitle_position_title),
-                value = centerVerticalSubtitlePositionGesture,
-                onValueChange = { preferences.centerVerticalSubtitlePositionGesture.set(it) },
-                title = { Text(text = stringResource(R.string.pref_gesture_center_vertical_subtitle_position_title)) },
-                summary = {
-                  Text(
-                    text = stringResource(R.string.pref_gesture_center_vertical_subtitle_position_summary),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
 
               val doubleTapKeyCodes =
                 listOf(
@@ -598,6 +599,9 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   CustomKeyCodes.DoubleTapCenter,
                   CustomKeyCodes.DoubleTapRight,
                 ).map { it.keyCode }.toImmutableList()
+
+              PreferenceDivider()
+
               ExpressivePreferenceItem {
                 FooterPreference(
                   summary = {
@@ -622,7 +626,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 
                     Text(
                       text = annotatedString,
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -664,7 +668,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                             mediaPreviousGesture.titleRes
                           },
                         ),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -688,7 +692,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       text = stringResource(mediaPlayGesture.titleRes),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -720,7 +724,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                             mediaNextGesture.titleRes
                           },
                         ),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -732,6 +736,9 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   CustomKeyCodes.MediaPlay,
                   CustomKeyCodes.MediaNext,
                 ).map { it.keyCode }.toImmutableList()
+
+              PreferenceDivider()
+
               ExpressivePreferenceItem {
                 FooterPreference(
                   summary = {
@@ -756,7 +763,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
 
                     Text(
                       text = annotatedString,
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )

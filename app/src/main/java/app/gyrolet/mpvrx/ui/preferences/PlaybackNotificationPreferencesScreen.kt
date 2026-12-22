@@ -156,7 +156,7 @@ object PlaybackNotificationPreferencesScreen : ScrollableSettingsScreen {
                 )
                 TextButton(
                   onClick = { MediaPlaybackService.openQuietNotificationSettings(context) },
-                  modifier = Modifier.padding(horizontal = 8.dp),
+                  modifier = Modifier.padding(horizontal = 4.dp),
                 ) {
                   Icon(Icons.RoundedFilled.Settings, null, modifier = Modifier.size(18.dp))
                   Spacer(Modifier.width(6.dp))
@@ -202,35 +202,8 @@ object PlaybackNotificationPreferencesScreen : ScrollableSettingsScreen {
             }
           }
         }
-        item(key = "preview") {
-          SettingsCard(index = 1) {
-            NotificationPreview(profile, left, right, seekSeconds, hidden = !mode.shows(profile))
-          }
-        }
-        item(key = "left") {
-          SettingsCard(index = 2) {
-            SideButtonRow(
-              title = stringResource(R.string.pref_notification_buttons_left),
-              button = left,
-              seekSeconds = seekSeconds,
-              onChange = { choosingLeft = true },
-              modifier = Modifier.settingsSearchTarget(R.string.pref_notification_buttons_left),
-            )
-          }
-        }
-        item(key = "right") {
-          SettingsCard(index = 3) {
-            SideButtonRow(
-              title = stringResource(R.string.pref_notification_buttons_right),
-              button = right,
-              seekSeconds = seekSeconds,
-              onChange = { choosingLeft = false },
-              modifier = Modifier.settingsSearchTarget(R.string.pref_notification_buttons_right),
-            )
-          }
-        }
         item(key = "seek-step") {
-          SettingsCard(index = 4) {
+          SettingsCard(index = 1) {
             Column(
               Modifier
                 .settingsSearchTarget(R.string.pref_notification_buttons_seek_step)
@@ -260,6 +233,33 @@ object PlaybackNotificationPreferencesScreen : ScrollableSettingsScreen {
                 }
               }
             }
+          }
+        }
+        item(key = "left") {
+          SettingsCard(index = 2) {
+            SideButtonRow(
+              title = stringResource(R.string.pref_notification_buttons_left),
+              button = left,
+              seekSeconds = seekSeconds,
+              onChange = { choosingLeft = true },
+              modifier = Modifier.settingsSearchTarget(R.string.pref_notification_buttons_left),
+            )
+          }
+        }
+        item(key = "right") {
+          SettingsCard(index = 3) {
+            SideButtonRow(
+              title = stringResource(R.string.pref_notification_buttons_right),
+              button = right,
+              seekSeconds = seekSeconds,
+              onChange = { choosingLeft = false },
+              modifier = Modifier.settingsSearchTarget(R.string.pref_notification_buttons_right),
+            )
+          }
+        }
+        item(key = "preview") {
+          SettingsCard(index = 4) {
+            NotificationPreview(profile, left, right, seekSeconds, hidden = !mode.shows(profile))
           }
         }
         item(key = "hint") {
@@ -360,10 +360,10 @@ private fun ModeRow(
   ) {
     RadioButton(selected = selected, onClick = null)
     Column(Modifier.weight(1f)) {
-      Text(label, style = MaterialTheme.typography.bodyLarge)
+      Text(label, style = MaterialTheme.typography.titleMedium)
       Text(
         supporting,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }

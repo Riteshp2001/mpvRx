@@ -1309,15 +1309,17 @@ private fun HiddenScanModeButton(
       horizontalArrangement = Arrangement.Center,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      if (checked) {
-        Icon(
-          Icons.RoundedFilled.Check,
-          contentDescription = null,
-          tint = if (enabled) colors.primary else colors.onSurfaceVariant,
-          modifier = Modifier.size(16.dp),
-        )
-        Spacer(modifier = Modifier.size(4.dp))
+      Box(modifier = Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+        if (checked) {
+          Icon(
+            Icons.RoundedFilled.Check,
+            contentDescription = null,
+            tint = if (enabled) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+          )
+        }
       }
+      Spacer(modifier = Modifier.size(4.dp))
       Text(
         title,
         style = MaterialTheme.typography.labelMedium,
@@ -1347,13 +1349,16 @@ private fun CompactHiddenScanOption(
         Modifier
           .fillMaxWidth()
           .clickable(enabled = enabled) { onCheckedChange(!checked) }
-          .padding(horizontal = 12.dp, vertical = 6.dp),
+          .padding(
+            horizontal = SettingsLayout.rowHorizontalPadding,
+            vertical = SettingsLayout.rowVerticalPadding,
+          ),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(
         text = title,
-        style = MaterialTheme.typography.bodyMediumEmphasized,
+        style = MaterialTheme.typography.bodyLargeEmphasized,
         modifier = Modifier.weight(1f),
         maxLines = 1,
       )
@@ -1415,14 +1420,14 @@ private fun HiddenScanSettingsCard(
       shape = shape,
       colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-      Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+      Column(modifier = Modifier.fillMaxWidth().padding(SettingsLayout.rowHorizontalPadding)) {
         Row(
           modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
             text = stringResource(R.string.pref_hidden_scan_per_mode_title),
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.bodyLargeEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f).semantics { heading() },
           )
@@ -1432,7 +1437,7 @@ private fun HiddenScanSettingsCard(
         }
         Text(
           text = stringResource(R.string.pref_hidden_scan_enable_in),
-          style = MaterialTheme.typography.labelMedium,
+          style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(bottom = 8.dp),
         )
@@ -1474,16 +1479,9 @@ private fun HiddenScanSettingsCard(
       onCheckedChange = onMarkerChanged,
       shape = rememberConnectedShape(offset + 1, groupSize, ConnectedLayout.Vertical),
     )
-    CompactHiddenScanOption(
-      title = stringResource(R.string.pref_hidden_scan_dot),
-      checked = dotEnabled,
-      enabled = enabled,
-      onCheckedChange = onDotChanged,
-      shape = rememberConnectedShape(offset + 2, groupSize, ConnectedLayout.Vertical),
-    )
     Card(
       modifier = Modifier.fillMaxWidth(),
-      shape = rememberConnectedShape(offset + 3, groupSize, ConnectedLayout.Vertical),
+      shape = rememberConnectedShape(offset + 2, groupSize, ConnectedLayout.Vertical),
       colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
       LazyRow(
@@ -1535,6 +1533,13 @@ private fun HiddenScanSettingsCard(
         }
       }
     }
+    CompactHiddenScanOption(
+      title = stringResource(R.string.pref_hidden_scan_dot),
+      checked = dotEnabled,
+      enabled = enabled,
+      onCheckedChange = onDotChanged,
+      shape = rememberConnectedShape(offset + 3, groupSize, ConnectedLayout.Vertical),
+    )
   }
 
   if (showAddMarkerDialog) {

@@ -198,7 +198,7 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
                             server.serverUrl
                           },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                       )
@@ -294,7 +294,7 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
                     summary = {
                       Text(
                         text = stringResource(R.string.pref_jellyfin_add_another_server_desc),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                     icon = {
@@ -362,7 +362,7 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
                     Text(
                       text = seerrUiState.serverUrl,
                       style = MaterialTheme.typography.bodyMedium,
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                     )
@@ -511,7 +511,7 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
                             server.serverUrl
                           },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                       )
@@ -608,7 +608,7 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
                     summary = {
                       Text(
                         text = stringResource(R.string.pref_navidrome_add_another_server_desc),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                     icon = {
@@ -678,7 +678,7 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
                         )
                         if (isActive) {
                           Surface(
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.primary,
                           ) {
                             Text(
@@ -705,7 +705,7 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
                         Text(
                           text = server.serverUrl,
                           style = MaterialTheme.typography.bodySmall,
-                          color = MaterialTheme.colorScheme.outline,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
                           maxLines = 1,
                           overflow = TextOverflow.Ellipsis,
                         )
@@ -803,7 +803,7 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
                     summary = {
                       Text(
                         text = stringResource(R.string.pref_audiobookshelf_add_another_server_desc),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                     icon = {
@@ -941,21 +941,30 @@ private fun AudiobookshelfServerAvatar(
   isActive: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  Box(
+  // Same 40dp tonal circle as the other server avatars so the list keeps one row rhythm.
+  Surface(
+    shape = CircleShape,
+    color =
+      if (isActive) {
+        MaterialTheme.colorScheme.primaryContainer
+      } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+      },
     modifier = modifier.size(40.dp),
-    contentAlignment = Alignment.Center,
   ) {
-    Icon(
-      painter = painterResource(R.drawable.ic_audiobookshelf),
-      contentDescription = null,
-      tint =
-        if (isActive) {
-          MaterialTheme.colorScheme.primary
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant
-        },
-      modifier = Modifier.size(36.dp),
-    )
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      Icon(
+        painter = painterResource(R.drawable.ic_audiobookshelf),
+        contentDescription = null,
+        tint =
+          if (isActive) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+          },
+        modifier = Modifier.size(24.dp),
+      )
+    }
   }
 }
 
@@ -965,21 +974,30 @@ private fun NavidromeServerAvatar(
   isActive: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  Box(
+  // Same 40dp tonal circle as the other server avatars so the list keeps one row rhythm.
+  Surface(
+    shape = CircleShape,
+    color =
+      if (isActive) {
+        MaterialTheme.colorScheme.primaryContainer
+      } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+      },
     modifier = modifier.size(40.dp),
-    contentAlignment = Alignment.Center,
   ) {
-    Icon(
-      painter = painterResource(R.drawable.ic_navidrome),
-      contentDescription = null,
-      tint =
-        if (isActive) {
-          MaterialTheme.colorScheme.primary
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant
-        },
-      modifier = Modifier.size(36.dp),
-    )
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      Icon(
+        painter = painterResource(R.drawable.ic_navidrome),
+        contentDescription = null,
+        tint =
+          if (isActive) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+          },
+        modifier = Modifier.size(24.dp),
+      )
+    }
   }
 }
 
@@ -1168,7 +1186,10 @@ private fun ServerPreferenceItem(
       modifier
         .fillMaxWidth()
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-        .padding(horizontal = 20.dp, vertical = 14.dp),
+        .padding(
+          horizontal = SettingsLayout.rowHorizontalPadding,
+          vertical = SettingsLayout.rowVerticalPadding,
+        ),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
   ) {

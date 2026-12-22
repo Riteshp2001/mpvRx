@@ -134,7 +134,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                       androidx.compose.ui.res.stringResource(
                         app.gyrolet.mpvrx.R.string.ui_show_audio_files_in_the_browser,
                       ),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -164,11 +164,11 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   Text(
                     androidx.compose.ui.res
                       .stringResource(app.gyrolet.mpvrx.R.string.ui_minimum_audio_duration),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLargeEmphasized,
                   )
                   Text(
                     minimumDurationLabel,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                   )
                   Slider(
@@ -194,7 +194,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                           minimumDurationLabel.removeSuffix(" and longer")
                         }
                       } – no limit",
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                   )
                 }
@@ -234,7 +234,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                             MusicSourceProvider.NAVIDROME -> stringResource(R.string.music_source_navidrome)
                             MusicSourceProvider.AUDIOBOOKS -> stringResource(R.string.audiobooks_title)
                           },
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                   )
@@ -302,7 +302,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                           stringResource(audioVisualizerStyle.title),
-                          color = MaterialTheme.colorScheme.outline,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (audioVisualizerStyle == AudioVisualizerStyle.Galaxy ||
                           audioVisualizerStyle == AudioVisualizerStyle.Cuboid
@@ -353,7 +353,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                       summary = {
                         Text(
                           stringResource(audioOrientation.titleRes),
-                          color = MaterialTheme.colorScheme.outline,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                       },
                     )
@@ -372,7 +372,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                     summary = {
                       Text(
                         stringResource(R.string.pref_audio_dual_pane_for_tablet_summary),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                   )
@@ -388,7 +388,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_audio_ambient_mode_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -403,7 +403,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_audio_wavy_seekbar_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -418,7 +418,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_audio_volume_slider_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -433,37 +433,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_audio_immersive_artwork_summary),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                )
-
-                PreferenceDivider()
-                val swipeArtworkToSeek by preferences.swipeArtworkToSeek.collectAsState()
-                SwitchPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_swipe_artwork_to_seek_title),
-                  value = swipeArtworkToSeek,
-                  onValueChange = { preferences.swipeArtworkToSeek.set(it) },
-                  title = { Text(stringResource(R.string.pref_audio_swipe_artwork_to_seek_title)) },
-                  summary = {
-                    Text(
-                      stringResource(R.string.pref_audio_swipe_artwork_to_seek_summary),
-                      color = MaterialTheme.colorScheme.outline,
-                    )
-                  },
-                )
-
-                PreferenceDivider()
-                val tapArtworkSideToSeek by preferences.tapArtworkSideToSeek.collectAsState()
-                SwitchPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_tap_artwork_side_to_seek_title),
-                  value = tapArtworkSideToSeek,
-                  onValueChange = { preferences.tapArtworkSideToSeek.set(it) },
-                  title = { Text(stringResource(R.string.pref_audio_tap_artwork_side_to_seek_title)) },
-                  summary = {
-                    Text(
-                      stringResource(R.string.pref_audio_tap_artwork_side_to_seek_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -478,7 +448,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_audio_high_quality_artwork_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -493,7 +463,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_audio_animated_artwork_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -509,7 +479,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_audio_animated_artwork_apple_music_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -525,7 +495,37 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_audio_animated_artwork_tidal_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  },
+                )
+
+                PreferenceDivider()
+                val swipeArtworkToSeek by preferences.swipeArtworkToSeek.collectAsState()
+                SwitchPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_swipe_artwork_to_seek_title),
+                  value = swipeArtworkToSeek,
+                  onValueChange = { preferences.swipeArtworkToSeek.set(it) },
+                  title = { Text(stringResource(R.string.pref_audio_swipe_artwork_to_seek_title)) },
+                  summary = {
+                    Text(
+                      stringResource(R.string.pref_audio_swipe_artwork_to_seek_summary),
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  },
+                )
+
+                PreferenceDivider()
+                val tapArtworkSideToSeek by preferences.tapArtworkSideToSeek.collectAsState()
+                SwitchPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_tap_artwork_side_to_seek_title),
+                  value = tapArtworkSideToSeek,
+                  onValueChange = { preferences.tapArtworkSideToSeek.set(it) },
+                  title = { Text(stringResource(R.string.pref_audio_tap_artwork_side_to_seek_title)) },
+                  summary = {
+                    Text(
+                      stringResource(R.string.pref_audio_tap_artwork_side_to_seek_summary),
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -549,7 +549,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                             R.string.pref_audio_animated_artwork_spotify_needs_cookie
                           },
                         ),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                   )
@@ -573,7 +573,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                                 R.string.pref_spotify_cookie_set
                               },
                             ),
-                          color = MaterialTheme.colorScheme.outline,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                       },
                       textField = { value, onValueChange, _ ->
@@ -620,12 +620,12 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                     if (preferredLanguages.isNotBlank()) {
                       Text(
                         preferredLanguages,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     } else {
                       Text(
                         stringResource(R.string.not_set_video_default),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     }
                   },
@@ -653,7 +653,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_audio_pitch_correction_summary),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
@@ -669,7 +669,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_audio_volume_normalization_summary),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
@@ -685,7 +685,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_audio_spatial_summary),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
@@ -701,7 +701,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_audio_skip_silence_summary),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
@@ -717,28 +717,30 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_audio_drc_summary),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
 
               PreferenceDivider()
               val nightMode by preferences.nightMode.collectAsState()
-              ListPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_night_mode),
-                value = nightMode,
-                onValueChange = { preferences.nightMode.set(it) },
-                values = AudioNightMode.entries,
-                enabled = "af" !in configOwnedOptions,
-                valueToText = { AnnotatedString(resources.getString(it.title)) },
-                title = { Text(stringResource(R.string.pref_audio_night_mode)) },
-                summary = {
-                  Text(
-                    stringResource(nightMode.title),
-                    color = MaterialTheme.colorScheme.outline,
-                  )
-                },
-              )
+              ExpressivePreferenceItem {
+                ListPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_night_mode),
+                  value = nightMode,
+                  onValueChange = { preferences.nightMode.set(it) },
+                  values = AudioNightMode.entries,
+                  enabled = "af" !in configOwnedOptions,
+                  valueToText = { AnnotatedString(resources.getString(it.title)) },
+                  title = { Text(stringResource(R.string.pref_audio_night_mode)) },
+                  summary = {
+                    Text(
+                      stringResource(nightMode.title),
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  },
+                )
+              }
 
               PreferenceDivider()
               val amplificationDb by preferences.amplificationDb.collectAsState()
@@ -758,7 +760,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                       } else {
                         stringResource(R.string.pref_audio_amplification_value, amplificationDb.toString())
                       },
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                   onSliderValueChange = { preferences.amplificationDb.set(it.roundToInt().coerceIn(0, 12)) },
@@ -787,7 +789,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                           "${if (centerMixDb > 0) "+" else ""}$centerMixDb",
                         )
                       },
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                   onSliderValueChange = { preferences.centerMixDb.set(it.roundToInt().coerceIn(-12, 12)) },
@@ -805,7 +807,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_ignore_audio_focus_summary),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
@@ -820,7 +822,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_audio_keep_on_task_removed_summary),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
@@ -839,7 +841,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                     } else {
                       stringResource(R.string.pref_autoplay_next_audio_summary_disabled)
                     },
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
@@ -862,7 +864,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                       } else {
                         stringResource(R.string.pref_audio_crossfade_value, crossfadeSeconds)
                       },
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                   onSliderValueChange = { preferences.crossfadeSeconds.set(it.roundToInt()) },
@@ -884,7 +886,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       text = stringResource(audioChannel.title),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -907,7 +909,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                       } else {
                         volumeBoostCap.toString()
                       },
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                   onSliderValueChange = { preferences.volumeBoostCap.set(it.toInt()) },
@@ -941,7 +943,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                             audioOutput.titleRes
                           },
                         ),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -961,12 +963,11 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                     Column {
                       Text(
                         text = stringResource(audioPassthrough.titleRes),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                       Text(
                         text = stringResource(R.string.pref_audio_passthrough_summary),
-                        color = MaterialTheme.colorScheme.outline,
-                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     }
                   },
@@ -993,7 +994,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 summary = {
                   Text(
                     stringResource(R.string.pref_lyrics_auto_fetch_online_summary),
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 },
               )
@@ -1014,7 +1015,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   summary = {
                     Text(
                       stringResource(R.string.pref_lyrics_auto_translate_summary),
-                      color = MaterialTheme.colorScheme.outline,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   },
                 )
@@ -1025,6 +1026,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   ListPreference(
                     modifier = Modifier.settingsSearchTarget(R.string.pref_lyrics_target_language),
                     value = lyricsTargetLanguage,
+                    enabled = lyricsAutoTranslate,
                     onValueChange = { preferences.lyricsTargetLanguage.set(it) },
                     values = LyricsLanguageOptions.ALL_LANGUAGES.map { it.code },
                     valueToText = { AnnotatedString(LyricsLanguageOptions.getDisplayName(it)) },
@@ -1032,7 +1034,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                     summary = {
                       Text(
                         text = LyricsLanguageOptions.getDisplayName(lyricsTargetLanguage),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                   )
@@ -1044,6 +1046,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   ListPreference(
                     modifier = Modifier.settingsSearchTarget(R.string.pref_lyrics_display_mode),
                     value = lyricsDisplayMode,
+                    enabled = lyricsAutoTranslate,
                     onValueChange = { preferences.lyricsTranslationDisplayMode.set(it) },
                     values = LyricsTranslationDisplayMode.entries,
                     valueToText = { AnnotatedString(resources.getString(it.title)) },
@@ -1051,7 +1054,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                     summary = {
                       Text(
                         text = stringResource(lyricsDisplayMode.title),
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     },
                   )
