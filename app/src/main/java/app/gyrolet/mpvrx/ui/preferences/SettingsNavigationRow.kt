@@ -91,7 +91,7 @@ internal fun SettingsNavigationRow(
           indication = androidx.compose.material3.ripple(),
           onClick = onClick,
         ).heightIn(min = 64.dp)
-        .padding(horizontal = 16.dp, vertical = 12.dp),
+        .padding(horizontal = SettingsLayout.rowHorizontalPadding, vertical = SettingsLayout.rowVerticalPadding),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (icon != null) {

@@ -22,7 +22,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -32,7 +31,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +52,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.BrowserPreferences
@@ -109,19 +106,11 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
     var editingRight by rememberSaveable { mutableStateOf<Boolean?>(null) }
 
     Scaffold(
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
-        TopAppBar(
-          title = {
-            Text(
-              stringResource(R.string.pref_video_swipe_title),
-              style = MaterialTheme.typography.titleLarge,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-          },
-          navigationIcon = {
-            IconButton(onClick = { backStack.popSafely() }) { Icon(Icons.RoundedFilled.ArrowBack, null) }
-          },
+        SettingsTopAppBar(
+          title = stringResource(R.string.pref_video_swipe_title),
+          onBack = { backStack.popSafely() },
         )
       },
     ) { padding ->
@@ -165,7 +154,12 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
               )
               if (separateAudio) {
                 SingleChoiceSegmentedButtonRow(
-                  modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                  modifier =
+                    Modifier.fillMaxWidth().padding(
+                      start = SettingsLayout.rowHorizontalPadding,
+                      end = SettingsLayout.rowHorizontalPadding,
+                      bottom = 16.dp,
+                    ),
                 ) {
                   listOf(false, true).forEachIndexed { index, audio ->
                     SegmentedButton(
@@ -299,7 +293,7 @@ private fun SwipeDirectionPreference(
       zoneSteps,
       listOf(BrowserPreferences.DEFAULT_VIDEO_SWIPE_ZONE_PERCENT.toFloat()),
     )
-  Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
+  Column(modifier.fillMaxWidth().padding(horizontal = SettingsLayout.rowHorizontalPadding, vertical = 16.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Column(Modifier.weight(1f)) {
         Text(

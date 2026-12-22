@@ -124,8 +124,8 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
           title = {
             Text(
               text = stringResource(R.string.settings_search_title),
-              style = emphasizedTypography.headlineSmall,
-              color = MaterialTheme.colorScheme.primary,
+              style = emphasizedTypography.titleLarge,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           },
           navigationIcon = {

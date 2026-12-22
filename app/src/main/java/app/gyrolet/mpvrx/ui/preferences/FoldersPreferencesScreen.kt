@@ -335,7 +335,7 @@ object FoldersPreferencesScreen : ScrollableSettingsScreen {
                 position = PreferenceSectionPosition.First,
                 title = stringResource(R.string.pref_media_library_section),
                 modifier = Modifier.settingsSearchTarget(R.string.pref_folders_title),
-                topPadding = 8.dp,
+                topPadding = 12.dp,
               )
               Column(
                 modifier = Modifier.padding(horizontal = 16.dp),

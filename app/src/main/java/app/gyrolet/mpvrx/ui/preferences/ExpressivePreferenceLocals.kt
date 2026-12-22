@@ -22,7 +22,7 @@ import me.zhanghai.compose.preference.preferenceTheme
  */
 @Composable
 internal fun ProvideExpressivePreferenceLocals(
-  horizontalSpacing: Dp = 16.dp,
+  horizontalSpacing: Dp = SettingsLayout.rowHorizontalPadding,
   content: @Composable () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -30,10 +30,20 @@ internal fun ProvideExpressivePreferenceLocals(
   ProvidePreferenceLocals(
     theme =
       preferenceTheme(
-        categoryPadding = PaddingValues(start = 24.dp, top = 22.dp, end = 24.dp, bottom = 10.dp),
+        categoryPadding =
+          PaddingValues(
+            start = SettingsLayout.horizontalMargin,
+            top = SettingsLayout.sectionHeaderTop,
+            end = SettingsLayout.horizontalMargin,
+            bottom = SettingsLayout.sectionHeaderBottom,
+          ),
         categoryColor = colors.primary,
         categoryTextStyle = typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-        padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        padding =
+          PaddingValues(
+            horizontal = SettingsLayout.rowHorizontalPadding,
+            vertical = SettingsLayout.rowVerticalPadding,
+          ),
         horizontalSpacing = horizontalSpacing,
         verticalSpacing = 4.dp,
         iconContainerMinWidth = 52.dp,

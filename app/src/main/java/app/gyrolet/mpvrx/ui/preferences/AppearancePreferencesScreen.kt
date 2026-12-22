@@ -248,7 +248,10 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                     .fillMaxWidth()
                     .settingsSearchTarget(R.string.pref_appearance_category_theme)
                     .clickable { isThemeSectionExpanded = !isThemeSectionExpanded }
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(
+                      horizontal = SettingsLayout.horizontalMargin,
+                      vertical = SettingsLayout.rowVerticalPadding,
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {

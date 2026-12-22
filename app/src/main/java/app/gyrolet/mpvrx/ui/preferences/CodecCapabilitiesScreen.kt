@@ -643,8 +643,8 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
               Text(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_codecs_title),
                 text = stringResource(R.string.pref_codecs_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
               )
               Text(

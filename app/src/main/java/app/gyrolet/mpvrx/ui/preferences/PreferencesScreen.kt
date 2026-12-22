@@ -26,28 +26,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
@@ -96,7 +92,6 @@ import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
-import kotlin.random.Random
 
 private data class SettingsDestination(
   val title: String,
@@ -115,33 +110,14 @@ private data class SettingsSection(
 
 @Serializable
 object PreferencesScreen : ScrollableSettingsScreen {
-  private var lastIconShapeIndex = -1
-
   @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
   @Composable
   override fun Content() {
     val backstack = LocalBackStack.current
     val colorScheme = MaterialTheme.colorScheme
-    val iconShapes =
-      remember {
-        listOf(
-          MaterialShapes.Cookie4Sided,
-          MaterialShapes.Cookie6Sided,
-          MaterialShapes.Clover4Leaf,
-          MaterialShapes.SoftBurst,
-          MaterialShapes.Gem,
-        )
-      }
-    val iconShapeIndex =
-      rememberSaveable {
-        if (lastIconShapeIndex < 0) {
-          Random.nextInt(iconShapes.size)
-        } else {
-          (lastIconShapeIndex + Random.nextInt(1, iconShapes.size)) % iconShapes.size
-        }
-      }
-    SideEffect { lastIconShapeIndex = iconShapeIndex }
-    val iconShape = iconShapes[iconShapeIndex].toShape()
+    // One fixed corner for every category tile: randomly reshaped icons made the
+    // root list look missarranged and changed shape on every visit.
+    val iconShape = SettingsLayout.iconShape
     val television = isTelevision()
     val sections =
       settingsSections().mapNotNull { section ->
@@ -269,23 +245,27 @@ object PreferencesScreen : ScrollableSettingsScreen {
             .tvContentFocus()
             .padding(padding),
         contentPadding = settingsContentPadding(PaddingValues(bottom = 28.dp)),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         item {
           SettingsSearchEntry(
             onClick = { backstack.navigateTo(SettingsSearchScreen) },
             modifier =
               Modifier
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 18.dp)
-                .tvFocusMemory("settings-search"),
+                .padding(
+                  start = SettingsLayout.horizontalMargin,
+                  end = SettingsLayout.horizontalMargin,
+                  top = 8.dp,
+                  bottom = 4.dp,
+                ).tvFocusMemory("settings-search"),
           )
         }
 
-        items(sections, key = { it.title }) { section ->
+        itemsIndexed(sections, key = { _, section -> section.title }) { index, section ->
           SettingsSectionBlock(
             section = section,
             iconShape = iconShape,
             selectedScreen = selectedScreen,
+            isFirst = index == 0,
             onItemClick = { destination -> onScreenSelected(destination.screen) },
           )
         }
@@ -537,7 +517,7 @@ private fun SettingsSearchEntry(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(horizontal = 18.dp, vertical = 16.dp),
+          .padding(horizontal = SettingsLayout.rowHorizontalPadding, vertical = 16.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Icon(
@@ -570,6 +550,7 @@ private fun SettingsSectionBlock(
   section: SettingsSection,
   iconShape: Shape,
   selectedScreen: Screen?,
+  isFirst: Boolean,
   onItemClick: (SettingsDestination) -> Unit,
 ) {
   val emphasizedTypography = LocalEmphasizedTypography.current
@@ -578,11 +559,24 @@ private fun SettingsSectionBlock(
     modifier =
       Modifier
         .fillMaxWidth()
-        .padding(top = 10.dp, bottom = 14.dp),
+        .padding(
+          top = if (isFirst) 12.dp else SettingsLayout.sectionHeaderTop,
+          bottom = SettingsLayout.cardVerticalPadding,
+        ),
   ) {
-    Column(
-      modifier = Modifier.padding(horizontal = 24.dp),
+    // Same header treatment as PreferenceSectionHeader on category pages: the accent
+    // bar starts on the page margin, so headers and the cards below them line up.
+    Row(
+      modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
+      Surface(
+        modifier = Modifier.width(5.dp).height(20.dp),
+        color = section.tint,
+        shape = RoundedCornerShape(50.dp),
+        content = {},
+      )
+      Spacer(modifier = Modifier.width(10.dp))
       Text(
         text = section.title,
         modifier = Modifier.semantics { heading() },
@@ -591,14 +585,14 @@ private fun SettingsSectionBlock(
       )
     }
 
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(SettingsLayout.sectionHeaderBottom))
 
     SettingsDestinationGroup(
       section = section,
       iconShape = iconShape,
       selectedScreen = selectedScreen,
       onItemClick = onItemClick,
-      modifier = Modifier.padding(horizontal = 16.dp),
+      modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin),
     )
   }
 }
@@ -693,7 +687,11 @@ private fun SettingsDestinationRow(
     tonalElevation = 1.dp,
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+      modifier =
+        Modifier.fillMaxWidth().padding(
+          horizontal = SettingsLayout.rowHorizontalPadding,
+          vertical = SettingsLayout.rowVerticalPadding,
+        ),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Surface(

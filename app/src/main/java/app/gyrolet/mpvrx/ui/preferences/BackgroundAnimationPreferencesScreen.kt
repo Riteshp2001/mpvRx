@@ -214,7 +214,12 @@ object BackgroundAnimationPreferencesScreen : ScrollableSettingsScreen {
                   shape = rememberConnectedShape(1, 2, ConnectedLayout.Vertical),
                   color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
-                  Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+                  Column(
+                    Modifier.fillMaxWidth().padding(
+                      horizontal = SettingsLayout.rowHorizontalPadding,
+                      vertical = SettingsLayout.rowVerticalPadding,
+                    ),
+                  ) {
                     Text(
                       stringResource(R.string.bg_preview, stringResource(active.type.labelRes)),
                       style = MaterialTheme.typography.titleMedium,

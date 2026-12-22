@@ -146,7 +146,7 @@ internal fun YtdlpManagerSections(modifier: Modifier = Modifier) {
       PreferenceSectionHeader(
         position = PreferenceSectionPosition.Middle,
         title = stringResource(R.string.ui_release_channel),
-        topPadding = 18.dp,
+        topPadding = SettingsLayout.sectionHeaderTop,
         modifier = Modifier.settingsSearchTarget(R.string.ui_release_channel),
       )
 

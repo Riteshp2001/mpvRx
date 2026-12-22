@@ -122,7 +122,8 @@ object LiquidGlassPreferencesScreen : ScrollableSettingsScreen {
             ) {
               item {
                 Row(
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                  modifier =
+                    Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {

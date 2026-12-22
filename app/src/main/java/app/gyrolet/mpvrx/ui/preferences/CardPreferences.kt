@@ -125,7 +125,10 @@ fun PreferenceCard(
     modifier =
       modifier
         .fillMaxWidth()
-        .padding(horizontal = if (playerPanel) 12.dp else 16.dp, vertical = if (playerPanel) 0.dp else 8.dp)
+        .padding(
+          horizontal = if (playerPanel) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin,
+          vertical = if (playerPanel) 0.dp else SettingsLayout.cardVerticalPadding,
+        )
         .then(if (lowEnd || reduceMotion) Modifier else Modifier.animateContentSize(AppMotion.IntSizeSpring)),
   ) {
     val columnScope = this
@@ -211,13 +214,17 @@ fun ExpressivePreferenceGroup(
 ) {
   val reduceMotion = AppMotion.shouldReduceMotion()
   val lowEnd = rememberLowEndDevice()
+  val playerPanel = LocalPlayerSettingsPanel.current
   Column(
     modifier =
       modifier
         .fillMaxWidth()
         .then(if (lowEnd || reduceMotion) Modifier else Modifier.animateContentSize(AppMotion.IntSizeSpring))
-        .padding(horizontal = 16.dp, vertical = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(4.dp),
+        .padding(
+          horizontal = if (playerPanel) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin,
+          vertical = if (playerPanel) 0.dp else SettingsLayout.cardVerticalPadding,
+        ),
+    verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     content = content,
   )
 }
@@ -278,6 +285,7 @@ fun ExpressivePreferenceItem(
 ) {
   val colors = MaterialTheme.colorScheme
   val insideGroup = LocalInsidePreferenceCard.current
+  val playerPanel = LocalPlayerSettingsPanel.current
   val shape = if (insideGroup && !standalone) MaterialTheme.shapes.small else MaterialTheme.shapes.large
   val television = isTelevision()
   val color by animateColorAsState(
@@ -301,7 +309,16 @@ fun ExpressivePreferenceItem(
         .fillMaxWidth()
         .then(if (television) Modifier.tvFocusHighlight(shape, clipToShape = false) else Modifier)
         .then(if (insideGroup && selected) Modifier.layoutId(SELECTED_PREFERENCE_TILE) else Modifier)
-        .then(if (insideGroup) Modifier else Modifier.padding(horizontal = 16.dp, vertical = 2.dp)),
+        .then(
+          if (insideGroup) {
+            Modifier
+          } else {
+            Modifier.padding(
+              horizontal = if (playerPanel) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin,
+              vertical = if (playerPanel) 2.dp else SettingsLayout.cardVerticalPadding,
+            )
+          },
+        ),
     shape = shape,
     color = color,
   ) {
@@ -321,7 +338,7 @@ fun PreferenceDivider(modifier: Modifier = Modifier) {
     )
   } else {
     HorizontalDivider(
-      modifier = modifier.padding(horizontal = 16.dp),
+      modifier = modifier.padding(horizontal = SettingsLayout.horizontalMargin),
       color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
     )
   }
@@ -340,14 +357,21 @@ enum class PreferenceSectionPosition { First, Middle, Last, Single }
 fun PreferenceSectionHeader(
   title: String,
   modifier: Modifier = Modifier,
-  topPadding: Dp = 30.dp,
+  topPadding: Dp = SettingsLayout.sectionHeaderTop,
   position: PreferenceSectionPosition = PreferenceSectionPosition.Single,
 ) {
+  val horizontalMargin =
+    if (LocalPlayerSettingsPanel.current) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin
   Row(
     modifier =
       modifier
         .fillMaxWidth()
-        .padding(start = 20.dp, end = 20.dp, top = topPadding, bottom = 10.dp),
+        .padding(
+          start = horizontalMargin,
+          end = horizontalMargin,
+          top = topPadding,
+          bottom = SettingsLayout.sectionHeaderBottom,
+        ),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Surface(
