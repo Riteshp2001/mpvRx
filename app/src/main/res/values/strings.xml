@@ -2496,6 +2496,8 @@
   <string name="pref_lyrics_sources_category">Lyrics</string>
   <string name="pref_lyrics_auto_fetch_online">Automatically fetch online lyrics</string>
   <string name="pref_lyrics_auto_fetch_online_summary">Find online lyrics when embedded or local lyrics are missing.</string>
+  <string name="pref_lyrics_estimated_word_animation">Estimate word-by-word animation</string>
+  <string name="pref_lyrics_estimated_word_animation_summary">Animate line-synced lyrics (like LRC) word by word using guessed timings.</string>
   <string name="pref_lyrics_auto_translate">Auto-translate foreign lyrics</string>
   <string name="pref_lyrics_auto_translate_summary">Automatically translate foreign language lyrics</string>
   <string name="pref_lyrics_target_language">Default target language</string>

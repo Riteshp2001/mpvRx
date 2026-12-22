@@ -105,6 +105,7 @@ class AudioPreferences(
 
   /** Fetch from external lyric providers automatically only when local lyrics are absent. */
   val lyricsAutoFetchOnline = preferenceStore.getBoolean("lyrics_auto_fetch_online", true)
+  val lyricsEstimatedWordAnimation = preferenceStore.getBoolean("lyrics_estimated_word_animation", false)
   val lyricsAutoTranslate = preferenceStore.getBoolean("lyrics_auto_translate", false)
   val lyricsTargetLanguage = preferenceStore.getString("lyrics_target_language", "en")
   val lyricsTranslationDisplayMode =

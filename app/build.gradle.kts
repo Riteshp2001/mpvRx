@@ -402,6 +402,7 @@ configurations.configureEach {
 }
 
 dependencies {
+  testImplementation("junit:junit:4.13.2")
   implementation(libs.androidx.activity.compose)
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.ui)

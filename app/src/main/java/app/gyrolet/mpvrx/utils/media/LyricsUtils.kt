@@ -9,6 +9,7 @@ import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
 import app.gyrolet.mpvrx.domain.lyrics.SyncedLine
 import app.gyrolet.mpvrx.domain.lyrics.SyncedWord
 import app.gyrolet.mpvrx.data.lyrics.providers.TtmlLyrics
+import app.gyrolet.mpvrx.data.lyrics.providers.withBackgroundVocals
 import java.util.regex.Pattern
 
 object LyricsUtils {
@@ -26,8 +27,8 @@ object LyricsUtils {
 
   // A sung line is followed by at least this much silence before the next vocal
   // earns an instrumental-dots line; shorter pauses are pacing between phrases.
-  private const val GAP_MIN_MS = 2_000L
-  private const val LEADING_GAP_MIN_MS = 2_500
+  private const val GAP_MIN_MS = 7_000L
+  private const val LEADING_GAP_MIN_MS = 7_000
 
   fun parseLyrics(
     lyricsText: String?,
@@ -42,11 +43,23 @@ object LyricsUtils {
     // and word timeline instead of accidentally displaying XML as plain lyrics.
     if (TtmlLyrics.looksLike(lyricsText)) {
       val timedLines = TtmlLyrics.parse(lyricsText).orEmpty()
+      val songwriters = TtmlLyrics.parseSongwriters(lyricsText).takeIf { it.isNotEmpty() }
+      if (timedLines.isNotEmpty()) {
+        return Lyrics(
+          plain = timedLines.map { it.line },
+          synced = timedLines,
+          areFromRemote = sourceType == LyricsSourceType.ONLINE,
+          sourceType = sourceType,
+          songwriters = songwriters,
+        ).withBackgroundVocals()
+      }
+      val plainLines = TtmlLyrics.parsePlain(lyricsText).orEmpty()
       return Lyrics(
-        plain = timedLines.map { it.line },
-        synced = timedLines.takeIf { it.isNotEmpty() },
+        plain = plainLines,
+        synced = null,
         areFromRemote = sourceType == LyricsSourceType.ONLINE,
         sourceType = sourceType,
+        songwriters = songwriters,
       )
     }
 
