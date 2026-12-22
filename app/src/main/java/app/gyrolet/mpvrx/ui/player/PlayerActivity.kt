@@ -7913,11 +7913,18 @@ class PlayerActivity :
   private fun isKnownAudioLaunch(sourceIntent: Intent): Boolean =
     sourceIntent.getBooleanExtra("is_audio", false) ||
       sourceIntent.type?.startsWith("audio/") == true ||
+      isAudioContentUri(sourceIntent.data) ||
       HttpUtils.isDirectRadioUrl(sourceIntent.data) ||
       HttpUtils.isMusicStreamingUrl(sourceIntent.dataString) ||
       sequenceOf(sourceIntent.dataString, sourceIntent.getStringExtra("local_media_path"))
         .filterNotNull()
         .any { source -> source.fileExtension() in FileTypeUtils.AUDIO_EXTENSIONS }
+
+  /** A content:// URI whose provider reports an audio MIME type; there is no extension to read. */
+  private fun isAudioContentUri(uri: Uri?): Boolean =
+    uri != null &&
+      uri.scheme.equals("content", ignoreCase = true) &&
+      runCatching { contentResolver.getType(uri) }.getOrNull()?.startsWith("audio/") == true
 
   private fun applyPlaybackBrightnessPolicy(isAudio: Boolean = isAudioLayoutShown()) {
     if (isTelevision || isAudio || !playerPreferences.rememberBrightness.get()) {

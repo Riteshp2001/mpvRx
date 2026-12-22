@@ -324,10 +324,17 @@ object MediaUtils {
         }
       }
 
+    // A content:// media URI carries no extension, so ask its provider what it is. Without this a
+    // resumed song opened by the FAB was treated as video and started the video queue (#1203).
+    val sourceMimeType =
+      playbackUri
+        .takeIf { it.scheme.equals("content", ignoreCase = true) }
+        ?.let { uri -> runCatching { context.contentResolver.getType(uri) }.getOrNull() }
     val isAudioMedia =
       isAudio ||
         videoSource?.isAudio == true ||
         HttpUtils.isDirectRadioUrl(playbackUri) ||
+        sourceMimeType?.startsWith("audio/", ignoreCase = true) == true ||
         (localPath?.let { File(it).extension.lowercase() in FileTypeUtils.AUDIO_EXTENSIONS } ?: false)
 
     if (shouldPlayInMiniPlayerOnly(isAudioMedia)) {
