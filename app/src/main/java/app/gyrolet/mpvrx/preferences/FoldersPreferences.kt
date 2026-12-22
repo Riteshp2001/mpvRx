@@ -43,8 +43,17 @@ class FoldersPreferences(
   val whitelistedFolders = preferenceStore.getStringSet("whitelisted_folders", emptySet())
   val whitelistEnabled = preferenceStore.getBoolean("whitelist_enabled", false)
 
+  // Audio-only whitelist, independent of the Video library's whitelist.
+  val whitelistedAudioFolders = preferenceStore.getStringSet("whitelisted_audio_folders", emptySet())
+  val audioWhitelistEnabled = preferenceStore.getBoolean("audio_whitelist_enabled", false)
+
   fun whitelistChanges(): Flow<Pair<Boolean, Set<String>>> =
     combine(whitelistEnabled.changes(), whitelistedFolders.changes()) { enabled, folders -> enabled to folders }
+
+  fun audioWhitelistChanges(): Flow<Pair<Boolean, Set<String>>> =
+    combine(audioWhitelistEnabled.changes(), whitelistedAudioFolders.changes()) { enabled, folders ->
+      enabled to folders
+    }
 
   val pinnedFolders = preferenceStore.getStringSet("pinned_folders", emptySet())
 
@@ -170,5 +179,46 @@ class FoldersPreferences(
   fun clearAllBlacklistedFolders() {
     blacklistedFolders.set(emptySet())
     blacklistedAudioFolders.set(emptySet())
+  }
+
+  fun addWhitelistedFolders(
+    paths: Set<String>,
+    scope: BlacklistScope,
+  ) {
+    val currentAll = whitelistedFolders.get().toMutableSet()
+    val currentAudio = whitelistedAudioFolders.get().toMutableSet()
+    when (scope) {
+      BlacklistScope.BOTH -> {
+        currentAll.addAll(paths)
+        currentAudio.addAll(paths)
+      }
+      BlacklistScope.VIDEO_ONLY -> {
+        currentAll.addAll(paths)
+        currentAudio.removeAll(paths)
+      }
+      BlacklistScope.AUDIO_ONLY -> {
+        currentAudio.addAll(paths)
+        currentAll.removeAll(paths)
+      }
+    }
+    whitelistedFolders.set(currentAll)
+    whitelistedAudioFolders.set(currentAudio)
+    if (currentAll.isNotEmpty()) whitelistEnabled.set(true)
+    if (currentAudio.isNotEmpty()) audioWhitelistEnabled.set(true)
+  }
+
+  fun removeWhitelistedFolder(path: String) {
+    whitelistedFolders.set(whitelistedFolders.get() - path)
+    whitelistedAudioFolders.set(whitelistedAudioFolders.get() - path)
+  }
+
+  fun removeWhitelistedFolders(paths: Set<String>) {
+    whitelistedFolders.set(whitelistedFolders.get() - paths)
+    whitelistedAudioFolders.set(whitelistedAudioFolders.get() - paths)
+  }
+
+  fun clearAllWhitelistedFolders() {
+    whitelistedFolders.set(emptySet())
+    whitelistedAudioFolders.set(emptySet())
   }
 }

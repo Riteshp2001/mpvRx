@@ -120,9 +120,20 @@ internal fun isMediaPathInFolder(
 internal fun isLocalPathInFolder(
   path: String,
   folderPath: String,
-): Boolean =
-  path.equals(folderPath, ignoreCase = true) ||
-    path.startsWith(if (folderPath.endsWith("/")) folderPath else "$folderPath/", ignoreCase = true)
+): Boolean {
+  val normalizedPath = path.trimEnd('/')
+  val normalizedFolder = folderPath.trimEnd('/')
+  if (normalizedPath.equals(normalizedFolder, ignoreCase = true)) return true
+  // Treat primary/external storage roots (e.g. /storage/emulated/0) as exact-folder matches
+  // so blacklisting root media files never wipes out every subfolder on the entire device.
+  if (isStorageRootPath(normalizedFolder)) return false
+  return normalizedPath.startsWith("$normalizedFolder/", ignoreCase = true)
+}
+
+private fun isStorageRootPath(normalizedPath: String): Boolean =
+  normalizedPath.equals("/storage/emulated/0", ignoreCase = true) ||
+    normalizedPath.matches(Regex("^/storage/[^/]+$", RegexOption.IGNORE_CASE)) ||
+    normalizedPath.equals("/sdcard", ignoreCase = true)
 
 /** The real path behind an external-storage document or tree URI, or null for other providers. */
 internal fun documentLocalPath(uri: String): String? =

@@ -132,8 +132,9 @@ class MusicLibraryViewModel :
       combine(
         browserPreferences.minimumAudioDurationSeconds.changes(),
         foldersPreferences.blacklistedAudioFolders.changes(),
-      ) { minimumSeconds, blacklist ->
-        Pair(minimumSeconds, blacklist)
+        foldersPreferences.audioWhitelistChanges(),
+      ) { minimumSeconds, blacklist, audioWhitelist ->
+        Triple(minimumSeconds, blacklist, audioWhitelist)
       }.distinctUntilChanged()
         .collect { applyFilters() }
     }
@@ -222,12 +223,18 @@ class MusicLibraryViewModel :
     }.flowOn(Dispatchers.Default)
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-  suspend fun refreshLibrary(context: Context) {
+  suspend fun refreshLibrary(
+    context: Context,
+    forceRefresh: Boolean = false,
+  ) {
     libraryLoadRequested.set(true)
-    refreshMutex.withLock { refreshLibraryLocked(context) }
+    refreshMutex.withLock { refreshLibraryLocked(context, forceRefresh = forceRefresh) }
   }
 
-  private suspend fun refreshLibraryLocked(context: Context) {
+  private suspend fun refreshLibraryLocked(
+    context: Context,
+    forceRefresh: Boolean = false,
+  ) {
     _isLoading.value = true
     try {
       withContext(Dispatchers.IO) {
@@ -235,7 +242,7 @@ class MusicLibraryViewModel :
           .syncKnownAudiobooks(context, audiobookDao)
       }
       allSongsState.value =
-        MusicLibraryScanner.scanSongs(context) { indexedSongs ->
+        MusicLibraryScanner.scanSongs(context, forceRefresh = forceRefresh) { indexedSongs ->
           if (allSongsState.value.isEmpty()) {
             allSongsState.value = indexedSongs
             applyFilters()
@@ -264,24 +271,39 @@ class MusicLibraryViewModel :
       val allSongs = allSongsState.value
       val minimumSeconds = browserPreferences.minimumAudioDurationSeconds.get()
       val blacklist = foldersPreferences.blacklistedAudioFolders.get()
+      val audioWhitelistEnabled = foldersPreferences.audioWhitelistEnabled.get()
+      val audioWhitelist = foldersPreferences.whitelistedAudioFolders.get()
       val (visibleSongs, albums, artists) =
         withContext(Dispatchers.Default) {
           val minimumMs = minimumSeconds.coerceAtLeast(0).toLong() * 1000L
           val visible =
             allSongs.filter { song ->
               val meetsDuration = (song.durationMs <= 0L || minimumMs == 0L || song.durationMs >= minimumMs)
+              val hasAudioWhitelist = audioWhitelistEnabled && audioWhitelist.isNotEmpty()
+              val inAudioWhitelist =
+                !hasAudioWhitelist ||
+                  audioWhitelist.any { folderPath ->
+                    app.gyrolet.mpvrx.utils.storage
+                      .isMediaPathInFolder(song.path, folderPath)
+                  }
               val isNotBlacklisted =
-                blacklist.none { folderPath ->
-                  song.path.equals(folderPath, ignoreCase = true) ||
-                    song.path.startsWith(
-                      if (folderPath.endsWith("/")) folderPath else "$folderPath/",
-                      ignoreCase = true,
-                    )
+                if (hasAudioWhitelist) {
+                  // An explicitly whitelisted audio folder stays visible even if a parent folder is blacklisted.
+                  val songDir = song.path.substringBeforeLast('/', song.path)
+                  blacklist.none { folderPath ->
+                    folderPath.trimEnd('/').equals(songDir.trimEnd('/'), ignoreCase = true) ||
+                      folderPath.trimEnd('/').equals(song.path.trimEnd('/'), ignoreCase = true)
+                  }
+                } else {
+                  blacklist.none { folderPath ->
+                    app.gyrolet.mpvrx.utils.storage
+                      .isMediaPathInFolder(song.path, folderPath)
+                  }
                 }
               val isNotAudiobook =
                 !app.gyrolet.mpvrx.domain.audiobook.AudiobookMarkerUtils
                   .isAudiobookMediaFile(song.path)
-              meetsDuration && isNotBlacklisted && isNotAudiobook
+              meetsDuration && inAudioWhitelist && isNotBlacklisted && isNotAudiobook
             }
           Triple(visible, buildAlbums(visible), buildArtists(visible))
         }

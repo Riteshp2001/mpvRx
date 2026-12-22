@@ -25,6 +25,8 @@ data class MediaScanOptions(
   val minimumMediaFileSizeBytes: Long = 0L,
   val whitelistEnabled: Boolean = false,
   val whitelistedPaths: Set<String> = emptySet(),
+  val audioWhitelistEnabled: Boolean = false,
+  val whitelistedAudioPaths: Set<String> = emptySet(),
   val includeTreeFolderDurations: Boolean = true,
   /** Folders whose videos are left out; audio uses [audioBlacklist]. Applied only by browser scans. */
   val videoBlacklist: Set<String> = emptySet(),
@@ -56,7 +58,8 @@ data class MediaScanOptions(
   val mediaFilterKey: String
     get() =
       "minVideo=$minimumVideoDurationSeconds|minSize=$minimumMediaFileSizeBytes|" +
-        "whitelist=$whitelistEnabled|allowed=${whitelistedPaths.sorted().joinToString(",")}"
+        "whitelist=$whitelistEnabled|allowed=${whitelistedPaths.sorted().joinToString(",")}|" +
+          "audioWhitelist=$audioWhitelistEnabled|allowedAudio=${whitelistedAudioPaths.sorted().joinToString(",")}"
 
   /** The blacklist part of [cacheKey], hashed: it also keys every row of the hidden-folder index. */
   val blacklistKey: String
@@ -80,6 +83,7 @@ data class MediaScanOptions(
   val pathFilter: NoMediaPathFilter by lazy { NoMediaPathFilter(this) }
 
   private val allowedFolders by lazy { FolderSet(whitelistedPaths) }
+  private val allowedAudioFolders by lazy { FolderSet(whitelistedAudioPaths) }
   private val hiddenVideoFolders by lazy { FolderSet(videoBlacklist) }
   private val hiddenAudioFolders by lazy { FolderSet(audioBlacklist) }
 
@@ -108,9 +112,26 @@ data class MediaScanOptions(
   fun includesPath(
     path: String,
     isAudio: Boolean = false,
-  ): Boolean =
-    (!whitelistEnabled || whitelistedPaths.isEmpty() || allowedFolders.contains(path)) &&
-      !(if (isAudio) hiddenAudioFolders else hiddenVideoFolders).contains(path)
+  ): Boolean {
+    if (isAudio && audioWhitelistEnabled && whitelistedAudioPaths.isNotEmpty()) {
+      val explicitlyAllowed = allowedAudioFolders.contains(path)
+      val exactBlacklisted =
+        audioBlacklist.any {
+          it.trimEnd('/').equals(path.trimEnd('/'), ignoreCase = true)
+        }
+      return explicitlyAllowed && !exactBlacklisted
+    }
+    if (whitelistEnabled && whitelistedPaths.isNotEmpty()) {
+      val explicitlyAllowed = allowedFolders.contains(path)
+      val activeBlacklist = if (isAudio) audioBlacklist else videoBlacklist
+      val exactBlacklisted =
+        activeBlacklist.any {
+          it.trimEnd('/').equals(path.trimEnd('/'), ignoreCase = true)
+        }
+      return explicitlyAllowed && !exactBlacklisted
+    }
+    return !(if (isAudio) hiddenAudioFolders else hiddenVideoFolders).contains(path)
+  }
 
   fun includesVideo(video: Video): Boolean =
     includesPath(video.bucketId, video.isAudio) && includesMedia(video.size, video.duration, video.isAudio)

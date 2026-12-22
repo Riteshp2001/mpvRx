@@ -230,14 +230,15 @@ class FolderListViewModel(
       combine(
         allVideoFoldersState,
         blacklistFlow,
-        foldersPreferences.whitelistChanges(),
+        if (audioOnly) foldersPreferences.audioWhitelistChanges() else foldersPreferences.whitelistChanges(),
         pendingFolderDeletionKeys,
       ) { folders, isBlacklisted, (whitelistEnabled, whitelist), pendingDeletions ->
+        val hasWhitelist = whitelistEnabled && whitelist.isNotEmpty()
         folders.filter { folder ->
           folderKey(folder) !in pendingDeletions &&
             app.gyrolet.mpvrx.utils.storage
               .isWhitelistedMediaPath(folder.path, whitelistEnabled, whitelist) &&
-            !isBlacklisted(folder.path)
+            (hasWhitelist || !isBlacklisted(folder.path))
         }
       }.collectLatest { filteredFolders ->
         // Check if folders became empty after having folders
