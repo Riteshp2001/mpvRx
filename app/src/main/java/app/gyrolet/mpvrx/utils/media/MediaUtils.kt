@@ -96,7 +96,9 @@ object MediaUtils {
           .putExtra("is_audio", true)
           .putExtra(PlayerActivity.EXTRA_PREPARED_PLAYBACK_QUEUE, true)
           .putExtra(PlayerActivity.EXTRA_PREPARED_PLAYBACK_TOKEN, token)
-          .putExtra("playlist_index", selectedIndex),
+          .putExtra("playlist_index", selectedIndex)
+          // Preserve the explicit FAB/history resume intent when a script reload forces a new player.
+          .putExtra("launch_source", if (forceResumeAudioPosition) "quick_play_fab" else "mini_player"),
       )
       return
     }

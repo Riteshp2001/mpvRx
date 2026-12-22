@@ -4228,6 +4228,45 @@ class PlayerViewModel(
   private val mpvSeekingState by lazy { PlaybackSession.propBoolean["seeking"] }
   private var horizontalSeekUpdateDismissJob: Job? = null
 
+  // A scrub temporarily pauses video presentation. Remember the prior state so an already-paused
+  // video stays paused, and only restore playback for the same media generation.
+  private val scrubPlaybackLock = Any()
+  private var scrubPlaybackWasPlaying: Boolean? = null
+  private var scrubPlaybackGeneration = -1L
+
+  private fun pausePlaybackForScrub() {
+    val shouldPause =
+      synchronized(scrubPlaybackLock) {
+        if (scrubPlaybackWasPlaying != null) {
+          false
+        } else {
+          val wasPlaying =
+            !(PlaybackSession.getPropertyBoolean("pause") ?: (paused ?: true))
+          scrubPlaybackWasPlaying = wasPlaying
+          scrubPlaybackGeneration = PlaybackSession.state.value.generation
+          wasPlaying
+        }
+      }
+    if (shouldPause) PlaybackSession.setPropertyBoolean("pause", true)
+  }
+
+  private fun restorePlaybackAfterScrub() {
+    val restore =
+      synchronized(scrubPlaybackLock) {
+        val wasPlaying = scrubPlaybackWasPlaying ?: return
+        val generation = scrubPlaybackGeneration
+        scrubPlaybackWasPlaying = null
+        scrubPlaybackGeneration = -1L
+        wasPlaying to generation
+      }
+    if (restore.first &&
+      PlaybackSession.state.value.generation == restore.second &&
+      PlaybackSession.getPropertyBoolean("pause") == true
+    ) {
+      PlaybackSession.setPropertyBoolean("pause", false)
+    }
+  }
+
   private fun isScrubHoldingPosition(): Boolean = isGestureSeeking || settlingScrubSerial.get() != 0L
 
   private fun publishPrecisePosition(time: Double) {
@@ -6253,7 +6292,7 @@ class PlayerViewModel(
    */
   fun prepareForPlayerTeardown() {
     cancelFrameSeek()
-    cancelScrubSeeks()
+    cancelScrubSeeks(restorePlayback = false)
 
     synchronized(ambientScheduleLock) {
       ambientUpdateGeneration.incrementAndGet()
@@ -6334,6 +6373,7 @@ class PlayerViewModel(
   /** Seekbar drag or tap: seeks follow the thumb in 0.5 s steps, off the UI thread. */
   fun scrubTo(position: Float) {
     if (!position.isFinite()) return
+    pausePlaybackForScrub()
     val target = clampSeekTarget(position.toDouble())
     if (abs(target - lastScrubTarget) < SCRUB_SEEK_STEP_SECONDS) return
     cancelFrameSeek()
@@ -6357,6 +6397,7 @@ class PlayerViewModel(
   /** Ends a seekbar drag or tap. The thumb stays on [position] until mpv has landed there. */
   fun seekFromScrub(position: Float) {
     if (!position.isFinite()) return
+    pausePlaybackForScrub()
     _pendingChapterSeek.value = null
     val target = clampSeekTarget(position.toDouble())
     cancelFrameSeek()
@@ -6372,6 +6413,7 @@ class PlayerViewModel(
    */
   fun gestureSeekTo(position: Float) {
     if (!position.isFinite()) return
+    pausePlaybackForScrub()
     _pendingChapterSeek.value = null
     val target = clampSeekTarget(position.toDouble())
     isGestureSeeking = true
@@ -6443,11 +6485,19 @@ class PlayerViewModel(
   }
 
   /** Drops scrub seeks that have not reached mpv yet, so they can never land after a newer seek. */
-  private fun cancelScrubSeeks() {
+  private fun cancelScrubSeeks(restorePlayback: Boolean = true) {
     _pendingChapterSeek.value = null
     scrubEpoch.incrementAndGet()
     scrubSerial.incrementAndGet()
     settlingScrubSerial.set(0L)
+    if (restorePlayback) restorePlaybackAfterScrub() else clearScrubPlaybackResume()
+  }
+
+  private fun clearScrubPlaybackResume() {
+    synchronized(scrubPlaybackLock) {
+      scrubPlaybackWasPlaying = null
+      scrubPlaybackGeneration = -1L
+    }
   }
 
   private fun launchScrubSeekWorker(): Job =
@@ -6543,6 +6593,7 @@ class PlayerViewModel(
   private fun releaseScrubHold(serial: Long) {
     if (!settlingScrubSerial.compareAndSet(serial, 0L)) return
     PlaybackSession.getPropertyDouble("time-pos")?.let(::publishPrecisePosition)
+    restorePlaybackAfterScrub()
   }
 
   fun seekTo(
