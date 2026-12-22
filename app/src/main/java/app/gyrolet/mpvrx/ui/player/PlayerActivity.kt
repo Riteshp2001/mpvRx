@@ -8063,6 +8063,13 @@ class PlayerActivity :
           player.onKey(modifierEvent)
           return true
         }
+        // With nothing on screen to navigate, Up adjusts screen brightness (#1181).
+        // Focus navigation keeps Up whenever controls or an overlay are shown.
+        if (isNoSheetOpen && viewModel.panelShown.value == Panels.None && !viewModel.controlsShown.value) {
+          viewModel.changeBrightnessTo(viewModel.currentBrightness.value + 0.1f)
+          viewModel.displayBrightnessSlider()
+          return true
+        }
         return super.onKeyDown(keyCode, event)
       }
 
@@ -8082,6 +8089,17 @@ class PlayerActivity :
 
         if (isNoSheetOpen) {
           when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+              // Mirror of DPAD_UP brightness above; focus navigation keeps Down
+              // whenever controls or an overlay are shown.
+              if (viewModel.panelShown.value == Panels.None && !viewModel.controlsShown.value) {
+                viewModel.changeBrightnessTo(viewModel.currentBrightness.value - 0.1f)
+                viewModel.displayBrightnessSlider()
+                return true
+              }
+              return super.onKeyDown(keyCode, event)
+            }
+
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
               viewModel.handleRightTap()
               return true
@@ -8096,13 +8114,34 @@ class PlayerActivity :
         return super.onKeyDown(keyCode, event)
       }
 
-      KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+      KeyEvent.KEYCODE_DPAD_CENTER,
+      KeyEvent.KEYCODE_ENTER,
+      KeyEvent.KEYCODE_NUMPAD_ENTER,
+      -> {
         if (hasModifiers) {
           player.onKey(modifierEvent)
           return true
         }
         if (isTrackSheetOpen) {
           return super.onKeyDown(keyCode, event)
+        }
+        // Remote/keyboard additions (#1181), only while nothing is on screen to
+        // operate: a click frame-steps while paused, and holding the key resets
+        // playback speed to the default multiplier. Otherwise the key keeps its
+        // focus/click role.
+        val noOverlay = isNoSheetOpen && viewModel.panelShown.value == Panels.None
+        val controlsHidden = !viewModel.controlsShown.value
+        val repeatCount = event?.repeatCount ?: 0
+        if (repeatCount > 0) {
+          if (noOverlay && controlsHidden) {
+            if (repeatCount == 1) viewModel.resetPlaybackSpeed()
+            return true
+          }
+          return super.onKeyDown(keyCode, event)
+        }
+        if (noOverlay && controlsHidden && viewModel.paused == true && !viewModel.isAudioOnly.value) {
+          viewModel.frameStepForward()
+          return true
         }
         return super.onKeyDown(keyCode, event)
       }
