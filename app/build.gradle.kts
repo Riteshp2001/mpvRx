@@ -484,7 +484,9 @@ dependencies {
   implementation(libs.lazycolumnscrollbar)
   implementation(libs.androidx.biometric)
   implementation(libs.telephoto.zoomable)
+  implementation(libs.haze.core)
   implementation(libs.haze.blur)
+  implementation(libs.haze.blur.material3)
   implementation(libs.kyant.backdrop)
   implementation(libs.kyant.shapes)
 

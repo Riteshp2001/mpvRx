@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.ui.components.rememberPopupBlur
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.tv.TvSafeArea
@@ -247,6 +248,12 @@ internal fun ResponsiveBottomSheet(
       confirmValueChange = { it != SheetValue.Hidden || canDismiss },
     )
   val closeLabel = stringResource(R.string.ui_close)
+  val popupBlur =
+    rememberPopupBlur(
+      containerColor,
+      shape,
+      enabled = sheetState.currentValue != SheetValue.Hidden || sheetState.targetValue != SheetValue.Hidden,
+    )
   ModalBottomSheet(
     onDismissRequest = { if (canDismiss) onDismiss() },
     modifier =
@@ -266,7 +273,7 @@ internal fun ResponsiveBottomSheet(
     sheetMaxWidth = window.maxWidth(),
     sheetGesturesEnabled = dismissEnabled,
     shape = shape,
-    containerColor = containerColor,
+    containerColor = popupBlur?.surfaceColor ?: containerColor,
     contentColor = contentColor,
     dragHandle = null,
     // Material consumes top insets based on its moving offset. Reserve the top in the
@@ -283,7 +290,10 @@ internal fun ResponsiveBottomSheet(
     ResponsiveSheetContent(
       window = window,
       reservedTopInsets = WindowInsets.safeDrawing,
-      modifier = if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier,
+      modifier =
+        Modifier
+          .then(popupBlur?.modifier ?: Modifier)
+          .then(if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier),
     ) { resize ->
       SheetOpeningHandle(
         resize = resize,

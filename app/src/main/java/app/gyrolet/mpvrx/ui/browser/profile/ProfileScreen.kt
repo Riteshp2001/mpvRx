@@ -145,6 +145,7 @@ import app.gyrolet.mpvrx.ui.browser.playlist.playlistGridColumnLimit
 import app.gyrolet.mpvrx.ui.browser.recentlyplayed.RecentlyPlayedItem
 import app.gyrolet.mpvrx.ui.browser.recentlyplayed.RecentlyPlayedScreen
 import app.gyrolet.mpvrx.ui.browser.recentlyplayed.RecentlyPlayedViewModel
+import app.gyrolet.mpvrx.ui.components.rememberPopupBlur
 import app.gyrolet.mpvrx.ui.framecapture.SnapshotDetailScreen
 import app.gyrolet.mpvrx.ui.framecapture.SnapshotLibraryViewModel
 import app.gyrolet.mpvrx.ui.framecapture.SnapshotScreen
@@ -1633,6 +1634,7 @@ private fun ProfileAvatarCropDialog(
       )
   }
 
+  val popupBlur = rememberPopupBlur(MaterialTheme.colorScheme.surfaceContainerHigh)
   Dialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -1641,9 +1643,10 @@ private fun ProfileAvatarCropDialog(
       modifier =
         Modifier
           .fillMaxWidth(if (isTablet) 0.65f else 0.94f)
-          .clip(AppShapeScale.large),
+          .clip(AppShapeScale.large)
+          .then(popupBlur?.modifier ?: Modifier),
       shape = AppShapeScale.large,
-      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+      color = popupBlur?.surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
       Column(
         modifier = Modifier.padding(20.dp),

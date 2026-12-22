@@ -66,6 +66,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.fonts.GoogleFontsRepository
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.ui.components.PopupBackdropHost
 import app.gyrolet.mpvrx.utils.logging.Log
 import org.koin.compose.koinInject
 import kotlin.math.hypot
@@ -390,11 +391,13 @@ fun MpvrxTheme(
         content = {
           ProvideTvFocusRipple {
             app.gyrolet.mpvrx.ui.utils.ProvideAppHaptics {
-              if (hostToasts) {
-                app.gyrolet.mpvrx.ui.components
-                  .AppToastHost(content)
-              } else {
-                content()
+              PopupBackdropHost {
+                if (hostToasts) {
+                  app.gyrolet.mpvrx.ui.components
+                    .AppToastHost(content)
+                } else {
+                  content()
+                }
               }
             }
           }

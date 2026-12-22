@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import app.gyrolet.mpvrx.ui.components.rememberPopupBlur
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
@@ -347,12 +348,14 @@ fun ExposedDropdownMenuBoxScope.AppComboBoxMenu(
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val connection = LocalAppComboBoxConnection.current
+  val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+  val popupBlur = rememberPopupBlur(containerColor, enabled = expanded)
   // The exposed menu honors PrimaryEditable/SecondaryEditable anchors, keeping the IME and
   // text field focused while typing. A regular focusable DropdownMenu steals that focus.
   ExposedDropdownMenu(
     expanded = expanded,
     onDismissRequest = onDismissRequest,
-    modifier = modifier.heightIn(max = AppComboBoxDefaults.MenuMaxHeight),
+    modifier = modifier.heightIn(max = AppComboBoxDefaults.MenuMaxHeight).then(popupBlur?.modifier ?: Modifier),
     matchAnchorWidth = true,
     shape =
       if (connection?.menuAbove ==
@@ -362,7 +365,7 @@ fun ExposedDropdownMenuBoxScope.AppComboBoxMenu(
       } else {
         AppComboBoxDefaults.ConnectedMenuShape
       },
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    containerColor = popupBlur?.surfaceColor ?: containerColor,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     content = {
       val popupView = LocalView.current
