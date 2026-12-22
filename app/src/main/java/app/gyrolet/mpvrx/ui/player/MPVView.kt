@@ -404,8 +404,16 @@ class MPVView(
   }
 
   fun getVideoOutAspect(): Double? {
-    // Try to get aspect from video-params/aspect first
-    val rawAspect = PlaybackSession.getPropertyDouble("video-params/aspect")
+    // video-params/aspect includes video-aspect-override (Stretch and custom ratios), so bypass it
+    // whenever an override is active and fall back to the un-overridden stored dimensions.
+    val aspectOverride = PlaybackSession.getPropertyDouble("video-aspect-override")
+    val hasAspectOverride = aspectOverride != null && aspectOverride.isFinite() && aspectOverride > 0.0
+    val rawAspect =
+      if (hasAspectOverride) {
+        null
+      } else {
+        PlaybackSession.getPropertyDouble("video-params/aspect")
+      }
     // Before the first decoded frame video-params is absent and width/height below are the
     // container's unrotated size, so use the container's rotation instead of assuming 0.
     val rotate = PlaybackSession.getPropertyInt("video-params/rotate") ?: rotationBeforeDecode()
