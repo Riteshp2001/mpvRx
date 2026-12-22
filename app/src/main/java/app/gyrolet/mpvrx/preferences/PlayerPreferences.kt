@@ -12,6 +12,7 @@ package app.gyrolet.mpvrx.preferences
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
 import app.gyrolet.mpvrx.ui.player.AmbientStyle
+import app.gyrolet.mpvrx.ui.player.AudioResumeMode
 import app.gyrolet.mpvrx.ui.player.BackAnimationStyle
 import app.gyrolet.mpvrx.ui.player.ControlsAnimationStyle
 import app.gyrolet.mpvrx.ui.player.PlayerOrientation
@@ -57,6 +58,13 @@ class PlayerPreferences(
 ) {
   val orientation = preferenceStore.getEnum("player_orientation", PlayerOrientation.Video)
   val resumePlaybackMode = preferenceStore.getEnum("resume_playback_mode", ResumePlaybackMode.Always)
+
+  /**
+   * Whether songs and audiobooks resume from their saved position. Kept separate from
+   * [resumePlaybackMode] so the video choices (ask, minimum duration) never leak into audio.
+   * Default keeps the long-standing behavior: audiobooks resume, songs start from the beginning.
+   */
+  val audioResumeMode = preferenceStore.getEnum("audio_resume_mode", AudioResumeMode.Audiobooks)
   val minimumResumeDurationSeconds = preferenceStore.getInt("resume_minimum_video_duration_seconds", 100)
   val invertDuration = preferenceStore.getBoolean("invert_duration")
   val holdForMultipleSpeed = preferenceStore.getFloat("hold_for_multiple_speed", 2f)

@@ -2891,6 +2891,15 @@
   <string name="pref_player_resume_mode_min_duration_summary">Resume from the saved position only when the video meets the minimum duration.</string>
   <string name="pref_player_resume_min_duration">Minimum video duration</string>
   <string name="pref_player_resume_min_duration_summary">Videos shorter than %1$d seconds start from the beginning.</string>
+  <string name="pref_audio_resume_position_title">Resume audio position</string>
+  <string name="pref_audio_resume_play_from_start">Play from start</string>
+  <string name="pref_audio_resume_play_from_start_summary">Songs and audiobooks always start at the beginning</string>
+  <string name="pref_audio_resume_always">Always resume</string>
+  <string name="pref_audio_resume_always_summary">Songs and audiobooks resume where they stopped</string>
+  <string name="pref_audio_resume_audiobooks">Resume audiobooks</string>
+  <string name="pref_audio_resume_audiobooks_summary">Audiobooks resume; songs start from the beginning</string>
+  <string name="pref_audio_resume_songs">Resume songs</string>
+  <string name="pref_audio_resume_songs_summary">Songs resume; audiobooks start from the beginning</string>
   <string name="playlist_sort_original">Playlist order</string>
   <string name="playlist_location">Location</string>
   <string name="playlist_date_added">Date added</string>

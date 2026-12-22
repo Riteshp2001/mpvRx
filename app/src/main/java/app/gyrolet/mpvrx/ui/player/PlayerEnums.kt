@@ -49,6 +49,32 @@ enum class ResumePlaybackMode(
   ),
 }
 
+/**
+ * Governs resuming audio files from their saved position. Songs and audiobooks can each be
+ * included or excluded, and this setting is independent of the video resume mode.
+ */
+enum class AudioResumeMode(
+  @StringRes val titleRes: Int,
+  @StringRes val summaryRes: Int,
+) {
+  PlayFromStart(
+    R.string.pref_audio_resume_play_from_start,
+    R.string.pref_audio_resume_play_from_start_summary,
+  ),
+  Always(
+    R.string.pref_audio_resume_always,
+    R.string.pref_audio_resume_always_summary,
+  ),
+  Audiobooks(
+    R.string.pref_audio_resume_audiobooks,
+    R.string.pref_audio_resume_audiobooks_summary,
+  ),
+  Songs(
+    R.string.pref_audio_resume_songs,
+    R.string.pref_audio_resume_songs_summary,
+  ),
+}
+
 enum class VideoAspect(
   @StringRes val titleRes: Int,
 ) {

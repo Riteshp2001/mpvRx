@@ -40,6 +40,7 @@ import app.gyrolet.mpvrx.preferences.GesturePreferences
 import app.gyrolet.mpvrx.preferences.IntroSegmentProvider
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.ui.player.AudioResumeMode
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PlayerOrientation
 import app.gyrolet.mpvrx.ui.player.ResumePlaybackMode
@@ -172,6 +173,26 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                     sliderValue = minimumDuration.coerceIn(0, 3600).toFloat(),
                   )
                 }
+              }
+
+              PreferenceDivider()
+
+              val audioResumeMode by preferences.audioResumeMode.collectAsState()
+              ExpressivePreferenceItem {
+                ListPreference(
+                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_resume_position_title),
+                  value = audioResumeMode,
+                  onValueChange = preferences.audioResumeMode::set,
+                  values = AudioResumeMode.entries,
+                  valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
+                  title = { Text(stringResource(R.string.pref_audio_resume_position_title)) },
+                  summary = {
+                    Text(
+                      stringResource(audioResumeMode.summaryRes),
+                      color = MaterialTheme.colorScheme.outline,
+                    )
+                  },
+                )
               }
 
               PreferenceDivider()

@@ -101,7 +101,7 @@ object MediaUtils {
     }
     PlaybackSession.replaceQueue(queueItems, selectedIndex, isExplicitQueue = true)
     val item = queueItems[selectedIndex]
-    PlaybackSession.load(item)
+    PlaybackSession.load(item, resumeAudioPosition = true)
     PlaybackSession.setPropertyBoolean("pause", false)
     PlaybackSession.markBackground()
     NavigationBarState.isMiniPlayerVisible = true

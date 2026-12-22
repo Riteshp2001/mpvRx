@@ -2066,7 +2066,7 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withLock null
       }
       val item = selectQueueItem(index) ?: return@withLock null
-      load(item)
+      load(item, resumeAudioPosition = true)
       item
     }
 
@@ -2106,12 +2106,22 @@ object PlaybackSession : MPVLib.EventObserver {
     restoreSavedPosition: Boolean = false,
     positionRestoreOverride: PlaybackPositionRestoreOverride? = null,
     initialPositionSeconds: Double? = null,
+    resumeAudioPosition: Boolean = false,
     flattenEditions: Boolean = false,
     startWhenLoaded: Boolean = false,
     commit: ((() -> Long) -> Long)? = null,
   ): Long {
     val preparationStartedAt = android.os.SystemClock.elapsedRealtime()
     PlaybackPerformanceTrace.mark("MEDIA_PREPARATION_START")
+    // User-initiated audio opens pass resumeAudioPosition: the audio resume setting decides
+    // whether to start from the saved position. Automatic advances leave it off and start at 0.
+    val effectiveInitialPosition =
+      initialPositionSeconds
+        ?: if (resumeAudioPosition) {
+          runCatching { AudioResumePolicy.savedSongPositionSecondsBlocking(item) }.getOrNull()
+        } else {
+          null
+        }
     val resolved =
       try {
         resolvePlayableUri(item)
@@ -2133,7 +2143,7 @@ object PlaybackSession : MPVLib.EventObserver {
               item = item,
               restoreSavedPosition = restoreSavedPosition,
               positionRestoreOverride = positionRestoreOverride,
-              initialPositionSeconds = initialPositionSeconds,
+              initialPositionSeconds = effectiveInitialPosition,
               flattenEditions = flattenEditions,
               startWhenLoaded = startWhenLoaded,
               cueSheet = cueSheet,

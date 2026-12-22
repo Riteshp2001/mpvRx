@@ -6357,7 +6357,16 @@ class PlayerActivity :
     state: PlaybackStateEntity?,
     loadGeneration: Long,
   ) {
-    if (state == null || viewModel.isAudioOnly.value || isCurrentMediaKnownAudio()) return
+    if (state == null) return
+
+    if (viewModel.isAudioOnly.value || isCurrentMediaKnownAudio()) {
+      // Audio follows its own resume setting instead of the video mode (ask / minimum duration).
+      if (!AudioResumePolicy.resumes(PlaybackSession.state.value.currentItem)) return
+      val savedPosition = state.lastPosition
+      if (!playerPreferences.savePositionOnQuit.get() || savedPosition <= 3) return
+      PlaybackSession.commandForGeneration(loadGeneration, "set", "time-pos", savedPosition.toString())
+      return
+    }
 
     val resumeMode = playerPreferences.resumePlaybackMode.get()
     val hasValidSavedPosition = state.lastPosition > 3
@@ -7176,10 +7185,14 @@ class PlayerActivity :
       positionRestoreOverride ?: scriptRestore ?: snapshotJump ?: AudiobookPlayback.positionForLoad(item, intent)
     val restoreSavedPosition = playerPreferences.savePositionOnQuit.get()
     val resumeMode = playerPreferences.resumePlaybackMode.get()
+    // Audio has its own resume setting; the video mode (ask, minimum duration) never applies to it.
+    val resumeAudio = AudioResumePolicy.resumes(item)
     // A video that was never played has nothing to restore, so it must not start held paused
     // behind the restore work that runs after FILE_LOADED.
     val savedState =
-      if (effectivePositionOverride == null && restoreSavedPosition && !item.isDefinitelyAudioOnly()) {
+      if (effectivePositionOverride == null && restoreSavedPosition &&
+        (!item.isDefinitelyAudioOnly() || resumeAudio)
+      ) {
         resolvePlaybackState(item.stableId, legacyMediaIdentifier)
       } else {
         null
@@ -7188,7 +7201,7 @@ class PlayerActivity :
     val initialPositionSeconds =
       if (effectivePositionOverride != null) {
         effectivePositionOverride.positionSeconds?.takeIf { it.isFinite() && it > 0.0 }
-      } else if (resumeMode == ResumePlaybackMode.Always) {
+      } else if (resumeAudio || resumeMode == ResumePlaybackMode.Always) {
         savedState
           ?.lastPosition
           ?.takeIf { it > 3 }

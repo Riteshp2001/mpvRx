@@ -591,7 +591,14 @@ internal object AudiobookPlayback {
           intent.getLongExtra(EXTRA_BOOK_ID, -1L) == info.bookId &&
           intent.getLongExtra(EXTRA_TRACK_ID, -1L) == info.trackId
       }
-    val saved = if (book.currentTrackId == info.trackId && !book.finished) book.positionMs else 0L
+    // An explicit position is the user's own pick and always wins; the stored progress is
+    // restored only when the audio resume setting still covers audiobooks.
+    val saved =
+      if (AudioResumePolicy.resumes(item) && book.currentTrackId == info.trackId && !book.finished) {
+        book.positionMs
+      } else {
+        0L
+      }
     val rewind =
       if (explicit == null &&
         System.currentTimeMillis() - book.lastPlayedAt >= 5000
