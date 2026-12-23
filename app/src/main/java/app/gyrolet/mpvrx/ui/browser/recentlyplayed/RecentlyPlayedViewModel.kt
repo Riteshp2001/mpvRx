@@ -21,6 +21,7 @@ import app.gyrolet.mpvrx.database.entities.RecentlyPlayedEntity
 import app.gyrolet.mpvrx.database.repository.VideoMetadataCacheRepository
 import app.gyrolet.mpvrx.domain.media.model.Video
 import app.gyrolet.mpvrx.domain.recentlyplayed.repository.RecentlyPlayedRepository
+import app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.HttpUtils
 import app.gyrolet.mpvrx.utils.media.MetadataRetrieval
@@ -121,7 +122,31 @@ class RecentlyPlayedViewModel(
         }
       }
 
-      _recentItems.value = items.sortedByDescending { it.timestamp }
+      // The same media can be recorded under several path forms (SAF document URI, MediaStore
+      // content URI, plain file path). Keep only the newest playable row per media identity so a
+      // song never appears twice, and only count an identity once its card was built successfully.
+      val distinctItems =
+        withContext(Dispatchers.IO) {
+          val seenKeys = HashSet<String>()
+          items.sortedByDescending { it.timestamp }.filter { item ->
+            val video = (item as? RecentlyPlayedItem.VideoItem)?.video
+            if (video == null) {
+              true
+            } else {
+              val keys =
+                RecentlyPlayedOps.historyIdentityKeys(video.path) +
+                  RecentlyPlayedOps.historyIdentityKeys(video.uri.toString())
+              if (keys.any(seenKeys::contains)) {
+                false
+              } else {
+                seenKeys.addAll(keys)
+                true
+              }
+            }
+          }
+        }
+
+      _recentItems.value = distinctItems
     } catch (cancellation: CancellationException) {
       throw cancellation
     } catch (e: Exception) {

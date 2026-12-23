@@ -305,7 +305,12 @@ object RecentlyPlayedOps {
     return mediaIdentityKeys(source).any(mediaKeys::contains)
   }
 
-  private fun historyIdentityKeys(path: String): Set<String> =
+  /**
+   * Keys identifying the media behind [path] across the URI and path forms one file can be
+   * recorded under (SAF document, MediaStore content URI, file path). Queries MediaStore, so call
+   * it off the main thread.
+   */
+  internal fun historyIdentityKeys(path: String): Set<String> =
     buildSet {
       addAll(mediaIdentityKeys(path))
       localPathForKey(path).takeIf { it != path }?.let { addAll(mediaIdentityKeys(it)) }
