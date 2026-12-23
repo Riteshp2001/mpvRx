@@ -537,6 +537,7 @@ class PlayerActivity :
 
   @Volatile private var mediaRequestGeneration = 0L
   private var eofAdvanceJob: Job? = null
+  private var eofValidationRetryJob: Job? = null
 
   @Volatile private var isAdvancingAtEof = false
 
@@ -5214,6 +5215,8 @@ class PlayerActivity :
     if (!isEof) {
       eofAdvanceJob?.cancel()
       eofAdvanceJob = null
+      eofValidationRetryJob?.cancel()
+      eofValidationRetryJob = null
       isAdvancingAtEof = false
       return
     }
@@ -5224,7 +5227,14 @@ class PlayerActivity :
     // fire again, so also read the session value mpv's event thread has already published.
     val durationSecs = viewModel.duration ?: 0
     val positionSecs = maxOf(viewModel.pos ?: 0, PlaybackSession.propInt["time-pos"].value ?: 0)
-    if (!PlaybackSession.isAtFileEnd(durationSecs.toDouble(), positionSecs.toDouble())) return
+    if (!PlaybackSession.isAtFileEnd(durationSecs.toDouble(), positionSecs.toDouble())) {
+      // The eof-reached edge fires exactly once, but a scrub released at the end (swipe or
+      // seekbar) fires it while the seek is still settling, before time-pos catches up; the
+      // validation above then rejects a real end-of-file and nothing re-fires when the seek
+      // lands. Re-check boundedly instead of stranding playback paused on the last frame.
+      scheduleEofValidationRetry(PlaybackSession.state.value.generation)
+      return
+    }
     if (fileName.isNotBlank()) saveVideoPlaybackState(fileName, immediate = true)
 
     if (PlaybackSession.handleSleepTimerEndOfSong(PlaybackSession.state.value.generation)) return
@@ -5283,6 +5293,36 @@ class PlayerActivity :
     }
 
     if (repeatAll) restartCurrentAtEof() else finishAtEofIfRequested()
+  }
+
+  /**
+   * Re-runs [handleEndOfFile] after its position validation rejected an eof-reached edge.
+   * Validation failures are side-effect free (playback-state save, sleep timer and audiobook
+   * handling all run after the gate), so re-entry cannot double-apply them. The loop only
+   * repeats while validation keeps failing; the first attempt that passes it hands over to
+   * the handler exactly once and stops, so terminal outcomes (advance, repeat-one,
+   * sleep-timer stop, close-after-eof) are never applied twice. It also stops on generation
+   * change or eof-reached clearing (the user seeked away, which also cancels it via the
+   * false edge), and is bounded so a genuine mid-file eof flip (network stall) cannot spin
+   * forever.
+   */
+  private fun scheduleEofValidationRetry(generation: Long) {
+    if (eofValidationRetryJob?.isActive == true) return
+    eofValidationRetryJob =
+      lifecycleScope.launch {
+        repeat(EOF_VALIDATION_RETRY_ATTEMPTS) {
+          delay(EOF_VALIDATION_RETRY_DELAY_MS)
+          if (PlaybackSession.state.value.generation != generation) return@launch
+          if (PlaybackSession.getPropertyBoolean("eof-reached") != true) return@launch
+          if (isAdvancingAtEof) return@launch
+          val durationSecs = viewModel.duration ?: 0
+          val positionSecs = maxOf(viewModel.pos ?: 0, PlaybackSession.propInt["time-pos"].value ?: 0)
+          if (PlaybackSession.isAtFileEnd(durationSecs.toDouble(), positionSecs.toDouble())) {
+            handleEndOfFile(true)
+            return@launch
+          }
+        }
+      }
   }
 
   private fun restartCurrentAtEof() {
@@ -10345,6 +10385,10 @@ class PlayerActivity :
     private const val MEDIA_BULK_QUERY_CHUNK = 500
     private const val UNPREFETCHED_GEOMETRY_WAIT_MS = 80L
     private const val LATE_GEOMETRY_WAIT_MS = 2_000L
+
+    // Bounded re-checks for an eof-reached edge whose position validation raced a settling seek.
+    private const val EOF_VALIDATION_RETRY_DELAY_MS = 200L
+    private const val EOF_VALIDATION_RETRY_ATTEMPTS = 25
 
     /** Start playback at this many seconds in, overriding resume-from-history. Set by snapshot jumps. */
     const val EXTRA_START_POSITION_SECONDS = "start_position_seconds"
