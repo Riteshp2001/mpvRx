@@ -1571,7 +1571,7 @@ class PlayerViewModel(
     lyricsLoadJob?.cancel()
     lyricsTranslateJob?.cancel()
     lastLyricsLoadRequest = null
-    lyricsUiState.value = LyricsUiState()
+    lyricsUiState.value = LyricsUiState(isLoading = true)
     loadLyricsForCurrentTrack()
   }
 
@@ -2926,7 +2926,7 @@ class PlayerViewModel(
           lastLyricsLoadRequest = null
           lyricsStatePath = null
           lyricsStateGeneration = 0L
-          lyricsUiState.value = LyricsUiState()
+          lyricsUiState.value = LyricsUiState(isLoading = isAudioOnly.value)
           delay(1_000)
           syncLyricsWithPlayback()
         }
