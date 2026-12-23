@@ -3651,22 +3651,40 @@ fun AudioPlayerControls(
                   )
                 }
               }
+              val isLyricsFlipBack = showInPlaceLyrics && !useDualPane
               ExpressiveConnectedBarButton(
                 index = 2,
                 itemCount = centerCount,
                 height = barHeight,
-                selected = showVisualizer,
+                selected = showVisualizer && !isLyricsFlipBack,
                 onClick = {
-                  if (viewModel.toggleAudioVisualizer()) actionHaptics.selection(!showVisualizer)
+                  if (isLyricsFlipBack) {
+                    showInPlaceLyrics = false
+                    actionHaptics.selection(true)
+                  } else if (viewModel.toggleAudioVisualizer()) {
+                    actionHaptics.selection(!showVisualizer)
+                  }
                 },
                 onLongClick = { onOpenSheet(Sheets.VisualizerStyle) },
                 onLongClickLabel = stringResource(R.string.pref_audio_visualizer_style_title),
               ) { tint ->
                 AnimatedIcon(
-                  imageVector = if (showVisualizer) Icons.RoundedFilled.AutoAwesome else Icons.RoundedFilled.Audiotrack,
+                  imageVector =
+                    when {
+                      isLyricsFlipBack && showVisualizer -> Icons.RoundedFilled.Flip
+                      isLyricsFlipBack -> Icons.RoundedFilled.Image
+                      showVisualizer -> Icons.RoundedFilled.AutoAwesome
+                      else -> Icons.RoundedFilled.Audiotrack
+                    },
                   contentDescription =
                     stringResource(
-                      if (showVisualizer) R.string.audio_footer_show_artwork else R.string.audio_footer_show_visualizer,
+                      if (isLyricsFlipBack) {
+                        if (showVisualizer) R.string.audio_footer_show_visualizer else R.string.audio_footer_show_artwork
+                      } else if (showVisualizer) {
+                        R.string.audio_footer_show_artwork
+                      } else {
+                        R.string.audio_footer_show_visualizer
+                      },
                     ),
                   tint = tint,
                   modifier = Modifier.size(iconSize),

@@ -177,7 +177,7 @@ object BackgroundAnimationPreferencesScreen : ScrollableSettingsScreen {
     ) { padding ->
       ProvideExpressivePreferenceLocals {
         Box(
-          modifier = Modifier.fillMaxSize().padding(padding),
+          modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
           contentAlignment = Alignment.TopCenter,
         ) {
           LazyColumn(

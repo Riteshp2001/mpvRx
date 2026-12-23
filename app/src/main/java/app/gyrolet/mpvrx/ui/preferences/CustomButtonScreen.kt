@@ -1231,7 +1231,7 @@ fun ImportSelectionScreen(
       modifier =
         Modifier
           .fillMaxSize()
-          .padding(padding)
+          .settingsScaffoldPadding(padding)
           .padding(horizontal = 16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
       contentPadding = PaddingValues(vertical = 16.dp),

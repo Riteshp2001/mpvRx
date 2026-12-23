@@ -328,7 +328,7 @@ object FoldersPreferencesScreen : ScrollableSettingsScreen {
       ProvideExpressivePreferenceLocals {
         LazyColumn(
           state = settingsListState,
-          modifier = Modifier.fillMaxSize().padding(padding).then(settingsHighlight),
+          modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding).then(settingsHighlight),
           contentPadding = settingsContentPadding(PaddingValues(bottom = 24.dp)),
         ) {
           item(key = "media-settings") {
@@ -715,7 +715,7 @@ object FolderBlacklistScreen : Screen {
         }
       },
     ) { padding ->
-      Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+      Column(modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding)) {
         if (!selectionState.isInSelectionMode) {
           FolderListIntro(stringResource(R.string.pref_blacklist_summary))
         }
@@ -879,7 +879,7 @@ object FolderWhitelistScreen : Screen {
         }
       },
     ) { padding ->
-      Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+      Column(modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding)) {
         if (!selectionState.isInSelectionMode) {
           FolderListIntro(stringResource(R.string.pref_whitelist_summary))
           ProvideExpressivePreferenceLocals {

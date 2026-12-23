@@ -128,7 +128,7 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
           Modifier
             .fillMaxSize()
             .tvContentFocus()
-            .padding(padding),
+            .settingsScaffoldPadding(padding),
       ) {
         InlineSearchBar(
           query = searchQuery,

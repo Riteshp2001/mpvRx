@@ -329,7 +329,7 @@ data class WallpaperEditorScreen(
       },
     ) { padding ->
       LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(padding).tvFocusGroup(),
+        modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding).tvFocusGroup(),
         contentPadding = settingsContentPadding(PaddingValues(16.dp)),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {

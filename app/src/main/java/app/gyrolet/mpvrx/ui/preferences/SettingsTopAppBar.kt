@@ -6,8 +6,11 @@ package app.gyrolet.mpvrx.ui.preferences
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +38,32 @@ interface ScrollableSettingsScreen : Screen
 internal fun settingsContentPadding(padding: PaddingValues = PaddingValues(0.dp)): PaddingValues {
   val direction = LocalLayoutDirection.current
   val clearance = if (LocalPlayerSettingsPanel.current) 0.dp else LocalNavigationBarHeight.current
+  val navBarBottom =
+    if (LocalPlayerSettingsPanel.current) {
+      0.dp
+    } else {
+      WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    }
   return PaddingValues(
     start = padding.calculateStartPadding(direction),
     top = padding.calculateTopPadding(),
     end = padding.calculateEndPadding(direction),
-    bottom = padding.calculateBottomPadding() + clearance,
+    bottom = padding.calculateBottomPadding() + clearance + navBarBottom,
+  )
+}
+
+/**
+ * Applies top and horizontal Scaffold insets on the container while leaving the bottom
+ * edge-to-edge so scrolling content flows behind the 3-button navigation bar.
+ * Pair with [settingsContentPadding] on the inner scrollable content.
+ */
+@Composable
+internal fun Modifier.settingsScaffoldPadding(padding: PaddingValues): Modifier {
+  val direction = LocalLayoutDirection.current
+  return this.padding(
+    start = padding.calculateStartPadding(direction),
+    top = padding.calculateTopPadding(),
+    end = padding.calculateEndPadding(direction),
   )
 }
 

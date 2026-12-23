@@ -166,7 +166,7 @@ object HallOfFameScreen : ScrollableSettingsScreen {
     ) {
       Scaffold(containerColor = Color.Transparent) { paddingValues ->
         BoxWithConstraints(
-          modifier = Modifier.fillMaxSize().padding(paddingValues),
+          modifier = Modifier.fillMaxSize().settingsScaffoldPadding(paddingValues),
           contentAlignment = Alignment.TopCenter,
         ) {
           val gridColumns =

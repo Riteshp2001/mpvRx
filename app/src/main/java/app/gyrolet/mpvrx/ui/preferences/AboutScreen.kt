@@ -135,7 +135,7 @@ object AboutScreen : ScrollableSettingsScreen {
       Column(
         modifier =
           Modifier
-            .padding(paddingValues)
+            .settingsScaffoldPadding(paddingValues)
             .verticalScroll(settingsScrollState)
             .padding(settingsContentPadding()),
       ) {
