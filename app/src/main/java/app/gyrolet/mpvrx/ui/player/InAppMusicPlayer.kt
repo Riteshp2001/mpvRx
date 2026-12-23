@@ -790,4 +790,7 @@ private class InAppMusicPlayerHost(
   override fun onQueueShuffleChanged(enabled: Boolean) {
     PlaybackSession.setShuffleEnabled(enabled)
   }
+
+  // Scrub-settled-at-end goes through the detached EOF owner, like the transport above.
+  override fun handleSeekSettledAtEnd(): Boolean = MediaPlaybackService.handleSeekSettledAtEndFromApp()
 }

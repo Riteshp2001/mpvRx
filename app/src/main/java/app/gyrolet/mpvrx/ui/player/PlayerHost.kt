@@ -75,4 +75,16 @@ interface PlayerHost {
   fun playPreviousQueueItem()
 
   fun onQueueShuffleChanged(enabled: Boolean)
+
+  /**
+   * A scrub seek has settled at (or past) the end of the current file. The one-shot
+   * eof-reached edge may have fired before the seek landed (or not at all for a seek that
+   * landed while paused for the scrub), so the end-of-file owner gets a deterministic
+   * re-check here instead of stranding playback paused on the last frame.
+   *
+   * Called off the main thread; implementations must marshal to their own thread.
+   * Returns true when an end-of-file outcome (advance, repeat, stay paused) now owns
+   * playback and the automatic scrub resume must not run.
+   */
+  fun handleSeekSettledAtEnd(): Boolean = false
 }

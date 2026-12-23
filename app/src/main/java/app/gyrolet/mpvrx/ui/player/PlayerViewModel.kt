@@ -6600,7 +6600,33 @@ class PlayerViewModel(
   private fun releaseScrubHold(serial: Long) {
     if (!settlingScrubSerial.compareAndSet(serial, 0L)) return
     PlaybackSession.getPropertyDouble("time-pos")?.let(::publishPrecisePosition)
+    if (isSettledAtFileEnd() && host?.handleSeekSettledAtEnd() == true) {
+      // The end-of-file owner now decides (advance, repeat, or stay paused) instead of the
+      // automatic scrub resume, which would replay the file from the start or strand it
+      // paused on the last frame when mpv's one-shot eof-reached edge fired before this
+      // seek landed, was cancelled by the seek's own eof clear, or never fired at all for
+      // a seek that landed while paused for the scrub.
+      clearScrubPlaybackResume()
+      return
+    }
     restorePlaybackAfterScrub()
+  }
+
+  /**
+   * Whether the settled scrub landed at the end of the file: mpv reports eof-reached, or
+   * the live position is within one scrub step of the duration (the same distance that
+   * makes the final seek exact in [reachesMediaEnd]). An A-B loop clamps seeks inside the
+   * loop, so its end is loop playback restarting, not an end of file.
+   */
+  private fun isSettledAtFileEnd(): Boolean {
+    val loop = _abLoopState.value
+    if (loop.a != null && loop.b != null) return false
+    if (PlaybackSession.getPropertyBoolean("eof-reached") == true) return true
+    val duration =
+      PlaybackSession.getPropertyDouble("duration")?.takeIf { it.isFinite() && it > 0.0 } ?: return false
+    val position =
+      PlaybackSession.getPropertyDouble("time-pos")?.takeIf { it.isFinite() } ?: return false
+    return position >= duration - SCRUB_SEEK_STEP_SECONDS
   }
 
   fun seekTo(

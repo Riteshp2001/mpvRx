@@ -336,6 +336,13 @@ class MediaPlaybackService :
     // updates and forced state saves, exactly like the notification and media-session controls.
     internal fun skipToNextFromApp(): Boolean = activeInstance?.playNextFromSession() == true
 
+    /**
+     * A scrub in the in-app player settled at the end of the file; the detached owner
+     * re-checks end-of-file deterministically instead of relying on the one-shot edge.
+     */
+    internal fun handleSeekSettledAtEndFromApp(): Boolean =
+      activeInstance?.handleDetachedSeekSettledAtEnd() == true
+
     internal fun skipToPreviousFromApp() {
       activeInstance?.playPreviousFromSession()
     }
@@ -2075,6 +2082,21 @@ class MediaPlaybackService :
       }
       else -> stopPlaybackAndService()
     }
+  }
+
+  /**
+   * The in-app player's scrub settled at the end of the file. Like the foreground owner,
+   * re-check deterministically: the eof-reached edge may have fired before the seek landed
+   * and been cancelled by the seek's own eof clear, or never fired for a seek that landed
+   * while paused for the scrub. The handler's generation and handled-marker guards (and its
+   * validation retry when the position has not caught up yet) keep this to one outcome.
+   */
+  private fun handleDetachedSeekSettledAtEnd(): Boolean {
+    if (!canHandleDetachedTransport() || !foregroundReady || isPopupPlaybackBlockedByScreen()) return false
+    val generation = PlaybackSession.state.value.generation
+    if (handledEofGeneration == generation) return true
+    serviceScope.launch { handleDetachedEndOfFile(generation) }
+    return true
   }
 
   /**

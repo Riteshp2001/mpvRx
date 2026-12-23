@@ -539,6 +539,10 @@ class PlayerActivity :
   private var eofAdvanceJob: Job? = null
   private var eofValidationRetryJob: Job? = null
 
+  // Generation whose end-of-file outcome already ran (edge, validation retry, or scrub-settle
+  // re-check), so exactly one of those entry points applies it. Cleared when eof clears.
+  @Volatile private var eofHandledGeneration: Long? = null
+
   @Volatile private var isAdvancingAtEof = false
 
   @Volatile private var playWhenFileLoaded = false
@@ -5217,12 +5221,17 @@ class PlayerActivity :
       eofAdvanceJob = null
       eofValidationRetryJob?.cancel()
       eofValidationRetryJob = null
+      eofHandledGeneration = null
       isAdvancingAtEof = false
       return
     }
     if (isAdvancingAtEof) return
     // Enabling background playback while watching does not transfer EOF ownership to the service.
     if (!MediaPlaybackService.activityForeground) return
+    // The eof edge, the validation retry, and the scrub-settle re-check can all arrive for
+    // the same end; only the first applies the outcome (advance, repeat, sleep-timer stop,
+    // close-after-eof, or stay paused), the rest are no-ops until eof clears again.
+    if (eofHandledGeneration == PlaybackSession.state.value.generation) return
     // The ViewModel copy of time-pos lags a seek that lands straight on EOF; eof-reached will not
     // fire again, so also read the session value mpv's event thread has already published.
     val durationSecs = viewModel.duration ?: 0
@@ -5236,6 +5245,7 @@ class PlayerActivity :
       return
     }
     if (fileName.isNotBlank()) saveVideoPlaybackState(fileName, immediate = true)
+    eofHandledGeneration = PlaybackSession.state.value.generation
 
     if (PlaybackSession.handleSleepTimerEndOfSong(PlaybackSession.state.value.generation)) return
     val isAudiobook =
@@ -5325,8 +5335,26 @@ class PlayerActivity :
       }
   }
 
+  /**
+   * The ViewModel calls this (off the main thread) when a scrub seek has settled at the end
+   * of the file. Re-running the EOF handler here covers the cases where mpv's one-shot
+   * eof-reached edge fired before the seek landed and was cancelled by the seek's own eof
+   * clear, or never fired for a seek that landed while paused for the scrub; the handler's
+   * position validation and handled-generation guard keep it to exactly one outcome.
+   */
+  override fun handleSeekSettledAtEnd(): Boolean {
+    if (!MediaPlaybackService.activityForeground || isFinishing || isDestroyed) return false
+    val generation = PlaybackSession.state.value.generation
+    if (isAdvancingAtEof || eofHandledGeneration == generation) return true
+    runOnUiThread { handleEndOfFile(true) }
+    return true
+  }
+
   private fun restartCurrentAtEof() {
     isAdvancingAtEof = false
+    // The replay is a fresh pass through this file; its next end must be handled afresh
+    // even if the eof-clear edge from the seek back is not delivered.
+    eofHandledGeneration = null
     PlaybackSession.command("seek", "0", "absolute")
     viewModel.unpause()
   }
@@ -5488,6 +5516,7 @@ class PlayerActivity :
         if (recovery?.generation == loadGeneration) cancelPlaybackLoadRecovery()
         eofAdvanceJob?.cancel()
         eofAdvanceJob = null
+        eofHandledGeneration = null
         isAdvancingAtEof = false
         isReady = true
         if (playWhenFileLoaded) {
