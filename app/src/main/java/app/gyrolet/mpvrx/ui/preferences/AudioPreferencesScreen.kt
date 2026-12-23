@@ -96,7 +96,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
           modifier =
             Modifier
               .fillMaxSize()
-              .padding(padding)
+              .settingsScaffoldPadding(padding)
               .then(settingsHighlight),
         ) {
           if (!playerPanel) {

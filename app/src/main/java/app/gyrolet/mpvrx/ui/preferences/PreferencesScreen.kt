@@ -243,7 +243,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
           modifier
             .fillMaxSize()
             .tvContentFocus()
-            .padding(padding),
+            .settingsScaffoldPadding(padding),
         contentPadding = settingsContentPadding(PaddingValues(bottom = 28.dp)),
       ) {
         item {

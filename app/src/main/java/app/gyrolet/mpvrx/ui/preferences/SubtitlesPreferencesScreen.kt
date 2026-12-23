@@ -309,7 +309,7 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
           modifier =
             Modifier
               .fillMaxSize()
-              .padding(padding)
+              .settingsScaffoldPadding(padding)
               .then(settingsHighlight),
         ) {
           // === GENERAL SECTION ===

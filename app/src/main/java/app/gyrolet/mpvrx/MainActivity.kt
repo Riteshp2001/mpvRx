@@ -584,19 +584,19 @@ open class MainActivity : AppCompatActivity() {
           // (MainScreen already renders ProgressiveNavigationBackdrop behind the pill navbar).
           val tappableBottomPx = WindowInsets.tappableElement.getBottom(density)
           if (!isMainScreen && tappableBottomPx > 0) {
-            val scrimColor = MaterialTheme.colorScheme.surface
+            val scrimColor = MaterialTheme.colorScheme.background
             val navBarHeightDp = with(density) { tappableBottomPx.toDp() }
             Box(
               modifier =
                 Modifier
                   .align(Alignment.BottomCenter)
                   .fillMaxWidth()
-                  .height(navBarHeightDp + 28.dp)
+                  .height(navBarHeightDp + 36.dp)
                   .background(
                     Brush.verticalGradient(
                       0f to Color.Transparent,
-                      0.45f to scrimColor.copy(alpha = 0.55f),
-                      1f to scrimColor.copy(alpha = 0.90f),
+                      0.50f to scrimColor.copy(alpha = 0.28f),
+                      1f to scrimColor.copy(alpha = 0.65f),
                     ),
                   ),
             )

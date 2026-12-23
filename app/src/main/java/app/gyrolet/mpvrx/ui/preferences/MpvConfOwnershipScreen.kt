@@ -104,7 +104,7 @@ object MpvConfOwnershipScreen : ScrollableSettingsScreen {
           Modifier
             .fillMaxSize()
             .tvContentFocus()
-            .padding(padding),
+            .settingsScaffoldPadding(padding),
         contentPadding = settingsContentPadding(PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)),
         verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {

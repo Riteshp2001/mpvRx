@@ -87,7 +87,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
           modifier =
             Modifier
               .fillMaxSize()
-              .padding(padding)
+              .settingsScaffoldPadding(padding)
               .then(settingsHighlight),
         ) {
           // ── Swipe & Speed ──────────────────────────────────────────────

@@ -79,7 +79,7 @@ object LibrariesScreen : ScrollableSettingsScreen {
           Modifier
             .fillMaxSize()
             .tvContentFocus()
-            .padding(padding),
+            .settingsScaffoldPadding(padding),
         contentPadding = settingsContentPadding(PaddingValues(horizontal = 16.dp, vertical = 12.dp)),
         verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {

@@ -115,7 +115,7 @@ object PlaybackNotificationPreferencesScreen : ScrollableSettingsScreen {
         rememberSettingsSearchList(PlaybackNotificationPreferencesScreen, MaterialTheme.colorScheme.primary)
       LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().padding(padding).then(highlight),
+        modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding).then(highlight),
         contentPadding = settingsContentPadding(PaddingValues(horizontal = 16.dp, vertical = 12.dp)),
         verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {

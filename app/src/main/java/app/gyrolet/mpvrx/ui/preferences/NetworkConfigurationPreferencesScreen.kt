@@ -66,7 +66,7 @@ object NetworkConfigurationPreferencesScreen : ScrollableSettingsScreen {
             Modifier
               .fillMaxSize()
               .tvContentFocus()
-              .padding(padding)
+              .settingsScaffoldPadding(padding)
               .then(settingsHighlight),
         ) {
           if (BuildConfig.ENABLE_YTDLP) {

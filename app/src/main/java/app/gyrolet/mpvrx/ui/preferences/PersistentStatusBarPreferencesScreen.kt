@@ -78,7 +78,7 @@ object PersistentStatusBarPreferencesScreen : ScrollableSettingsScreen {
     ) { padding ->
       ProvideExpressivePreferenceLocals {
         LazyColumn(
-          modifier = Modifier.fillMaxSize().padding(padding).tvContentFocus(),
+          modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding).tvContentFocus(),
           contentPadding = settingsContentPadding(),
         ) {
           if (!embeddedInPlayer) {

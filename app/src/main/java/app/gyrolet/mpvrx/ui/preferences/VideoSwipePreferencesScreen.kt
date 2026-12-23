@@ -118,7 +118,7 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
         rememberSettingsSearchList(VideoSwipePreferencesScreen, MaterialTheme.colorScheme.primary)
       LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().padding(padding).then(highlight),
+        modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding).then(highlight),
         contentPadding =
           settingsContentPadding(
             androidx.compose.foundation.layout

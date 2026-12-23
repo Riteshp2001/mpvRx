@@ -104,7 +104,7 @@ object LiquidGlassPreferencesScreen : ScrollableSettingsScreen {
         val (listState, highlight) =
           rememberSettingsSearchList(LiquidGlassPreferencesScreen, MaterialTheme.colorScheme.primary)
         BoxWithConstraints(
-          modifier = Modifier.fillMaxSize().padding(padding),
+          modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           val compactPreview = maxHeight < 420.dp
           Column(Modifier.fillMaxSize()) {

@@ -101,7 +101,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
           modifier =
             Modifier
               .fillMaxSize()
-              .padding(padding)
+              .settingsScaffoldPadding(padding)
               .then(settingsHighlight),
         ) {
           // ── General ───────────────────────────────────────────────────────

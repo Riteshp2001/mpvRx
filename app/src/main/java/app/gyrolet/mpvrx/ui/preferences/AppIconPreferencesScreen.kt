@@ -157,7 +157,7 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
         )
       },
     ) { padding ->
-      Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+      Box(Modifier.fillMaxSize().settingsScaffoldPadding(padding), contentAlignment = Alignment.TopCenter) {
         Column(
           modifier =
             Modifier

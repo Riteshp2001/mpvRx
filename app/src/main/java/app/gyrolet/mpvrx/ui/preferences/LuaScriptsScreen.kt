@@ -170,7 +170,7 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
           Modifier
             .fillMaxSize()
             .tvContentFocus()
-            .padding(padding),
+            .settingsScaffoldPadding(padding),
         contentPadding =
           settingsContentPadding(
             PaddingValues(
