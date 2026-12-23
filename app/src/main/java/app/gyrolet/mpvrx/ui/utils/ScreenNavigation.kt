@@ -288,7 +288,9 @@ internal fun ScreenNavDisplay(
         // out with the page keeps fade-through transitions unchanged.
         val wallpaperBacking =
           if (wallpaperSeeThrough && !entryOpaque && transitionInProgress) {
-            Modifier.drawBehind { PlayerSheetTransitions.drawAppWallpaper(this, view, surfaceBackground) }
+            Modifier.drawBehind {
+              PlayerSheetTransitions.drawAppWallpaper(this, view, surfaceBackground, hostBounds.rect.topLeft)
+            }
           } else {
             Modifier
           }
