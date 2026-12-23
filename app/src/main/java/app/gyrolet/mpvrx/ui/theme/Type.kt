@@ -250,8 +250,15 @@ val AppTypography = typographyWithFontFamily(GoogleSansRounded, GoogleSansExpres
 val LocalAppFontFamily = staticCompositionLocalOf { GoogleSansRounded }
 
 @Composable
-fun fontFamilyForText(text: String): FontFamily =
-  if (text.requiresSystemFontFallback()) FontFamily.SansSerif else LocalAppFontFamily.current
+fun fontFamilyForText(text: String): FontFamily {
+  val current = LocalAppFontFamily.current
+  // An explicitly downloaded family (#1210) is used as-is for every script: platform glyph
+  // fallback covers glyphs it lacks, whereas forcing the system font for the whole string
+  // would discard the user's chosen font for exactly the text it was picked for. The
+  // built-in rounded font and the system font keep the whole-string fallback below.
+  if (current != FontFamily.SansSerif && current != GoogleSansRounded) return current
+  return if (text.requiresSystemFontFallback()) FontFamily.SansSerif else current
+}
 
 @Composable
 fun expressiveDisplayFontForText(text: String): FontFamily {

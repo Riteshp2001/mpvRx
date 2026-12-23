@@ -316,15 +316,19 @@ fun MpvrxTheme(
             }
         }
     }
+  // An explicitly downloaded font wins over the locale-based default (#1210): the locale
+  // check only guards the built-in rounded font, which lacks non-Latin glyphs. Glyphs the
+  // downloaded family does not cover fall back to the system font at render time.
   val resolvedFontFamily =
     when {
-      useSystemFont || localeNeedsSystemFont -> FontFamily.SansSerif
+      useSystemFont -> FontFamily.SansSerif
       downloadedFontFamily != null -> downloadedFontFamily
+      localeNeedsSystemFont -> FontFamily.SansSerif
       else -> GoogleSansRounded
     }
   val typography =
     remember(resolvedFontFamily, downloadedFontFamily, useSystemFont, localeNeedsSystemFont) {
-      if (useSystemFont || localeNeedsSystemFont) {
+      if (useSystemFont || (localeNeedsSystemFont && downloadedFontFamily == null)) {
         SystemTypography
       } else {
         typographyWithFontFamily(
