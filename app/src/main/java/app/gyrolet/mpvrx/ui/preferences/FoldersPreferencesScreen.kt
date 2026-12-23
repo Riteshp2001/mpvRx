@@ -163,6 +163,8 @@ object FoldersPreferencesScreen : ScrollableSettingsScreen {
     val minFileBytes by preferences.minimumMediaFileSizeBytes.collectAsState()
     val whitelist by preferences.whitelistedFolders.collectAsState()
     val whitelistEnabled by preferences.whitelistEnabled.collectAsState()
+    val audioWhitelist by preferences.whitelistedAudioFolders.collectAsState()
+    val audioWhitelistEnabled by preferences.audioWhitelistEnabled.collectAsState()
     val noLimitLabel = stringResource(R.string.pref_filter_no_limit)
     var libraryTaskRunning by remember { mutableStateOf(false) }
     var confirmClearCache by remember { mutableStateOf(false) }
@@ -503,9 +505,16 @@ object FoldersPreferencesScreen : ScrollableSettingsScreen {
                   title = stringResource(R.string.pref_whitelist_title),
                   summary =
                     when {
-                      !whitelistEnabled -> stringResource(R.string.pref_whitelist_disabled)
-                      whitelist.isEmpty() -> stringResource(R.string.pref_whitelist_empty)
-                      else -> stringResource(R.string.pref_whitelist_count, whitelist.size)
+                      !whitelistEnabled && !audioWhitelistEnabled -> stringResource(R.string.pref_whitelist_disabled)
+                      (if (whitelistEnabled) whitelist.size else 0) +
+                        (if (audioWhitelistEnabled) audioWhitelist.size else 0) == 0 ->
+                        stringResource(R.string.pref_whitelist_empty)
+                      else ->
+                        stringResource(
+                          R.string.pref_whitelist_count,
+                          (if (whitelistEnabled) whitelist.size else 0) +
+                            (if (audioWhitelistEnabled) audioWhitelist.size else 0),
+                        )
                     },
                   icon = Icons.RoundedFilled.Folder,
                   shape = rememberConnectedShape(1, 2, ConnectedLayout.Vertical),

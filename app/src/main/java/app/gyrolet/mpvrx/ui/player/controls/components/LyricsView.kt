@@ -6,6 +6,7 @@ package app.gyrolet.mpvrx.ui.player.controls.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -56,10 +57,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -266,48 +269,10 @@ fun LyricsView(
   var followingActiveLine by remember { mutableStateOf(true) }
   var lastFollowIndex by remember { mutableIntStateOf(-1) }
   val currentLyricsState by rememberUpdatedState(state)
-  LaunchedEffect(listState) {
-    listState.interactionSource.interactions.collect { interaction ->
-      if (interaction is DragInteraction.Start) {
-        followingActiveLine = false
-      } else {
-        // DragInteraction.Stop / Cancel: the reader let go — following resumes
-        // only if they swiped back to the line being sung.
-        val target = currentLyricsState.activeLineIndex
-        val activeVisible =
-          target >= 0 && listState.layoutInfo.visibleItemsInfo.any { it.index == target }
-        if (activeVisible) followingActiveLine = true
-      }
-    }
-  }
+  var jumpSignal by remember { mutableIntStateOf(0) }
   val jumpToActiveLine: () -> Unit = {
-    coroutineScope.launch {
-      val target = scrollLineIndex
-      if (target < 0) return@launch
-      try {
-        withFrameNanos {}
-        val layoutInfo = listState.layoutInfo
-        val viewportCenter =
-          (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
-        val estimatedItemHeight =
-          layoutInfo.visibleItemsInfo
-            .map { it.size }
-            .average()
-            .takeIf(Double::isFinite)
-            ?.toInt()
-            ?: with(density) { 48.dp.roundToPx() }
-        val centeredOffset = (estimatedItemHeight / 2f - viewportCenter).roundToInt()
-        if (lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 3) {
-          listState.scrollToItem(target, scrollOffset = centeredOffset)
-        } else {
-          listState.animateScrollToItem(target, scrollOffset = centeredOffset)
-        }
-      } catch (cancellation: CancellationException) {
-        throw cancellation
-      } catch (_: Exception) {
-        // Lyrics can be replaced while a target line is being laid out.
-      }
-    }
+    followingActiveLine = true
+    jumpSignal++
   }
   // Key on the line timings rather than the lyrics object: translating (or
   // sync-offset changes) rebuilds that object without changing which lines
@@ -390,20 +355,66 @@ fun LyricsView(
           }
 
           activeLyrics != null && !activeLyrics.synced.isNullOrEmpty() -> {
-            val centerPadding = with(density) { (lyricsViewportPx / 2f).toDp() }
+            val lineGapPx = with(density) { 18.dp.toPx() }
+            // Keep fullscreen pinned to the resting normal-mode anchor so switching
+            // Normal <-> Fullscreen never drops the active line to the middle of the screen.
+            // Guard against frame-0 overwrites when exiting fullscreen while lyricsViewportPx
+            // is still the tall fullscreen height.
+            var maxSeenViewportPx by remember { mutableIntStateOf(0) }
+            var savedNormalAnchorYPx by remember { mutableFloatStateOf(0f) }
+            SideEffect {
+              if (lyricsViewportPx > maxSeenViewportPx) {
+                maxSeenViewportPx = lyricsViewportPx
+              }
+              val isActuallyNormalHeight =
+                !isLyricsFullscreen &&
+                  lyricsViewportPx > 0 &&
+                  (savedNormalAnchorYPx == 0f || maxSeenViewportPx == 0 || lyricsViewportPx < maxSeenViewportPx * 0.78f)
+              if (isActuallyNormalHeight) {
+                savedNormalAnchorYPx = lyricsViewportPx * 0.5f
+              }
+            }
+            val anchorYPx =
+              when {
+                savedNormalAnchorYPx > 0f -> savedNormalAnchorYPx
+                lyricsViewportPx > 0 && isLyricsFullscreen -> lyricsViewportPx * 0.29f
+                else -> lyricsViewportPx * 0.5f
+              }
             // A duet puts the answering singer on the opposite edge; a solo song stays centred.
             val hasDuet = remember(activeLyrics) { activeLyrics.synced.any { it.alignEnd } }
-            LazyColumn(
-              state = listState,
+            val songwriters = activeLyrics.songwriters.orEmpty()
+            AmllLyricsList(
+              lines = activeLyrics.synced,
+              activeLineIndex = scrollLineIndex.coerceAtLeast(0),
+              viewportHeightPx = lyricsViewportPx,
+              lineGapPx = lineGapPx,
+              isFollowing = followingActiveLine,
+              jumpSignal = jumpSignal,
+              anchorYPx = anchorYPx,
+              reflowMode = isLyricsFullscreen,
+              onUserScrollStart = { followingActiveLine = false },
+              onUserScrollSettled = { activeVisible ->
+                if (activeVisible) followingActiveLine = true
+              },
               modifier = Modifier.fillMaxSize(),
-              verticalArrangement = Arrangement.spacedBy(18.dp),
-              contentPadding = PaddingValues(vertical = centerPadding),
-            ) {
-              itemsIndexed(
-                items = activeLyrics.synced,
-                key = { index, line -> "${line.time}_$index" },
-                contentType = { _, line -> if (line.line.isBlank()) "lyric_gap_dots" else "lyric_synced_line" },
-              ) { index, line ->
+              footerContent =
+                if (songwriters.isNotEmpty()) {
+                  {
+                    Text(
+                      text = "Written by ${songwriters.joinToString(", ")}",
+                      style = MaterialTheme.typography.labelMedium,
+                      color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.34f),
+                      textAlign = TextAlign.Center,
+                      modifier =
+                        Modifier
+                          .fillMaxWidth()
+                          .padding(top = 24.dp, bottom = 12.dp, start = 16.dp, end = 16.dp),
+                    )
+                  }
+                } else {
+                  null
+                },
+            ) { index, line ->
                 val isPrimaryLine = index == activeLineIndex
                 // Voices overlap: a line whose words are still being sung stays lit
                 // after the next one has taken over the cursor.
@@ -526,9 +537,9 @@ fun LyricsView(
                   label = "LineColor",
                 )
 
-                // Uniform font size across active and inactive lines so lines never
-                // reflow or swell/shrink mid-transition.
-                val lyricFontSize = if (isLyricsFullscreen) 30.sp else 26.sp
+                // Uniform font size per mode (26.sp normal / 28.sp fullscreen) so lines stay
+                // balanced and rarely re-wrap when toggling fullscreen.
+                val lyricFontSize = if (isLyricsFullscreen) 28.sp else 26.sp
 
                 val translationFontSizeValue by animateFloatAsState(
                   targetValue = if (isActiveLine) 18f else 16f,
@@ -558,7 +569,7 @@ fun LyricsView(
                       ?.time
                       ?.toLong()
                       ?.coerceAtMost(line.time.toLong() + 8_000L)
-                  val lineFontSize = if (isLyricsFullscreen) 30.sp else 26.sp
+                  val lineFontSize = if (isLyricsFullscreen) 28.sp else 26.sp
                   val isDevanagari = remember(displayText) { containsDevanagari(displayText) }
                   val lineFontWeight = if (isDevanagari) FontWeight.Bold else FontWeight.Black
                   // In duets (v1/v2), keep each singer's column up to ~70% of the viewport width
@@ -731,22 +742,6 @@ fun LyricsView(
                     )
                   }
                 }
-              }
-              val songwriters = activeLyrics.songwriters.orEmpty()
-              if (songwriters.isNotEmpty()) {
-                item(key = "songwriters_footer", contentType = "lyric_songwriters") {
-                  Text(
-                    text = "Written by ${songwriters.joinToString(", ")}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.34f),
-                    textAlign = TextAlign.Center,
-                    modifier =
-                      Modifier
-                        .fillMaxWidth()
-                        .padding(top = 24.dp, bottom = 12.dp, start = 16.dp, end = 16.dp),
-                  )
-                }
-              }
             }
           }
 
@@ -765,7 +760,7 @@ fun LyricsView(
                 Text(
                   text = textToDisplay,
                   color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-                  fontSize = if (isLyricsFullscreen) 30.sp else 26.sp,
+                  fontSize = if (isLyricsFullscreen) 28.sp else 26.sp,
                   fontWeight = FontWeight.Black,
                   fontFamily = fontFamilyForText(textToDisplay),
                   textAlign = TextAlign.Center,
