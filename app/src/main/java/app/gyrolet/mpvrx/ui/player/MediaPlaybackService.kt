@@ -622,7 +622,7 @@ class MediaPlaybackService :
           if (!ownsAudioFocus) return@OnAudioFocusChangeListener
           hasAudioFocus = true
           restoreDuckedVolume()
-          if (resumeAfterFocusGain) PlaybackSession.setPropertyBoolean("pause", false)
+          if (resumeAfterFocusGain) PlaybackSession.resumePlaybackUnlessAtEof()
           resumeAfterFocusGain = false
         }
       }

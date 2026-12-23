@@ -4263,7 +4263,9 @@ class PlayerViewModel(
       PlaybackSession.state.value.generation == restore.second &&
       PlaybackSession.getPropertyBoolean("pause") == true
     ) {
-      PlaybackSession.setPropertyBoolean("pause", false)
+      // A scrub released at the end leaves keep-open holding the last frame. Unpausing there
+      // would replay the file, so the end-of-file handlers decide whether to advance or stop.
+      PlaybackSession.resumePlaybackUnlessAtEof()
     }
   }
 
@@ -6248,11 +6250,16 @@ class PlayerViewModel(
     }
   }
 
-  fun unpause() {
+  fun unpause(replayAtEof: Boolean = true) {
     viewModelScope.launch(playbackStateDispatcher) {
       val focusGranted = withContext(Dispatchers.Main) { host?.requestAudioFocus() ?: false }
       if (!focusGranted) return@launch
-      PlaybackSession.setPropertyBoolean("pause", false)
+      if (replayAtEof) {
+        PlaybackSession.setPropertyBoolean("pause", false)
+      } else {
+        // Automatic resumes (screen unlock) must not replay a file that already ended.
+        PlaybackSession.resumePlaybackUnlessAtEof()
+      }
       syncplayManager.updatePlayerState(precisePosition.value.toDouble(), false, doSeek = false)
     }
   }

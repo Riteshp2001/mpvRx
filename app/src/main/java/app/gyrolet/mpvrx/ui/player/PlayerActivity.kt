@@ -686,7 +686,7 @@ class PlayerActivity :
               val shouldResume = resumeOnAudioFocusGain || playbackDelayedForAudioFocus
               resumeOnAudioFocusGain = false
               playbackDelayedForAudioFocus = false
-              if (shouldResume) PlaybackSession.setPropertyBoolean("pause", false)
+              if (shouldResume) PlaybackSession.resumePlaybackUnlessAtEof()
             }
           }
 
@@ -4571,7 +4571,7 @@ class PlayerActivity :
           if (screenUnlockPlaybackController.consumeResumeAfterUnlockIfReady(deviceLocked)) {
             wasPlayingBeforePause = false
             if (viewModel.paused == true && !isFinishing && !isUserFinishing) {
-              viewModel.unpause()
+              viewModel.unpause(replayAtEof = false)
               updateKeepScreenOn(isPaused = false)
             }
             return@launch

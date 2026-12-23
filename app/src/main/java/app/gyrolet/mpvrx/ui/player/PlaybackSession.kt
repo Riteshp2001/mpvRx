@@ -3141,27 +3141,47 @@ object PlaybackSession : MPVLib.EventObserver {
   ) {
     if (MpvConfigOverridePolicy.isOwnedByMpvConf(property)) return
     withCore(Unit) {
-      if (property == "pause") {
-        AudiobookPlayback.onPauseRequested(value)
-        if (!value && _state.value.phase != PlaybackPhase.LOADING) prepareResumeFromEofLocked()
-        desiredPaused = value
-        // Loading may include an asynchronous saved-position restore. Record user/service intent
-        // now, then apply it once the load owner publishes READY.
-        if (_state.value.phase != PlaybackPhase.LOADING) {
-          MPVLib.setPropertyBoolean(property, value)
+      when {
+        property == "pause" -> applyPauseLocked(value, replayAtEof = true)
+        property == "mute" && playbackTransitionAudioGuardPreviousMute != null -> {
+          // A user mute/unmute action while the transition guard is active should update the value that
+          // will be restored, but must not open the guard and leak transition audio immediately.
+          playbackTransitionAudioGuardPreviousMute = value
+          MPVLib.setPropertyBoolean("mute", true)
         }
-        updateState { it.copy(paused = value) }
-        propBoolean.emit(property, value)
-        refreshBufferingState()
-      } else if (property == "mute" && playbackTransitionAudioGuardPreviousMute != null) {
-        // A user mute/unmute action while the transition guard is active should update the value that
-        // will be restored, but must not open the guard and leak transition audio immediately.
-        playbackTransitionAudioGuardPreviousMute = value
-        MPVLib.setPropertyBoolean("mute", true)
-      } else {
-        MPVLib.setPropertyBoolean(property, value)
+        else -> MPVLib.setPropertyBoolean(property, value)
       }
     }
+  }
+
+  /**
+   * Resumes a file that was paused for an automatic reason (scrub release, audio-focus gain,
+   * screen unlock). A file already held at its end by keep-open stays paused: unpausing it
+   * would replay it from the beginning, while the end-of-file handlers own what comes next.
+   */
+  fun resumePlaybackUnlessAtEof() {
+    if (MpvConfigOverridePolicy.isOwnedByMpvConf("pause")) return
+    withCore(Unit) {
+      if (MPVLib.getPropertyBoolean("eof-reached") == true) return@withCore
+      applyPauseLocked(false, replayAtEof = false)
+    }
+  }
+
+  private fun applyPauseLocked(
+    value: Boolean,
+    replayAtEof: Boolean,
+  ) {
+    AudiobookPlayback.onPauseRequested(value)
+    if (!value && replayAtEof && _state.value.phase != PlaybackPhase.LOADING) prepareResumeFromEofLocked()
+    desiredPaused = value
+    // Loading may include an asynchronous saved-position restore. Record user/service intent
+    // now, then apply it once the load owner publishes READY.
+    if (_state.value.phase != PlaybackPhase.LOADING) {
+      MPVLib.setPropertyBoolean("pause", value)
+    }
+    updateState { it.copy(paused = value) }
+    propBoolean.emit("pause", value)
+    refreshBufferingState()
   }
 
   private fun rememberEofSeekLocked(
@@ -3215,6 +3235,10 @@ object PlaybackSession : MPVLib.EventObserver {
       }.toTypedArray()
   }
 
+  /**
+   * Replays a file keep-open is holding on its last frame. This belongs to an explicit play
+   * request; automatic resumes use [resumePlaybackUnlessAtEof] instead.
+   */
   private fun prepareResumeFromEofLocked() {
     val current = _state.value
     if (current.currentItem == null ||
@@ -3245,15 +3269,7 @@ object PlaybackSession : MPVLib.EventObserver {
           MPVLib.getPropertyBoolean("pause") ?: desiredPaused
         }
       val nextPaused = !currentPaused
-      AudiobookPlayback.onPauseRequested(nextPaused)
-      if (!nextPaused && _state.value.phase != PlaybackPhase.LOADING) prepareResumeFromEofLocked()
-      desiredPaused = nextPaused
-      if (_state.value.phase != PlaybackPhase.LOADING) {
-        MPVLib.setPropertyBoolean("pause", nextPaused)
-      }
-      updateState { it.copy(paused = nextPaused) }
-      propBoolean.emit("pause", nextPaused)
-      refreshBufferingState()
+      applyPauseLocked(nextPaused, replayAtEof = true)
       nextPaused
     }
 
