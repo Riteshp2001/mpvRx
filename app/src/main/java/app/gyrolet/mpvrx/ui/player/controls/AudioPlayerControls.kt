@@ -3466,7 +3466,7 @@ fun AudioPlayerControls(
         ) {
           ExpressiveTransportSideButton(
             onClick = {
-              if (isAudiobook) viewModel.stepPlaybackChapter(-1) else viewModel.playPreviousTrack()
+              viewModel.handleMediaPrevious(isAudiobook)
               actionHaptics.confirm()
             },
             enabled = prevEnabled,
@@ -3499,7 +3499,7 @@ fun AudioPlayerControls(
             interactionSource = playInteractionSource,
             pressedScale = if (isAudiobook) 0.94f else 0.98f,
             onClick = {
-              viewModel.pauseUnpause()
+              viewModel.handleMediaPlayPause()
               actionHaptics.confirm()
             },
             modifier =
@@ -3523,7 +3523,7 @@ fun AudioPlayerControls(
           }
           ExpressiveTransportSideButton(
             onClick = {
-              if (isAudiobook) viewModel.stepPlaybackChapter(1) else viewModel.playNextTrack()
+              viewModel.handleMediaNext(isAudiobook)
               actionHaptics.confirm()
             },
             enabled = nextEnabled,

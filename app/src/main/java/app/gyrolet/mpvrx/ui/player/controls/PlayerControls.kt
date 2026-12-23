@@ -2086,7 +2086,7 @@ fun PlayerControls(
                       onClick = {
                         if (viewModel.hasPrevious()) {
                           resetControlsTimestamp.value = System.currentTimeMillis()
-                          viewModel.playPrevious()
+                          viewModel.handleMediaPrevious()
                         }
                       },
                       modifier =
@@ -2120,7 +2120,7 @@ fun PlayerControls(
                     AdaptiveControlsContainer(
                       onClick = {
                         resetControlsTimestamp.value = System.currentTimeMillis()
-                        viewModel.pauseUnpause()
+                        viewModel.handleMediaPlayPause()
                       },
                       modifier =
                         Modifier
@@ -2145,7 +2145,7 @@ fun PlayerControls(
                       onClick = {
                         if (viewModel.hasNext()) {
                           resetControlsTimestamp.value = System.currentTimeMillis()
-                          viewModel.playNext()
+                          viewModel.handleMediaNext()
                         }
                       },
                       modifier =
@@ -2180,7 +2180,7 @@ fun PlayerControls(
                   AdaptiveControlsContainer(
                     onClick = {
                       resetControlsTimestamp.value = System.currentTimeMillis()
-                      viewModel.pauseUnpause()
+                      viewModel.handleMediaPlayPause()
                     },
                     modifier =
                       Modifier

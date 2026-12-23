@@ -257,7 +257,7 @@ internal fun TvPlayerControls(
             },
             onTogglePlayback = {
               markInteraction()
-              viewModel.pauseUnpause()
+              viewModel.handleMediaPlayPause()
             },
             onHideControls = viewModel::hideControls,
             playFocusRequester = playFocusRequester,
@@ -285,12 +285,12 @@ internal fun TvPlayerControls(
               TvPlayerButton(
                 icon = Icons.RoundedFilled.SkipPrevious,
                 contentDescription = stringResource(R.string.pref_gesture_media_previous),
-                onClick = viewModel::playPrevious,
+                onClick = { viewModel.handleMediaPrevious() },
               )
             }
             TvPlayerButton(
               contentDescription = stringResource(R.string.tv_player_play_pause),
-              onClick = viewModel::pauseUnpause,
+              onClick = { viewModel.handleMediaPlayPause() },
               size = TvPlayerDefaults.PlayButtonSize,
               modifier = Modifier.focusRequester(playFocusRequester),
             ) { tint ->
@@ -304,7 +304,7 @@ internal fun TvPlayerControls(
               TvPlayerButton(
                 icon = Icons.RoundedFilled.SkipNext,
                 contentDescription = stringResource(R.string.pref_gesture_media_next),
-                onClick = viewModel::playNext,
+                onClick = { viewModel.handleMediaNext() },
               )
             }
 

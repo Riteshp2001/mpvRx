@@ -7280,9 +7280,10 @@ class PlayerViewModel(
     }
   }
 
-  fun handleMediaPrevious() {
+  fun handleMediaPrevious(isAudiobook: Boolean = false) {
     when (gesturePreferences.mediaPreviousGesture.get()) {
-      SingleActionGesture.Seek -> playPreviousTrack()
+      SingleActionGesture.Seek ->
+        if (isAudiobook) stepPlaybackChapter(-1) else playPreviousTrack()
       SingleActionGesture.PlayPause -> pauseUnpause()
       SingleActionGesture.Custom ->
         viewModelScope.launch(Dispatchers.IO) {
@@ -7310,9 +7311,10 @@ class PlayerViewModel(
     }
   }
 
-  fun handleMediaNext() {
+  fun handleMediaNext(isAudiobook: Boolean = false) {
     when (gesturePreferences.mediaNextGesture.get()) {
-      SingleActionGesture.Seek -> playNextTrack()
+      SingleActionGesture.Seek ->
+        if (isAudiobook) stepPlaybackChapter(1) else playNextTrack()
       SingleActionGesture.PlayPause -> pauseUnpause()
       SingleActionGesture.Custom ->
         viewModelScope.launch(Dispatchers.IO) {

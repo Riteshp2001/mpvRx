@@ -8331,6 +8331,20 @@ class PlayerActivity :
     if (isTelevision && TvPlayerRemotePolicy.isNavigationKey(keyCode)) {
       return super.onKeyUp(keyCode, event)
     }
+    // Media transport keys are consumed by the settings-aware handlers in onKeyDown; forwarding
+    // their release to mpv would let mpv's own NEXT/PREV/PLAYPAUSE bindings bypass those settings.
+    when (keyCode) {
+      KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+      KeyEvent.KEYCODE_MEDIA_NEXT,
+      KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+      KeyEvent.KEYCODE_MEDIA_PLAY,
+      KeyEvent.KEYCODE_MEDIA_PAUSE,
+      KeyEvent.KEYCODE_HEADSETHOOK,
+      KeyEvent.KEYCODE_MEDIA_REWIND,
+      KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+      KeyEvent.KEYCODE_MEDIA_STOP,
+      -> return true
+    }
     event?.let {
       if (player.onKey(it)) return true
     }
