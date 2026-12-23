@@ -414,6 +414,12 @@ internal object AppLogging {
     level: Int,
     text: String,
   ) {
+    // mpv's debug/trace lines are per-packet/per-frame (lavf demuxer, libplacebo): seconds of
+    // playback produced ~85k of them, doing locked buffer+file work on mpv's demuxer thread
+    // during loads and evicting the load events the log exists to capture. Keep up to `v`,
+    // which is what verbose logging asks mpv for; PlaybackSession's decode-failure check in
+    // logMessage still sees every line.
+    if (level > MPVLib.MpvLogLevel.MPV_LOG_LEVEL_V) return
     val priority =
       when {
         level <= MPVLib.MpvLogLevel.MPV_LOG_LEVEL_ERROR -> AndroidLog.ERROR
