@@ -163,6 +163,25 @@
             android:theme="@style/Theme.mpvrx.Splash">
         </activity>
 
+        <!-- Custom URI entry point so external controllers (Home Assistant / Android TV
+             Remote, Tasker, voice assistants, custom launchers) can open mpvRx by deep
+             link, e.g. mpvrx://home, instead of relying on a market:// launch that many
+             TV launchers cannot resolve (#1206). This alias is not in LauncherIconManager's
+             managed Icon*/legacy list, so icon changes never toggle it; it stays enabled
+             in every flavor, including playstore. -->
+        <activity-alias
+            android:name=".UriLauncherAlias"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mpvrx" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".PurpleMainActivity"
             android:exported="false"
