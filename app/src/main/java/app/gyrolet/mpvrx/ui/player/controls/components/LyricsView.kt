@@ -384,7 +384,11 @@ fun LyricsView(
               }
             // A duet puts the answering singer on the opposite edge; a solo song stays centred.
             val hasDuet = remember(activeLyrics) { activeLyrics.synced.any { it.alignEnd } }
-            val songwriters = activeLyrics.songwriters.orEmpty()
+            val currentTrackKey = playbackState.currentItem?.stableId
+            val songwriters =
+              remember(activeLyrics, currentTrackKey) {
+                activeLyrics.songwriters?.takeIf { it.isNotEmpty() } ?: readAudioWriterCredits()
+              }
             AmllLyricsList(
               lines = activeLyrics.synced,
               activeLineIndex = scrollLineIndex.coerceAtLeast(0),
@@ -829,6 +833,11 @@ fun LyricsView(
           }
 
           activeLyrics != null && !activeLyrics.plain.isNullOrEmpty() -> {
+            val currentTrackKey = playbackState.currentItem?.stableId
+            val plainSongwriters =
+              remember(activeLyrics, currentTrackKey) {
+                activeLyrics.songwriters?.takeIf { it.isNotEmpty() } ?: readAudioWriterCredits()
+              }
             LazyColumn(
               modifier = Modifier.fillMaxSize(),
               verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -851,18 +860,17 @@ fun LyricsView(
                   modifier = Modifier.fillMaxWidth(),
                 )
               }
-              val songwriters = activeLyrics.songwriters.orEmpty()
-              if (songwriters.isNotEmpty()) {
+              if (plainSongwriters.isNotEmpty()) {
                 item(key = "plain_songwriters_footer", contentType = "lyric_songwriters") {
                   Text(
-                    text = "Written by ${songwriters.joinToString(", ")}",
+                    text = "Written by ${plainSongwriters.joinToString(", ")}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.34f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
                     textAlign = TextAlign.Center,
                     modifier =
                       Modifier
                         .fillMaxWidth()
-                        .padding(top = 24.dp, bottom = 12.dp, start = 16.dp, end = 16.dp),
+                        .padding(top = 28.dp, bottom = 24.dp, start = 16.dp, end = 16.dp),
                   )
                 }
               }
@@ -2057,6 +2065,41 @@ private fun AlignedDualLine(
       }
     }
   }
+}
+
+private fun readAudioWriterCredits(): List<String> {
+  val priorityKeys = listOf("lyricist", "songwriter", "writer", "composer")
+  val count = runCatching { PlaybackSession.getPropertyInt("metadata/list/count") ?: 0 }.getOrDefault(0)
+  if (count > 0) {
+    val entries = HashMap<String, String>(count)
+    for (i in 0 until count) {
+      val key =
+        runCatching { PlaybackSession.getPropertyString("metadata/list/$i/key") }
+          .getOrNull()
+          ?.lowercase()
+          ?: continue
+      val value =
+        runCatching { PlaybackSession.getPropertyString("metadata/list/$i/value") }
+          .getOrNull()
+          ?.trim()
+          .orEmpty()
+      if (value.isNotEmpty() && !entries.containsKey(key)) {
+        entries[key] = value
+      }
+    }
+    for (target in priorityKeys) {
+      entries[target]?.takeIf { it.isNotBlank() }?.let { return listOf(it) }
+    }
+  }
+  for (target in priorityKeys) {
+    val value =
+      runCatching { PlaybackSession.getPropertyString("metadata/by-key/$target") }
+        .getOrNull()
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+    if (value != null) return listOf(value)
+  }
+  return emptyList()
 }
 
 internal fun String.hasRtlDirection(): Boolean =
