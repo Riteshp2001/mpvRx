@@ -76,10 +76,12 @@ internal object TtmlLyrics {
         }
       val document = builder.parse(InputSource(StringReader(content)))
       val agentTypes = parseAgentTypes(document)
+      val headTranslations = parseHeadTextMap(document, "translation")
+      val headTransliterations = parseHeadTextMap(document, "transliteration")
       val paragraphs = timedParagraphs(document)
       val lines = ArrayList<TimedLine>(paragraphs.size)
       for (paragraph in paragraphs) {
-        lineFrom(paragraph)?.let(lines::add)
+        lineFrom(paragraph, headTranslations, headTransliterations)?.let(lines::add)
       }
       lines.withDuetAlignment(agentTypes).withInstrumentalGaps()
     }.getOrNull()?.takeIf { lines -> lines.any { it.line.isNotBlank() } }
@@ -274,7 +276,37 @@ internal object TtmlLyrics {
     }
   }
 
-  private fun lineFrom(paragraph: Element): TimedLine? {
+  private fun parseHeadTextMap(
+    document: org.w3c.dom.Document,
+    containerLocalName: String,
+  ): Map<String, String> {
+    val result = HashMap<String, String>()
+    val containers = document.getElementsByTagName("*")
+    for (i in 0 until containers.length) {
+      val container = containers.item(i) as? Element ?: continue
+      val tag = container.tagName
+      if (!tag.equals(containerLocalName, ignoreCase = true) && !tag.endsWith(":$containerLocalName", ignoreCase = true)) {
+        continue
+      }
+      val children = container.childNodes
+      for (j in 0 until children.length) {
+        val textEl = children.item(j) as? Element ?: continue
+        val textTag = textEl.tagName
+        if (!textTag.equals("text", ignoreCase = true) && !textTag.endsWith(":text", ignoreCase = true)) continue
+        val key = textEl.getAttribute("for").trim()
+        if (key.isEmpty() || result.containsKey(key)) continue
+        val text = textEl.textContent?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        if (text.isNotEmpty()) result[key] = text
+      }
+    }
+    return result
+  }
+
+  private fun lineFrom(
+    paragraph: Element,
+    headTranslations: Map<String, String> = emptyMap(),
+    headTransliterations: Map<String, String> = emptyMap(),
+  ): TimedLine? {
     val pieces = mutableListOf<Piece>()
     val backing = mutableListOf<Piece>()
     val translations = mutableListOf<String>()
@@ -288,12 +320,23 @@ internal object TtmlLyrics {
       backingWords = emptyList()
     }
     val agent = paragraph.qualified("ttm:agent")
+    val lineKey = paragraph.qualified("itunes:key").trim()
     val section =
       (paragraph.parentNode as? Element)
         ?.qualified("itunes:songPart")
         ?.takeIf { it.isNotBlank() }
-    val translation = translations.joinToString(" ").trim().takeIf { it.isNotEmpty() }
-    val romanization = romanizations.joinToString(" ").trim().takeIf { it.isNotEmpty() }
+    val translation =
+      translations
+        .joinToString(" ")
+        .trim()
+        .takeIf { it.isNotEmpty() }
+        ?: headTranslations[lineKey]
+    val romanization =
+      romanizations
+        .joinToString(" ")
+        .trim()
+        .takeIf { it.isNotEmpty() }
+        ?: headTransliterations[lineKey]
 
     if (words.isEmpty()) {
       // Line-synced TTML: a <p> with a stamp and bare text, no spans.

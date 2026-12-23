@@ -287,6 +287,25 @@ internal fun AmllLyricsList(
     return tops to (footerTop + baseShift)
   }
 
+  fun clampUserScrollOffset(
+    focusIndex: Int,
+    rawOffset: Float,
+  ): Float {
+    if (lines.isEmpty() || viewportHeightPx <= 0) return 0f
+    val (baseTops, baseFooterTop) = computeTargets(focusIndex, 0f)
+    val firstTop = baseTops.firstOrNull() ?: 0f
+    val lastBottom =
+      if (footerContent != null && footerHeightPx > 0) {
+        baseFooterTop + footerHeightPx
+      } else {
+        (baseTops.lastOrNull() ?: 0f) + lineHeight(lines.lastIndex)
+      }
+    // Keep the first line at or above anchorYPx, and the last line/footer at or below anchorYPx.
+    val maxOffset = (anchorYPx - firstTop).coerceAtLeast(0f)
+    val minOffset = (anchorYPx - lastBottom).coerceAtMost(0f)
+    return rawOffset.coerceIn(minOffset, maxOffset)
+  }
+
   fun startSpringClock() {
     if (animJob?.isActive == true) return
     animJob =
@@ -472,20 +491,14 @@ internal fun AmllLyricsList(
             onVerticalDrag = { change, dragAmount ->
               change.consume()
               velocityTracker.addPosition(change.uptimeMillis, change.position)
-              val nextOffset = userScrollOffsetPx + dragAmount
-              val (unclamped, footerTop) = computeTargets(activeLineIndex.coerceAtLeast(0), nextOffset)
-              val maxScrollUp =
-                if (lines.isNotEmpty()) {
-                  (viewportHeightPx * 0.5f - (unclamped.firstOrNull() ?: 0f))
-                } else {
-                  0f
-                }
-              userScrollOffsetPx = nextOffset
+              val focus = activeLineIndex.coerceAtLeast(0)
+              val clampedOffset = clampUserScrollOffset(focus, userScrollOffsetPx + dragAmount)
+              val (clampedTops, footerTop) = computeTargets(focus, clampedOffset)
+              userScrollOffsetPx = clampedOffset
               // Move immediately 1:1 with the finger.
-              val _first = maxScrollUp
               for (i in springs.indices) {
-                springs[i].snapTo(unclamped[i])
-                currentPositions[i] = unclamped[i]
+                springs[i].snapTo(clampedTops[i])
+                currentPositions[i] = clampedTops[i]
               }
               footerSpring.snapTo(footerTop)
               footerCurrentY = footerTop
@@ -501,10 +514,16 @@ internal fun AmllLyricsList(
                     withFrameNanos { frameNanos ->
                       val dt = if (lastNanos == 0L) 1f / 60f else (frameNanos - lastNanos) / 1_000_000_000f
                       lastNanos = frameNanos
-                      userScrollOffsetPx += vel * dt
-                      vel *= exp(-4.2f * dt)
-                      val (tops, footerTop) =
-                        computeTargets(activeLineIndex.coerceAtLeast(0), userScrollOffsetPx)
+                      val focus = activeLineIndex.coerceAtLeast(0)
+                      val nextRaw = userScrollOffsetPx + vel * dt
+                      val clampedOffset = clampUserScrollOffset(focus, nextRaw)
+                      if (clampedOffset != nextRaw) {
+                        vel = 0f
+                      } else {
+                        vel *= exp(-4.2f * dt)
+                      }
+                      userScrollOffsetPx = clampedOffset
+                      val (tops, footerTop) = computeTargets(focus, clampedOffset)
                       for (i in springs.indices) {
                         springs[i].snapTo(tops[i])
                         currentPositions[i] = tops[i]

@@ -307,7 +307,9 @@ object EmbeddedLyricsExtractor {
   private fun parseLyricsText(content: String, sourceType: LyricsSourceType): Lyrics? {
     if (TtmlLyrics.looksLike(content)) {
       val lines = TtmlLyrics.parse(content) ?: return null
+      val songwriters = TtmlLyrics.parseSongwriters(content).takeIf { it.isNotEmpty() }
       return lyricsFromSynced(lines, sourceType = sourceType, areFromRemote = false)
+        ?.copy(songwriters = songwriters)
     }
     return LyricsUtils.parseLyrics(content, sourceType = sourceType).takeIf { it.isValid() }
   }
