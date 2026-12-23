@@ -132,6 +132,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -204,7 +206,6 @@ import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.controls.components.AbLoopIcon
 import app.gyrolet.mpvrx.ui.player.controls.components.BestPartArtworkBadge
 import app.gyrolet.mpvrx.ui.player.controls.components.FormatBadge
-import app.gyrolet.mpvrx.ui.player.controls.components.HorizontalSeekPlayerUpdate
 import app.gyrolet.mpvrx.ui.player.controls.components.MiniAudioVisualizer
 import app.gyrolet.mpvrx.ui.player.controls.components.SeekbarWithTimers
 import app.gyrolet.mpvrx.ui.player.controls.components.SweepingLyricText
@@ -2242,8 +2243,10 @@ fun AudioPlayerControls(
                           return@pointerInput
                         }
                         val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                        val flingVelocityThreshold = 600f
-                        detectHorizontalDragGestures(
+                        val flingVelocityThreshold = 1000f
+                        // Axis-locked: a mostly vertical drag (swipe down to minimise) must not
+                        // be read as a track change just because it leans a little sideways.
+                        detectAxisLockedHorizontalDragGestures(
                           onDragStart = {
                             velocityTracker.resetTracking()
                             dragOffsetX.floatValue = animatableOffsetX.value
@@ -2253,7 +2256,7 @@ fun AudioPlayerControls(
                           },
                           onDragEnd = {
                             val threshold =
-                              (if (showImmersiveArtwork && !isPortrait) containerWidthPx else swipeWidth) * 0.25f
+                              (if (showImmersiveArtwork && !isPortrait) containerWidthPx else swipeWidth) * 0.3f
                             val dragVal = currentSwipeOffset()
                             val velocityX = velocityTracker.calculateVelocity().x
                             // +1 next, -1 previous, 0 back to rest.
@@ -2527,12 +2530,6 @@ fun AudioPlayerControls(
                         )
                       }
                     }
-                  }
-                  swipeSeekStart?.let { start ->
-                    HorizontalSeekPlayerUpdate(startPosition = start, position = viewModel.precisePosition)
-                  }
-                  tapSeekStart?.let { start ->
-                    HorizontalSeekPlayerUpdate(startPosition = start, position = viewModel.precisePosition)
                   }
                 }
               }
@@ -3293,65 +3290,37 @@ fun AudioPlayerControls(
                 audioFormatInfo?.let { format ->
                   val pillBg = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
                   val pillFg = MaterialTheme.colorScheme.onSecondaryContainer
-                  val codecBadge = format.codecBadge
                   Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = pillBg,
                     modifier =
                       Modifier.combinedClickable(
-                        onClick = { onOpenSheet(Sheets.AudioProperties) },
-                        onClickLabel = stringResource(R.string.audio_information_title),
-                        onLongClick = { showAudioFormatDetails = !showAudioFormatDetails },
-                        onLongClickLabel = stringResource(R.string.audio_info_toggle_chip_details),
+                        // Tap flips the chip between the plain codec text and the full details;
+                        // the audio information panel is the long press.
+                        onClick = { showAudioFormatDetails = !showAudioFormatDetails },
+                        onClickLabel = stringResource(R.string.audio_info_toggle_chip_details),
+                        onLongClick = { onOpenSheet(Sheets.AudioProperties) },
+                        onLongClickLabel = stringResource(R.string.audio_information_title),
                       ),
                   ) {
-                    if (!showAudioFormatDetails && codecBadge.asset != null) {
-                      Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                      ) {
-                        FormatBadge(
-                          badge = codecBadge,
-                          logoHeight = 14.dp,
-                          foreground = pillFg,
-                          darkBackground = MaterialTheme.colorScheme.secondaryContainer.luminance() < 0.45f,
-                        )
-                        if (format.quality != AudioQuality.Unknown) {
-                          Text(
-                            text = "· $qualityLabel",
-                            style =
-                              MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.8.sp,
-                              ),
-                            color = pillFg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                          )
-                        }
-                      }
-                    } else {
-                      Text(
-                        text =
-                          when {
-                            showAudioFormatDetails -> format.details(qualityLabel)
-                            format.quality == AudioQuality.Unknown -> format.codecLabel
-                            else -> "${format.codecLabel} · $qualityLabel"
-                          },
-                        style =
-                          MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.8.sp,
-                          ),
-                        color = pillFg,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                      )
-                    }
+                    Text(
+                      text =
+                        when {
+                          showAudioFormatDetails -> format.details(qualityLabel)
+                          format.quality == AudioQuality.Unknown -> format.codecLabel
+                          else -> "${format.codecLabel} · $qualityLabel"
+                        },
+                      style =
+                        MaterialTheme.typography.labelSmall.copy(
+                          fontWeight = FontWeight.Bold,
+                          fontSize = 10.sp,
+                          letterSpacing = 0.8.sp,
+                        ),
+                      color = pillFg,
+                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
                   }
                 }
               }
@@ -5002,6 +4971,50 @@ private class ArtworkSwipeHandoff {
     inFlight = false
     outgoingArtwork = null
     return true
+  }
+}
+
+/**
+ * Horizontal drag that starts only once the gesture is clearly horizontal. A drag that leans
+ * more vertical is left untouched for the sheet underneath (swipe down to minimise) instead of
+ * being claimed as a track change on a slight diagonal.
+ */
+private suspend fun PointerInputScope.detectAxisLockedHorizontalDragGestures(
+  onDragStart: (Offset) -> Unit = {},
+  onDragEnd: () -> Unit = {},
+  onDragCancel: () -> Unit = {},
+  onHorizontalDrag: (PointerInputChange, Float) -> Unit,
+) {
+  awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = true)
+    var totalX = 0f
+    var totalY = 0f
+    var locked = false
+    while (true) {
+      val event = awaitPointerEvent()
+      val change = event.changes.firstOrNull { it.id == down.id } ?: break
+      val dx = change.position.x - change.previousPosition.x
+      val dy = change.position.y - change.previousPosition.y
+      if (!locked) {
+        if (change.isConsumed) break
+        totalX += dx
+        totalY += dy
+        val slop = viewConfiguration.touchSlop
+        if (abs(totalY) > slop && abs(totalY) >= abs(totalX)) break
+        if (abs(totalX) > slop && abs(totalX) > abs(totalY)) {
+          locked = true
+          onDragStart(change.position)
+          change.consume()
+          // Report the movement past the slop, like detectHorizontalDragGestures does.
+          onHorizontalDrag(change, totalX - if (totalX > 0f) slop else -slop)
+        }
+      } else {
+        change.consume()
+        onHorizontalDrag(change, dx)
+      }
+      if (!change.pressed) break
+    }
+    if (locked) onDragEnd() else onDragCancel()
   }
 }
 
