@@ -145,6 +145,19 @@ internal fun romanizationWordIntervals(
   }
 }
 
+internal fun mappedLyricWordSpans(
+  text: String,
+  words: List<SyncedWord>,
+  endTimeMs: Long,
+): List<LyricWordSpan> {
+  val tokens = romanizationTokenSpans(text)
+  if (tokens.isEmpty() || words.isEmpty()) return emptyList()
+  val intervals = romanizationWordIntervals(words, tokens.size, endTimeMs)
+  return tokens.mapIndexedNotNull { index, (from, to) ->
+    intervals.getOrNull(index)?.let { (start, end) -> LyricWordSpan(from, to, start, end) }
+  }
+}
+
 internal fun lyricCharacterPosition(
   textLength: Int,
   spans: List<LyricWordSpan>,
@@ -283,9 +296,19 @@ internal fun SweepingLyricText(
   style: TextStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
   maxLines: Int = Int.MAX_VALUE,
   softWrap: Boolean = true,
+  useProportionalSpans: Boolean = false,
+  explicitSpans: List<LyricWordSpan>? = null,
   onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
-  val spans = remember(text, words, endTimeMs) { lyricWordSpans(text, words, endTimeMs) }
+  val spans =
+    remember(text, words, endTimeMs, useProportionalSpans, explicitSpans) {
+      explicitSpans
+        ?: if (useProportionalSpans) {
+          mappedLyricWordSpans(text, words, endTimeMs)
+        } else {
+          lyricWordSpans(text, words, endTimeMs)
+        }
+    }
   val isDevanagari = remember(text) { containsDevanagari(text) }
   val graphemes = remember(text, isDevanagari) { if (isDevanagari) graphemeBoundaries(text) else null }
   var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
@@ -615,19 +638,39 @@ internal fun GlowingLyricText(
   hasRomanization: Boolean,
   modifier: Modifier = Modifier,
   fontWeight: FontWeight = FontWeight.Black,
+  useProportionalSpans: Boolean = false,
+  explicitSpans: List<LyricWordSpan>? = null,
+  activeAlpha: Float = 1f,
+  peakAlpha: Float = if (hasRomanization) 0.55f else 0.45f,
+  peakBlurRadius: Float = if (hasRomanization) 26f else 20f,
+  haloAlpha: Float = if (hasRomanization) 0.30f else 0.22f,
+  haloBlurRadius: Float = if (hasRomanization) 12f else 9f,
+  lineHeightMultiplier: Float = 1.32f,
+  softWrap: Boolean = true,
+  maxLines: Int = Int.MAX_VALUE,
 ) {
-  val spans = remember(text, words, endTimeMs) { lyricWordSpans(text, words, endTimeMs) }
+  val spans =
+    remember(text, words, endTimeMs, useProportionalSpans, explicitSpans) {
+      explicitSpans
+        ?: if (useProportionalSpans) {
+          mappedLyricWordSpans(text, words, endTimeMs)
+        } else {
+          lyricWordSpans(text, words, endTimeMs)
+        }
+    }
   if (spans.isEmpty()) {
     Text(
       text = text,
-      color = activeColor,
+      color = activeColor.copy(alpha = activeAlpha),
       fontSize = fontSize,
       fontWeight = fontWeight,
       fontFamily = fontFamilyForText(text),
       textAlign = textAlign,
+      softWrap = softWrap,
+      maxLines = maxLines,
       style =
         MaterialTheme.typography.headlineSmall.copy(
-          lineHeight = fontSize * 1.32f,
+          lineHeight = fontSize * lineHeightMultiplier,
           lineBreak = LineBreak.Paragraph.copy(strategy = LineBreak.Strategy.Balanced),
           platformStyle = PlatformTextStyle(includeFontPadding = true),
         ),
@@ -647,21 +690,23 @@ internal fun GlowingLyricText(
       spans = spans,
       positionMs = position,
       baseColor = activeColor,
-      activeAlpha = 1f,
+      activeAlpha = activeAlpha,
       inactiveAlpha = inactiveColor.alpha,
       glowColor = glowColor,
-      peakAlpha = if (hasRomanization) 0.55f else 0.45f,
-      peakBlurRadius = if (hasRomanization) 26f else 20f,
-      haloAlpha = if (hasRomanization) 0.30f else 0.22f,
-      haloBlurRadius = if (hasRomanization) 12f else 9f,
+      peakAlpha = peakAlpha,
+      peakBlurRadius = peakBlurRadius,
+      haloAlpha = haloAlpha,
+      haloBlurRadius = haloBlurRadius,
     )
   Text(
     text = styledText,
+    softWrap = softWrap,
+    maxLines = maxLines,
     style =
       MaterialTheme.typography.headlineSmall.copy(
         fontWeight = fontWeight,
         fontSize = fontSize,
-        lineHeight = fontSize * 1.32f,
+        lineHeight = fontSize * lineHeightMultiplier,
         lineBreak = LineBreak.Paragraph.copy(strategy = LineBreak.Strategy.Balanced),
         platformStyle = PlatformTextStyle(includeFontPadding = true),
         fontFamily = fontFamilyForText(text),
@@ -679,7 +724,7 @@ internal fun GlowingLyricText(
             measured,
             lyricCharacterPosition(text.length, spans, position),
             rtl,
-            activeColor,
+            activeColor.copy(alpha = activeAlpha),
           )
         }
       },
@@ -708,13 +753,9 @@ internal fun AnimatedRomanizationText(
   modifier: Modifier = Modifier,
 ) {
   val reducedMotion = AppMotion.playerReducedMotion()
-  val tokens = remember(romanization) { romanizationTokenSpans(romanization) }
   val spans =
-    remember(romanization, words, endTimeMs, tokens) {
-      val intervals = romanizationWordIntervals(words, tokens.size, endTimeMs)
-      tokens.mapIndexedNotNull { index, (from, to) ->
-        intervals.getOrNull(index)?.let { (start, end) -> LyricWordSpan(from, to, start, end) }
-      }
+    remember(romanization, words, endTimeMs) {
+      mappedLyricWordSpans(romanization, words, endTimeMs)
     }
   var layout by remember(romanization) { mutableStateOf<TextLayoutResult?>(null) }
   val rtl = remember(romanization) { romanization.hasRtlDirection() }

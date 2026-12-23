@@ -631,8 +631,10 @@ class LyricsTranslationService(
       }
     }
     // Leave lines with no letters (punctuation or blank) untouched.
+    // If ANY non-Latin script letter is present (e.g. mixed Tamil + English like
+    // "நான் உன்னோட caffeine'u"), return false so it still gets transliterated.
     if (latinCount == 0 && nonLatinLetterCount == 0) return true
-    return latinCount >= nonLatinLetterCount
+    return nonLatinLetterCount == 0
   }
 
   private suspend fun romanizeChunk(chunk: List<String>): List<TranslationResult> {
@@ -781,58 +783,52 @@ class LyricsTranslationService(
 
     val queryText = stringBuilder.toString().trim()
 
-    // 1. Primary engine: Google Mobile Web (Fast, robust, translates multiline chunks in <500ms)
-    try {
-      val googleResult = translateWithGoogleWeb(queryText, targetLang)
-      if (!googleResult.isNullOrBlank()) {
-        val parsed = parseIndexedTranslations(googleResult, chunk.size, indexMap, chunk)
-        if (parsed.any(TranslationResult::isResolved)) {
-          return parsed
-        }
+    val results =
+      Array(chunk.size) { idx ->
+        val orig = chunk[idx].trim()
+        TranslationResult(translation = orig, romanization = orig, isResolved = orig.isEmpty())
       }
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (e: Exception) {
-      Log.w(TAG, "Google web translation failed for chunk: ${e.message}")
+
+    suspend fun fillMissingFrom(
+      engine: suspend (String, String) -> String?,
+      label: String,
+    ) {
+      val missingIndices = results.indices.filter { !results[it].isResolved && chunk[it].isNotBlank() }
+      if (missingIndices.isEmpty()) return
+      val sb = StringBuilder()
+      val subIndexMap = mutableMapOf<Int, Int>()
+      var subMarker = 1
+      for (localIdx in missingIndices) {
+        sb.append("[$subMarker] ").append(chunk[localIdx].trim()).append("\n")
+        subIndexMap[subMarker] = localIdx
+        subMarker++
+      }
+      val subQuery = sb.toString().trim()
+      try {
+        val raw = engine(subQuery, targetLang)
+        if (!raw.isNullOrBlank()) {
+          val parsed = parseIndexedTranslations(raw, chunk.size, subIndexMap, chunk)
+          for (localIdx in missingIndices) {
+            if (parsed[localIdx].isResolved) {
+              results[localIdx] = parsed[localIdx]
+            }
+          }
+        }
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (e: Exception) {
+        Log.w(TAG, "$label translation failed for chunk: ${e.message}")
+      }
     }
 
-    // 2. Secondary fallback engine: MyMemory API
-    try {
-      val myMemoryResult = translateWithMyMemory(queryText, targetLang)
-      if (!myMemoryResult.isNullOrBlank()) {
-        val parsed = parseIndexedTranslations(myMemoryResult, chunk.size, indexMap, chunk)
-        if (parsed.any(TranslationResult::isResolved)) {
-          return parsed
-        }
-      }
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (e: Exception) {
-      Log.w(TAG, "MyMemory translation failed for chunk: ${e.message}")
-    }
+    // 1. Primary engine: Google Mobile Web
+    fillMissingFrom(::translateWithGoogleWeb, "Google web")
+    // 2. Secondary fallback engine: MyMemory API (only for lines still unresolved)
+    fillMissingFrom(::translateWithMyMemory, "MyMemory")
+    // 3. Fallback: Google single-call translate_a (only for lines still unresolved)
+    fillMissingFrom(::translateWithGoogleApiFallback, "Google API fallback")
 
-    // 3. Fallback: Google single-call translate_a
-    try {
-      val fallbackResult = translateWithGoogleApiFallback(queryText, targetLang)
-      if (!fallbackResult.isNullOrBlank()) {
-        val parsed = parseIndexedTranslations(fallbackResult, chunk.size, indexMap, chunk)
-        if (parsed.any(TranslationResult::isResolved)) {
-          return parsed
-        }
-      }
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (e: Exception) {
-      Log.w(TAG, "Google API fallback failed for chunk: ${e.message}")
-    }
-
-    return chunk.map {
-      TranslationResult(
-        translation = it.trim(),
-        romanization = it.trim(),
-        isResolved = false,
-      )
-    }
+    return results.toList()
   }
 
   private suspend fun translateWithGoogleWeb(
