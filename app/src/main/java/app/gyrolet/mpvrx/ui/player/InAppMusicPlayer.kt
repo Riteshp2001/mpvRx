@@ -92,6 +92,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.gyrolet.mpvrx.preferences.AudioPreferences
+import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.background.BackdropGate
 import app.gyrolet.mpvrx.ui.player.controls.AudioPlayerScreen
@@ -680,6 +681,22 @@ private fun InAppMusicPlayerContent(
       viewModel.detachFromDetachedPlayback()
       viewModel.detachHost(host)
     }
+  }
+  // The in-app player lives in the browser's window, so it has to apply the same
+  // keep-screen-on policy PlayerActivity applies to its own window: the display must not
+  // time out while the expanded player is on screen, e.g. while reading fullscreen lyrics.
+  val paused by PlaybackSession.propBoolean["pause"].collectAsStateWithLifecycle()
+  val playerPreferences = org.koin.compose.koinInject<PlayerPreferences>()
+  val keepScreenOnWhenPaused by playerPreferences.keepScreenOnWhenPaused.collectAsState()
+  val keepScreenOn = state.isSettledOpen && (paused != true || keepScreenOnWhenPaused)
+  DisposableEffect(activity, keepScreenOn) {
+    val window = activity.window
+    if (keepScreenOn) {
+      window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    } else {
+      window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
   }
   AudioPlayerScreen(
     viewModel = viewModel,
