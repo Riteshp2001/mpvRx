@@ -10024,6 +10024,16 @@ class PlayerActivity :
             (resolvedPath != null &&
               RecentlyPlayedOps.matchesMediaPath(resolvedPath, video.path, video.uri))
         }
+      // A history/FAB resume names one exact file. When it is not in the library (a
+      // Downloads/SAF document, a file outside the scanned folders), replacing the launch
+      // queue with the library would hand playback to an unrelated item and lose the
+      // resumed file, so keep the launch queue instead.
+      val isHistoryResume =
+        isHistoryResumeLaunchSource(sourceIntent.getStringExtra("launch_source"))
+      if (derivedIndex < 0 && isHistoryResume) {
+        Log.d(TAG, "$logPrefix skipped: the resumed item is not in the all-videos playlist")
+        return
+      }
       val syntheticItems =
         allVideos.mapIndexed { index, video ->
           PlaylistItemEntity(
@@ -10068,9 +10078,11 @@ class PlayerActivity :
           derivedIndex.takeIf { it >= 0 }
             ?: playlistIndex.coerceIn(0, (playlistUris.lastIndex).coerceAtLeast(0))
         Log.d(TAG, "$logPrefix ${playlistUris.size} items from all-videos playlist")
-        val restoringSavedSelection = pendingSavedPlaylistSelection != null
-        if (restoringSavedSelection) {
-          applyPendingSavedSelection(playlist)
+        // A history/FAB resume already names the item to play; a saved Activity cursor from
+        // the previous queue must not override it (its numeric fallback can point anywhere).
+        val restoringSavedSelection = pendingSavedPlaylistSelection != null && !isHistoryResume
+        if (pendingSavedPlaylistSelection != null) {
+          if (restoringSavedSelection) applyPendingSavedSelection(playlist)
           pendingSavedPlaylistSelection = null
         }
         publishPlaylistToSession()
