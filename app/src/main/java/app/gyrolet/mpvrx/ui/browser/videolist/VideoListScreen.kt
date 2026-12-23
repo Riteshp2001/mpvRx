@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -613,7 +616,13 @@ data class VideoListScreen(
             },
             onVideoLongClick = { video -> if (!archiveFolder) selectionManager.handleLongClick(video) },
             isFabVisible = isFabVisible,
-            modifier = Modifier.padding(padding),
+            modifier =
+              Modifier.padding(
+                top = padding.calculateTopPadding(),
+                start = padding.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+                end = padding.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+              ),
+            bottomInset = padding.calculateBottomPadding(),
             showFloatingBottomBar = showFloatingBottomBar,
             mediaLayoutMode = mediaLayoutMode,
             isAudio = isAudio,
@@ -902,6 +911,7 @@ internal fun VideoListContent(
   onVideoLongClick: (Video) -> Unit,
   isFabVisible: androidx.compose.runtime.MutableState<Boolean>,
   modifier: Modifier = Modifier,
+  bottomInset: Dp = 0.dp,
   showFloatingBottomBar: Boolean = false,
   mediaLayoutMode: app.gyrolet.mpvrx.preferences.MediaLayoutMode,
   isAudio: Boolean = false,
@@ -926,10 +936,11 @@ internal fun VideoListContent(
   val density = LocalDensity.current
   val navigationBarHeight = app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight.current
   val bottomPadding =
-    maxOf(
-      navigationBarHeight,
-      if (showFloatingBottomBar) app.gyrolet.mpvrx.ui.browser.NavigationBarState.selectionBarClearance else 0.dp,
-    )
+    bottomInset +
+      maxOf(
+        navigationBarHeight,
+        if (showFloatingBottomBar) app.gyrolet.mpvrx.ui.browser.NavigationBarState.selectionBarClearance else 0.dp,
+      )
   val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
   val showSubtitleIndicator by browserPreferences.showSubtitleIndicator.collectAsState()
   val showVideoThumbnails by browserPreferences.showVideoThumbnails.collectAsState()
