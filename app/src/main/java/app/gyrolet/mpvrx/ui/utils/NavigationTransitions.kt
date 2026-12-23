@@ -125,10 +125,13 @@ internal fun backDirection(
     else -> readingDirection
   }
 
-/** A stacked page leaves through the edge where the swipe started. A Back press exits right. */
+/**
+ * A stacked page leaves opposite the edge where the swipe started, following the finger. A Back
+ * press exits right, the universal direction.
+ */
 internal fun screenBackExitDirection(
   @NavigationEvent.SwipeEdge edge: Int,
-): Int = if (edge == NavigationEvent.EDGE_LEFT) -1 else 1
+): Int = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
 
 /** Opening a screen; [direction] is 1 when screens open from the right. */
 internal fun forwardNavigationTransition(
