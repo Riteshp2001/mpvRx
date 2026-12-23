@@ -7280,9 +7280,9 @@ class PlayerViewModel(
     }
   }
 
-  fun handleMediaPrevious(useQueue: Boolean = false) {
+  fun handleMediaPrevious() {
     when (gesturePreferences.mediaPreviousGesture.get()) {
-      SingleActionGesture.Seek -> if (useQueue) playPreviousTrack() else leftSeek()
+      SingleActionGesture.Seek -> playPreviousTrack()
       SingleActionGesture.PlayPause -> pauseUnpause()
       SingleActionGesture.Custom ->
         viewModelScope.launch(Dispatchers.IO) {
@@ -7310,9 +7310,9 @@ class PlayerViewModel(
     }
   }
 
-  fun handleMediaNext(useQueue: Boolean = false) {
+  fun handleMediaNext() {
     when (gesturePreferences.mediaNextGesture.get()) {
-      SingleActionGesture.Seek -> if (useQueue) playNextTrack() else rightSeek()
+      SingleActionGesture.Seek -> playNextTrack()
       SingleActionGesture.PlayPause -> pauseUnpause()
       SingleActionGesture.Custom ->
         viewModelScope.launch(Dispatchers.IO) {

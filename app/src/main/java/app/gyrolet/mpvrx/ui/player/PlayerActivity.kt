@@ -6714,11 +6714,11 @@ class PlayerActivity :
     // Transport intents control the existing session and must not replace its media/source intent.
     when (intent.action) {
       MediaPlaybackService.ACTION_NOTIFICATION_PREVIOUS -> {
-        viewModel.handleMediaPrevious(useQueue = true)
+        viewModel.handleMediaPrevious()
         return
       }
       MediaPlaybackService.ACTION_NOTIFICATION_NEXT -> {
-        viewModel.handleMediaNext(useQueue = true)
+        viewModel.handleMediaNext()
         return
       }
       MediaPlaybackService.ACTION_OPEN_PLAYER -> {
@@ -8106,8 +8106,8 @@ class PlayerActivity :
             when (keyCode) {
               KeyEvent.KEYCODE_MEDIA_PLAY -> viewModel.handleMediaPlayPause(shouldPlay = true)
               KeyEvent.KEYCODE_MEDIA_PAUSE -> viewModel.handleMediaPlayPause(shouldPlay = false)
-              KeyEvent.KEYCODE_MEDIA_PREVIOUS -> viewModel.handleMediaPrevious(useQueue = true)
-              KeyEvent.KEYCODE_MEDIA_NEXT -> viewModel.handleMediaNext(useQueue = true)
+              KeyEvent.KEYCODE_MEDIA_PREVIOUS -> viewModel.handleMediaPrevious()
+              KeyEvent.KEYCODE_MEDIA_NEXT -> viewModel.handleMediaNext()
             }
           }
           return true
