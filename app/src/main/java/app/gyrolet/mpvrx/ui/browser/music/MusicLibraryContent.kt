@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,6 +70,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -86,13 +88,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onLongClick
@@ -968,6 +974,7 @@ fun MusicLibraryContent(
               allowNestedSwipes = true,
             ) { page ->
               val activeTab = visibleTabs.getOrNull(page) ?: MusicTab.SONGS
+              val inAppSheet = app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet.current
               when (activeTab) {
                 MusicTab.SONGS ->
                   SongsTabContent(
@@ -980,7 +987,10 @@ fun MusicLibraryContent(
                       if (songSelectionManager.isInSelectionMode) {
                         songSelectionManager.toggleFromUser(song)
                       } else {
-                        musicViewModel.playSong(context, song, songs)
+                        val currentUri = PlaybackSession.state.value.currentItem?.originalUri
+                        if (currentUri == null || !song.matchesPlaybackSource(currentUri) || inAppSheet?.expand(fromMiniPlayer = false) != true) {
+                          musicViewModel.playSong(context, song, songs, inAppSheet = inAppSheet)
+                        }
                       }
                     },
                     onSongLongClick = { song ->
@@ -1083,12 +1093,13 @@ fun MusicLibraryContent(
             remember(songs, album) {
               songs.filter { it.albumKey == album.id }.sortedByAlbumTrack()
             }
+          val albumSheet = app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet.current
           AlbumDetailSheet(
             album = album,
             songs = albumSongs,
             recentlyPlayedFilePath = recentlyPlayedFilePath,
             onDismiss = { musicViewModel.selectAlbum(null) },
-            onSongClick = { song -> musicViewModel.playSong(context, song, albumSongs) },
+            onSongClick = { song -> musicViewModel.playSong(context, song, albumSongs, inAppSheet = albumSheet) },
             onSongLongClick = { song -> selectedSongForOptions = song },
             onPlayAlbum = { musicViewModel.playAllSongs(context, albumSongs, shuffle = false) },
           )
@@ -1100,12 +1111,13 @@ fun MusicLibraryContent(
             remember(songs, artist) {
               songs.filter { it.artist.equals(artist.name, ignoreCase = true) }
             }
+          val artistSheet = app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet.current
           ArtistDetailSheet(
             artist = artist,
             songs = artistSongs,
             recentlyPlayedFilePath = recentlyPlayedFilePath,
             onDismiss = { musicViewModel.selectArtist(null) },
-            onSongClick = { song -> musicViewModel.playSong(context, song, artistSongs) },
+            onSongClick = { song -> musicViewModel.playSong(context, song, artistSongs, inAppSheet = artistSheet) },
             onSongLongClick = { song -> selectedSongForOptions = song },
             onPlayArtist = { musicViewModel.playAllSongs(context, artistSongs, shuffle = false) },
           )
@@ -1709,6 +1721,25 @@ private fun SongsTabContent(
 
   val sessionState by PlaybackSession.state.collectAsStateWithLifecycle()
   val playingUri = sessionState.currentItem?.originalUri
+  val inAppSheet = app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet.current
+  val scrollTrigger = inAppSheet?.scrollToActiveTrackTrigger ?: 0
+  // Only center the active track when explicitly triggered by swipe-exiting/collapsing the player,
+  // never when tapping a song to open the player.
+  LaunchedEffect(scrollTrigger) {
+    if (scrollTrigger > 0 && playingUri != null) {
+      val targetIndex = songs.indexOfFirst { it.matchesPlaybackSource(playingUri) }
+      if (targetIndex >= 0) {
+        if (viewMode == MusicViewMode.LIST) {
+          val centerOffset = -(listState.layoutInfo.viewportSize.height / 3)
+          listState.scrollToItem(targetIndex, centerOffset)
+        } else {
+          val centerOffset = -(gridState.layoutInfo.viewportSize.height / 3)
+          gridState.scrollToItem(targetIndex, centerOffset)
+        }
+      }
+      inAppSheet?.scrollToActiveTrackTrigger = 0
+    }
+  }
 
   val gridColumns by remember(gridState) {
     derivedStateOf { gridState.layoutInfo.maxSpan.coerceAtLeast(1) }
@@ -1735,7 +1766,7 @@ private fun SongsTabContent(
                 selectionManager.isSelected(songs[neighbor])
               },
             isPlaying = playingUri != null && song.matchesPlaybackSource(playingUri),
-            isRecentlyPlayed = song.path == recentlyPlayedFilePath,
+            isRecentlyPlayed = playingUri == null && song.path == recentlyPlayedFilePath,
             onClick = { onSongClick(song) },
             onLongClick = { onSongLongClick(song) },
           )
@@ -1761,7 +1792,7 @@ private fun SongsTabContent(
                 selectionManager.isSelected(songs[neighbor])
               },
             isPlaying = playingUri != null && song.matchesPlaybackSource(playingUri),
-            isRecentlyPlayed = song.path == recentlyPlayedFilePath,
+            isRecentlyPlayed = playingUri == null && song.path == recentlyPlayedFilePath,
             coverArtSizeDp = coverArtSizeDp,
             onClick = { onSongClick(song) },
             onLongClick = { onSongLongClick(song) },
@@ -1801,6 +1832,24 @@ private fun SongGridCard(
   onLongClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val inAppSheet = app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet.current
+  val sharedScope = app.gyrolet.mpvrx.ui.player.LocalSharedTransitionScope.current
+  val isSharedTarget =
+    inAppSheet != null &&
+      inAppSheet.spatialZoomEnabled &&
+      !inAppSheet.openedFromMiniPlayer &&
+      if (inAppSheet.pendingSharedKey != null) {
+        inAppSheet.pendingSharedKey == song.path
+      } else {
+        isPlaying
+      }
+  val sharedElementVisible =
+    !(
+      inAppSheet?.isOpen == true ||
+        inAppSheet?.collapsingToMiniPlayer == true ||
+        inAppSheet?.seekableTransitionState?.targetState == true ||
+        inAppSheet?.seekableTransitionState?.currentState == true
+    )
   val selectedShape =
     rememberMediaSelectionShape(
       selected = isSelected,
@@ -1820,7 +1869,16 @@ private fun SongGridCard(
         .tvFocusHighlight(selectedShape, focusedScale = 1.03f)
         .tvContextMenu(onLongClick)
         .semantics { selected = isSelected }
-        .mediaCardClickable(onClick = onClick, onLongClick = onLongClick),
+        .mediaCardClickable(
+          onClick = {
+            if (!isSelected && inAppSheet != null) {
+              inAppSheet.openedFromMiniPlayer = false
+              inAppSheet.pendingSharedKey = song.path
+            }
+            onClick()
+          },
+          onLongClick = onLongClick,
+        ),
     shape = selectedShape,
     colors =
       CardDefaults.cardColors(
@@ -1833,11 +1891,25 @@ private fun SongGridCard(
           .fillMaxWidth()
           .padding(2.dp),
     ) {
+      @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+      val sharedArtMod =
+        if (isSharedTarget && sharedScope != null) {
+          with(sharedScope) {
+            Modifier.sharedElementWithCallerManagedVisibility(
+              sharedContentState = rememberSharedContentState("active-player-artwork"),
+              visible = sharedElementVisible,
+              boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+            )
+          }
+        } else {
+          Modifier
+        }
       Box(
         modifier =
           Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
+            .then(sharedArtMod)
             .clip(AppShapeScale.medium)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
@@ -1848,7 +1920,7 @@ private fun SongGridCard(
           contentDescription = null,
           modifier = Modifier.fillMaxSize(),
         )
-        if (isPlaying && !isSelected) {
+        if (isPlaying && !isSelected && inAppSheet?.spatialZoomEnabled == false) {
           val paused by PlaybackSession.propBoolean["pause"].collectAsState()
           val isPlaybackActive = paused != true
           Box(
@@ -1871,6 +1943,32 @@ private fun SongGridCard(
 
       Spacer(modifier = Modifier.height(4.dp))
 
+      @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+      val sharedTitleMod =
+        if (isSharedTarget && sharedScope != null) {
+          with(sharedScope) {
+            Modifier.sharedElementWithCallerManagedVisibility(
+              sharedContentState = rememberSharedContentState("active-player-title"),
+              visible = sharedElementVisible,
+              boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+            )
+          }
+        } else {
+          Modifier
+        }
+      @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+      val sharedArtistMod =
+        if (isSharedTarget && sharedScope != null) {
+          with(sharedScope) {
+            Modifier.sharedElementWithCallerManagedVisibility(
+              sharedContentState = rememberSharedContentState("active-player-artist"),
+              visible = sharedElementVisible,
+              boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+            )
+          }
+        } else {
+          Modifier
+        }
       Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start,
@@ -1885,7 +1983,7 @@ private fun SongGridCard(
           overflow = TextOverflow.Ellipsis,
           color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
           textAlign = TextAlign.Start,
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().then(sharedTitleMod),
         )
         Text(
           text = song.artist,
@@ -1901,7 +1999,7 @@ private fun SongGridCard(
               MaterialTheme.colorScheme.onSurfaceVariant
             },
           textAlign = TextAlign.Start,
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().then(sharedArtistMod),
         )
         Text(
           text = DateUtils.formatElapsedTime(song.durationMs / 1000),
@@ -2929,7 +3027,7 @@ private fun AlbumDetailSheet(
           SongListItem(
             song = song,
             isPlaying = playingUri != null && song.matchesPlaybackSource(playingUri),
-            isRecentlyPlayed = song.path == recentlyPlayedFilePath,
+            isRecentlyPlayed = playingUri == null && song.path == recentlyPlayedFilePath,
             onClick = { onSongClick(song) },
             onLongClick = { onSongLongClick(song) },
           )
@@ -2983,7 +3081,7 @@ private fun ArtistDetailSheet(
           SongListItem(
             song = song,
             isPlaying = playingUri != null && song.matchesPlaybackSource(playingUri),
-            isRecentlyPlayed = song.path == recentlyPlayedFilePath,
+            isRecentlyPlayed = playingUri == null && song.path == recentlyPlayedFilePath,
             onClick = { onSongClick(song) },
             onLongClick = { onSongLongClick(song) },
           )

@@ -102,6 +102,22 @@ object MediaUtils {
       )
       return
     }
+    if (PlaybackSession.state.value.phase == PlaybackPhase.UNINITIALIZED) {
+      val appContext = context.applicationContext
+      val mpvView = app.gyrolet.mpvrx.ui.player.MPVView(appContext, null)
+      val firstAttempt =
+        mpvView.initializeCoreSession(
+          configDir = appContext.filesDir.path,
+          cacheDir = appContext.cacheDir.path,
+        )
+      if (firstAttempt.isFailure) {
+        mpvView.forceOpenGlFallback = true
+        mpvView.initializeCoreSession(
+          configDir = appContext.filesDir.path,
+          cacheDir = appContext.cacheDir.path,
+        )
+      }
+    }
     PlaybackSession.replaceQueue(queueItems, selectedIndex, isExplicitQueue = true)
     val item = queueItems[selectedIndex]
     PlaybackSession.load(

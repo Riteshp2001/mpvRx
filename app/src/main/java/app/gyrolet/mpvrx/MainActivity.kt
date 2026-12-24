@@ -20,6 +20,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -93,6 +95,7 @@ import app.gyrolet.mpvrx.ui.browser.rememberMiniPlayerShape
 import app.gyrolet.mpvrx.ui.browser.states.PlayStoreWelcomeDialog
 import app.gyrolet.mpvrx.ui.player.InAppMusicPlayerSheet
 import app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet
+import app.gyrolet.mpvrx.ui.player.LocalSharedTransitionScope
 import app.gyrolet.mpvrx.ui.player.PlayerSheetDestination
 import app.gyrolet.mpvrx.ui.player.PlayerSheetTransitionOverlay
 import app.gyrolet.mpvrx.ui.player.PlayerSheetTransitions
@@ -263,18 +266,24 @@ open class MainActivity : AppCompatActivity() {
       MpvrxTheme(transitionState = themeTransitionState) {
         AppWallpaperHost {
           val musicSheet = rememberInAppMusicSheetState()
-          // Reserve the system button area once for every destination and overlay.
-          // Consuming it here lets nested Scaffolds/sheets avoid adding it twice.
-          CompositionLocalProvider(LocalInAppMusicSheet provides musicSheet) {
-            Surface(
-              modifier = Modifier.fillMaxSize(),
-              color = Color.Transparent,
+          @OptIn(ExperimentalSharedTransitionApi::class)
+          SharedTransitionLayout {
+            // Reserve the system button area once for every destination and overlay.
+            // Consuming it here lets nested Scaffolds/sheets avoid adding it twice.
+            CompositionLocalProvider(
+              LocalInAppMusicSheet provides musicSheet,
+              LocalSharedTransitionScope provides this,
             ) {
-              Navigator()
+              Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color.Transparent,
+              ) {
+                Navigator()
+              }
+              // Above the browser and outside its inset padding: the music player fills the window.
+              InAppMusicPlayerSheet(musicSheet)
             }
           }
-          // Above the browser and outside its inset padding: the music player fills the window.
-          InAppMusicPlayerSheet(musicSheet)
           RemotePairingPrompt()
           if (showRendererBuildNotice) {
             val acknowledgeNotice = {
@@ -525,7 +534,15 @@ open class MainActivity : AppCompatActivity() {
           val reducedMotion = AppMotion.shouldReduceMotion()
           val dockFraction by animateFloatAsState(
             targetValue = if (dockedPlayer) 1f else 0f,
-            animationSpec = if (reducedMotion) snap() else tween(320, easing = FastOutSlowInEasing),
+            animationSpec =
+              if (reducedMotion) {
+                snap()
+              } else {
+                tween(
+                  durationMillis = 1100,
+                  easing = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f),
+                )
+              },
             label = "mini_player_dock_placement",
           )
           val navigationStart =
@@ -611,8 +628,8 @@ open class MainActivity : AppCompatActivity() {
               snap()
             } else {
               tween<Float>(
-                durationMillis = 320,
-                easing = FastOutSlowInEasing,
+                durationMillis = 1100,
+                easing = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f),
               )
             }
           val targetLift =
