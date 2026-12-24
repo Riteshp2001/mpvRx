@@ -88,10 +88,9 @@ jobs:
           workspaces: mprx-rs/core
 
       - name: Gradle cache
-        uses: actions/setup-java@v4
+        uses: gradle/actions/setup-gradle@v4
         with:
-          distribution: temurin
-          java-version: '17'
+          gradle-home-cache-cleanup: true
 
       - name: Fetch prebuilt libmpv (pinned)
         run: ./scripts/fetch_mpv_libs.sh
