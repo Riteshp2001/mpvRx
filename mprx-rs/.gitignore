@@ -1,0 +1,23 @@
+# Rust
+core/target/
+**/*.rs.bk
+
+# Gradle / Android
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+*.apk
+*.aab
+!fastlane/*.apk
+
+# Downloaded prebuilt libmpv (fetched by scripts/fetch_mpv_libs.sh, never committed)
+app/src/main/jniLibs/
+app/src/main/assets/cacert.pem
+
+# OS
+.DS_Store

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">mpvRx-rs</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_files">Files</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="tab_downloads">Downloads</string>
+    <string name="tab_settings">Settings</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="loading">Loading…</string>
+    <string name="no_media">No media found</string>
+    <string name="pick_folder">Pick a folder</string>
+    <string name="rewind_10">-10s</string>
+    <string name="forward_10">+10s</string>
+    <string name="close">Close</string>
+    <string name="notification_channel">Playback</string>
+    <string name="grant_permission">Grant storage permission to browse videos</string>
+    <string name="resume">Resume</string>
+    <string name="continue_watching">Continue Watching</string>
+    <string name="empty_home">Nothing here yet — open a video from the Files tab</string>
+</resources>

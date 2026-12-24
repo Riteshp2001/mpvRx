@@ -1,0 +1,135 @@
+name: mprx-rs build
+
+# Builds the mpvRx-rs (Rust core + Compose UI) APK and runs the Rust test
+# suite. Runs on pushes to the mprx-rs branch (and pull requests touching it),
+# plus manual dispatch.
+
+on:
+  push:
+    branches:
+      - mprx-rs
+    paths:
+      - 'mprx-rs/**'
+      - '.github/workflows/mprx-rs.yml'
+  pull_request:
+    paths:
+      - 'mprx-rs/**'
+      - '.github/workflows/mprx-rs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mprx-rs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust fmt + clippy + tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mprx-rs/core
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mprx-rs/core
+
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: unit tests
+        run: cargo test
+
+  apk:
+    name: Build APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mprx-rs
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Rust stable + Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Install Android SDK + NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.2 build-tools;36.0.0 platform-tools ndk;29.0.14206865'
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mprx-rs/core
+
+      - name: Gradle cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Fetch prebuilt libmpv (pinned)
+        run: ./scripts/fetch_mpv_libs.sh
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
+
+      - name: Build Rust core (arm64-v8a)
+        run: ./scripts/build_core.sh
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Assemble release APK (unsigned)
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Smoke-check APK contents
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmpv.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libmprx_core.so'
+          echo "APK is well-formed and contains both native libraries."
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mprx-rs-debug-apk
+          path: mprx-rs/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Upload release APK (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mprx-rs-release-unsigned-apk
+          path: mprx-rs/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 30
