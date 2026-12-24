@@ -128,6 +128,7 @@ import app.gyrolet.mpvrx.preferences.ProfileSection
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.preferences.visibleProfileItems
 import app.gyrolet.mpvrx.presentation.Screen
+import app.gyrolet.mpvrx.presentation.components.LiquidGlassSurface
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
@@ -878,9 +879,10 @@ private fun ProfileOverviewCard(
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
-        Surface(
+        LiquidGlassSurface(
           shape = CircleShape,
-          color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f),
+          fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
           Text(
             text = if (totalItems > 0) "$totalItems items in hub" else stringResource(R.string.ui_profile),

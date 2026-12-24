@@ -1002,7 +1002,12 @@ private fun NormalSeekbar(
   bufferDuration: Float? = null,
   modifier: Modifier = Modifier,
 ) {
-  val primaryColor = MaterialTheme.colorScheme.primary
+  val primaryColor =
+    if (app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive()) {
+      MaterialTheme.colorScheme.onSurface
+    } else {
+      MaterialTheme.colorScheme.primary
+    }
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
   val trackHeight by animateDpAsState(
     targetValue = if (isScrubbing) 6.dp else 4.dp,
@@ -1171,7 +1176,12 @@ private fun SquigglySeekbar(
   bufferDuration: Float? = null,
   modifier: Modifier = Modifier,
 ) {
-  val primaryColor = MaterialTheme.colorScheme.primary
+  val primaryColor =
+    if (app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive()) {
+      MaterialTheme.colorScheme.onSurface
+    } else {
+      MaterialTheme.colorScheme.primary
+    }
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
   val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
 
@@ -1525,7 +1535,12 @@ private fun SlimSeekbar(
   bufferDuration: Float? = null,
   modifier: Modifier = Modifier,
 ) {
-  val primaryColor = MaterialTheme.colorScheme.primary
+  val primaryColor =
+    if (app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive()) {
+      MaterialTheme.colorScheme.onSurface
+    } else {
+      MaterialTheme.colorScheme.primary
+    }
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
 
   // Height breathes like other seekbars:
@@ -1646,14 +1661,23 @@ private fun LiquidSeekbar(
   modifier: Modifier = Modifier,
 ) {
   val glassSettings = rememberLiquidGlassSettings()
-  val accentColor = MaterialTheme.colorScheme.primary
+  val accentColor =
+    if (app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive()) {
+      MaterialTheme.colorScheme.onSurface
+    } else {
+      MaterialTheme.colorScheme.primary
+    }
   // Scoped only to the playback Liquid seekbar; preference sliders keep their own colors.
   val liquidThumbFilm =
-    androidx.compose.ui.graphics.lerp(
-      MaterialTheme.colorScheme.surfaceContainerHigh,
-      accentColor,
-      0.18f,
-    )
+    if (app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive()) {
+      Color.White.copy(alpha = 0.24f)
+    } else {
+      androidx.compose.ui.graphics.lerp(
+        MaterialTheme.colorScheme.surfaceContainerHigh,
+        accentColor,
+        0.18f,
+      )
+    }
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
   val isPressed by interactionSource.collectIsPressedAsState()
   val isDragged by interactionSource.collectIsDraggedAsState()

@@ -91,6 +91,7 @@ fun SwitchPreference(
     }
   }
   val insideConnectedCard = LocalInsidePreferenceCard.current
+  val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
   val shape =
     when {
       insideConnectedCard -> MaterialTheme.shapes.small
@@ -115,12 +116,14 @@ fun SwitchPreference(
       containerColor =
         when {
           insideConnectedCard -> Color.Transparent
+          frostedGlass -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
           groupIndex != null -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
           else -> MaterialTheme.colorScheme.surfaceContainerLow
         },
       selectedContainerColor =
         when {
           insideConnectedCard -> Color.Transparent
+          frostedGlass -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
           groupIndex != null -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.90f)
           else -> MaterialTheme.colorScheme.secondaryContainer
         },

@@ -60,13 +60,12 @@ internal fun playerSheetSelectionColor(
   frosted: Boolean = LocalPlayerGlassSurfaceActive.current,
 ): Color {
   val colors = MaterialTheme.colorScheme
+  if (frosted) {
+    return colors.onSurface.copy(alpha = if (selected) 0.18f else 0.07f)
+  }
   val color =
-    when {
-      selected -> colors.secondaryContainer
-      frosted -> colors.surfaceContainerLow
-      else -> colors.surfaceContainerHigh
-    }
-  return playerGlassContainerColor(color, selected = selected, frosted = frosted)
+    if (selected) colors.secondaryContainer else colors.surfaceContainerHigh
+  return playerGlassContainerColor(color, selected = selected, frosted = false)
 }
 
 /** Every player option gets its own animated Material 3 state surface. */
@@ -84,7 +83,11 @@ internal fun animatedPlayerSheetSelectionColorState(
     targetValue =
       if (pressed && enabled) {
         androidx.compose.ui.graphics
-          .lerp(baseColor, MaterialTheme.colorScheme.primary, 0.10f)
+          .lerp(
+            baseColor,
+            if (frosted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+            0.10f,
+          )
       } else {
         baseColor
       },

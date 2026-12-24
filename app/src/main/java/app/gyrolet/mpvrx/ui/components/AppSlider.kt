@@ -87,7 +87,9 @@ fun AppSlider(
   LaunchedEffect(value, sliderState) {
     if (!isUserInteracting) sliderState.value = value
   }
-  val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
+  val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
+  val surfaceColor =
+    if (frostedGlass) androidx.compose.ui.graphics.Color(0xFF18181B) else MaterialTheme.colorScheme.surfaceContainerHigh
   val canvasBackdrop = rememberCanvasBackdrop { drawRect(surfaceColor) }
   val backdrop = LocalKyantPlayerBackdrop.current ?: canvasBackdrop
   val span = valueRange.endInclusive - valueRange.start
@@ -135,8 +137,22 @@ fun AppSlider(
       isUserInteracting = it
       onInteractionChange(it)
     },
-    accentColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor,
-    trackColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor,
+    accentColor =
+      if (frostedGlass) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.85f else 0.38f)
+      } else if (enabled) {
+        colors.activeTrackColor
+      } else {
+        colors.disabledActiveTrackColor
+      },
+    trackColor =
+      if (frostedGlass) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.20f else 0.10f)
+      } else if (enabled) {
+        colors.inactiveTrackColor
+      } else {
+        colors.disabledInactiveTrackColor
+      },
   )
 }
 

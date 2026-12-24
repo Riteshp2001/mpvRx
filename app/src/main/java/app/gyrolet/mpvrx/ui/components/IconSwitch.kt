@@ -39,7 +39,9 @@ fun IconSwitch(
   // Avoid a separate sampled glass layer for each settings switch on budget devices.
   val lowEndDevice = rememberLowEndDevice()
   if (liquidGlassEnabled && !lowEndDevice) {
-    val switchBackdropColor = MaterialTheme.colorScheme.surfaceContainer
+    val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
+    val switchBackdropColor =
+      if (frostedGlass) androidx.compose.ui.graphics.Color(0xFF18181B) else MaterialTheme.colorScheme.surfaceContainer
     val canvasBackdrop = rememberCanvasBackdrop { drawRect(switchBackdropColor) }
     val backdrop = LocalKyantPlayerBackdrop.current ?: canvasBackdrop
     LiquidToggle(
@@ -52,7 +54,12 @@ fun IconSwitch(
       },
       backdrop = backdrop,
       modifier = modifier,
-      accentColor = LiquidControlColors.accent,
+      accentColor =
+        if (frostedGlass) {
+          MaterialTheme.colorScheme.onSurface.copy(alpha = 0.36f)
+        } else {
+          LiquidControlColors.accent
+        },
       enabled = enabled,
       isInteractive = onCheckedChange != null,
     )
