@@ -370,7 +370,7 @@ fun MusicLibraryContent(
   val permissionState =
     PermissionUtils.handleStoragePermission(
       audioOnly = true,
-      onPermissionGranted = { musicViewModel.scanLibrary(context) },
+      onPermissionGranted = { musicViewModel.ensureLibraryLoaded() },
     )
 
   LaunchedEffect(pagerState, visibleTabs) {
