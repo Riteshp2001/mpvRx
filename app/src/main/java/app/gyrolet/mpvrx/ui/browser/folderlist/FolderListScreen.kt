@@ -560,6 +560,26 @@ object FolderListScreen : Screen {
         },
         onOperationComplete = { viewModel.refresh() },
       )
+    val searchVideoSelectionManager =
+      rememberSelectionManager(
+        items = searchResults.filterIsInstance<FileSystemItem.VideoFile>().map { it.video },
+        getId = { it.path },
+        onDeleteItems = { videos, _ -> viewModel.deleteVideos(videos) },
+        onRenameItem = { video, newName -> viewModel.renameVideo(video, newName) },
+        onOperationComplete = { viewModel.refresh() },
+      )
+    val isSearchSelectionMode = !embedded && effectiveIsSearching && searchVideoSelectionManager.isInSelectionMode
+    LaunchedEffect(effectiveSearchQuery) {
+      searchVideoSelectionManager.clear()
+    }
+    LaunchedEffect(isSearchSelectionMode) {
+      if (isSearchSelectionMode) keyboardController?.hide()
+    }
+    val showSearchSelectionInfo =
+      rememberSelectionInfoAction(
+        videos = { searchVideoSelectionManager.getSelectedItems() },
+        onSingleOpened = { searchVideoSelectionManager.clear() },
+      )
 
     val showSelectionInfo =
       rememberSelectionInfoAction(
@@ -627,13 +647,17 @@ object FolderListScreen : Screen {
         coroutineScope.launch {
           val selectedFolders = selectionManager.getSelectedItems()
           val selectedVideos =
-            selectedFolders.flatMap { folder ->
-              app.gyrolet.mpvrx.repository.MediaFileRepository
-                .getVideosForBuckets(
-                  context,
-                  setOf(folder.bucketId),
-                  includeAudioOverride = if (audioOnly) true else null,
-                )
+            if (isSearchSelectionMode) {
+              searchVideoSelectionManager.getSelectedItems()
+            } else {
+              selectedFolders.flatMap { folder ->
+                app.gyrolet.mpvrx.repository.MediaFileRepository
+                  .getVideosForBuckets(
+                    context,
+                    setOf(folder.bucketId),
+                    includeAudioOverride = if (audioOnly) true else null,
+                  )
+              }
             }
           if (selectedVideos.isNotEmpty()) {
             when (operationType.value) {
@@ -674,7 +698,7 @@ object FolderListScreen : Screen {
 
     // Update NavigationBarState synchronously when selection mode changes
     app.gyrolet.mpvrx.ui.browser
-      .NavigationBarSelectionEffect(selectionManager.isInSelectionMode)
+      .NavigationBarSelectionEffect(selectionManager.isInSelectionMode || isSearchSelectionMode)
 
     val isNavigationPageActive = app.gyrolet.mpvrx.ui.utils.LocalNavigationPageActive.current
     // Measure a usable library (including empty/error/permission screens), not just first compose.
@@ -725,12 +749,14 @@ object FolderListScreen : Screen {
     // Optimized back handler for immediate response
     val shouldHandleBack =
       selectionManager.isInSelectionMode ||
+        isSearchSelectionMode ||
         (!embedded && internalIsSearching) ||
         isFabExpanded.value ||
         (isDualPaneActive && selectedFolderBucketId != null)
     app.gyrolet.mpvrx.ui.utils.NavigationBackHandler(enabled = shouldHandleBack) {
       when {
         isFabExpanded.value -> isFabExpanded.value = false
+        isSearchSelectionMode -> searchVideoSelectionManager.clear()
         selectionManager.isInSelectionMode -> selectionManager.clear()
         !embedded && internalIsSearching -> {
           internalIsSearching = false
@@ -755,7 +781,7 @@ object FolderListScreen : Screen {
     @Composable
     fun FoldersPane() {
       val bottomBarBackdrop = rememberBrowserBottomBarBackdrop()
-      val showFloatingBottomBar = selectionManager.isInSelectionMode
+      val showFloatingBottomBar = selectionManager.isInSelectionMode || isSearchSelectionMode
 
       Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -767,7 +793,7 @@ object FolderListScreen : Screen {
           topBar = {
             if (embedded) {
               // Embedded inside another screen (e.g. Music tab) which already renders its own top bar.
-            } else if (internalIsSearching) {
+            } else if (internalIsSearching && !isSearchSelectionMode) {
               InlineSearchBar(
                 query = internalSearchQuery,
                 onQueryChange = { internalSearchQuery = it },
@@ -814,11 +840,13 @@ object FolderListScreen : Screen {
             } else {
               BrowserTopBar(
                 title = stringResource(app.gyrolet.mpvrx.R.string.app_name),
-                isInSelectionMode = selectionManager.isInSelectionMode,
-                selectedCount = selectionManager.selectedCount,
-                totalCount = videoFolders.size,
+                isInSelectionMode = selectionManager.isInSelectionMode || isSearchSelectionMode,
+                selectedCount = if (isSearchSelectionMode) searchVideoSelectionManager.selectedCount else selectionManager.selectedCount,
+                totalCount = if (effectiveIsSearching) searchResults.size else videoFolders.size,
                 onBackClick = null,
-                onCancelSelection = { selectionManager.clear() },
+                onCancelSelection = {
+                  if (isSearchSelectionMode) searchVideoSelectionManager.clear() else selectionManager.clear()
+                },
                 onSortClick = { sortDialogOpen.value = true },
                 onSearchClick = {
                   internalIsSearching = !internalIsSearching
@@ -830,69 +858,88 @@ object FolderListScreen : Screen {
                 onTitleDoubleTap = { backstack.navigateTo(SecureFolderGateScreen) },
                 onTitleLongPress = { backstack.navigateTo(SecureFolderGateScreen) },
                 onRenameClick = null,
-                isSingleSelection = selectionManager.isSingleSelection,
-                onInfoClick = showSelectionInfo,
+                isSingleSelection = if (isSearchSelectionMode) searchVideoSelectionManager.isSingleSelection else selectionManager.isSingleSelection,
+                onInfoClick = if (isSearchSelectionMode) showSearchSelectionInfo else showSelectionInfo,
                 onShareClick = {
-                  coroutineScope.launch {
-                    val selectedIds = selectionManager.getSelectedItems().map { it.bucketId }.toSet()
-                    val allVideos =
-                      app.gyrolet.mpvrx.repository.MediaFileRepository
-                        .getVideosForBuckets(context, selectedIds, includeAudioOverride = if (audioOnly) true else null)
-                    if (allVideos.isNotEmpty()) {
-                      MediaUtils.shareVideos(context, allVideos)
+                  if (isSearchSelectionMode) {
+                    searchVideoSelectionManager.shareSelected()
+                  } else {
+                    coroutineScope.launch {
+                      val selectedIds = selectionManager.getSelectedItems().map { it.bucketId }.toSet()
+                      val allVideos =
+                        app.gyrolet.mpvrx.repository.MediaFileRepository
+                          .getVideosForBuckets(context, selectedIds, includeAudioOverride = if (audioOnly) true else null)
+                      if (allVideos.isNotEmpty()) MediaUtils.shareVideos(context, allVideos)
                     }
                   }
                 },
                 onPlayClick = {
-                  coroutineScope.launch {
-                    val selectedIds = selectionManager.getSelectedItems().map { it.bucketId }.toSet()
-                    val allVideos =
-                      app.gyrolet.mpvrx.repository.MediaFileRepository
-                        .getVideosForBuckets(context, selectedIds, includeAudioOverride = if (audioOnly) true else null)
-                    if (allVideos.isNotEmpty()) {
-                      if (allVideos.size == 1) {
-                        MediaUtils.playFile(allVideos.first(), context)
-                      } else {
-                        MediaUtils.playFiles(allVideos, context)
+                  if (isSearchSelectionMode) {
+                    searchVideoSelectionManager.playSelected()
+                  } else {
+                    coroutineScope.launch {
+                      val selectedIds = selectionManager.getSelectedItems().map { it.bucketId }.toSet()
+                      val allVideos =
+                        app.gyrolet.mpvrx.repository.MediaFileRepository
+                          .getVideosForBuckets(context, selectedIds, includeAudioOverride = if (audioOnly) true else null)
+                      if (allVideos.isNotEmpty()) {
+                        if (allVideos.size == 1) MediaUtils.playFile(allVideos.first(), context)
+                        else MediaUtils.playFiles(allVideos, context)
+                        selectionManager.clear()
                       }
-                      selectionManager.clear()
                     }
                   }
                 },
-                onBlacklistClick = {
-                  coroutineScope.launch {
-                    val selectedFolders = selectionManager.getSelectedItems()
-                    val paths = selectedFolders.map { it.path }.toSet()
-                    val scope =
-                      if (audioOnly) {
-                        BlacklistScope.AUDIO_ONLY
-                      } else {
-                        BlacklistScope.VIDEO_ONLY
-                      }
-                    foldersPreferences.addBlacklistedFolders(paths, scope)
-                    selectionManager.clear()
-                    viewModel.refresh()
-                    app.gyrolet.mpvrx.ui.components.AppToast
-                      .makeText(
-                        context,
-                        foldersBlacklistedMessage,
-                        app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
-                      ).show()
-                  }
-                },
-                onDeleteClick = null,
-                onSelectAll = { selectionManager.selectAll() },
-                onInvertSelection = { selectionManager.invertSelection() },
-                onDeselectAll = { selectionManager.clear() },
-                onMoveToSecureClick = {
-                  if (!secureFolderPreferences.isPinSet()) {
-                    backstack.navigateTo(SecureFolderGateScreen)
-                  } else if (secureFolderPreferences.dontAskBeforeMove.get()) {
-                    moveSelectedFoldersToSecureFolder()
+                onBlacklistClick =
+                  if (isSearchSelectionMode) {
+                    null
                   } else {
-                    moveToSecureConfirmOpen.value = true
-                  }
+                    {
+                      coroutineScope.launch {
+                        val selectedFolders = selectionManager.getSelectedItems()
+                        val paths = selectedFolders.map { it.path }.toSet()
+                        val scope =
+                          if (audioOnly) {
+                            BlacklistScope.AUDIO_ONLY
+                          } else {
+                            BlacklistScope.VIDEO_ONLY
+                          }
+                        foldersPreferences.addBlacklistedFolders(paths, scope)
+                        selectionManager.clear()
+                        viewModel.refresh()
+                        app.gyrolet.mpvrx.ui.components.AppToast
+                          .makeText(
+                            context,
+                            foldersBlacklistedMessage,
+                            app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
+                          ).show()
+                      }
+                    }
+                  },
+                onDeleteClick = null,
+                onSelectAll = {
+                  if (isSearchSelectionMode) searchVideoSelectionManager.selectAll() else selectionManager.selectAll()
                 },
+                onInvertSelection = {
+                  if (isSearchSelectionMode) searchVideoSelectionManager.invertSelection() else selectionManager.invertSelection()
+                },
+                onDeselectAll = {
+                  if (isSearchSelectionMode) searchVideoSelectionManager.clear() else selectionManager.clear()
+                },
+                onMoveToSecureClick =
+                  if (isSearchSelectionMode) {
+                    null
+                  } else {
+                    {
+                      if (!secureFolderPreferences.isPinSet()) {
+                        backstack.navigateTo(SecureFolderGateScreen)
+                      } else if (secureFolderPreferences.dontAskBeforeMove.get()) {
+                        moveSelectedFoldersToSecureFolder()
+                      } else {
+                        moveToSecureConfirmOpen.value = true
+                      }
+                    }
+                  },
               )
             }
           },
@@ -900,6 +947,7 @@ object FolderListScreen : Screen {
             val isFabShouldBeVisible =
               showQuickPlayFab &&
                 !selectionManager.isInSelectionMode &&
+                !isSearchSelectionMode &&
                 isFabVisible.value &&
                 !app.gyrolet.mpvrx.ui.browser.MainScreen
                   .getPermissionDeniedState() &&
@@ -1071,9 +1119,15 @@ object FolderListScreen : Screen {
                       searchResults = searchResults,
                       onChanged = { viewModel.refresh() },
                       audioOnly = audioOnly,
+                      selectionManager = searchVideoSelectionManager,
+                      onVideoLongClick = { video ->
+                        if (!embedded) searchVideoSelectionManager.handleLongClick(video)
+                      },
                       navigationBarHeight = navigationBarHeight,
                       onFolderClick = { folder ->
-                        if (isDualPaneActive) {
+                        if (isSearchSelectionMode) {
+                          Unit
+                        } else if (isDualPaneActive) {
                           selectedFolderBucketId = folder.bucketId
                           selectedFolderName = folder.name
                           if (!embedded) {
@@ -1088,7 +1142,11 @@ object FolderListScreen : Screen {
                         }
                       },
                       onVideoClick = { video ->
-                        MediaUtils.playFile(video, context)
+                        if (isSearchSelectionMode) {
+                           searchVideoSelectionManager.toggleFromUser(video)
+                         } else {
+                           MediaUtils.playFile(video, context)
+                         }
                       },
                       mediaLayoutMode = mediaLayoutMode,
                     )
@@ -1223,25 +1281,35 @@ object FolderListScreen : Screen {
               }
             },
             onRenameClick = { renameDialogOpen = true },
-            onDeleteClick = { pendingDeleteFolders = selectionManager.getSelectedItems() },
-            onAddToPlaylistClick = { },
-            onPinClick = {
-              val selectedFolders = selectionManager.getSelectedItems()
-              if (selectedFolders.isNotEmpty()) {
-                val pinned = foldersPreferences.pinnedFolders.get()
-                val paths = selectedFolders.map { it.path }.toSet()
-                foldersPreferences.pinnedFolders.set(if (pinned.containsAll(paths)) pinned - paths else pinned + paths)
-                selectionManager.clear()
-              }
+            onDeleteClick = {
+              if (isSearchSelectionMode) searchVideoSelectionManager.deleteSelected()
+              else pendingDeleteFolders = selectionManager.getSelectedItems()
             },
+            onAddToPlaylistClick = { },
+            onPinClick =
+              if (isSearchSelectionMode) {
+                null
+              } else {
+                {
+                  val selectedFolders = selectionManager.getSelectedItems()
+                  if (selectedFolders.isNotEmpty()) {
+                    val pinned = foldersPreferences.pinnedFolders.get()
+                    val paths = selectedFolders.map { it.path }.toSet()
+                    foldersPreferences.pinnedFolders.set(if (pinned.containsAll(paths)) pinned - paths else pinned + paths)
+                    selectionManager.clear()
+                  }
+                }
+              },
             unpinSelected =
-              selectionManager.getSelectedItems().let { selected ->
+              !isSearchSelectionMode && selectionManager.getSelectedItems().let { selected ->
                 selected.isNotEmpty() && selected.all { it.path in pinnedFolderPaths }
               },
             showCopy = true,
             showMove = true,
-            showRename = selectionManager.isSingleSelection && !BuildConfig.SCOPED_STORAGE_ONLY,
-            showDelete = !BuildConfig.SCOPED_STORAGE_ONLY,
+            showRename =
+              if (isSearchSelectionMode) searchVideoSelectionManager.isSingleSelection
+              else selectionManager.isSingleSelection && !BuildConfig.SCOPED_STORAGE_ONLY,
+            showDelete = isSearchSelectionMode || !BuildConfig.SCOPED_STORAGE_ONLY,
             showDownscale = false,
             showAddToPlaylist = false,
             modifier = Modifier.padding(bottom = 0.dp),
@@ -1329,11 +1397,15 @@ object FolderListScreen : Screen {
       transfer =
         operationType.value?.let { type ->
           FolderTransfer(type) {
-            app.gyrolet.mpvrx.repository.MediaFileRepository.getVideosForBuckets(
-              context,
-              selectionManager.getSelectedItems().map { it.bucketId }.toSet(),
-              includeAudioOverride = if (audioOnly) true else null,
-            )
+            if (isSearchSelectionMode) {
+              searchVideoSelectionManager.getSelectedItems()
+            } else {
+              app.gyrolet.mpvrx.repository.MediaFileRepository.getVideosForBuckets(
+                context,
+                selectionManager.getSelectedItems().map { it.bucketId }.toSet(),
+                includeAudioOverride = if (audioOnly) true else null,
+              )
+            }
           }
         },
       onFolderSelected = { destinationPath ->
@@ -1342,7 +1414,18 @@ object FolderListScreen : Screen {
         if (op != null) {
           coroutineScope.launch {
             val selectedFolders = selectionManager.getSelectedItems()
-            if (selectedFolders.isNotEmpty()) {
+            if (isSearchSelectionMode) {
+              val selectedVideos = searchVideoSelectionManager.getSelectedItems()
+              if (selectedVideos.isNotEmpty()) {
+                progressDialogOpen.value = true
+                when (op) {
+                  is CopyPasteOps.OperationType.Move -> CopyPasteOps.moveFiles(context, selectedVideos, destinationPath)
+                  is CopyPasteOps.OperationType.Copy -> CopyPasteOps.copyFiles(context, selectedVideos, destinationPath)
+                }
+                searchVideoSelectionManager.clear()
+                viewModel.refresh()
+              }
+            } else if (selectedFolders.isNotEmpty()) {
               when (op) {
                 is CopyPasteOps.OperationType.Move -> {
                   val needFallback = mutableListOf<VideoFolder>()
@@ -1401,6 +1484,7 @@ object FolderListScreen : Screen {
           progressDialogOpen.value = false
           operationType.value = null
           selectionManager.clear()
+          searchVideoSelectionManager.clear()
           viewModel.refresh()
         },
       )
@@ -1426,7 +1510,22 @@ object FolderListScreen : Screen {
       onCancel = { secureFolderRepository.cancelOperation() },
     )
 
-    if (renameDialogOpen && selectionManager.isSingleSelection) {
+    if (renameDialogOpen && isSearchSelectionMode && searchVideoSelectionManager.isSingleSelection) {
+      val video = searchVideoSelectionManager.getSelectedItems().firstOrNull()
+      if (video != null) {
+        RenameDialog(
+          isOpen = true,
+          onDismiss = { renameDialogOpen = false },
+          onConfirm = { newName ->
+            renameDialogOpen = false
+            searchVideoSelectionManager.renameSelected(newName)
+          },
+          currentName = video.displayName.substringBeforeLast('.'),
+          itemType = "file",
+          extension = video.displayName.substringAfterLast('.', "").takeIf { it.isNotEmpty() }?.let { ".$it" },
+        )
+      }
+    } else if (renameDialogOpen && selectionManager.isSingleSelection) {
       val folder = selectionManager.getSelectedItems().firstOrNull()
       if (folder != null) {
         RenameDialog(
@@ -1958,6 +2057,8 @@ private fun ListContent(
 @Composable
 private fun SearchResultsContent(
   searchResults: List<FileSystemItem>,
+  selectionManager: app.gyrolet.mpvrx.ui.browser.selection.SelectionManager<Video, String>,
+  onVideoLongClick: (Video) -> Unit,
   navigationBarHeight: androidx.compose.ui.unit.Dp,
   onFolderClick: (app.gyrolet.mpvrx.domain.media.model.VideoFolder) -> Unit,
   onVideoClick: (app.gyrolet.mpvrx.domain.media.model.Video) -> Unit,
@@ -2104,13 +2205,14 @@ private fun SearchResultsContent(
             span = { GridItemSpan(spansInfo.videoSpan) },
           ) { index ->
             val video = videos[index]
+            val archiveEntry = ZipArchiveMedia.isPlaybackUri(video.uri.toString())
             VideoCard(
               video = video,
               isWatched = swipePlaybackInfo[video.path]?.isWatched == true,
               isOldAndUnplayed = swipePlaybackInfo[video.path]?.isOldAndUnplayed == true,
-              isSelected = false,
+              isSelected = selectionManager.isSelected(video),
               onClick = { onVideoClick(video) },
-              onLongClick = null,
+              onLongClick = if (archiveEntry) null else ({ onVideoLongClick(video) }),
               onThumbClick = { onVideoClick(video) },
               isGridMode = true,
               showSubtitleIndicator = showSubtitleIndicator,
@@ -2162,9 +2264,9 @@ private fun SearchResultsContent(
           val archiveEntry = ZipArchiveMedia.isPlaybackUri(video.uri.toString())
           VideoCard(
             video = video,
-            isSelected = false,
+            isSelected = selectionManager.isSelected(video),
             onClick = { onVideoClick(video) },
-            onLongClick = null,
+            onLongClick = if (archiveEntry) null else ({ onVideoLongClick(video) }),
             onThumbClick = { onVideoClick(video) },
             isGridMode = false,
             onSwipeAction = swipeActions.video.takeUnless { archiveEntry },
