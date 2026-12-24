@@ -710,8 +710,8 @@ internal object MediaInfoDetails {
           val containerColor by animateColorAsState(
             targetValue =
               when {
-                frostedGlass && isSelected -> Color.White.copy(alpha = 0.22f)
-                frostedGlass -> Color.White.copy(alpha = 0.07f)
+                frostedGlass && isSelected -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+                frostedGlass -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
                 isSelected -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
               },
@@ -737,7 +737,7 @@ internal object MediaInfoDetails {
               if (frostedGlass) {
                 BorderStroke(
                   1.dp,
-                  Color.White.copy(alpha = if (isSelected) 0.34f else 0.12f),
+                  MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSelected) 0.34f else 0.12f),
                 )
               } else {
                 null
@@ -1018,7 +1018,10 @@ internal object MediaInfoDetails {
           MediaFormatBadges(
             badges = formatBadges,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            background = background,
+            // Luminance is read from the opaque theme surface: the frosted surface colour is
+            // translucent, so its own luminance would misjudge the badge variant in light mode.
+            background =
+              if (frostedGlass) MaterialTheme.colorScheme.surfaceContainerHigh else background,
             colorize = colorizeBadges,
             rowSpacing = 8.dp,
           )

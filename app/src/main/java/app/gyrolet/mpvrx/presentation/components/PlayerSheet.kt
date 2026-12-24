@@ -289,8 +289,8 @@ fun PlayerSheet(
       contentAlignment = Alignment.BottomCenter,
     ) {
       val sheetShape = bottomAttachedSheetShape(television)
-      val baseContainerColor =
-        surfaceColor ?: if (isFrosted) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+      // Keep the frosted container theme-derived so onSurface content reads in light and dark mode.
+      val baseContainerColor = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
       val canDrag = !television && dragToDismiss
       val dragEnabled = canDrag && opened && !closing
       Surface(

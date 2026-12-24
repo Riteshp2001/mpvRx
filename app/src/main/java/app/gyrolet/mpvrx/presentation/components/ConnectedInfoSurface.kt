@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -122,7 +124,14 @@ internal fun ConnectedInfoStatCard(
           } else {
             accentColor.copy(alpha = 0.12f)
           },
-        contentColor = if (frostedGlass) MaterialTheme.colorScheme.onSurface else accentColor,
+        contentColor =
+          when {
+            frostedGlass -> MaterialTheme.colorScheme.onSurface
+            // Bright accents (e.g. amber) wash out on the light container in light mode.
+            MaterialTheme.colorScheme.surfaceContainerLow.luminance() >= 0.45f ->
+              lerp(accentColor, Color.Black, 0.35f)
+            else -> accentColor
+          },
         modifier = Modifier.size(40.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {

@@ -2017,7 +2017,11 @@ fun AudioPlayerControls(
             }
           }
           val headerTint =
-            if (showImmersiveArtwork) immersiveHeaderContentColor else MaterialTheme.colorScheme.onSurface
+            if (showImmersiveArtwork || edgeToEdgeVisualizer) {
+              immersiveHeaderContentColor
+            } else {
+              MaterialTheme.colorScheme.onSurface
+            }
           if (liquidGlassEnabled) {
             LiquidIconButton(
               icon = headerNavIcon,
@@ -2044,7 +2048,7 @@ fun AudioPlayerControls(
           }
 
           val headerTextColor =
-            if (showImmersiveArtwork) {
+            if (showImmersiveArtwork || edgeToEdgeVisualizer) {
               immersiveHeaderContentColor.copy(alpha = 0.92f)
             } else {
               MaterialTheme.colorScheme.onSurfaceVariant
@@ -2061,7 +2065,7 @@ fun AudioPlayerControls(
                 logoHeight = 14.dp,
                 foreground = headerTextColor,
                 darkBackground =
-                  if (showImmersiveArtwork) {
+                  if (showImmersiveArtwork || edgeToEdgeVisualizer) {
                     immersiveHeaderContentColor.luminance() >= 0.45f
                   } else {
                     MaterialTheme.colorScheme.surface.luminance() < 0.45f
@@ -2749,7 +2753,7 @@ fun AudioPlayerControls(
                 if (liquidGlassEnabled) {
                   Modifier.audioLiquidGlassSurface(
                     shape = CircleShape,
-                    tintColor = Color.White.copy(alpha = 0.08f),
+                    tintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f),
                     shadowElevation = 4.dp,
                   )
                 } else {
@@ -2812,8 +2816,8 @@ fun AudioPlayerControls(
                   ) {
                     val loopAColor =
                       when {
-                        liquidGlassEnabled && abLoopA != null -> Color.White.copy(alpha = 0.22f)
-                        liquidGlassEnabled -> Color.White.copy(alpha = 0.08f)
+                        liquidGlassEnabled && abLoopA != null -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
+                        liquidGlassEnabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
                         abLoopA != null -> MaterialTheme.colorScheme.primaryContainer
                         else -> MaterialTheme.colorScheme.surfaceVariant
                       }
@@ -2860,7 +2864,7 @@ fun AudioPlayerControls(
                             if (liquidGlassEnabled) {
                               Modifier.audioLiquidGlassSurface(
                                 shape = CircleShape,
-                                tintColor = Color.White.copy(alpha = 0.08f),
+                                tintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f),
                                 shadowElevation = 4.dp,
                               )
                             } else {
@@ -2883,8 +2887,8 @@ fun AudioPlayerControls(
                     }
                     val loopBColor =
                       when {
-                        liquidGlassEnabled && abLoopB != null -> Color.White.copy(alpha = 0.22f)
-                        liquidGlassEnabled -> Color.White.copy(alpha = 0.08f)
+                        liquidGlassEnabled && abLoopB != null -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
+                        liquidGlassEnabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
                         abLoopB != null -> MaterialTheme.colorScheme.primaryContainer
                         else -> MaterialTheme.colorScheme.surfaceVariant
                       }
@@ -2925,8 +2929,8 @@ fun AudioPlayerControls(
                 } else {
                   val abPillColor =
                     when {
-                      liquidGlassEnabled && (abLoopA != null || abLoopB != null) -> Color.White.copy(alpha = 0.22f)
-                      liquidGlassEnabled -> Color.White.copy(alpha = 0.08f)
+                      liquidGlassEnabled && (abLoopA != null || abLoopB != null) -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
+                      liquidGlassEnabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
                       abLoopA != null || abLoopB != null -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
                       else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
                     }
@@ -3006,7 +3010,7 @@ fun AudioPlayerControls(
                         R.string.notification_add_to_favorites
                       },
                     ),
-                  tint = if (isCurrentTrackFavorite) Color.White else MaterialTheme.colorScheme.onSurface,
+                  tint = if (isCurrentTrackFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                   modifier = Modifier.size(28.dp),
                   reduceMotion = AppMotion.playerReducedMotion(),
                 )
@@ -3463,7 +3467,7 @@ fun AudioPlayerControls(
                           if (liquidGlassEnabled) {
                             Modifier.audioLiquidGlassSurface(
                               shape = chipShape,
-                              tintColor = Color.White.copy(alpha = 0.08f),
+                              tintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f),
                               shadowElevation = 4.dp,
                             )
                           } else {
@@ -3736,6 +3740,7 @@ fun AudioPlayerControls(
                 tint =
                   when {
                     audioFiltersConfigOwned -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                    liquidGlassEnabled -> MaterialTheme.colorScheme.onSurface
                     equalizerEnabled -> MaterialTheme.colorScheme.onPrimaryContainer
                     else -> MaterialTheme.colorScheme.onSecondaryContainer
                   },
@@ -4977,10 +4982,10 @@ private fun ExpressiveTransportSideButton(
     targetValue =
       if (useGlass) {
         when {
-          !enabled -> Color.White.copy(alpha = 0.04f)
-          active -> Color.White.copy(alpha = 0.22f)
-          pressed -> Color.White.copy(alpha = 0.16f)
-          else -> Color.White.copy(alpha = 0.08f)
+          !enabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.20f)
+          active -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
+          pressed -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f)
+          else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
         }
       } else {
         when {
@@ -5080,7 +5085,7 @@ private fun ExpressivePlayPauseButton(
             useGlass ->
               Modifier.audioLiquidGlassSurface(
                 shape = shape,
-                tintColor = Color.White.copy(alpha = if (pressed) 0.28f else 0.20f),
+                tintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (pressed) 0.55f else 0.46f),
                 shadowElevation = 10.dp,
                 glowStrength = 1.15f,
               )
@@ -5148,9 +5153,9 @@ private fun RowScope.ExpressiveConnectedBarButton(
     targetValue =
       if (useGlass) {
         if (selected) {
-          Color.White.copy(alpha = 0.22f)
+          MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
         } else {
-          Color.White.copy(alpha = 0.08f)
+          MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
         }
       } else {
         if (selected) {

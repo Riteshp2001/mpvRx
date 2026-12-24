@@ -1012,7 +1012,10 @@ fun LyricsView(
                       .height(32.dp)
                       .lyricsLiquidGlassSurface(
                         shape = CircleShape,
-                        tintColor = Color.White.copy(alpha = if (isEmbeddedSelected) 0.22f else 0.08f),
+                        tintColor =
+                          MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                            alpha = if (isEmbeddedSelected) 0.50f else 0.34f,
+                          ),
                       ).clip(CircleShape)
                       .clickable(onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) }),
                   contentAlignment = Alignment.Center,
@@ -1054,7 +1057,10 @@ fun LyricsView(
                       .height(32.dp)
                       .lyricsLiquidGlassSurface(
                         shape = CircleShape,
-                        tintColor = Color.White.copy(alpha = if (isOnlineSelected) 0.22f else 0.08f),
+                        tintColor =
+                          MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                            alpha = if (isOnlineSelected) 0.50f else 0.34f,
+                          ),
                       ).clip(CircleShape)
                       .clickable(onClick = { viewModel.switchLyricsSource(LyricsSourceType.ONLINE) }),
                   contentAlignment = Alignment.Center,
@@ -1170,12 +1176,12 @@ fun LyricsView(
                           ).lyricsLiquidGlassSurface(
                             shape = translateShape,
                             tintColor =
-                              Color.White.copy(
+                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
                                 alpha =
                                   when {
-                                    state.isTranslationActive -> 0.22f
-                                    translatePressed -> 0.16f
-                                    else -> 0.08f
+                                    state.isTranslationActive -> 0.50f
+                                    translatePressed -> 0.42f
+                                    else -> 0.34f
                                   },
                               ),
                             glowStrength = if (!state.isLoading) 1f else 0.45f,
@@ -1292,12 +1298,12 @@ fun LyricsView(
                           ).lyricsLiquidGlassSurface(
                             shape = fullscreenShape,
                             tintColor =
-                              Color.White.copy(
+                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
                                 alpha =
                                   when {
-                                    isLyricsFullscreen -> 0.22f
-                                    fullscreenPressed -> 0.16f
-                                    else -> 0.08f
+                                    isLyricsFullscreen -> 0.50f
+                                    fullscreenPressed -> 0.42f
+                                    else -> 0.34f
                                   },
                               ),
                           ).clip(fullscreenShape)
@@ -1519,12 +1525,12 @@ fun LyricsView(
                           .lyricsLiquidGlassSurface(
                             shape = syncShape,
                             tintColor =
-                              Color.White.copy(
+                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
                                 alpha =
                                   when {
-                                    state.syncOffsetMs != 0 -> 0.22f
-                                    syncPressed -> 0.16f
-                                    else -> 0.08f
+                                    state.syncOffsetMs != 0 -> 0.50f
+                                    syncPressed -> 0.42f
+                                    else -> 0.34f
                                   },
                               ),
                           ).clip(syncShape)

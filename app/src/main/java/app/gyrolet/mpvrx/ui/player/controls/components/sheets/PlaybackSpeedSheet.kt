@@ -197,7 +197,7 @@ fun PlaybackSpeedSheet(
                 if (frostedGlass) {
                   androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (isSelected) 0.34f else 0.14f),
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSelected) 0.34f else 0.14f),
                   )
                 } else {
                   androidx.compose.material3.FilterChipDefaults.filterChipBorder(

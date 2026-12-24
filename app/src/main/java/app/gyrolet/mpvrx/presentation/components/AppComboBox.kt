@@ -34,6 +34,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -369,15 +370,19 @@ fun ExposedDropdownMenuBoxScope.AppComboBoxMenu(
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     content = {
       val popupView = LocalView.current
-      Column(
-        modifier =
-          Modifier.fillMaxWidth().onGloballyPositioned {
-            val location = IntArray(2)
-            popupView.rootView.getLocationOnScreen(location)
-            connection?.menuTop = location[1].toFloat()
-          },
-        content = content,
-      )
+      CompositionLocalProvider(
+        LocalContentColor provides popupBlur?.contentColor ?: contentColorFor(containerColor),
+      ) {
+        Column(
+          modifier =
+            Modifier.fillMaxWidth().onGloballyPositioned {
+              val location = IntArray(2)
+              popupView.rootView.getLocationOnScreen(location)
+              connection?.menuTop = location[1].toFloat()
+            },
+          content = content,
+        )
+      }
     },
   )
 }

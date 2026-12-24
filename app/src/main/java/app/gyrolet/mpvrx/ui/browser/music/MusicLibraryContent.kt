@@ -53,6 +53,7 @@ import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -757,6 +758,12 @@ fun MusicLibraryContent(
                 Icon(
                   imageVector = Icons.RoundedFilled.Add,
                   contentDescription = "New Playlist",
+                  tint =
+                    if (glassFab) {
+                      MaterialTheme.colorScheme.onSurface
+                    } else {
+                      LocalContentColor.current
+                    },
                 )
               }
             },
@@ -896,6 +903,12 @@ fun MusicLibraryContent(
                   Icon(
                     imageVector = imageVector,
                     contentDescription = null,
+                    tint =
+                      if (glassFab) {
+                        MaterialTheme.colorScheme.onSurface
+                      } else {
+                        LocalContentColor.current
+                      },
                     modifier = Modifier.animateIcon({ if (quickPlayFabDirect) 0f else checkedProgress }),
                   )
                 }

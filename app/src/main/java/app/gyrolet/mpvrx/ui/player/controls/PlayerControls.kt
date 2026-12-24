@@ -1942,6 +1942,7 @@ fun PlayerControls(
                       resetControlsTimestamp.value = System.currentTimeMillis()
                       viewModel.skipActiveSegment()
                     },
+                    surfaceColor = segmentSurfaceColor,
                     horizontalPadding = 16.dp,
                     height = 40.dp,
                   ) {
@@ -2037,7 +2038,7 @@ fun PlayerControls(
                       Text(
                         text = bufferText,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = playerButtonContentColor(),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                       )

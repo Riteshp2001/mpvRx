@@ -293,7 +293,7 @@ internal fun LiquidSliderTrack(
           drawCircle(
             color =
               if (fraction in start..end) {
-                Color.White.copy(alpha = accentColor.alpha * 0.7f)
+                MaterialTheme.colorScheme.onPrimary.copy(alpha = accentColor.alpha * 0.7f)
               } else {
                 accentColor.copy(alpha = trackColor.alpha * 0.7f)
               },

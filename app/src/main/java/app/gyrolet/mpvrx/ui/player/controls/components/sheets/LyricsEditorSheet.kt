@@ -143,7 +143,8 @@ fun LyricsEditAction(
       )
     val glowStrength = if (enabled) 1f else 0.45f
     if (glassEnabled && backdrop != null) {
-      val tintColor = Color.White.copy(alpha = if (pressed) 0.16f else 0.08f)
+      val tintColor =
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (pressed) 0.42f else 0.34f)
       Box(
         modifier =
           modifier
@@ -241,7 +242,11 @@ fun LyricsEditorSheet(
   val editTarget by viewModel.lyricsEditTarget.collectAsState()
   val target = editTarget
   if (target == null) {
-    PlayerSheet(onDismiss, title = stringResource(R.string.lyrics_editor_title)) {
+    PlayerSheet(
+      onDismiss,
+      title = stringResource(R.string.lyrics_editor_title),
+      useFrostedGlass = false,
+    ) {
       Text(stringResource(R.string.lyrics_editor_unavailable), modifier = Modifier.padding(20.dp))
     }
     return

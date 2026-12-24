@@ -66,7 +66,7 @@ internal fun playerButtonContainerColor(): Color =
 
 @Composable
 internal fun playerButtonContentColor(): Color =
-  if (!LocalBorderlessPlayerControls.current && LocalPlayerButtonsOpacity.current <= 0f) {
+  if (!LocalBorderlessPlayerControls.current && LocalPlayerButtonsOpacity.current <= 0f && !liquidGlassActive()) {
     controlColor
   } else {
     playerButtonColorScheme().onSurface

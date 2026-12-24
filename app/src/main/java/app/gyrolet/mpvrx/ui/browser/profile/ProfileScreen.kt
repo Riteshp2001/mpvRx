@@ -1649,6 +1649,9 @@ private fun ProfileAvatarCropDialog(
           .then(popupBlur?.modifier ?: Modifier),
       shape = AppShapeScale.large,
       color = popupBlur?.surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+      contentColor =
+        popupBlur?.contentColor
+          ?: androidx.compose.material3.contentColorFor(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
       Column(
         modifier = Modifier.padding(20.dp),
