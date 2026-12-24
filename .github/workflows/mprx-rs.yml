@@ -92,17 +92,17 @@ jobs:
         with:
           gradle-home-cache-cleanup: true
 
+      - name: Export NDK location for cargo-ndk
+        run: |
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=${ANDROID_HOME}/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          test -d "${ANDROID_HOME}/ndk/29.0.14206865" || { echo "NDK 29.0.14206865 not installed"; exit 1; }
+
       - name: Fetch prebuilt libmpv (pinned)
         run: ./scripts/fetch_mpv_libs.sh
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
-          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
 
       - name: Build Rust core (arm64-v8a)
         run: ./scripts/build_core.sh
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
-          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
