@@ -522,7 +522,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                     withFrameNanos { }
                     tabContentAlpha.snapTo(0f)
                   }
-                  pagerState.scrollToPage(targetIndex)
+                  pagerState.requestScrollToPage(targetIndex)
                   tabJumpDirection = -tabJumpDirection
                   withFrameNanos { }
                   tabContentAlpha.animateTo(

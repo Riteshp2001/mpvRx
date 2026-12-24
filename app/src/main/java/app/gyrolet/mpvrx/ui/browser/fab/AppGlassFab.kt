@@ -170,6 +170,7 @@ internal fun AppToggleFab(
     fallbackColor = colors.fallbackColor,
     contentColor = colors.contentColor,
     backdrop = backdrop,
+    glowStrength = 0.45f,
     modifier =
       modifier
         .size(56.dp)
@@ -297,6 +298,8 @@ internal fun FloatingActionButtonMenuScope.AppFabMenuItem(
           )
       },
   ) {
+    // Extra transparent padding around the glass surface keeps the soft drop shadow from
+    // being clipped into a hard vertical/horizontal box edge by AnimatedVisibility's layer.
     LiquidGlassSurface(
       shape = CircleShape,
       style = LiquidGlassStyle.Navigation,
@@ -304,8 +307,10 @@ internal fun FloatingActionButtonMenuScope.AppFabMenuItem(
       fallbackColor = colors.fallbackColor,
       contentColor = colors.contentColor,
       backdrop = backdrop,
+      glowStrength = 0.45f,
       modifier =
         modifier
+          .padding(horizontal = 10.dp, vertical = 4.dp)
           .appPressFeedback(interactionSource, pressedScale = 0.96f, reduceMotion = reduceMotion)
           .clickable(
             interactionSource = interactionSource,
