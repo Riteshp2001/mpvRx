@@ -125,6 +125,16 @@ class MusicLibraryViewModel :
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
   init {
+    viewModelScope.launch(Dispatchers.IO) {
+      // Preload only the tiny binary snapshot (no MediaStore IPC) so Music renders on Frame 1
+      // with zero spinner while the live scan stays lazy until ensureLibraryLoaded().
+      val cached = MusicLibraryScanner.loadSongSnapshot(context)
+      if (cached.isNotEmpty() && allSongsState.value.isEmpty()) {
+        allSongsState.value = cached
+        applyFilters()
+        _isLoading.value = false
+      }
+    }
     viewModelScope.launch {
       playlistRepository.getOrCreateFavoritesPlaylist(isAudio = true)
     }
@@ -150,7 +160,6 @@ class MusicLibraryViewModel :
   fun ensureLibraryLoaded() {
     if (!libraryLoadRequested.compareAndSet(false, true)) return
     viewModelScope.launch {
-      // Show persisted snapshot immediately on cold start before querying MediaStore.
       if (allSongsState.value.isEmpty()) {
         val cached = MusicLibraryScanner.loadSongSnapshot(context)
         if (cached.isNotEmpty() && allSongsState.value.isEmpty()) {

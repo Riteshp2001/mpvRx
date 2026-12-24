@@ -726,12 +726,25 @@ fun MusicLibraryContent(
         ) {
           // Playlists are not part of the condition: the Favorites playlist always exists, which kept
           // the first scan from ever showing this and flashed "No songs found" instead.
-          if (isLoading && songs.isEmpty() && albums.isEmpty() && artists.isEmpty()) {
+          // Grace delay prevents a 1-frame spinner flash when the cached snapshot finishes loading.
+          val showEmptyLoading = isLoading && songs.isEmpty() && albums.isEmpty() && artists.isEmpty()
+          var showSpinner by remember { mutableStateOf(false) }
+          LaunchedEffect(showEmptyLoading) {
+            if (!showEmptyLoading) {
+              showSpinner = false
+            } else {
+              kotlinx.coroutines.delay(120L)
+              showSpinner = true
+            }
+          }
+          if (showEmptyLoading) {
             Box(
               modifier = Modifier.fillMaxSize(),
               contentAlignment = Alignment.Center,
             ) {
-              CircularProgressIndicator()
+              if (showSpinner) {
+                CircularProgressIndicator()
+              }
             }
           } else {
             NavigationPager(

@@ -1530,12 +1530,14 @@ fun AudioPlayerControls(
   val currentVolumePercent by viewModel.currentVolumePercent.collectAsState()
   val showVolumeSlider by audioPreferences.showVolumeSlider.collectAsState()
   val volumeScale = currentVolumePercent / 100f
-  val visualizerFeatures = rememberAudioVisualizerFeatures(isPlaying, volumeScale)
+  val sheetSettledOrStandalone = inAppSheet?.isSettledOpen != false
+  val visualizerFeatures = rememberAudioVisualizerFeatures(isPlaying && sheetSettledOrStandalone, volumeScale)
 
   // Hardware buttons, Bluetooth devices and system panels can change STREAM_MUSIC without
   // going through the player's volume callbacks. Keep the visualizer's gain and volume slider
   // synchronized while the player is on screen; nothing draws that gain during background playback.
-  LaunchedEffect(viewModel, isPlaying, showVolumeSlider, lifecycleOwner) {
+  LaunchedEffect(viewModel, isPlaying, showVolumeSlider, sheetSettledOrStandalone, lifecycleOwner) {
+    if (!sheetSettledOrStandalone) return@LaunchedEffect
     lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
       viewModel.syncCurrentVolumeState()
       while ((isPlaying || showVolumeSlider) && isActive) {
