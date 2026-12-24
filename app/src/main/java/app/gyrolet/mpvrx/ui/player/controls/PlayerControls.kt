@@ -140,8 +140,10 @@ import app.gyrolet.mpvrx.ui.components.SwipeDismissibleToast
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.AdaptiveControlsContainer
+import app.gyrolet.mpvrx.ui.liquidglass.LiquidGlassPlayerKind
 import app.gyrolet.mpvrx.ui.liquidglass.LiquidPillButton
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
+import app.gyrolet.mpvrx.ui.liquidglass.LocalLiquidGlassPlayerKind
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerHdrOutputEnabled
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerLiquidGlassActive
 import app.gyrolet.mpvrx.ui.player.ControlsAnimationStyle
@@ -230,7 +232,9 @@ internal fun AudioPlayerScreen(
 ) {
   val playerPreferences = koinInject<PlayerPreferences>()
   val appearancePreferences = koinInject<AppearancePreferences>()
-  val enableLiquidGlass by appearancePreferences.liquidGlassEnabled.collectAsState()
+  val audioLiquidGlassEnabled by appearancePreferences.liquidGlassEnabled.collectAsState()
+  val liquidGlassInAudioPlayer by appearancePreferences.liquidGlassInAudioPlayer.collectAsState()
+  val enableLiquidGlass = audioLiquidGlassEnabled && liquidGlassInAudioPlayer
   val playbackQueue by PlaybackSession.queue.collectAsStateWithLifecycle()
   val activity = LocalActivity.current
   val currentPlaybackItem = playbackQueue.currentItem
@@ -331,34 +335,42 @@ internal fun AudioPlayerScreen(
   // Only sheets and panels sample this layer; the controls would otherwise sample themselves.
   val audioBackdrop = rememberLayerBackdrop()
   Box(modifier = modifier.fillMaxSize()) {
-    AudioPlayerControls(
-      viewModel = viewModel,
-      mediaTitle = mediaTitle,
-      onBackPress = onBackPress,
-      onOpenSheet = onOpenSheet,
-      onOpenPanel = onOpenPanel,
-      onSwitchToVideo = {
-        if (inAppSheet != null && activity != null) {
-          val intent =
-            Intent(activity, PlayerActivity::class.java).apply {
-              action = MediaPlaybackService.ACTION_OPEN_PLAYER
-              putExtra("is_audio", true)
-              putExtra("internal_launch", true)
-              putExtra(PlayerActivity.EXTRA_PLAYER_PRESENTATION_VIDEO, true)
-              flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-          activity.startActivity(intent)
-        } else {
-          viewModel.setAudioPlayerPresentation(false)
-        }
-      },
-      modifier = if (enableLiquidGlass) Modifier.layerBackdrop(audioBackdrop) else Modifier,
-      sheetBackdrop = audioBackdrop.takeIf { enableLiquidGlass },
-      inAppSheet = inAppSheet,
-    )
+    CompositionLocalProvider(
+      LocalLiquidGlassPlayerKind provides LiquidGlassPlayerKind.Audio,
+      LocalPlayerLiquidGlassActive provides enableLiquidGlass,
+      LocalKyantPlayerBackdrop provides audioBackdrop.takeIf { enableLiquidGlass },
+    ) {
+      AudioPlayerControls(
+        viewModel = viewModel,
+        mediaTitle = mediaTitle,
+        onBackPress = onBackPress,
+        onOpenSheet = onOpenSheet,
+        onOpenPanel = onOpenPanel,
+        onSwitchToVideo = {
+          if (inAppSheet != null && activity != null) {
+            val intent =
+              Intent(activity, PlayerActivity::class.java).apply {
+                action = MediaPlaybackService.ACTION_OPEN_PLAYER
+                putExtra("is_audio", true)
+                putExtra("internal_launch", true)
+                putExtra(PlayerActivity.EXTRA_PLAYER_PRESENTATION_VIDEO, true)
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+              }
+            activity.startActivity(intent)
+          } else {
+            viewModel.setAudioPlayerPresentation(false)
+          }
+        },
+        modifier = if (enableLiquidGlass) Modifier.layerBackdrop(audioBackdrop) else Modifier,
+        sheetBackdrop = audioBackdrop.takeIf { enableLiquidGlass },
+        inAppSheet = inAppSheet,
+      )
+    }
 
     CompositionLocalProvider(
       LocalKyantPlayerBackdrop provides audioBackdrop.takeIf { enableLiquidGlass },
+      LocalLiquidGlassPlayerKind provides LiquidGlassPlayerKind.Audio,
+      LocalPlayerLiquidGlassActive provides enableLiquidGlass,
     ) {
       PlayerSheets(
         viewModel = viewModel,
@@ -434,6 +446,7 @@ fun PlayerControls(
   val aiEnabled by aiPreferences.enabled.collectAsState()
   val realtimeSubsEnabled by aiPreferences.realtimeSubsEnabled.collectAsState()
   val liquidGlassPreference by appearancePreferences.liquidGlassEnabled.collectAsState()
+  val liquidGlassInVideoPlayer by appearancePreferences.liquidGlassInVideoPlayer.collectAsState()
   val liquidGlassInHdr by appearancePreferences.liquidGlassInHdr.collectAsState()
   val hdrOutputPreference by koinInject<DecoderPreferences>().hdrScreenOutput.collectAsState()
   val mediaCodecEmbedPreference by koinInject<DecoderPreferences>().mediaCodecEmbed.collectAsState()
@@ -442,7 +455,7 @@ fun PlayerControls(
   // mpv.conf), every player control uses its regular form, exactly as with Liquid Glass off.
   val videoLiquidGlass =
     shouldUseTextureRendering(
-      liquidGlass = liquidGlassPreference,
+      liquidGlass = liquidGlassPreference && liquidGlassInVideoPlayer,
       hdrOutput = hdrOutputPreference,
       liquidGlassInHdr = liquidGlassInHdr,
       mediaCodecEmbed = mediaCodecEmbedPreference,
@@ -649,7 +662,8 @@ fun PlayerControls(
     return
   }
   // Audio here shows album art from its own layer, which glass samples without a video renderer.
-  val enableLiquidGlass = if (defaultAudioPlayer) liquidGlassPreference else videoLiquidGlass
+  val enableLiquidGlass =
+    if (defaultAudioPlayer) liquidGlassPreference && liquidGlassInVideoPlayer else videoLiquidGlass
 
   val playerActivity = LocalActivity.current as PlayerActivity
   val configuration = LocalConfiguration.current
@@ -953,6 +967,7 @@ fun PlayerControls(
     CompositionLocalProvider(
       LocalPlayerHdrOutputEnabled provides isHdrOutputEnabled,
       LocalPlayerLiquidGlassActive provides enableLiquidGlass,
+      LocalLiquidGlassPlayerKind provides LiquidGlassPlayerKind.Video,
       LocalForceDarkPlayerButtonsBackground provides forceDarkButtonBackground,
     ) {
       PlayerControlsContentTheme {
@@ -1108,6 +1123,7 @@ fun PlayerControls(
     LocalKyantPlayerBackdrop provides playerKyantBackdrop,
     LocalPlayerHdrOutputEnabled provides isHdrOutputEnabled,
     LocalPlayerLiquidGlassActive provides enableLiquidGlass,
+    LocalLiquidGlassPlayerKind provides LiquidGlassPlayerKind.Video,
     LocalForceDarkPlayerButtonsBackground provides forceDarkButtonBackground,
     LocalPlayerButtonsOpacity provides playerButtonsBackgroundOpacity.coerceIn(0f, 1f),
   ) {

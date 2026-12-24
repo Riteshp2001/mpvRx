@@ -351,6 +351,7 @@ fun ExposedDropdownMenuBoxScope.AppComboBoxMenu(
   val connection = LocalAppComboBoxConnection.current
   val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
   val popupBlur = rememberPopupBlur(containerColor, enabled = expanded)
+  val popupContentColor = popupBlur?.contentColor ?: contentColorFor(containerColor) ?: MaterialTheme.colorScheme.onSurface
   // The exposed menu honors PrimaryEditable/SecondaryEditable anchors, keeping the IME and
   // text field focused while typing. A regular focusable DropdownMenu steals that focus.
   ExposedDropdownMenu(
@@ -371,7 +372,7 @@ fun ExposedDropdownMenuBoxScope.AppComboBoxMenu(
     content = {
       val popupView = LocalView.current
       CompositionLocalProvider(
-        LocalContentColor provides popupBlur?.contentColor ?: contentColorFor(containerColor),
+        LocalContentColor provides popupContentColor,
       ) {
         Column(
           modifier =
