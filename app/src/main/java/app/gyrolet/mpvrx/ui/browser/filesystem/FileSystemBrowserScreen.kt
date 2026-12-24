@@ -114,6 +114,7 @@ import app.gyrolet.mpvrx.ui.browser.dialogs.toPlaylistCandidates
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
 import app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper
 import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
+import app.gyrolet.mpvrx.ui.browser.selection.SelectionManager
 import app.gyrolet.mpvrx.ui.browser.sheets.PlayLinkSheet
 import app.gyrolet.mpvrx.ui.browser.states.EmptyState
 import app.gyrolet.mpvrx.ui.browser.states.LoadingState
@@ -293,7 +294,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
 
   val selectionManager =
     rememberSelectionManager(
-      items = items,
+      items = if (isSearching) searchResults else items,
       getId = ::fileSystemSelectionId,
       onDeleteItems = { selectedItems, _ ->
         viewModel.deleteItems(selectedItems)
@@ -323,7 +324,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
     }
   val isInSelectionMode = selectionManager.isInSelectionMode
   val selectedCount = selectionManager.selectedCount
-  val totalCount = items.size
+  val totalCount = if (isSearching) searchResults.size else items.size
   val onlyVideosSelected = selectedVideos.isNotEmpty() && selectedFolders.isEmpty()
   val foldersBlacklistedMessage = stringResource(app.gyrolet.mpvrx.R.string.pref_folders_blacklisted)
   val showSelectionInfo =
@@ -359,6 +360,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
   LaunchedEffect(isInSelectionMode) {
     if (isInSelectionMode) {
       // Entering selection mode: Hide bottom navigation immediately, then show floating bar
+      keyboardController?.hide()
       showBottomNavigation = false
       showFloatingBottomBar = true
     } else {
@@ -591,7 +593,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
         app.gyrolet.mpvrx.ui.theme
           .wallpaperAwareBackgroundColor(),
       topBar = {
-        if (isSearching) {
+        if (isSearching && !isInSelectionMode) {
           // Search mode - show search bar instead of top bar
           InlineSearchBar(
             query = searchQuery,
@@ -872,6 +874,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
               searchQuery = searchQuery,
               searchResults = searchResults,
               isLoading = isSearchLoading,
+              selectionManager = selectionManager,
               videoFilesWithPlayback = videoFilesWithPlayback,
               recentlyPlayedFilePath = recentlyPlayedFilePath,
               newVideoIds = newVideoIds,
@@ -880,13 +883,29 @@ fun FileSystemBrowserScreen(path: String? = null) {
               isAtRoot = isAppRoot,
               navigationBarHeight = navigationBarHeight,
               isFabVisible = isFabVisible, // Pass FAB visibility state
-              onVideoClick = { video ->
-                MediaUtils.playFile(video, context, "search")
+              onVideoClick = { videoFile ->
+                if (isInSelectionMode && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
+                  selectionManager.toggleFromUser(videoFile)
+                } else if (!isInSelectionMode) {
+                  MediaUtils.playFile(videoFile.video, context, "search")
+                }
               },
               onFolderClick = { folder ->
-                backstack.navigateTo(FileSystemDirectoryScreen(folder.path))
-                isSearching = false
-                searchQuery = ""
+                if (isInSelectionMode && !ZipArchiveMedia.isBrowserPath(folder.path)) {
+                  selectionManager.toggleFromUser(folder)
+                } else if (!isInSelectionMode) {
+                  backstack.navigateTo(FileSystemDirectoryScreen(folder.path))
+                  isSearching = false
+                  searchQuery = ""
+                }
+              },
+              onFolderLongClick = { folder ->
+                if (!ZipArchiveMedia.isBrowserPath(folder.path)) selectionManager.handleLongClick(folder)
+              },
+              onVideoLongClick = { videoFile ->
+                if (!ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
+                  selectionManager.handleLongClick(videoFile)
+                }
               },
               modifier = Modifier,
             )
@@ -2029,6 +2048,7 @@ private fun FileSystemSearchContent(
   searchQuery: String,
   searchResults: List<FileSystemItem>,
   isLoading: Boolean,
+  selectionManager: SelectionManager<FileSystemItem, String>,
   videoFilesWithPlayback: Map<Long, Float>,
   recentlyPlayedFilePath: String?,
   newVideoIds: Set<Long>,
@@ -2036,8 +2056,10 @@ private fun FileSystemSearchContent(
   isAtRoot: Boolean,
   navigationBarHeight: Dp,
   isFabVisible: androidx.compose.runtime.MutableState<Boolean>, // Add FAB visibility state
-  onVideoClick: (app.gyrolet.mpvrx.domain.media.model.Video) -> Unit,
+  onVideoClick: (FileSystemItem.VideoFile) -> Unit,
   onFolderClick: (FileSystemItem.Folder) -> Unit,
+  onFolderLongClick: (FileSystemItem.Folder) -> Unit,
+  onVideoLongClick: (FileSystemItem.VideoFile) -> Unit,
   onChanged: () -> Unit,
   modifier: Modifier = Modifier,
   archiveMode: Boolean = false,
@@ -2266,11 +2288,16 @@ private fun FileSystemSearchContent(
 
                   FolderCard(
                     folder = folderModel,
-                    isSelected = false,
+                    isSelected = selectionManager.isSelected(folder),
                     isRecentlyPlayed = false,
                     onClick = { onFolderClick(folder) },
-                    onLongClick = null,
-                    onThumbClick = { onFolderClick(folder) },
+                    onLongClick = if (archiveFolder) null else ({ onFolderLongClick(folder) }),
+                    onThumbClick =
+                      if (tapThumbnailToSelect && !archiveFolder) {
+                        { selectionManager.toggleFromUser(folder) }
+                      } else {
+                        { onFolderClick(folder) }
+                      },
                     newVideoCount = folder.newCount,
                     isGridMode = true,
                     uiConfig = folderCardUiConfig,
@@ -2299,10 +2326,15 @@ private fun FileSystemSearchContent(
                       videoFilesWithPlayback[videoFile.video.id]
                         ?: swipePlaybackInfo[videoFile.video.path]?.progressPercentage,
                     isRecentlyPlayed = RecentlyPlayedOps.matchesVideoPath(recentlyPlayedFilePath, videoFile.video),
-                    isSelected = false,
-                    onClick = { onVideoClick(videoFile.video) },
-                    onLongClick = null,
-                    onThumbClick = { onVideoClick(videoFile.video) },
+                    isSelected = selectionManager.isSelected(videoFile),
+                    onClick = { onVideoClick(videoFile) },
+                    onLongClick = if (ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) null else ({ onVideoLongClick(videoFile) }),
+                    onThumbClick =
+                      if (tapThumbnailToSelect && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
+                        { selectionManager.toggleFromUser(videoFile) }
+                      } else {
+                        { onVideoClick(videoFile) }
+                      },
                     isOldAndUnplayed = swipePlaybackInfo[videoFile.video.path]?.isOldAndUnplayed == true,
                     isWatched = swipePlaybackInfo[videoFile.video.path]?.isWatched == true,
                     isGridMode = true,
@@ -2363,11 +2395,16 @@ private fun FileSystemSearchContent(
 
                 FolderCard(
                   folder = folderModel,
-                  isSelected = false,
+                  isSelected = selectionManager.isSelected(folder),
                   isRecentlyPlayed = false,
                   onClick = { onFolderClick(folder) },
-                  onLongClick = null,
-                  onThumbClick = { onFolderClick(folder) },
+                  onLongClick = if (archiveFolder) null else ({ onFolderLongClick(folder) }),
+                  onThumbClick =
+                    if (tapThumbnailToSelect && !archiveFolder) {
+                      { selectionManager.toggleFromUser(folder) }
+                    } else {
+                      { onFolderClick(folder) }
+                    },
                   newVideoCount = folder.newCount,
                   isGridMode = false,
                   uiConfig = folderCardUiConfig,
@@ -2389,10 +2426,15 @@ private fun FileSystemSearchContent(
                     videoFilesWithPlayback[videoFile.video.id]
                       ?: swipePlaybackInfo[videoFile.video.path]?.progressPercentage,
                   isRecentlyPlayed = RecentlyPlayedOps.matchesVideoPath(recentlyPlayedFilePath, videoFile.video),
-                  isSelected = false,
-                  onClick = { onVideoClick(videoFile.video) },
-                  onLongClick = null,
-                  onThumbClick = { onVideoClick(videoFile.video) },
+                  isSelected = selectionManager.isSelected(videoFile),
+                  onClick = { onVideoClick(videoFile) },
+                  onLongClick = if (ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) null else ({ onVideoLongClick(videoFile) }),
+                  onThumbClick =
+                    if (tapThumbnailToSelect && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
+                      { selectionManager.toggleFromUser(videoFile) }
+                    } else {
+                      { onVideoClick(videoFile) }
+                    },
                   isOldAndUnplayed = swipePlaybackInfo[videoFile.video.path]?.isOldAndUnplayed == true,
                   isGridMode = false,
                   isWatched = swipePlaybackInfo[videoFile.video.path]?.isWatched == true,

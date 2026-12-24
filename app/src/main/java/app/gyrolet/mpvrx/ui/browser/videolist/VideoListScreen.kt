@@ -64,6 +64,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -220,6 +221,7 @@ data class VideoListScreen(
     var internalSearchQuery by rememberSaveable { mutableStateOf("") }
     var internalIsSearching by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     val displayedVideosWithInfo =
       remember(sortedVideosWithInfo, internalSearchQuery, internalIsSearching) {
         if (!internalIsSearching || internalSearchQuery.isBlank()) {
@@ -287,7 +289,7 @@ data class VideoListScreen(
     // Selection manager
     val selectionManager =
       rememberSelectionManager(
-        items = sortedVideos,
+        items = displayedVideosWithInfo.map { it.video },
         getId = { it.id },
         onDeleteItems = { items, _ -> viewModel.deleteVideos(items) },
         onRenameItem = { video, newName -> viewModel.renameVideo(video, newName) },
@@ -410,6 +412,7 @@ data class VideoListScreen(
     LaunchedEffect(selectionManager.isInSelectionMode) {
       if (selectionManager.isInSelectionMode) {
         // Entering selection mode: Show floating bar immediately
+        keyboardController?.hide()
         showFloatingBottomBar = true
       } else {
         // Exiting selection mode: Hide floating bar
@@ -421,9 +424,14 @@ data class VideoListScreen(
     app.gyrolet.mpvrx.ui.browser
       .NavigationBarSelectionEffect(selectionManager.isInSelectionMode)
 
-    // Predictive back: Only intercept when in selection mode
-    BackHandler(enabled = selectionManager.isInSelectionMode) {
-      selectionManager.clear()
+    // Predictive back: selection first, then search, matching the other library screens.
+    BackHandler(enabled = selectionManager.isInSelectionMode || internalIsSearching) {
+      if (selectionManager.isInSelectionMode) {
+        selectionManager.clear()
+      } else {
+        internalIsSearching = false
+        internalSearchQuery = ""
+      }
     }
 
     val bottomBarBackdrop = rememberBrowserBottomBarBackdrop()
@@ -439,7 +447,7 @@ data class VideoListScreen(
           app.gyrolet.mpvrx.ui.theme
             .wallpaperAwareBackgroundColor(),
         topBar = {
-          if (internalIsSearching) {
+          if (internalIsSearching && !selectionManager.isInSelectionMode) {
             InlineSearchBar(
               query = internalSearchQuery,
               onQueryChange = { internalSearchQuery = it },
@@ -473,7 +481,7 @@ data class VideoListScreen(
               title = displayFolderName,
               isInSelectionMode = selectionManager.isInSelectionMode,
               selectedCount = selectionManager.selectedCount,
-              totalCount = sortedVideosWithInfo.size,
+              totalCount = displayedVideosWithInfo.size,
               onBackClick = {
                 if (selectionManager.isInSelectionMode) {
                   selectionManager.clear()

@@ -337,6 +337,7 @@ fun MediaLibraryContent(forceAudio: Boolean = false) {
 
   LaunchedEffect(selectionManager.isInSelectionMode, mediaType) {
     showFloatingBottomBar = selectionManager.isInSelectionMode
+    if (selectionManager.isInSelectionMode) keyboardController?.hide()
   }
   app.gyrolet.mpvrx.ui.browser.NavigationBarSelectionEffect(
     inSelectionMode = selectionManager.isInSelectionMode,
@@ -432,7 +433,7 @@ fun MediaLibraryContent(forceAudio: Boolean = false) {
         app.gyrolet.mpvrx.ui.theme
           .wallpaperAwareBackgroundColor(),
       topBar = {
-        if (isSearching) {
+        if (isSearching && !selectionManager.isInSelectionMode) {
           InlineSearchBar(
             query = searchQuery,
             onQueryChange = { searchQuery = it },
