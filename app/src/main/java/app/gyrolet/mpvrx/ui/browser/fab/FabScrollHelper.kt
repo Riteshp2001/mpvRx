@@ -12,7 +12,6 @@ package app.gyrolet.mpvrx.ui.browser.fab
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -25,7 +24,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import app.gyrolet.mpvrx.ui.tv.isTelevision
@@ -58,7 +56,6 @@ object FabScrollHelper {
         modifier =
           modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.32f))
             .pointerInput(Unit) {
               awaitEachGesture {
                 val down = awaitFirstDown(pass = PointerEventPass.Initial)
