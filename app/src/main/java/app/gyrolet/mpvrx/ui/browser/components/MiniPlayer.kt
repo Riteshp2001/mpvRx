@@ -675,11 +675,14 @@ private fun MiniPlayerContent(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       // Music Cover Art
+      val inAppSheet = app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet.current
       Box(
         modifier =
           Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .onGloballyPositioned { coords ->
+              inAppSheet?.miniArtworkBounds = coords.boundsInRoot()
+            }.clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
       ) {

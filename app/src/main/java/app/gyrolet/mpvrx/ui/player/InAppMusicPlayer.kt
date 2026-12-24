@@ -174,6 +174,8 @@ class InAppMusicSheetState internal constructor(
 
   // Geometry in root coordinates, recorded during layout so the first moving frame is placed.
   internal var miniBounds by mutableStateOf(Rect.Zero)
+  internal var miniArtworkBounds by mutableStateOf(Rect.Zero)
+  internal var fullArtworkBounds by mutableStateOf(Rect.Zero)
   internal var miniCornerRadius by mutableFloatStateOf(0f)
   internal var miniLayer: GraphicsLayer? = null
   internal var hostOrigin by mutableStateOf(Offset.Zero)

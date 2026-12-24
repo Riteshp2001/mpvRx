@@ -83,6 +83,7 @@ internal fun ConnectedInfoStatCard(
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
+  val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
   Surface(
     onClick = onClick,
     modifier = modifier.appPressFeedback(interactionSource, pressedScale = 0.985f),
@@ -98,7 +99,12 @@ internal fun ConnectedInfoStatCard(
       animatedConnectedContainerColor(
         selected = false,
         pressed = pressed,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor =
+          if (frostedGlass) {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+          } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+          },
       ),
     interactionSource = interactionSource,
     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -110,8 +116,13 @@ internal fun ConnectedInfoStatCard(
     ) {
       Surface(
         shape = RoundedCornerShape(12.dp),
-        color = accentColor.copy(alpha = 0.12f),
-        contentColor = accentColor,
+        color =
+          if (frostedGlass) {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+          } else {
+            accentColor.copy(alpha = 0.12f)
+          },
+        contentColor = if (frostedGlass) MaterialTheme.colorScheme.onSurface else accentColor,
         modifier = Modifier.size(40.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {

@@ -4,6 +4,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -74,6 +76,16 @@ import app.gyrolet.mpvrx.presentation.components.ConfirmDialog
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
+import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
+import app.gyrolet.mpvrx.ui.liquidglass.drawShapeTint
+import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
+import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassEffects
+import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
@@ -117,6 +129,10 @@ fun LyricsEditAction(
   } else {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val backdrop = LocalKyantPlayerBackdrop.current
+    val glassEnabled = liquidGlassActive() && backdrop != null
+    val glassSettings = rememberLiquidGlassSettings()
+    val reducedMotion = AppMotion.playerReducedMotion()
     val shape =
       rememberConnectedShape(
         connectedIndex,
@@ -125,32 +141,93 @@ fun LyricsEditAction(
         tokens = AppConnectedControlShapeTokens,
         pressed = pressed,
       )
-    Surface(
-      onClick = { viewModel.openLyricsEditor(origin) },
-      enabled = enabled,
-      shape = shape,
-      interactionSource = interactionSource,
-      color =
-        animatedConnectedContainerColor(
-          selected = false,
-          pressed = pressed,
-          enabled = enabled,
-          containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        ),
-      contentColor =
-        if (enabled) {
-          MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-        },
-      modifier = modifier.appPressFeedback(interactionSource, enabled, pressedScale = 0.95f),
-    ) {
-      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val glowStrength = if (enabled) 1f else 0.45f
+    if (glassEnabled && backdrop != null) {
+      val tintColor = Color.White.copy(alpha = if (pressed) 0.16f else 0.08f)
+      Box(
+        modifier =
+          modifier
+            .appPressFeedback(interactionSource, enabled, pressedScale = 0.95f)
+            .drawBackdrop(
+              backdrop = backdrop,
+              shape = { shape },
+              effects = {
+                liquidGlassEffects(
+                  glassSettings,
+                  blurRadius = 8.dp.toPx(),
+                  refractionHeight = 8.dp.toPx(),
+                  refractionAmount = 14.dp.toPx(),
+                  vibrant = true,
+                  refractionEnabled = !reducedMotion,
+                )
+              },
+              highlight = {
+                glassSettings.highlight(
+                  Highlight.Ambient.copy(alpha = (if (reducedMotion) 0.28f else 0.52f) * glowStrength),
+                )
+              },
+              shadow = {
+                Shadow(radius = 3.dp, color = Color.Black.copy(alpha = 0.16f * glowStrength))
+              },
+              innerShadow = {
+                InnerShadow(radius = 2.dp, color = Color.White.copy(alpha = 0.14f * glowStrength))
+              },
+              onDrawSurface = {
+                drawShapeTint(shape, glassSettings.surfaceColor(tintColor))
+              },
+            ).connectedGlassRim(
+              shape = shape,
+              joinedAtTop = false,
+              strength = glowStrength * glassSettings.highlightStrength.coerceAtMost(1f),
+            ).clip(shape)
+            .clickable(
+              interactionSource = interactionSource,
+              indication = androidx.compose.material3.ripple(bounded = true),
+              enabled = enabled,
+              onClick = { viewModel.openLyricsEditor(origin) },
+            ),
+        contentAlignment = Alignment.Center,
+      ) {
         Icon(
           Icons.RoundedFilled.Edit,
           contentDescription = stringResource(R.string.lyrics_editor_title),
+          tint =
+            if (enabled) {
+              MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+              MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            },
           modifier = Modifier.size(22.dp),
         )
+      }
+    } else {
+      Surface(
+        onClick = { viewModel.openLyricsEditor(origin) },
+        enabled = enabled,
+        shape = shape,
+        interactionSource = interactionSource,
+        color =
+          animatedConnectedContainerColor(
+            selected = false,
+            pressed = pressed,
+            enabled = enabled,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+          ),
+        contentColor =
+          if (enabled) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+          },
+        modifier = modifier.appPressFeedback(interactionSource, enabled, pressedScale = 0.95f),
+      ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Icon(
+            Icons.RoundedFilled.Edit,
+            contentDescription = stringResource(R.string.lyrics_editor_title),
+            modifier = Modifier.size(22.dp),
+          )
+        }
       }
     }
   }
