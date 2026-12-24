@@ -491,11 +491,11 @@ fun MusicLibraryContent(
   ) {
     when {
       isFabExpanded.value && !quickPlayFabDirect -> isFabExpanded.value = false
+      activeSelectionManager.isInSelectionMode -> activeSelectionManager.clear()
       isSearchActive -> {
         isSearchActive = false
         musicViewModel.setSearchQuery("")
       }
-      activeSelectionManager.isInSelectionMode -> activeSelectionManager.clear()
     }
   }
 
@@ -521,7 +521,7 @@ fun MusicLibraryContent(
         Column(
           modifier = Modifier.fillMaxWidth().background(browserHeaderColor(), BrowserHeaderShape),
         ) {
-          if (isSearchActive) {
+          if (isSearchActive && !activeSelectionManager.isInSelectionMode) {
             InlineSearchBar(
               query = searchQuery,
               onQueryChange = musicViewModel::setSearchQuery,
