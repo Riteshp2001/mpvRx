@@ -34,6 +34,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -43,10 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.ui.icons.AppIcon
+import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.presentation.components.LiquidGlassStyle
 import app.gyrolet.mpvrx.presentation.components.LiquidGlassSurface
 import app.gyrolet.mpvrx.presentation.components.LocalLiquidGlassBackdrop
@@ -187,6 +191,34 @@ internal fun AppToggleFab(
       }
     }
   }
+}
+
+/**
+ * Icon helper for [AppToggleFab] that uses explicit high-contrast tint and smooth rotation in
+ * Liquid Glass mode (avoiding M3's `animateIcon` white-on-white tint) and delegates to
+ * [animateIcon] in Material 3 mode.
+ */
+@Composable
+internal fun AppToggleFabIcon(
+  imageVector: AppIcon,
+  checkedProgress: Float,
+  contentDescription: String? = null,
+  enabled: Boolean = true,
+) {
+  val useGlass = liquidGlassActive() && LocalLiquidGlassBackdrop.current != null
+  Icon(
+    imageVector = imageVector,
+    contentDescription = contentDescription,
+    tint = LocalContentColor.current,
+    modifier =
+      if (useGlass) {
+        Modifier.graphicsLayer {
+          rotationZ = if (enabled) checkedProgress * 90f else 0f
+        }
+      } else {
+        Modifier.animateIcon({ if (enabled) checkedProgress else 0f })
+      },
+  )
 }
 
 /**
