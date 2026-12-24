@@ -292,6 +292,30 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalTextApi::class)
+private val TitleMorphFonts: List<FontFamily> =
+  listOf(500, 550, 600, 650, 700, 750, 800).map { wght ->
+    FontFamily(
+      Font(
+        resId = R.font.gflex_variable,
+        weight = FontWeight(wght),
+        variationSettings = FontVariation.Settings(FontVariation.weight(wght)),
+      ),
+    )
+  }
+
+@OptIn(ExperimentalTextApi::class)
+private val ArtistMorphFonts: List<FontFamily> =
+  listOf(400, 450, 500).map { wght ->
+    FontFamily(
+      Font(
+        resId = R.font.gflex_variable,
+        weight = FontWeight(wght),
+        variationSettings = FontVariation.Settings(FontVariation.weight(wght)),
+      ),
+    )
+  }
+
 internal data class AudioPresentationMetadata(
   val artwork: Bitmap?,
   val artist: String?,
@@ -2676,11 +2700,12 @@ fun AudioPlayerControls(
               animVisScope != null
             ) {
               with(sharedScope) {
-                Modifier.sharedElement(
-                  sharedContentState = rememberSharedContentState("active-player-title"),
-                  animatedVisibilityScope = animVisScope,
-                  boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
-                )
+                Modifier
+                  .sharedElement(
+                    sharedContentState = rememberSharedContentState("active-player-title"),
+                    animatedVisibilityScope = animVisScope,
+                    boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+                  ).skipToLookaheadSize()
               }
             } else {
               Modifier
@@ -2696,11 +2721,12 @@ fun AudioPlayerControls(
               animVisScope != null
             ) {
               with(sharedScope) {
-                Modifier.sharedElement(
-                  sharedContentState = rememberSharedContentState("active-player-artist"),
-                  animatedVisibilityScope = animVisScope,
-                  boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
-                )
+                Modifier
+                  .sharedElement(
+                    sharedContentState = rememberSharedContentState("active-player-artist"),
+                    animatedVisibilityScope = animVisScope,
+                    boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+                  ).skipToLookaheadSize()
               }
             } else {
               Modifier
@@ -2713,35 +2739,17 @@ fun AudioPlayerControls(
               1f
             }
           val isTextMorphing = morphT < 0.999f
-          @OptIn(ExperimentalTextApi::class)
           val titleMorphFontFamily =
             if (isTextMorphing) {
-              val wght = ((androidx.compose.ui.util.lerp(500f, 800f, morphT) / 10f).roundToInt() * 10).coerceIn(500, 800)
-              remember(wght) {
-                FontFamily(
-                  Font(
-                    resId = R.font.gflex_variable,
-                    weight = FontWeight(wght),
-                    variationSettings = FontVariation.Settings(FontVariation.weight(wght)),
-                  ),
-                )
-              }
+              val idx = (morphT * (TitleMorphFonts.size - 1)).roundToInt().coerceIn(TitleMorphFonts.indices)
+              TitleMorphFonts[idx]
             } else {
               fontFamilyForText(displayTitle)
             }
-          @OptIn(ExperimentalTextApi::class)
           val artistMorphFontFamily =
             if (isTextMorphing) {
-              val wght = ((androidx.compose.ui.util.lerp(400f, 500f, morphT) / 10f).roundToInt() * 10).coerceIn(400, 500)
-              remember(wght) {
-                FontFamily(
-                  Font(
-                    resId = R.font.gflex_variable,
-                    weight = FontWeight(wght),
-                    variationSettings = FontVariation.Settings(FontVariation.weight(wght)),
-                  ),
-                )
-              }
+              val idx = (morphT * (ArtistMorphFonts.size - 1)).roundToInt().coerceIn(ArtistMorphFonts.indices)
+              ArtistMorphFonts[idx]
             } else {
               fontFamilyForText(displayArtist)
             }

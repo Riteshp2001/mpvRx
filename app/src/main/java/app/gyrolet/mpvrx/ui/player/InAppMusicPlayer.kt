@@ -144,7 +144,7 @@ val LocalPlayerAnimatedVisibilityScope = staticCompositionLocalOf<AnimatedVisibi
 internal val AmllSharedBoundsTransform =
   BoundsTransform { _, _ ->
     tween(
-      durationMillis = 380,
+      durationMillis = 760,
       easing = EaseOutCubic,
     )
   }
@@ -389,7 +389,7 @@ private val SheetSpring =
 
 private val SheetTween =
   tween<Float>(
-    durationMillis = 380,
+    durationMillis = 760,
     easing = EaseOutCubic,
   )
 
@@ -726,8 +726,8 @@ fun InAppMusicPlayerSheet(
       if (state.spatialZoomEnabled && !state.openedFromMiniPlayer) {
         transition.AnimatedVisibility(
           visible = { it },
-          enter = fadeIn(animationSpec = tween(durationMillis = 380, easing = EaseOutCubic)),
-          exit = fadeOut(animationSpec = tween(durationMillis = 380, easing = EaseOutCubic)),
+          enter = fadeIn(animationSpec = tween(durationMillis = 760, easing = EaseOutCubic)),
+          exit = fadeOut(animationSpec = tween(durationMillis = 760, easing = EaseOutCubic)),
           modifier = Modifier.fillMaxSize(),
         ) {
           androidx.compose.runtime.CompositionLocalProvider(
