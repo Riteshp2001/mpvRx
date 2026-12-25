@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -280,9 +281,10 @@ internal fun ResponsiveBottomSheet(
     contentColor = contentColor,
     dragHandle = null,
     // Material consumes top insets based on its moving offset. Reserve the top in the
-    // height limit instead, so the entrance doesn't repeatedly resize the sheet.
+    // height limit instead, so the entrance doesn't repeatedly resize the sheet. Bottom
+    // insets pad the content below, so the sheet surface reaches the screen edge.
     contentWindowInsets = {
-      CenteredSheetInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+      CenteredSheetInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     },
     properties =
       ModalBottomSheetProperties(
@@ -295,6 +297,7 @@ internal fun ResponsiveBottomSheet(
       reservedTopInsets = WindowInsets.safeDrawing,
       modifier =
         Modifier
+          .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
           .then(popupBlur?.modifier ?: Modifier)
           .then(if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier),
     ) { resize ->
