@@ -155,7 +155,7 @@ class VideoMetadataCacheRepository(
     withContext(Dispatchers.IO) {
       ensureMetadataVersion()
       val key = contentKey(video.path, video.uri)
-      val versionKey = "$key|${video.size}|${video.dateModified}"
+      val versionKey = "$key|${video.size}|${video.dateModified}".takeIf { video.size > 0L && video.dateModified > 0L }
       contentLocks[(key.hashCode() and Int.MAX_VALUE) % contentLocks.size].withLock {
         val cached = dao.getMetadata(key, video.dateModified, video.size)
         if (cached != null && cached.duration > 0L) {
@@ -213,7 +213,9 @@ class VideoMetadataCacheRepository(
       ensureMetadataVersion()
       val path = file.absolutePath
       val size = file.length()
-      val dateModified = file.lastModified() / 1000
+      val modifiedMs = file.lastModified()
+      val dateModified = modifiedMs / 1000
+      val versionKey = "$path|$size|$modifiedMs".takeIf { size > 0L && modifiedMs > 0L }
 
       // Try cache first
       val cached = dao.getMetadata(path, dateModified, size)
@@ -231,7 +233,7 @@ class VideoMetadataCacheRepository(
           )
         if (!includeVideoCodec) return@withContext metadata
 
-        val codec = MediaInfoOps.extractVideoCodec(context, uri, displayName)
+        val codec = MediaInfoOps.extractVideoCodec(context, uri, displayName, versionKey)
         return@withContext metadata.copy(
           videoCodec = codec.label,
           videoCodecMimeType = codec.mimeType,
@@ -240,7 +242,7 @@ class VideoMetadataCacheRepository(
 
       // Cache miss - extract metadata
       Log.d(TAG, "Cache miss for $displayName, extracting metadata")
-      val result = MediaInfoOps.extractBasicMetadata(context, uri, displayName)
+      val result = MediaInfoOps.extractBasicMetadata(context, uri, displayName, versionKey)
 
       result
         .onSuccess { metadata ->
@@ -338,9 +340,11 @@ class VideoMetadataCacheRepository(
                   async {
                     val path = file.absolutePath
                     val size = file.length()
-                    val dateModified = file.lastModified() / 1000
+                    val modifiedMs = file.lastModified()
+                    val dateModified = modifiedMs / 1000
+                    val versionKey = "$path|$size|$modifiedMs".takeIf { size > 0L && modifiedMs > 0L }
 
-                    val result = MediaInfoOps.extractBasicMetadata(context, uri, displayName)
+                    val result = MediaInfoOps.extractBasicMetadata(context, uri, displayName, versionKey)
                     result
                       .onSuccess { metadata ->
                         if (metadata.durationMs > 0L) {
@@ -394,7 +398,11 @@ class VideoMetadataCacheRepository(
                 .mapNotNull { path ->
                   val source = sourceByPath[path] ?: return@mapNotNull null
                   async {
-                    val codec = MediaInfoOps.extractVideoCodec(context, source.second, source.third)
+                    val file = source.first
+                    val size = file.length()
+                    val modifiedMs = file.lastModified()
+                    val versionKey = "${file.absolutePath}|$size|$modifiedMs".takeIf { size > 0L && modifiedMs > 0L }
+                    val codec = MediaInfoOps.extractVideoCodec(context, source.second, source.third, versionKey)
                     path to
                       results.getValue(path).copy(
                         videoCodec = codec.label,

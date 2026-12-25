@@ -316,7 +316,7 @@ internal fun ScreenNavDisplay(
         // Back gesture stays in PreEnter, so the preview still runs from that next frame on.
         var enteringFirstFrame by remember(route) { mutableStateOf(true) }
         LaunchedEffect(route) { enteringFirstFrame = false }
-        val diagnosticName = route::class.simpleName ?: route.toString()
+        val diagnosticName = route::class.simpleName ?: "UnknownScreen"
         DisposableEffect(route) {
           UiDiagnostics.onScreenEntered(diagnosticName)
           onDispose { UiDiagnostics.onScreenExited(diagnosticName) }

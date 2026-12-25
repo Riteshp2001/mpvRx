@@ -68,6 +68,7 @@ import kotlin.math.roundToInt
 
 private const val NETWORK_THUMBNAIL_FAILURE_RETRY_MS = 30_000L
 private const val LOCAL_THUMBNAIL_FAILURE_RETRY_MS = 60_000L
+private const val RESOLVED_PATH_TTL_MS = 60_000L
 private const val AUDIO_ARTWORK_SMALL_TIER_PX = 256
 
 // Audio artwork is cached at the smallest tier that covers the card; larger cards use their own size.
@@ -120,13 +121,22 @@ class ThumbnailRepository(
   // Lets composition reuse keys already computed on worker threads.
   private val resolvedThumbnailKeys = LruCache<String, String>(4096)
 
+  // A thumbnail request builds memory and disk keys, then may check sidecar art or decode.
+  // All those steps used to re-query MediaStore for the same indexed URI.
+  private data class PathVersion(val uri: Uri, val path: String, val size: Long, val modified: Long)
+  private data class ResolvedPath(val path: String, val resolvedAt: Long)
+  private val resolvedContentPaths = LruCache<PathVersion, ResolvedPath>(2048)
+  private val pathResolutionLocks = Array(64) { Any() }
+
   private data class ResolvedMetadata(
     val size: Long,
     val dateModified: Long,
     val duration: Long,
   )
 
-  private val localMetadataCache = ConcurrentHashMap<String, ResolvedMetadata>()
+  private data class MetadataVersion(val source: String, val size: Long, val modified: Long, val duration: Long)
+  private data class CachedMetadata(val metadata: ResolvedMetadata, val resolvedAt: Long)
+  private val localMetadataCache = LruCache<MetadataVersion, CachedMetadata>(2048)
   private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val maxConcurrentFolders = 3
 
@@ -343,10 +353,7 @@ class ThumbnailRepository(
       return null
     }
 
-    val key = thumbnailKey(video, widthPx, heightPx)
-    return synchronized(memoryCache) {
-      memoryCache.get(key)
-    }
+    return peekThumbnailFromMemory(video, widthPx, heightPx)
   }
 
   /** Publish the new generator only after the old cache has been removed. */
@@ -368,7 +375,8 @@ class ThumbnailRepository(
       workLimits = WorkLimits(thumbnailParallelism())
       diskVideoBaseKeyCache.clear()
       resolvedThumbnailKeys.evictAll()
-      localMetadataCache.clear()
+      resolvedContentPaths.evictAll()
+      localMetadataCache.evictAll()
       networkThumbnailFailedAt.clear()
       synchronized(localThumbnailFailedAt) { localThumbnailFailedAt.evictAll() }
 
@@ -501,13 +509,13 @@ class ThumbnailRepository(
     width: Int,
     height: Int,
     generator: ThumbnailGenerator = browserPreferences.thumbnailGenerator.get(),
-  ): String =
-    (
+  ): String {
+    val identity = peekIdentity(video, width, height, generator)
+    return (
       "${videoBaseKey(video)}|$width|$height|${thumbnailModeKey()}|${thumbnailQualityKey()}" +
         thumbnailGeneratorCacheKey(video, generator)
-    ).also { key ->
-      resolvedThumbnailKeys.put(peekIdentity(video, width, height, generator), key)
-    }
+    ).also { key -> resolvedThumbnailKeys.put(identity, key) }
+  }
 
   /**
    * Non-blocking peek for composition. Building a key can hit the filesystem or MediaStore, so this
@@ -600,7 +608,31 @@ class ThumbnailRepository(
         } else {
           video.uri
         }
-      val resolved = runCatching { targetUri.resolveLocalPath(context) }.getOrNull()
+      // Only cache provider identities with a known file version. Unknown or changed files
+      // must resolve afresh, and a missing path/permission is never cached as a success.
+      val version =
+        if (video.size > 0L && video.dateModified > 0L) {
+          PathVersion(targetUri, raw, video.size, video.dateModified)
+        } else {
+          null
+        }
+      val resolved =
+        if (version == null) {
+          runCatching { targetUri.resolveLocalPath(context) }.getOrNull()
+        } else {
+          // Requests for the same card can start together. Recheck within a small striped lock
+          // so one URI/version has at most one provider lookup in flight.
+          synchronized(pathResolutionLocks[(version.hashCode() and Int.MAX_VALUE) % pathResolutionLocks.size]) {
+            val cached = resolvedContentPaths.get(version)
+            if (cached != null && SystemClock.elapsedRealtime() - cached.resolvedAt < RESOLVED_PATH_TTL_MS) {
+              cached.path
+            } else {
+              runCatching { targetUri.resolveLocalPath(context) }.getOrNull()?.takeIf(String::isNotBlank)?.also {
+                resolvedContentPaths.put(version, ResolvedPath(it, SystemClock.elapsedRealtime()))
+              }
+            }
+          }
+        }
       if (!resolved.isNullOrBlank()) return resolved
     }
 
@@ -620,7 +652,11 @@ class ThumbnailRepository(
       return ResolvedMetadata(video.size, video.dateModified, video.duration)
     }
 
-    localMetadataCache[source]?.let { return it }
+    val version = MetadataVersion(source, video.size, video.dateModified, video.duration)
+    // A path alone is not a version: an edited/replaced item may reuse it.
+    localMetadataCache.get(version)?.let { cached ->
+      if (SystemClock.elapsedRealtime() - cached.resolvedAt < RESOLVED_PATH_TTL_MS) return cached.metadata
+    }
 
     var size = video.size
     var dateModified = video.dateModified
@@ -671,7 +707,7 @@ class ThumbnailRepository(
       }
 
     val resolved = ResolvedMetadata(size, dateModified, duration)
-    localMetadataCache[source] = resolved
+    localMetadataCache.put(version, CachedMetadata(resolved, SystemClock.elapsedRealtime()))
     return resolved
   }
 

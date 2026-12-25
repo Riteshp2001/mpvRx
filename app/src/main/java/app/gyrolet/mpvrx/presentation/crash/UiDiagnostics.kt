@@ -33,12 +33,14 @@ object UiDiagnostics {
 
   // Frame/screen counters are only touched on the main thread (frame callback and the hooks).
   private var startedActivities = 0
+  private var lastBackgroundElapsedMs: Long? = null
   private var lastFrameNanos = 0L
   private val window = FrameStats()
   private val screen = FrameStats()
   private var lastSummaryElapsedMs = 0L
   private var lastStallLogElapsedMs = 0L
   private var currentScreen: String? = null
+  private var screenActivity: String? = null
   private var currentSheet: String? = null
   private var currentActivity: String? = null
   private var screenEnteredElapsedMs = 0L
@@ -75,13 +77,19 @@ object UiDiagnostics {
     currentActivity = name
     startedActivities++
     if (!enabled) return
-    if (startedActivities == 1) startFrames()
-    logEvent("ACTIVITY_START name=$name")
+    if (startedActivities == 1) {
+      startFrames()
+      val idleMs = lastBackgroundElapsedMs?.let { SystemClock.elapsedRealtime() - it }
+      logEvent("ACTIVITY_START name=$name idleMs=${idleMs ?: "cold"}")
+    } else {
+      logEvent("ACTIVITY_START name=$name")
+    }
   }
 
   fun onActivityStopped(name: String) {
     if (currentActivity == name) currentActivity = null
     startedActivities = (startedActivities - 1).coerceAtLeast(0)
+    if (startedActivities == 0) lastBackgroundElapsedMs = SystemClock.elapsedRealtime()
     if (!enabled) return
     if (startedActivities == 0) Choreographer.getInstance().removeFrameCallback(frameCallback)
     logEvent("ACTIVITY_STOP name=$name")
@@ -100,6 +108,7 @@ object UiDiagnostics {
 
   fun onScreenEntered(name: String) {
     currentScreen = name
+    screenActivity = currentActivity
     if (!enabled) return
     screenEnteredElapsedMs = SystemClock.elapsedRealtime()
     screen.reset()
@@ -109,6 +118,7 @@ object UiDiagnostics {
   fun onScreenExited(name: String) {
     if (currentScreen != name) return
     currentScreen = null
+    screenActivity = null
     if (!enabled) return
     val visibleMs = SystemClock.elapsedRealtime() - screenEnteredElapsedMs
     logEvent("SCREEN_EXIT name=$name visibleMs=$visibleMs $screen")
@@ -149,7 +159,10 @@ object UiDiagnostics {
   }
 
   private fun startFrames() {
+    window.reset()
+    screen.reset()
     lastFrameNanos = 0L
+    lastStallLogElapsedMs = 0L
     lastSummaryElapsedMs = SystemClock.elapsedRealtime()
     Choreographer.getInstance().postFrameCallback(frameCallback)
   }
@@ -164,7 +177,7 @@ object UiDiagnostics {
     val jank = frameMs > vsyncMs * 2
     val stall = frameMs > maxOf(50.0, vsyncMs * 4)
     window.record(frameMs, jank, stall)
-    if (currentScreen != null) screen.record(frameMs, jank, stall)
+    if (currentScreen != null && screenActivity == currentActivity) screen.record(frameMs, jank, stall)
     val now = SystemClock.elapsedRealtime()
     if (stall) {
       if (now - lastStallLogElapsedMs >= STALL_LOG_INTERVAL_MS) {
@@ -179,7 +192,8 @@ object UiDiagnostics {
     }
   }
 
-  private fun where(): String = currentSheet ?: currentScreen ?: currentActivity ?: "unknown"
+  private fun where(): String =
+    currentSheet ?: (currentScreen.takeIf { screenActivity == currentActivity }) ?: currentActivity ?: "unknown"
 
   private fun summaryLine(kind: String): String =
     "$kind where=${where()} $window refreshHz=$refreshRateHz"
