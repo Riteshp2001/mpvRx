@@ -2963,6 +2963,8 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
     <string name="pref_audio_crossfade_title">Überblenden</string>
     <string name="pref_audio_crossfade_summary">Blendet das Ende jedes Songs in den nächsten der Warteschlange über</string>
     <string name="pref_audio_crossfade_value">%1$d s, jeder Song wird in den nächsten übergeblendet</string>
+  <string name="pref_audio_drc_title">Dynamikbereich-Kompression (DRC)</string>
+  <string name="pref_audio_drc_summary">Dynamikbereich des Tons komprimieren, um leise Dialoge zu verstärken und laute Geräusche zu dämpfen</string>
   <string name="pref_layout_portrait_playback_position">Wiedergabesteuerung im Hochformat</string>
   <string name="pref_layout_landscape_playback_position">Wiedergabesteuerung im Querformat</string>
   <string name="pref_layout_playback_center">Bildschirmmitte</string>

@@ -2936,6 +2936,8 @@
     <string name="pref_audio_crossfade_title">Плавний перехід</string>
     <string name="pref_audio_crossfade_summary">Плавно поєднує кінець кожної пісні з наступною в черзі</string>
     <string name="pref_audio_crossfade_value">%1$d с, плавний перехід між піснями</string>
+  <string name="pref_audio_drc_title">Стиснення динамічного діапазону (DRC)</string>
+  <string name="pref_audio_drc_summary">Стискати динамічний діапазон, щоб підсилити тихі діалоги та приглушити гучні звуки</string>
   <string name="pref_layout_portrait_playback_position">Керування відтворенням у портретному режимі</string>
   <string name="pref_layout_landscape_playback_position">Керування відтворенням в альбомному режимі</string>
   <string name="pref_layout_playback_center">У центрі екрана</string>

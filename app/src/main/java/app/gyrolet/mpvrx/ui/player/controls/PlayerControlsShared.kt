@@ -870,11 +870,12 @@ fun RenderPlayerButton(
         val filtersConfigOwned = isMpvOptionOwnedByConfig("af")
         val audioPreferences = koinInject<AudioPreferences>()
         val normalization by audioPreferences.volumeNormalization.collectAsState()
+        val compression by audioPreferences.drcEnabled.collectAsState()
         // Every audio filter lives in mpv's chain: these switches, the equalizer, AutoEq, reversed
         // stereo, and any filter mpv.conf or a script adds. Like subtitles, the button shows it.
         val audioFilters by PlaybackSession.propString["af"].collectAsState()
         val audioProcessingActive =
-          !audioFilters.isNullOrBlank() || (!filtersConfigOwned && normalization)
+          !audioFilters.isNullOrBlank() || (!filtersConfigOwned && (normalization || compression))
         ControlsButton(
           Icons.RoundedFilled.Audiotrack,
           onClick = { onOpenSheet(Sheets.AudioTracks) },

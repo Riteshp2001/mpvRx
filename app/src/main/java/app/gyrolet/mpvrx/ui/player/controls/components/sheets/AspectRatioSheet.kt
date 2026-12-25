@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -78,6 +80,11 @@ fun AspectRatioSheet(
   onScaleXChange: (Float) -> Unit = {},
   onScaleYChange: (Float) -> Unit = {},
   onResetAdvancedZoom: () -> Unit = {},
+  videoPanX: Float = 0f,
+  videoPanY: Float = 0f,
+  onPanXChange: (Float) -> Unit = {},
+  onPanYChange: (Float) -> Unit = {},
+  panControlEnabled: Boolean = true,
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -202,9 +209,13 @@ fun AspectRatioSheet(
 
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .toggleable(value = advancedZoomEnabled, role = Role.Switch, onValueChange = onAdvancedZoomToggle)
+            .padding(horizontal = 20.dp),
       ) {
-        Switch(checked = advancedZoomEnabled, onCheckedChange = onAdvancedZoomToggle)
+        Switch(checked = advancedZoomEnabled, onCheckedChange = null)
         Spacer(modifier = Modifier.width(MaterialTheme.spacing.small))
         Column {
           Text(
@@ -254,7 +265,45 @@ fun AspectRatioSheet(
             stringResource(R.string.player_sheets_aspect_ratio_reset_vertical_zoom),
         )
 
-        if (videoScaleX != 1f || videoScaleY != 1f) {
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+
+        StretchAxisControl(
+          label = stringResource(R.string.player_sheets_aspect_ratio_horizontal_position_value, videoPanX),
+          value = videoPanX,
+          onValueChange = onPanXChange,
+          decreaseDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_decrease_horizontal_position),
+          increaseDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_increase_horizontal_position),
+          resetDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_reset_horizontal_position),
+          minValue = -ADVANCED_PAN_MAX,
+          maxValue = ADVANCED_PAN_MAX,
+          step = ADVANCED_PAN_STEP,
+          resetValue = 0f,
+          enabled = panControlEnabled,
+        )
+
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+
+        StretchAxisControl(
+          label = stringResource(R.string.player_sheets_aspect_ratio_vertical_position_value, videoPanY),
+          value = videoPanY,
+          onValueChange = onPanYChange,
+          decreaseDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_decrease_vertical_position),
+          increaseDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_increase_vertical_position),
+          resetDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_reset_vertical_position),
+          minValue = -ADVANCED_PAN_MAX,
+          maxValue = ADVANCED_PAN_MAX,
+          step = ADVANCED_PAN_STEP,
+          resetValue = 0f,
+          enabled = panControlEnabled,
+        )
+
+        if (videoScaleX != 1f || videoScaleY != 1f || videoPanX != 0f || videoPanY != 0f) {
           Button(
             onClick = onResetAdvancedZoom,
             modifier =
@@ -276,8 +325,10 @@ fun AspectRatioSheet(
 private const val ADVANCED_ZOOM_MIN = 0.5f
 private const val ADVANCED_ZOOM_MAX = 2.0f
 private const val ADVANCED_ZOOM_STEP = 0.05f
+private const val ADVANCED_PAN_MAX = 600f
+private const val ADVANCED_PAN_STEP = 10f
 
-/** One stretch axis (Rex AdvancedZoomAxisControl): label, reset, − slider +). */
+/** One axis (Rex AdvancedZoomAxisControl): label, reset, − slider +). */
 @Composable
 private fun StretchAxisControl(
   label: String,
@@ -287,6 +338,11 @@ private fun StretchAxisControl(
   increaseDescription: String,
   resetDescription: String,
   modifier: Modifier = Modifier,
+  minValue: Float = ADVANCED_ZOOM_MIN,
+  maxValue: Float = ADVANCED_ZOOM_MAX,
+  step: Float = ADVANCED_ZOOM_STEP,
+  resetValue: Float = 1f,
+  enabled: Boolean = true,
 ) {
   Column(
     modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -298,9 +354,10 @@ private fun StretchAxisControl(
     ) {
       Text(text = label, style = MaterialTheme.typography.bodyMedium)
 
-      if (value != 1f) {
+      if (value != resetValue) {
         IconButton(
-          onClick = { onValueChange(1f) },
+          onClick = { onValueChange(resetValue) },
+          enabled = enabled,
           modifier = Modifier.size(24.dp),
         ) {
           Icon(
@@ -318,7 +375,8 @@ private fun StretchAxisControl(
       modifier = Modifier.fillMaxWidth(),
     ) {
       FilledTonalIconButton(
-        onClick = { onValueChange((value - ADVANCED_ZOOM_STEP).coerceAtLeast(ADVANCED_ZOOM_MIN)) },
+        onClick = { onValueChange((value - step).coerceAtLeast(minValue)) },
+        enabled = enabled,
         modifier = Modifier.size(36.dp),
       ) {
         Icon(
@@ -329,14 +387,16 @@ private fun StretchAxisControl(
       }
 
       AppSlider(
-        value = value,
+        value = value.coerceIn(minValue, maxValue),
         onValueChange = onValueChange,
-        valueRange = ADVANCED_ZOOM_MIN..ADVANCED_ZOOM_MAX,
+        valueRange = minValue..maxValue,
+        enabled = enabled,
         modifier = Modifier.weight(1f),
       )
 
       FilledTonalIconButton(
-        onClick = { onValueChange((value + ADVANCED_ZOOM_STEP).coerceAtMost(ADVANCED_ZOOM_MAX)) },
+        onClick = { onValueChange((value + step).coerceAtMost(maxValue)) },
+        enabled = enabled,
         modifier = Modifier.size(36.dp),
       ) {
         Icon(

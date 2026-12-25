@@ -2882,6 +2882,8 @@
     <string name="pref_audio_crossfade_title">क्रॉसफ़ेड</string>
     <string name="pref_audio_crossfade_summary">हर गाने के अंत को कतार के अगले गाने में मिलाता है</string>
     <string name="pref_audio_crossfade_value">%1$d सेकंड, हर गाने को अगले में मिलाता है</string>
+  <string name="pref_audio_drc_title">डायनामिक रेंज कम्प्रेशन (DRC)</string>
+  <string name="pref_audio_drc_summary">धीमी बोलचाल को बढ़ाने और तेज आवाज़ों को कम करने के लिए ऑडियो डायनामिक रेंज कंप्रेस करें</string>
   <string name="pref_layout_portrait_playback_position">पोर्ट्रेट प्लेबैक नियंत्रण</string>
   <string name="pref_layout_landscape_playback_position">लैंडस्केप प्लेबैक नियंत्रण</string>
   <string name="pref_layout_playback_center">स्क्रीन के बीच में</string>

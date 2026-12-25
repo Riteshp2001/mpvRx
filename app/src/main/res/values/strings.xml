@@ -411,6 +411,8 @@
   <string name="pref_audio_crossfade_title">Crossfade</string>
   <string name="pref_audio_crossfade_summary">Blends the end of each song into the next one in the queue</string>
   <string name="pref_audio_crossfade_value">%1$d s, blends each song into the next one</string>
+  <string name="pref_audio_drc_title">Dynamic range compression (DRC)</string>
+  <string name="pref_audio_drc_summary">Compress audio dynamic range to boost quiet dialogue and tame loud sounds</string>
   <string name="pref_audio_effects">Audio processing</string>
   <string name="pref_music_tabs_title">Music Library Tabs</string>
   <string name="pref_audio_visualizer_style_title">Visualizer style</string>
@@ -661,6 +663,14 @@
   <string name="player_sheets_aspect_ratio_reset_horizontal_zoom">Reset horizontal zoom</string>
   <string name="player_sheets_aspect_ratio_reset_vertical_zoom">Reset vertical zoom</string>
   <string name="player_sheets_aspect_ratio_reset_advanced_zoom">Reset Advanced Zoom</string>
+  <string name="player_sheets_aspect_ratio_horizontal_position_value">Horizontal Position: %1$.0fpx</string>
+  <string name="player_sheets_aspect_ratio_vertical_position_value">Vertical Position: %1$.0fpx</string>
+  <string name="player_sheets_aspect_ratio_decrease_horizontal_position">Decrease horizontal position</string>
+  <string name="player_sheets_aspect_ratio_increase_horizontal_position">Increase horizontal position</string>
+  <string name="player_sheets_aspect_ratio_decrease_vertical_position">Decrease vertical position</string>
+  <string name="player_sheets_aspect_ratio_increase_vertical_position">Increase vertical position</string>
+  <string name="player_sheets_aspect_ratio_reset_horizontal_position">Reset horizontal position</string>
+  <string name="player_sheets_aspect_ratio_reset_vertical_position">Reset vertical position</string>
   <string name="crash_screen_title">Unexpected error</string>
   <string name="crash_screen_subtitle">An unexpected error occurred in %s. Share the logs in a GitHub issue.</string>
   <string name="crash_screen_logs_title">Crash logs:</string>

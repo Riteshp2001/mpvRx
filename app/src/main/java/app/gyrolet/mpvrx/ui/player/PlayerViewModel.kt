@@ -2258,17 +2258,22 @@ class PlayerViewModel(
       filterList.add(customAf)
     }
 
-    // 2. Volume Normalization (dynaudnorm)
+    // 2. Dynamic Range Compression (DRC)
+    if (audioPreferences.drcEnabled.get()) {
+      filterList.add("lavfi=[acompressor=threshold=-20dB:ratio=4:attack=5:release=50:makeup=2]")
+    }
+
+    // 3. Volume Normalization (dynaudnorm)
     if (audioPreferences.volumeNormalization.get()) {
       filterList.add("dynaudnorm")
     }
 
-    // 3. Reverse Stereo filter
+    // 4. Reverse Stereo filter
     if (audioPreferences.audioChannels.get() == AudioChannels.ReverseStereo) {
       filterList.add("pan=[stereo|c0=c1|c1=c0]")
     }
 
-    // 4. Equalizer filters (if enabled). One lavfi graph owns the whole curve so Android AudioFx
+    // 5. Equalizer filters (if enabled). One lavfi graph owns the whole curve so Android AudioFx
     // cannot apply a second, device-dependent EQ on top of it.
     if (state.isEnabled) {
       val filters = state.activeFilters()
@@ -3298,8 +3303,9 @@ class PlayerViewModel(
     viewModelScope.launch(playbackStateDispatcher) {
       combine(
         audioPreferences.volumeNormalization.changes(),
+        audioPreferences.drcEnabled.changes(),
         audioPreferences.audioChannels.changes(),
-      ) { _, _ -> }
+      ) { _, _, _ -> }
         // Re-sending the unchanged filter chain to a playing core rebuilds it and audibly hiccups.
         .drop(if (hostedInBrowser) 1 else 0)
         .collect {
@@ -7222,6 +7228,7 @@ class PlayerViewModel(
   fun resetAdvancedZoom() {
     setVideoScaleX(1f)
     setVideoScaleY(1f)
+    resetVideoPan()
   }
 
   /** Re-applies the advanced-zoom scales to mpv, or the neutral 1.0 when disabled. */

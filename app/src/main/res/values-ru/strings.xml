@@ -3011,6 +3011,8 @@
     <string name="pref_audio_crossfade_title">Плавный переход</string>
     <string name="pref_audio_crossfade_summary">Плавно смешивает конец каждой песни со следующей в очереди</string>
     <string name="pref_audio_crossfade_value">%1$d с, плавный переход к следующей песне</string>
+  <string name="pref_audio_drc_title">Сжатие динамического диапазона (DRC)</string>
+  <string name="pref_audio_drc_summary">Сжимать динамический диапазон звука, чтобы усилить тихие диалоги и приглушить громкие звуки</string>
   <string name="pref_layout_portrait_playback_position">Элементы управления в портретном режиме</string>
   <string name="pref_layout_landscape_playback_position">Элементы управления в альбомном режиме</string>
   <string name="pref_layout_playback_center">По центру экрана</string>

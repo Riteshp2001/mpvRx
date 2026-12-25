@@ -2243,6 +2243,10 @@ object SearchablePreferences {
         screen = AudioPreferencesScreen,
         anchorItemIndex = 5,
         SearchEntrySpec(R.string.pref_autoplay_next_audio_title, listOf("autoplay", "next", "audio", "music")),
+        SearchEntrySpec(
+          R.string.pref_audio_drc_title,
+          listOf("audio", "dynamic range", "compression", "drc", "loudness"),
+        ),
         SearchEntrySpec(R.string.pref_lyrics_auto_translate, listOf("lyrics", "translation", "automatic", "language")),
         SearchEntrySpec(R.string.pref_lyrics_target_language, listOf("lyrics", "translation", "target", "language")),
         SearchEntrySpec(R.string.pref_lyrics_display_mode, listOf("lyrics", "translation", "display", "style")),

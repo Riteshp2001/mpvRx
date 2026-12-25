@@ -674,6 +674,22 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
               )
 
               PreferenceDivider()
+              val drcEnabled by preferences.drcEnabled.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_audio_drc_title),
+                value = drcEnabled,
+                enabled = "af" !in configOwnedOptions,
+                onValueChange = { preferences.drcEnabled.set(it) },
+                title = { Text(stringResource(R.string.pref_audio_drc_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_audio_drc_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
               val keepAudioOnTaskRemoved by preferences.keepAudioOnTaskRemoved.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_audio_keep_on_task_removed_title),

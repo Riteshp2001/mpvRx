@@ -29,6 +29,7 @@ class AudioPreferences(
 
   /** mpvlib's --audio-crossfade between songs that play one after another; 0 is off. */
   val crossfadeSeconds = preferenceStore.getInt("audio_crossfade_seconds", 0)
+  val drcEnabled = preferenceStore.getBoolean("audio_drc_enabled", false)
   val audioOutput = preferenceStore.getEnum("audio_output", AudioOutput.Auto)
   val audioPassthrough = preferenceStore.getEnum("audio_passthrough", AudioPassthrough.Off)
   val equalizerEnabled = preferenceStore.getBoolean("audio_equalizer_enabled", false)

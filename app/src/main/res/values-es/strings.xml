@@ -2963,6 +2963,8 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
     <string name="pref_audio_crossfade_title">Fundido cruzado</string>
     <string name="pref_audio_crossfade_summary">Funde el final de cada canción con la siguiente de la cola</string>
     <string name="pref_audio_crossfade_value">%1$d s, funde cada canción con la siguiente</string>
+  <string name="pref_audio_drc_title">Compresión de rango dinámico (DRC)</string>
+  <string name="pref_audio_drc_summary">Comprimir el rango dinámico del audio para realzar los diálogos bajos y suavizar los sonidos fuertes</string>
   <string name="pref_layout_portrait_playback_position">Controles de reproducción en vertical</string>
   <string name="pref_layout_landscape_playback_position">Controles de reproducción en horizontal</string>
   <string name="pref_layout_playback_center">Centro de la pantalla</string>
