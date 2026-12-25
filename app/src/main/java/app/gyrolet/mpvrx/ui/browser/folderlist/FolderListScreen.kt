@@ -985,7 +985,7 @@ object FolderListScreen : Screen {
                       navigationBarHeight = navigationBarHeight,
                       onFolderClick = { folder ->
                         if (isSearchSelectionMode) {
-                          Unit
+                          // Selection mode: folder taps only feed the selection, handled elsewhere.
                         } else if (isDualPaneActive) {
                           selectedFolderBucketId = folder.bucketId
                           selectedFolderName = folder.name

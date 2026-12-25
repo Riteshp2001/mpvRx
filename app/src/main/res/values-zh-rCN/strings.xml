@@ -520,7 +520,6 @@
   <string name="crash_screen_report_id">崩溃 ID：%1$s</string>
   <string name="crash_screen_reset_confirm">这将永久删除应用数据库，包括播放历史、播放列表和媒体库设置。不会删除媒体文件。重置不一定能解决崩溃问题。</string>
   <string name="crash_screen_reset_failed">无法重置数据库，未尝试重新启动。</string>
-  <string name="timer_picker_enter_timer">输入时间</string>
   <string name="timer_title">睡眠定时器</string>
   <string name="timer_remaining">剩余 %s</string>
     <string name="timer_one_hour_short">1 小时</string>

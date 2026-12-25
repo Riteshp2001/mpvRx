@@ -520,7 +520,6 @@
   <string name="crash_screen_report_id">ID da falha: %1$s</string>
   <string name="crash_screen_reset_confirm">Isso exclui permanentemente o banco de dados do aplicativo, incluindo histórico de reprodução, playlists e configurações da biblioteca. Os arquivos de mídia não são excluídos. A redefinição pode não corrigir a falha.</string>
   <string name="crash_screen_reset_failed">Não foi possível redefinir o banco de dados. Nenhuma reinicialização foi tentada.</string>
-  <string name="timer_picker_enter_timer">Inserir horário</string>
   <string name="timer_title">Temporizador de suspensão</string>
   <string name="timer_remaining">%s restantes</string>
     <string name="timer_one_hour_short">1 h</string>

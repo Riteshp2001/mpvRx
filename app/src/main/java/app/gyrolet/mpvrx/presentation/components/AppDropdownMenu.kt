@@ -53,7 +53,7 @@ fun AppDropdownMenu(
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val popupBlur = rememberPopupBlur(containerColor, shape, enabled = expanded)
-  val popupContentColor = popupBlur?.contentColor ?: contentColorFor(containerColor) ?: MaterialTheme.colorScheme.onSurface
+  val popupContentColor = popupBlur?.contentColor ?: contentColorFor(containerColor)
   androidx.compose.material3.DropdownMenu(
     expanded = expanded,
     onDismissRequest = onDismissRequest,

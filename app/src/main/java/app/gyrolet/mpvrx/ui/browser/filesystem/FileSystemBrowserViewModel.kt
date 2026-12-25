@@ -171,7 +171,6 @@ class FileSystemBrowserViewModel(
 
   override fun onCleared() {
     liveDirectoryWatcher.stop()
-    super.onCleared()
   }
 
   companion object {

@@ -496,7 +496,6 @@ class NetworkStreamingViewModel(
   }
 
   override fun onCleared() {
-    super.onCleared()
     // Clean up all connections when ViewModel is destroyed
     viewModelScope.launch {
       repository.disconnectAll()

@@ -130,7 +130,7 @@ fun LyricsEditAction(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val backdrop = LocalKyantPlayerBackdrop.current
-    val glassEnabled = liquidGlassActive() && backdrop != null
+    val glassEnabled = liquidGlassActive()
     val glassSettings = rememberLiquidGlassSettings()
     val reducedMotion = AppMotion.playerReducedMotion()
     val shape =

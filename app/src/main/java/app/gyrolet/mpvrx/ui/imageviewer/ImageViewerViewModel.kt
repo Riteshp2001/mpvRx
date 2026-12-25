@@ -208,7 +208,6 @@ class ImageViewerViewModel(
   }
 
   override fun onCleared() {
-    super.onCleared()
     onViewerClosed()
   }
 

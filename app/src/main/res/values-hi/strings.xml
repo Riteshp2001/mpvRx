@@ -528,7 +528,6 @@
   <string name="crash_screen_report_id">क्रैश आईडी: %1$s</string>
   <string name="crash_screen_reset_confirm">इससे ऐप का डेटाबेस स्थायी रूप से मिट जाएगा, जिसमें प्लेबैक इतिहास, प्लेलिस्ट और लाइब्रेरी सेटिंग शामिल हैं। मीडिया फ़ाइलें नहीं मिटेंगी। रीसेट करने से क्रैश ठीक हो यह ज़रूरी नहीं है।</string>
   <string name="crash_screen_reset_failed">डेटाबेस रीसेट नहीं हो सका। ऐप को दोबारा शुरू करने की कोशिश नहीं की गई।</string>
-  <string name="timer_picker_enter_timer">समय डालें</string>
   <string name="timer_title">स्लीप टाइमर</string>
   <string name="timer_remaining">%s बचा है</string>
     <string name="timer_one_hour_short">1 घंटा</string>

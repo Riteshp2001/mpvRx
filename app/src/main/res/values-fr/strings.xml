@@ -520,7 +520,6 @@
   <string name="crash_screen_report_id">Identifiant du plantage : %1$s</string>
   <string name="crash_screen_reset_confirm">Cette action supprime définitivement la base de données de l’application, notamment l’historique de lecture, les listes de lecture et les paramètres de la bibliothèque. Les fichiers multimédias ne sont pas supprimés. La réinitialisation peut ne pas résoudre le plantage.</string>
   <string name="crash_screen_reset_failed">Impossible de réinitialiser la base de données. Aucun redémarrage n’a été tenté.</string>
-  <string name="timer_picker_enter_timer">Saisir l’heure</string>
   <string name="timer_title">Minuteur de veille</string>
   <string name="timer_remaining">%s restant</string>
     <string name="timer_one_hour_short">1 h</string>

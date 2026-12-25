@@ -614,7 +614,6 @@
   <string name="crash_screen_report_id">Ідентифікатор збою: %1$s</string>
   <string name="crash_screen_reset_confirm">Це назавжди видалить базу даних додатка, зокрема історію відтворення, списки відтворення та налаштування медіатеки. Самі медіафайли видалено не буде. Скидання може не усунути збій.</string>
   <string name="crash_screen_reset_failed">Не вдалося скинути базу даних. Перезапуск не виконувався.</string>
-  <string name="timer_picker_enter_timer">Введіть час</string>
   <string name="timer_title">Таймер сну</string>
   <string name="timer_remaining">Залишилося: %s</string>
     <string name="timer_one_hour_short">1 год</string>

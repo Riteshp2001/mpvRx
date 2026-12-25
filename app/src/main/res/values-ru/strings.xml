@@ -520,7 +520,6 @@
   <string name="crash_screen_report_id">ID сбоя: %1$s</string>
   <string name="crash_screen_reset_confirm">База данных приложения будет удалена безвозвратно, включая историю воспроизведения, плейлисты и настройки библиотеки. Медиафайлы не удаляются. Сброс может не устранить сбой.</string>
   <string name="crash_screen_reset_failed">Не удалось сбросить базу данных. Перезапуск не выполнялся.</string>
-  <string name="timer_picker_enter_timer">Введите время</string>
   <string name="timer_title">Таймер сна</string>
   <string name="timer_remaining">Осталось %s</string>
     <string name="timer_one_hour_short">1 ч</string>

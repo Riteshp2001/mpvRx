@@ -187,7 +187,6 @@ class VideoListViewModel(
 
   override fun onCleared() {
     liveFolderWatcher.stop()
-    super.onCleared()
   }
 
   private val cacheKey = "$bucketId|audio=$includeAudio"

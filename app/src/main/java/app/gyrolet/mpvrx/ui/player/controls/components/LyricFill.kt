@@ -456,7 +456,7 @@ internal fun graphemeClusterRanges(text: String): List<IntRange> {
   val merged = mutableListOf<IntRange>()
   for (range in raw) {
     val previous = merged.lastOrNull()
-    val merge =
+    if (
       previous != null &&
         (
           text.codePointAt(range.first).isCombiningMarkStart() ||
@@ -464,7 +464,7 @@ internal fun graphemeClusterRanges(text: String): List<IntRange> {
             text.codePointBefore(range.first).isIndicVirama() ||
             text.codePointBefore(range.first) == 0x200D
         )
-    if (merge && previous != null) {
+    ) {
       merged[merged.lastIndex] = previous.first until range.last + 1
     } else {
       merged += range

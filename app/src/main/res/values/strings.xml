@@ -693,7 +693,6 @@
   <string name="crash_screen_report_id">Crash ID: %1$s</string>
   <string name="crash_screen_reset_confirm">This permanently deletes the app database, including playback history, playlists, and library settings. Media files are not deleted. Resetting may not fix the crash.</string>
   <string name="crash_screen_reset_failed">The database could not be reset. No restart was attempted.</string>
-  <string name="timer_picker_enter_timer">Enter time</string>
   <string name="timer_title">Sleep timer</string>
   <string name="timer_remaining">%s remaining</string>
   <string name="timer_one_hour_short">1 hr</string>
@@ -3394,10 +3393,6 @@
   <string name="pref_blacklist_title">Blacklist</string>
   <string name="pref_whitelist_title">Whitelist</string>
   <string name="pref_whitelist_enable">Enable whitelist</string>
-  <string name="pref_audio_whitelist_enable">Enable audio-only whitelist</string>
-  <string name="pref_audio_whitelist_add">Add audio folder</string>
-  <string name="pref_audio_whitelist_empty">No audio whitelist folders</string>
-  <string name="pref_audio_whitelist_count">%1$d audio folder(s) whitelisted</string>
   <string name="folder_whitelist_scope">Whitelist for</string>
   <string name="pref_whitelist_empty">No whitelisted folders</string>
   <string name="pref_whitelist_count">%1$d whitelisted folders</string>

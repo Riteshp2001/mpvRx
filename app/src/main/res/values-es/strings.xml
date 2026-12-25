@@ -520,7 +520,6 @@
   <string name="crash_screen_report_id">ID del fallo: %1$s</string>
   <string name="crash_screen_reset_confirm">Esto elimina permanentemente la base de datos de la aplicación, incluidos el historial de reproducción, las listas y los ajustes de la biblioteca. No elimina los archivos multimedia. El restablecimiento podría no corregir el fallo.</string>
   <string name="crash_screen_reset_failed">No se pudo restablecer la base de datos. No se intentó reiniciar.</string>
-  <string name="timer_picker_enter_timer">Introducir hora</string>
   <string name="timer_title">Temporizador de apagado</string>
   <string name="timer_remaining">Quedan %s</string>
     <string name="timer_one_hour_short">1 h</string>

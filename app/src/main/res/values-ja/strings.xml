@@ -520,7 +520,6 @@
   <string name="crash_screen_report_id">クラッシュID: %1$s</string>
   <string name="crash_screen_reset_confirm">再生履歴、プレイリスト、ライブラリ設定など、アプリのデータベースが完全に削除されます。メディアファイルは削除されません。リセットしてもクラッシュが解決しない場合があります。</string>
   <string name="crash_screen_reset_failed">データベースをリセットできませんでした。再起動は行っていません。</string>
-  <string name="timer_picker_enter_timer">時間を入力</string>
   <string name="timer_title">スリープタイマー</string>
   <string name="timer_remaining">残り%s</string>
     <string name="timer_one_hour_short">1 時間</string>

@@ -520,7 +520,6 @@
   <string name="crash_screen_report_id">Absturz-ID: %1$s</string>
   <string name="crash_screen_reset_confirm">Die App-Datenbank wird dauerhaft gelöscht, einschließlich Wiedergabeverlauf, Wiedergabelisten und Bibliothekseinstellungen. Mediendateien werden nicht gelöscht. Das Zurücksetzen behebt den Absturz möglicherweise nicht.</string>
   <string name="crash_screen_reset_failed">Die Datenbank konnte nicht zurückgesetzt werden. Es wurde kein Neustart versucht.</string>
-  <string name="timer_picker_enter_timer">Zeit eingeben</string>
   <string name="timer_title">Schlaftimer</string>
   <string name="timer_remaining">%s verbleibend</string>
     <string name="timer_one_hour_short">1 Std.</string>

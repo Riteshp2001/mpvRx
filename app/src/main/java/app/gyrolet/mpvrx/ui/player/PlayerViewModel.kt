@@ -9803,7 +9803,6 @@ class PlayerViewModel(
     if (hostedInBrowser) {
       // The core, its shaders, subtitle styling and Syncplay bindings belong to the playback owner.
       val _ = runCatching { metadataCache.evictAll() }
-      super.onCleared()
       return
     }
     // The core can outlive this screen (background playback), so never leave the gesture style behind.
@@ -9827,8 +9826,6 @@ class PlayerViewModel(
     _isAmbientLifecycleActive.value = false
     val _ = runCatching { disableAmbientShader() }
     val _ = runCatching { clearPostProcessingShaders() }
-
-    super.onCleared()
   }
 }
 

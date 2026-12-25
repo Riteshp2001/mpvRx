@@ -268,7 +268,6 @@ class TorrentSelectionViewModel(
   override fun onCleared() {
     cancel()
     launchChannel.close()
-    super.onCleared()
   }
 
   companion object {
