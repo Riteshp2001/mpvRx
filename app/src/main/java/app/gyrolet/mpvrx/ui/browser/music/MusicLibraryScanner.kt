@@ -33,6 +33,8 @@ object MusicLibraryScanner {
   private const val TAG_CACHE_VERSION = 2
   private const val TAG_SAVE_INTERVAL = 64
   private const val TAG_MAX_STORED_LENGTH = 4096
+  private const val SONG_SNAPSHOT_FILE = "music_songs_snapshot_v1.bin"
+  private const val SONG_SNAPSHOT_VERSION = 1
 
   // File tags read directly when MediaStore omits artist/album (such as .mka) or matches the
   // parent folder name. Keys include file size and mtime so edited files are re-read.
@@ -465,6 +467,111 @@ object MusicLibraryScanner {
       CachedFileTags()
     } finally {
       retriever.release()
+    }
+  }
+
+  /**
+   * Reads the persisted binary snapshot of the last scanned song list so the Music tab can
+   * render immediately on cold start while a fresh MediaStore pass runs in the background.
+   */
+  suspend fun loadSongSnapshot(context: Context): List<MusicSong> =
+    withContext(Dispatchers.IO) {
+      val file = File(context.cacheDir, SONG_SNAPSHOT_FILE)
+      if (!file.exists()) return@withContext emptyList()
+      try {
+        DataInputStream(BufferedInputStream(FileInputStream(file), 16 * 1024)).use { input ->
+          if (input.readInt() != SONG_SNAPSHOT_VERSION) return@withContext emptyList()
+          val count = input.readInt()
+          if (count !in 0..200_000) return@withContext emptyList()
+          val result = ArrayList<MusicSong>(count)
+          repeat(count) {
+            val id = input.readLong()
+            val title = input.readUTF()
+            val artist = input.readUTF()
+            val album = input.readUTF()
+            val albumId = input.readLong()
+            val durationMs = input.readLong()
+            val path = input.readUTF()
+            val uriStr = input.readUTF()
+            val dateAdded = input.readLong()
+            val trackNumber = input.readInt()
+            val year = input.readInt()
+            val artStr = input.readUTF()
+            val size = input.readLong()
+            val hasAlbumTag = input.readBoolean()
+            val dateModified = input.readLong()
+            val mimeStr = input.readUTF()
+            result.add(
+              MusicSong(
+                id = id,
+                title = title,
+                artist = artist,
+                album = album,
+                albumId = albumId,
+                durationMs = durationMs,
+                path = path,
+                uri = Uri.parse(uriStr),
+                dateAdded = dateAdded,
+                trackNumber = trackNumber,
+                year = year,
+                albumArtUri = artStr.takeIf(String::isNotEmpty)?.let(Uri::parse),
+                size = size,
+                hasAlbumTag = hasAlbumTag,
+                dateModified = dateModified,
+                mimeType = mimeStr.takeIf(String::isNotEmpty),
+              ),
+            )
+          }
+          result
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.w(TAG, "Failed to read song snapshot cache", e)
+        emptyList()
+      }
+    }
+
+  /** Atomically writes the latest scanned song list for instant next cold start. */
+  suspend fun saveSongSnapshot(
+    context: Context,
+    songs: List<MusicSong>,
+  ) = withContext(Dispatchers.IO) {
+    val file = File(context.cacheDir, SONG_SNAPSHOT_FILE)
+    val tempFile = File(context.cacheDir, "$SONG_SNAPSHOT_FILE.tmp")
+    try {
+      DataOutputStream(BufferedOutputStream(FileOutputStream(tempFile), 16 * 1024)).use { output ->
+        output.writeInt(SONG_SNAPSHOT_VERSION)
+        output.writeInt(songs.size)
+        for (song in songs) {
+          output.writeLong(song.id)
+          output.writeUTF(song.title.take(TAG_MAX_STORED_LENGTH))
+          output.writeUTF(song.artist.take(TAG_MAX_STORED_LENGTH))
+          output.writeUTF(song.album.take(TAG_MAX_STORED_LENGTH))
+          output.writeLong(song.albumId)
+          output.writeLong(song.durationMs)
+          output.writeUTF(song.path.take(TAG_MAX_STORED_LENGTH))
+          output.writeUTF(song.uri.toString().take(TAG_MAX_STORED_LENGTH))
+          output.writeLong(song.dateAdded)
+          output.writeInt(song.trackNumber)
+          output.writeInt(song.year)
+          output.writeUTF(song.albumArtUri?.toString().orEmpty().take(TAG_MAX_STORED_LENGTH))
+          output.writeLong(song.size)
+          output.writeBoolean(song.hasAlbumTag)
+          output.writeLong(song.dateModified)
+          output.writeUTF(song.mimeType.orEmpty().take(TAG_MAX_STORED_LENGTH))
+        }
+      }
+      if (!tempFile.renameTo(file)) {
+        file.delete()
+        tempFile.renameTo(file)
+      }
+    } catch (e: CancellationException) {
+      tempFile.delete()
+      throw e
+    } catch (e: Exception) {
+      tempFile.delete()
+      Log.w(TAG, "Failed to write song snapshot cache", e)
     }
   }
 }

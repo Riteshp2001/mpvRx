@@ -56,7 +56,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -65,8 +64,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleFloatingActionButton
-import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
@@ -111,7 +108,13 @@ import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.MediaLayoutMode
 import app.gyrolet.mpvrx.preferences.MediaServerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.captureLiquidGlassBackdrop
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
+import app.gyrolet.mpvrx.ui.browser.components.rememberBrowserBottomBarBackdrop
+import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
+import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
+import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
+import app.gyrolet.mpvrx.ui.browser.fab.WithOptionalLiquidGlassBackdrop
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.cards.MediaSelectionGridGap
 import app.gyrolet.mpvrx.ui.browser.cards.mediaSelectionNeighbors
@@ -474,6 +477,7 @@ fun JellyfinContent(
       }
     }
 
+  val fabBackdrop = rememberBrowserBottomBarBackdrop()
   Box(
     modifier =
       modifier
@@ -508,7 +512,10 @@ fun JellyfinContent(
           uiState.personDetail == null,
       autoFocus = !musicTabsFocused,
       focusRequestKey = uiState.isLoading to uiState.isMusicLoading,
-      modifier = Modifier.tvInitialFocus(contentFocusRequester),
+      modifier =
+        Modifier
+          .captureLiquidGlassBackdrop(fabBackdrop)
+          .tvInitialFocus(contentFocusRequester),
     ) {
       PullRefreshBox(
         isRefreshing = isRefreshing,
@@ -1495,92 +1502,88 @@ fun JellyfinContent(
         isFabVisible.value &&
         uiState.activeServer != null &&
         (uiState.currentItems.isNotEmpty() || uiState.resumeItems.isNotEmpty() || uiState.heroItems.isNotEmpty())
+    val menuVisible = isFabExpanded && !quickPlayFabDirect
 
-    FloatingActionButtonMenu(
-      modifier =
-        Modifier
-          .align(Alignment.BottomEnd)
-          .then(FabPlacement.overlayMenu()),
-      expanded = isFabExpanded && !quickPlayFabDirect,
-      button = {
-        ToggleFloatingActionButton(
-          modifier =
-            Modifier
-              .animateFloatingActionButton(
-                visible = isFabShouldBeVisible,
-                alignment = Alignment.BottomEnd,
-              ).focusableWhen(isFabShouldBeVisible)
-              .tvFocusHighlight(MaterialTheme.shapes.large, clipToShape = false),
-          checked = isFabExpanded && !quickPlayFabDirect,
-          onCheckedChange = {
-            if (quickPlayFabDirect) {
-              viewModel.resumeLastPlayed(context)
-            } else {
-              isFabExpanded = !isFabExpanded
-            }
-          },
-        ) {
-          // The scope's animated checkedProgress drives the icon; a local val here
-          // shadowed it before, freezing the FAB on the play icon while expanded.
-          val imageVector by remember(quickPlayFabDirect) {
-            derivedStateOf {
-              if (checkedProgress > 0.5f &&
-                !quickPlayFabDirect
-              ) {
-                Icons.RoundedFilled.Close
+    WithOptionalLiquidGlassBackdrop(backdrop = fabBackdrop) {
+      FloatingActionButtonMenu(
+        modifier =
+          Modifier
+            .align(Alignment.BottomEnd)
+            .then(FabPlacement.overlayMenu()),
+        expanded = menuVisible,
+        button = {
+          AppToggleFab(
+            modifier =
+              Modifier
+                .animateFloatingActionButton(
+                  visible = isFabShouldBeVisible,
+                  alignment = Alignment.BottomEnd,
+                ).focusableWhen(isFabShouldBeVisible)
+                .tvFocusHighlight(MaterialTheme.shapes.large, clipToShape = false),
+            checked = menuVisible,
+            onCheckedChange = {
+              if (quickPlayFabDirect) {
+                viewModel.resumeLastPlayed(context)
               } else {
-                Icons.RoundedFilled.PlayArrow
+                isFabExpanded = !isFabExpanded
               }
-            }
+            },
+          ) { checkedProgress ->
+            val showClose = checkedProgress > 0.5f && !quickPlayFabDirect
+            AppToggleFabIcon(
+              imageVector = if (showClose) Icons.RoundedFilled.Close else Icons.RoundedFilled.PlayArrow,
+              checkedProgress = checkedProgress,
+              contentDescription = stringResource(R.string.ui_quick_play),
+              enabled = !quickPlayFabDirect,
+            )
           }
-          Icon(
-            imageVector = imageVector,
-            contentDescription = stringResource(R.string.ui_quick_play),
-            modifier = Modifier.animateIcon({ if (quickPlayFabDirect) 0f else checkedProgress }),
+        },
+      ) {
+        if (!quickPlayFabDirect) {
+          AppFabMenuItem(
+            visible = menuVisible,
+            modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
+            onClick = {
+              isFabExpanded = false
+              isSearching = true
+            },
+            icon = { Icon(Icons.RoundedFilled.Search, contentDescription = null) },
+            text = { Text(stringResource(R.string.settings_search_title)) },
+          )
+
+          AppFabMenuItem(
+            visible = menuVisible,
+            modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
+            onClick = {
+              isFabExpanded = false
+              viewModel.playRandom(context)
+            },
+            icon = { Icon(Icons.RoundedFilled.Shuffle, contentDescription = null) },
+            text = { Text(stringResource(R.string.jellyfin_play_random)) },
+          )
+
+          AppFabMenuItem(
+            visible = menuVisible,
+            modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
+            onClick = {
+              isFabExpanded = false
+              isManageServersOpen = true
+            },
+            icon = { Icon(Icons.RoundedFilled.Jellyfin, contentDescription = null) },
+            text = { Text(stringResource(R.string.jellyfin_switch_server)) },
+          )
+
+          AppFabMenuItem(
+            visible = menuVisible,
+            modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
+            onClick = {
+              isFabExpanded = false
+              viewModel.resumeLastPlayed(context)
+            },
+            icon = { Icon(Icons.RoundedFilled.History, contentDescription = null) },
+            text = { Text(stringResource(R.string.pref_advanced_enable_recently_played_title)) },
           )
         }
-      },
-    ) {
-      if (!quickPlayFabDirect) {
-        FloatingActionButtonMenuItem(
-          modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
-          onClick = {
-            isFabExpanded = false
-            isSearching = true
-          },
-          icon = { Icon(Icons.RoundedFilled.Search, contentDescription = null) },
-          text = { Text(stringResource(R.string.settings_search_title)) },
-        )
-
-        FloatingActionButtonMenuItem(
-          modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
-          onClick = {
-            isFabExpanded = false
-            viewModel.playRandom(context)
-          },
-          icon = { Icon(Icons.RoundedFilled.Shuffle, contentDescription = null) },
-          text = { Text(stringResource(R.string.jellyfin_play_random)) },
-        )
-
-        FloatingActionButtonMenuItem(
-          modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
-          onClick = {
-            isFabExpanded = false
-            isManageServersOpen = true
-          },
-          icon = { Icon(Icons.RoundedFilled.Jellyfin, contentDescription = null) },
-          text = { Text(stringResource(R.string.jellyfin_switch_server)) },
-        )
-
-        FloatingActionButtonMenuItem(
-          modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
-          onClick = {
-            isFabExpanded = false
-            viewModel.resumeLastPlayed(context)
-          },
-          icon = { Icon(Icons.RoundedFilled.History, contentDescription = null) },
-          text = { Text(stringResource(R.string.pref_advanced_enable_recently_played_title)) },
-        )
       }
     }
   }
