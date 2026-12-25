@@ -10,10 +10,28 @@
 package app.gyrolet.mpvrx.repository
 
 import app.gyrolet.mpvrx.data.jellyfin.JellyfinClient
+import app.gyrolet.mpvrx.data.jellyfin.applyIdentifyResult
+import app.gyrolet.mpvrx.data.jellyfin.deleteItemImage
+import app.gyrolet.mpvrx.data.jellyfin.downloadRemoteImage
+import app.gyrolet.mpvrx.data.jellyfin.getEditableItem
+import app.gyrolet.mpvrx.data.jellyfin.getExternalIdProviders
+import app.gyrolet.mpvrx.data.jellyfin.getIdentifyTarget
+import app.gyrolet.mpvrx.data.jellyfin.getItemImages
+import app.gyrolet.mpvrx.data.jellyfin.getRemoteImages
+import app.gyrolet.mpvrx.data.jellyfin.getSupportedImageTypes
+import app.gyrolet.mpvrx.data.jellyfin.moveItemImage
+import app.gyrolet.mpvrx.data.jellyfin.searchRemoteIdentify
+import app.gyrolet.mpvrx.data.jellyfin.updateItemMetadata
+import app.gyrolet.mpvrx.data.jellyfin.uploadItemImage
 import app.gyrolet.mpvrx.database.dao.JellyfinServerDao
 import app.gyrolet.mpvrx.database.entities.JellyfinServerEntity
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinAuthResult
+import app.gyrolet.mpvrx.domain.jellyfin.JellyfinEditableItem
+import app.gyrolet.mpvrx.domain.jellyfin.JellyfinExternalIdProvider
+import app.gyrolet.mpvrx.domain.jellyfin.JellyfinIdentifyResult
+import app.gyrolet.mpvrx.domain.jellyfin.JellyfinIdentifyTarget
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinItem
+import app.gyrolet.mpvrx.domain.jellyfin.JellyfinItemImage
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinServer
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortOrder
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinUser
@@ -363,5 +381,175 @@ class JellyfinRepository(
       token = server.accessToken,
       playlistId = playlistId,
       itemIds = itemIds,
+    )
+
+  suspend fun getEditableItem(
+    server: JellyfinServer,
+    itemId: String,
+  ): Result<JellyfinEditableItem> =
+    client.getEditableItem(
+      serverUrl = server.serverUrl,
+      userId = server.userId,
+      itemId = itemId,
+      token = server.accessToken,
+    )
+
+  suspend fun updateItemMetadata(
+    server: JellyfinServer,
+    itemId: String,
+    item: JellyfinEditableItem,
+  ): Result<Unit> =
+    client.updateItemMetadata(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      item = item,
+      token = server.accessToken,
+    )
+
+  suspend fun getIdentifyTarget(
+    server: JellyfinServer,
+    itemId: String,
+  ): Result<JellyfinIdentifyTarget> =
+    client.getIdentifyTarget(
+      serverUrl = server.serverUrl,
+      userId = server.userId,
+      itemId = itemId,
+      token = server.accessToken,
+    )
+
+  suspend fun getExternalIdProviders(
+    server: JellyfinServer,
+    itemId: String,
+  ): Result<List<JellyfinExternalIdProvider>> =
+    client.getExternalIdProviders(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      token = server.accessToken,
+    )
+
+  suspend fun searchRemoteIdentify(
+    server: JellyfinServer,
+    itemId: String,
+    itemType: String,
+    name: String,
+    year: Int?,
+    providerIds: Map<String, String>,
+    albumArtist: String? = null,
+  ): Result<List<JellyfinIdentifyResult>> =
+    client.searchRemoteIdentify(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      itemType = itemType,
+      name = name,
+      year = year,
+      providerIds = providerIds,
+      albumArtist = albumArtist,
+      token = server.accessToken,
+    )
+
+  suspend fun applyIdentifyResult(
+    server: JellyfinServer,
+    itemId: String,
+    result: JellyfinIdentifyResult,
+    replaceAllImages: Boolean,
+  ): Result<Unit> =
+    client.applyIdentifyResult(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      result = result,
+      replaceAllImages = replaceAllImages,
+      token = server.accessToken,
+    )
+
+  suspend fun getItemImages(
+    server: JellyfinServer,
+    itemId: String,
+  ): Result<List<JellyfinItemImage>> =
+    client.getItemImages(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      token = server.accessToken,
+    )
+
+  suspend fun getSupportedImageTypes(
+    server: JellyfinServer,
+    itemId: String,
+  ): Result<List<String>> =
+    client.getSupportedImageTypes(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      token = server.accessToken,
+    )
+
+  suspend fun getRemoteImages(
+    server: JellyfinServer,
+    itemId: String,
+    includeAllLanguages: Boolean,
+  ): Result<List<JellyfinItemImage>> =
+    client.getRemoteImages(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      includeAllLanguages = includeAllLanguages,
+      token = server.accessToken,
+    )
+
+  suspend fun downloadRemoteImage(
+    server: JellyfinServer,
+    itemId: String,
+    imageType: String,
+    imageUrl: String,
+  ): Result<Unit> =
+    client.downloadRemoteImage(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      imageType = imageType,
+      imageUrl = imageUrl,
+      token = server.accessToken,
+    )
+
+  suspend fun uploadItemImage(
+    server: JellyfinServer,
+    itemId: String,
+    imageType: String,
+    imageData: ByteArray,
+    mimeType: String,
+  ): Result<Unit> =
+    client.uploadItemImage(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      imageType = imageType,
+      imageData = imageData,
+      mimeType = mimeType,
+      token = server.accessToken,
+    )
+
+  suspend fun deleteItemImage(
+    server: JellyfinServer,
+    itemId: String,
+    imageType: String,
+    imageIndex: Int?,
+  ): Result<Unit> =
+    client.deleteItemImage(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      imageType = imageType,
+      imageIndex = imageIndex,
+      token = server.accessToken,
+    )
+
+  suspend fun moveItemImage(
+    server: JellyfinServer,
+    itemId: String,
+    imageType: String,
+    fromIndex: Int,
+    toIndex: Int,
+  ): Result<Unit> =
+    client.moveItemImage(
+      serverUrl = server.serverUrl,
+      itemId = itemId,
+      imageType = imageType,
+      fromIndex = fromIndex,
+      toIndex = toIndex,
+      token = server.accessToken,
     )
 }

@@ -1579,6 +1579,10 @@ fun JellyfinContent(
 
   // Cinematic Media Detail Sheet (Material 3 Expressive)
   uiState.activeServer?.let { server ->
+    var editMetadataItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var identifyTarget by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
+    var editImagesTarget by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+
     JellyfinDetailSheet(
       item = uiState.detailItem,
       server = server,
@@ -1600,6 +1604,9 @@ fun JellyfinContent(
           viewModel.closeDetail()
         }
       },
+      onEditMetadata = { itemToEdit -> editMetadataItemId = itemToEdit.id },
+      onIdentify = { itemToIdentify -> identifyTarget = Triple(itemToIdentify.id, itemToIdentify.type, itemToIdentify.name) },
+      onEditImages = { itemForImages -> editImagesTarget = Triple(itemForImages.id, itemForImages.name, itemForImages.type) },
       onDownload = { itemToDownload -> viewModel.downloadItem(itemToDownload) },
       onCancelDownload = { itemToCancel -> viewModel.cancelDownload(itemToCancel.id) },
       onDownloadSeason = { viewModel.downloadSelectedSeason() },
@@ -1609,6 +1616,48 @@ fun JellyfinContent(
       downloadProgressMap = downloadProgressMap,
       seriesProgress = seriesProgress,
       isSeriesDownloading = isSeriesDownloading,
+    )
+
+    JellyfinEditMetadataSheet(
+      itemId = editMetadataItemId,
+      server = server,
+      repository = viewModel.repository,
+      onDismiss = { editMetadataItemId = null },
+      onSaved = {
+        editMetadataItemId?.let { viewModel.refreshAfterMetadataEdit(it) }
+      },
+      onOpenIdentify = { id, type, currentTitle ->
+        editMetadataItemId = null
+        identifyTarget = Triple(id, type, currentTitle)
+      },
+      onOpenEditImages = { id, title ->
+        editMetadataItemId = null
+        editImagesTarget = Triple(id, title, uiState.detailItem?.type ?: "Movie")
+      },
+    )
+
+    JellyfinIdentifySheet(
+      itemId = identifyTarget?.first,
+      initialItemType = identifyTarget?.second ?: "Movie",
+      initialSearchName = identifyTarget?.third,
+      server = server,
+      repository = viewModel.repository,
+      onDismiss = { identifyTarget = null },
+      onApplied = {
+        identifyTarget?.first?.let { viewModel.refreshAfterMetadataEdit(it) }
+      },
+    )
+
+    JellyfinEditImagesSheet(
+      itemId = editImagesTarget?.first,
+      itemTitle = editImagesTarget?.second.orEmpty(),
+      itemType = editImagesTarget?.third ?: "Movie",
+      server = server,
+      repository = viewModel.repository,
+      onDismiss = { editImagesTarget = null },
+      onImagesChanged = {
+        editImagesTarget?.first?.let { viewModel.refreshAfterMetadataEdit(it) }
+      },
     )
 
     JellyfinPersonSheet(
