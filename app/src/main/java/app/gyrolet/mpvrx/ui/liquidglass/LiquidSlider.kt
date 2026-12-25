@@ -247,6 +247,7 @@ internal fun LiquidSliderTrack(
   val settings = rememberLiquidGlassSettings()
   val reduceMotion = AppMotion.shouldReduceMotion()
   val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+  val tickOnColor = MaterialTheme.colorScheme.onPrimary
   val trackTint =
     androidx.compose.ui.graphics
       .lerp(trackColor, accentColor, 0.35f)
@@ -293,7 +294,7 @@ internal fun LiquidSliderTrack(
           drawCircle(
             color =
               if (fraction in start..end) {
-                Color.White.copy(alpha = accentColor.alpha * 0.7f)
+                tickOnColor.copy(alpha = accentColor.alpha * 0.7f)
               } else {
                 accentColor.copy(alpha = trackColor.alpha * 0.7f)
               },

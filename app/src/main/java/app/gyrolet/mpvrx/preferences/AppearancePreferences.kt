@@ -82,6 +82,8 @@ class AppearancePreferences(
   // Opt-in: glass records the screen behind it every frame and moves player video to a TextureView.
   val liquidGlassEnabled = preferenceStore.getBoolean("liquid_glass_enabled", false)
   val liquidGlassInHdr = preferenceStore.getBoolean("liquid_glass_in_hdr", false)
+  val liquidGlassInVideoPlayer = preferenceStore.getBoolean("liquid_glass_in_video_player", true)
+  val liquidGlassInAudioPlayer = preferenceStore.getBoolean("liquid_glass_in_audio_player", true)
   val liquidGlassOpacity = preferenceStore.getFloat("liquid_glass_opacity", 1f)
   val liquidGlassBlur = preferenceStore.getFloat("liquid_glass_blur", 1f)
   val liquidGlassRefractionHeight = preferenceStore.getFloat("liquid_glass_refraction_height", 1f)

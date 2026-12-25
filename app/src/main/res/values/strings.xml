@@ -42,10 +42,14 @@
   <string name="pref_appearance_amoled_mode_title">AMOLED Black Mode</string>
   <string name="pref_appearance_amoled_mode_summary">Use pure black background for dark themes</string>
   <string name="pref_appearance_liquid_glass_title">Liquid glass</string>
-  <string name="pref_appearance_liquid_glass_summary">Use translucent, refractive surfaces for the mini player and navigation</string>
+  <string name="pref_appearance_liquid_glass_summary">Use translucent, refractive surfaces for navigation, the mini player, and player controls</string>
   <string name="pref_appearance_liquid_glass_summary_unavailable">Available on Android 12 and above</string>
   <string name="pref_liquid_glass_in_hdr_title">Liquid glass in HDR mode</string>
   <string name="pref_liquid_glass_in_hdr_summary">Keep live glass on player controls while HDR output is on. HDR video will look like SDR</string>
+  <string name="pref_liquid_glass_in_video_player_title">Show Liquid Glass in video player</string>
+  <string name="pref_liquid_glass_in_video_player_summary">Use Liquid Glass for video player controls. Turn off to use the standard Material 3 style.</string>
+  <string name="pref_liquid_glass_in_audio_player_title">Show Liquid Glass in audio player</string>
+  <string name="pref_liquid_glass_in_audio_player_summary">Use Liquid Glass for audio player controls. Turn off to use the standard Material 3 style.</string>
   <string name="pref_liquid_glass_in_hdr_warning_title">Use liquid glass in HDR mode?</string>
   <string name="pref_liquid_glass_in_hdr_warning_message">Liquid Glass converts HDR to SDR through TextureView and may use more battery. Turn it off for true HDR.</string>
   <string name="pref_liquid_glass_in_hdr_warning_confirm">Enable anyway</string>

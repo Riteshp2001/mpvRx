@@ -112,6 +112,24 @@ object SearchablePreferences {
           screen = LiquidGlassPreferencesScreen,
         ),
       )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_liquid_glass_in_video_player_title,
+          summaryRes = R.string.pref_liquid_glass_in_video_player_summary,
+          keywords = listOf("video", "player", "controls", "md3"),
+          category = "Appearance",
+          screen = LiquidGlassPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_liquid_glass_in_audio_player_title,
+          summaryRes = R.string.pref_liquid_glass_in_audio_player_summary,
+          keywords = listOf("audio", "music", "player", "controls", "md3"),
+          category = "Appearance",
+          screen = LiquidGlassPreferencesScreen,
+        ),
+      )
       listOf(
         R.string.pref_liquid_glass_opacity to listOf("opacity", "transparency", "backdrop"),
         R.string.pref_liquid_glass_frost to listOf("frost", "blur", "frosted"),

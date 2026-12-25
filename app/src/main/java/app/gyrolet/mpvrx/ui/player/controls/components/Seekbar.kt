@@ -695,6 +695,9 @@ private fun SeekbarContent(
     contentAlignment = Alignment.Center,
   ) {
     val waveSeekbarActive = showWavyVisualizer && waveFeatures != null && wavePalette != null
+    // Shared by the seekbar track and the wave's front ribbon so the first layer always
+    // matches the played-track colour instead of drifting apart from it.
+    val seekbarPlayedColor = MaterialTheme.colorScheme.primary
     if (waveSeekbarActive) {
       val waveTrackHeight = if (seekbarStyle == SeekbarStyle.Wavy) 5.dp else overlayTrackHeight
       WaveVisualizerOverlay(
@@ -706,7 +709,7 @@ private fun SeekbarContent(
           if (safeDuration > 0f) (positionProvider() / safeDuration).coerceIn(0f, 1f) else 0f
         },
         trackHeight = waveTrackHeight,
-        trackColor = MaterialTheme.colorScheme.primary,
+        trackColor = seekbarPlayedColor,
         modifier = Modifier.fillMaxWidth().matchParentSize(),
       )
     }
@@ -753,6 +756,7 @@ private fun SeekbarContent(
             isPaused = paused,
             isScrubbing = isVisuallyInteracting,
             useWavySeekbar = useWavySeekbar && !waveSeekbarActive,
+            primaryColor = seekbarPlayedColor,
             seekbarStyle = SeekbarStyle.Wavy,
             onSeek = { }, // Touch handled by parent
             onSeekFinished = { }, // Touch handled by parent
@@ -1170,8 +1174,8 @@ private fun SquigglySeekbar(
   loopEnd: Float? = null,
   bufferDuration: Float? = null,
   modifier: Modifier = Modifier,
+  primaryColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-  val primaryColor = MaterialTheme.colorScheme.primary
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
   val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
 

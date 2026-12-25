@@ -178,9 +178,11 @@ fun PlaybackSpeedSheet(
         ) {
           items(speedPresets, key = { it }) { presetSpeed ->
             val isDefault = defaultPresets.any { kotlin.math.abs(it - presetSpeed) < 0.001f }
+            val isSelected = kotlin.math.abs(presetSpeed - sliderSpeed) < 0.01f
+            val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
 
             FilterChip(
-              selected = kotlin.math.abs(presetSpeed - sliderSpeed) < 0.01f,
+              selected = isSelected,
               onClick = {
                 sliderSpeed = presetSpeed
                 if (kotlin.math.abs(presetSpeed - speed) > 0.001f) {
@@ -191,22 +193,39 @@ fun PlaybackSpeedSheet(
               label = { Text("${presetSpeed.toFixed(2)}") },
               leadingIcon = null,
               enabled = speedControlEnabled,
+              border =
+                if (frostedGlass) {
+                  androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSelected) 0.34f else 0.14f),
+                  )
+                } else {
+                  androidx.compose.material3.FilterChipDefaults.filterChipBorder(
+                    enabled = speedControlEnabled,
+                    selected = isSelected,
+                  )
+                },
               colors =
                 androidx.compose.material3.FilterChipDefaults.filterChipColors(
                   containerColor =
-                    if (isDefault) {
-                      playerSheetSelectionColor(false)
-                    } else {
-                      MaterialTheme.colorScheme.tertiaryContainer
+                    when {
+                      frostedGlass -> playerSheetSelectionColor(false)
+                      isDefault -> playerSheetSelectionColor(false)
+                      else -> MaterialTheme.colorScheme.tertiaryContainer
                     },
                   labelColor =
-                    if (isDefault) {
-                      MaterialTheme.colorScheme.onSurface
-                    } else {
-                      MaterialTheme.colorScheme.onTertiaryContainer
+                    when {
+                      frostedGlass -> MaterialTheme.colorScheme.onSurfaceVariant
+                      isDefault -> MaterialTheme.colorScheme.onSurface
+                      else -> MaterialTheme.colorScheme.onTertiaryContainer
                     },
                   selectedContainerColor = playerSheetSelectionColor(true),
-                  selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                  selectedLabelColor =
+                    if (frostedGlass) {
+                      MaterialTheme.colorScheme.onSurface
+                    } else {
+                      MaterialTheme.colorScheme.onSecondaryContainer
+                    },
                 ),
             )
           }

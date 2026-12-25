@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +85,7 @@ internal fun ConnectedInfoStatCard(
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
+  val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
   Surface(
     onClick = onClick,
     modifier = modifier.appPressFeedback(interactionSource, pressedScale = 0.985f),
@@ -98,7 +101,12 @@ internal fun ConnectedInfoStatCard(
       animatedConnectedContainerColor(
         selected = false,
         pressed = pressed,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor =
+          if (frostedGlass) {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+          } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+          },
       ),
     interactionSource = interactionSource,
     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -110,8 +118,20 @@ internal fun ConnectedInfoStatCard(
     ) {
       Surface(
         shape = RoundedCornerShape(12.dp),
-        color = accentColor.copy(alpha = 0.12f),
-        contentColor = accentColor,
+        color =
+          if (frostedGlass) {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+          } else {
+            accentColor.copy(alpha = 0.12f)
+          },
+        contentColor =
+          when {
+            frostedGlass -> MaterialTheme.colorScheme.onSurface
+            // Bright accents (e.g. amber) wash out on the light container in light mode.
+            MaterialTheme.colorScheme.surfaceContainerLow.luminance() >= 0.45f ->
+              lerp(accentColor, Color.Black, 0.35f)
+            else -> accentColor
+          },
         modifier = Modifier.size(40.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {

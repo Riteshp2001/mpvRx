@@ -1263,7 +1263,7 @@ object FolderListScreen : Screen {
         ) {
           BrowserBottomBar(
             backdrop = bottomBarBackdrop,
-            isSelectionMode = selectionManager.isInSelectionMode,
+            isSelectionMode = selectionManager.isInSelectionMode || isSearchSelectionMode,
             onCopyClick = {
               operationType.value = CopyPasteOps.OperationType.Copy
               if (CopyPasteOps.canUseDirectFileOperations()) {

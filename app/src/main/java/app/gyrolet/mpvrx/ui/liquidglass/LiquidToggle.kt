@@ -216,7 +216,7 @@ fun LiquidToggle(
                 lerp(unselectedFilm, selectedFilm, selection)
                   .copy(alpha = 0.58f - 0.16f * progress)
               } else {
-                Color.White
+                unselectedFilm
               }
             drawCapsuleTint(film)
           },

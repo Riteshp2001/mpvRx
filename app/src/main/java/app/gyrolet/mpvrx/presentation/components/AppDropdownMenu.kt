@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -50,6 +53,7 @@ fun AppDropdownMenu(
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val popupBlur = rememberPopupBlur(containerColor, shape, enabled = expanded)
+  val popupContentColor = popupBlur?.contentColor ?: contentColorFor(containerColor) ?: MaterialTheme.colorScheme.onSurface
   androidx.compose.material3.DropdownMenu(
     expanded = expanded,
     onDismissRequest = onDismissRequest,
@@ -66,7 +70,13 @@ fun AppDropdownMenu(
     tonalElevation = if (popupBlur != null) 0.dp else tonalElevation,
     shadowElevation = if (popupBlur != null) 0.dp else shadowElevation,
     border = border,
-    content = content,
+    content = {
+      CompositionLocalProvider(
+        LocalContentColor provides popupContentColor,
+      ) {
+        content()
+      }
+    },
   )
 }
 

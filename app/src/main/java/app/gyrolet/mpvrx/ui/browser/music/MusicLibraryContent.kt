@@ -53,6 +53,7 @@ import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -61,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -118,6 +120,8 @@ import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.presentation.components.captureLiquidGlassBackdrop
+import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
+import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.MainScreen
@@ -720,6 +724,7 @@ fun MusicLibraryContent(
         if (isFoldersTab) {
           // FolderListScreen.MediaStoreFolderListContent renders its own FAB, skip ours.
         } else if (isPlaylistsTab) {
+          val glassFab = liquidGlassActive()
           FloatingActionButtonMenu(
             modifier = FabPlacement.scaffoldMenu(),
             expanded = false,
@@ -730,13 +735,35 @@ fun MusicLibraryContent(
                     .animateFloatingActionButton(
                       visible = isFabShouldBeVisible,
                       alignment = Alignment.BottomEnd,
-                    ).focusableWhen(isFabShouldBeVisible),
+                    ).focusableWhen(isFabShouldBeVisible)
+                    .then(
+                      if (glassFab) {
+                        Modifier.connectedGlassRim(CircleShape, joinedAtTop = false)
+                      } else {
+                        Modifier
+                      },
+                    ),
                 checked = false,
+                containerColor =
+                  if (glassFab) {
+                    ToggleFloatingActionButtonDefaults.containerColor(
+                      initialColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                      finalColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                    )
+                  } else {
+                    ToggleFloatingActionButtonDefaults.containerColor()
+                  },
                 onCheckedChange = { showCreatePlaylistDialog = true },
               ) {
                 Icon(
                   imageVector = Icons.RoundedFilled.Add,
                   contentDescription = "New Playlist",
+                  tint =
+                    if (glassFab) {
+                      MaterialTheme.colorScheme.onSurface
+                    } else {
+                      LocalContentColor.current
+                    },
                 )
               }
             },
@@ -781,6 +808,7 @@ fun MusicLibraryContent(
                     }
                   }
                 }
+                val glassFab = liquidGlassActive()
                 ToggleFloatingActionButton(
                   modifier =
                     Modifier
@@ -788,6 +816,13 @@ fun MusicLibraryContent(
                         visible = isFabShouldBeVisible,
                         alignment = Alignment.BottomEnd,
                       ).focusableWhen(isFabShouldBeVisible)
+                      .then(
+                        if (glassFab) {
+                          Modifier.connectedGlassRim(CircleShape, joinedAtTop = false)
+                        } else {
+                          Modifier
+                        },
+                      )
                       .semantics {
                         if (quickPlayFabDirect) {
                           onLongClick(label = resumeLabel) {
@@ -837,6 +872,15 @@ fun MusicLibraryContent(
                         }
                       },
                   checked = isFabExpanded.value && !quickPlayFabDirect,
+                  containerColor =
+                    if (glassFab) {
+                      ToggleFloatingActionButtonDefaults.containerColor(
+                        initialColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                        finalColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                      )
+                    } else {
+                      ToggleFloatingActionButtonDefaults.containerColor()
+                    },
                   onCheckedChange = {
                     if (quickPlayFabDirect) {
                       musicViewModel.playAllSongs(context, songs, shuffle = false)
@@ -859,6 +903,12 @@ fun MusicLibraryContent(
                   Icon(
                     imageVector = imageVector,
                     contentDescription = null,
+                    tint =
+                      if (glassFab) {
+                        MaterialTheme.colorScheme.onSurface
+                      } else {
+                        LocalContentColor.current
+                      },
                     modifier = Modifier.animateIcon({ if (quickPlayFabDirect) 0f else checkedProgress }),
                   )
                 }

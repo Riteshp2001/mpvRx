@@ -5,6 +5,7 @@ package app.gyrolet.mpvrx.ui.components
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -75,6 +76,7 @@ internal fun PopupBackdropHost(content: @Composable () -> Unit) {
 internal class PopupBlur(
   val modifier: Modifier,
   val surfaceColor: Color,
+  val contentColor: Color,
 )
 
 /**
@@ -107,5 +109,9 @@ internal fun rememberPopupBlur(
   val modifier =
     (if (shape != null) Modifier.clip(shape) else Modifier)
       .hazeBlur(input = HazeInput.Sources(backdrop.hazeState), style = style)
-  return PopupBlur(modifier = modifier, surfaceColor = Color.Transparent)
+  return PopupBlur(
+    modifier = modifier,
+    surfaceColor = Color.Transparent,
+    contentColor = contentColorFor(containerColor),
+  )
 }

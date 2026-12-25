@@ -79,15 +79,42 @@ internal val LocalPlayerHdrOutputEnabled = staticCompositionLocalOf { false }
  */
 internal val LocalPlayerLiquidGlassActive = staticCompositionLocalOf<Boolean?> { null }
 
+internal enum class LiquidGlassPlayerKind {
+  Video,
+  Audio,
+}
+
+/** Which player hosts this subtree; null outside players, where only the master toggle decides. */
+internal val LocalLiquidGlassPlayerKind = staticCompositionLocalOf<LiquidGlassPlayerKind?> { null }
+
+@Composable
+internal fun liquidGlassMasterAndKindEnabled(kind: LiquidGlassPlayerKind?): Boolean {
+  val preferences = koinInject<AppearancePreferences>()
+  val enabled by preferences.liquidGlassEnabled.collectAsState()
+  val inVideoPlayer by preferences.liquidGlassInVideoPlayer.collectAsState()
+  val inAudioPlayer by preferences.liquidGlassInAudioPlayer.collectAsState()
+  val kindEnabled =
+    when (kind) {
+      LiquidGlassPlayerKind.Video -> inVideoPlayer
+      LiquidGlassPlayerKind.Audio -> inAudioPlayer
+      null -> true
+    }
+  return enabled && kindEnabled
+}
+
 /**
  * Whether live Liquid Glass controls apply here. They fall back to their regular form when the
  * renderer cannot be sampled; panel materials separately retain a translucent, non-sampling fallback.
  */
 @Composable
-fun liquidGlassActive(): Boolean {
-  val enabled by koinInject<AppearancePreferences>().liquidGlassEnabled.collectAsState()
-  return enabled && LocalPlayerLiquidGlassActive.current != false
-}
+fun liquidGlassActive(): Boolean =
+  liquidGlassMasterAndKindEnabled(LocalLiquidGlassPlayerKind.current) &&
+    LocalPlayerLiquidGlassActive.current != false
+
+/** Kind-explicit variant for player roots that run before their kind local is provided. */
+@Composable
+internal fun liquidGlassActive(kind: LiquidGlassPlayerKind): Boolean =
+  liquidGlassMasterAndKindEnabled(kind) && LocalPlayerLiquidGlassActive.current != false
 
 object LiquidControlColors {
   val accent: Color
