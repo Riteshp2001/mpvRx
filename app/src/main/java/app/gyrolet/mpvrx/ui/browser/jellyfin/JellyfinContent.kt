@@ -108,13 +108,10 @@ import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.MediaLayoutMode
 import app.gyrolet.mpvrx.preferences.MediaServerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.presentation.components.captureLiquidGlassBackdrop
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
-import app.gyrolet.mpvrx.ui.browser.components.rememberBrowserBottomBarBackdrop
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
-import app.gyrolet.mpvrx.ui.browser.fab.WithOptionalLiquidGlassBackdrop
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.cards.MediaSelectionGridGap
 import app.gyrolet.mpvrx.ui.browser.cards.mediaSelectionNeighbors
@@ -477,7 +474,6 @@ fun JellyfinContent(
       }
     }
 
-  val fabBackdrop = rememberBrowserBottomBarBackdrop()
   Box(
     modifier =
       modifier
@@ -514,7 +510,6 @@ fun JellyfinContent(
       focusRequestKey = uiState.isLoading to uiState.isMusicLoading,
       modifier =
         Modifier
-          .captureLiquidGlassBackdrop(fabBackdrop)
           .tvInitialFocus(contentFocusRequester),
     ) {
       PullRefreshBox(
@@ -1504,8 +1499,7 @@ fun JellyfinContent(
         (uiState.currentItems.isNotEmpty() || uiState.resumeItems.isNotEmpty() || uiState.heroItems.isNotEmpty())
     val menuVisible = isFabExpanded && !quickPlayFabDirect
 
-    WithOptionalLiquidGlassBackdrop(backdrop = fabBackdrop) {
-      FloatingActionButtonMenu(
+    FloatingActionButtonMenu(
         modifier =
           Modifier
             .align(Alignment.BottomEnd)
@@ -1541,7 +1535,6 @@ fun JellyfinContent(
       ) {
         if (!quickPlayFabDirect) {
           AppFabMenuItem(
-            visible = menuVisible,
             modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
             onClick = {
               isFabExpanded = false
@@ -1552,7 +1545,6 @@ fun JellyfinContent(
           )
 
           AppFabMenuItem(
-            visible = menuVisible,
             modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
             onClick = {
               isFabExpanded = false
@@ -1563,7 +1555,6 @@ fun JellyfinContent(
           )
 
           AppFabMenuItem(
-            visible = menuVisible,
             modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
             onClick = {
               isFabExpanded = false
@@ -1574,7 +1565,6 @@ fun JellyfinContent(
           )
 
           AppFabMenuItem(
-            visible = menuVisible,
             modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
             onClick = {
               isFabExpanded = false
@@ -1584,7 +1574,6 @@ fun JellyfinContent(
             text = { Text(stringResource(R.string.pref_advanced_enable_recently_played_title)) },
           )
         }
-      }
     }
   }
 

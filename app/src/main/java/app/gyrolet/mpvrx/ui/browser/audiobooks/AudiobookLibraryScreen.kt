@@ -112,13 +112,10 @@ import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
 import app.gyrolet.mpvrx.ui.browser.dialogs.AudiobookSortDialog
-import app.gyrolet.mpvrx.presentation.components.captureLiquidGlassBackdrop
-import app.gyrolet.mpvrx.ui.browser.components.rememberBrowserBottomBarBackdrop
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
-import app.gyrolet.mpvrx.ui.browser.fab.WithOptionalLiquidGlassBackdrop
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -323,11 +320,9 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
       R.string.audiobook_finished,
       R.string.audiobook_not_started,
     )
-  val fabBackdrop = rememberBrowserBottomBarBackdrop()
   Box(modifier = Modifier.fillMaxSize()) {
   Scaffold(
     contentWindowInsets = FabPlacement.scaffoldInsets(),
-    modifier = Modifier.captureLiquidGlassBackdrop(fabBackdrop),
     containerColor =
       app.gyrolet.mpvrx.ui.theme
         .wallpaperAwareBackgroundColor(),
@@ -722,8 +717,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
       visible = importMenu,
       onDismiss = { importMenu = false },
     )
-    WithOptionalLiquidGlassBackdrop(backdrop = fabBackdrop) {
-      FloatingActionButtonMenu(
+    FloatingActionButtonMenu(
         modifier =
           Modifier
             .align(Alignment.BottomEnd)
@@ -752,7 +746,6 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
         },
       ) {
         AppFabMenuItem(
-          visible = importMenu,
           text = { Text(stringResource(R.string.audiobook_import_files)) },
           icon = { Icon(Icons.RoundedFilled.FileOpen, contentDescription = null) },
           onClick = {
@@ -761,7 +754,6 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
           },
         )
         AppFabMenuItem(
-          visible = importMenu,
           text = { Text(stringResource(R.string.audiobook_import_folder)) },
           icon = { Icon(Icons.RoundedFilled.FolderOpen, contentDescription = null) },
           onClick = {
@@ -770,7 +762,6 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
           },
         )
       }
-    }
   }
   }
 

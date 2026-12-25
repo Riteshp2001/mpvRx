@@ -86,7 +86,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -158,7 +157,6 @@ import app.gyrolet.mpvrx.ui.browser.dialogs.toPlaylistCandidates
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
-import app.gyrolet.mpvrx.ui.browser.fab.WithOptionalLiquidGlassBackdrop
 import app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper
 import app.gyrolet.mpvrx.ui.browser.folderlist.FolderListScreen
 import app.gyrolet.mpvrx.ui.browser.playlist.PlaylistDetailScreen
@@ -1277,10 +1275,7 @@ fun MusicLibraryContent(
       onDismiss = { isFabExpanded.value = false },
     )
 
-    // Sibling of Scaffold so the FAB and its expanded pills safely refract bottomBarBackdrop
-    // (scrolling songs + wallpaper) with zero extra backdrop layer capture.
-    WithOptionalLiquidGlassBackdrop(backdrop = bottomBarBackdrop) {
-      val isPlaylistsTab = visibleTabs.getOrNull(pagerState.currentPage) == MusicTab.PLAYLISTS
+    val isPlaylistsTab = visibleTabs.getOrNull(pagerState.currentPage) == MusicTab.PLAYLISTS
       val isFoldersTab = visibleTabs.getOrNull(pagerState.currentPage) == MusicTab.FOLDERS
       val isFabShouldBeVisible =
         showQuickPlayFab &&
@@ -1428,14 +1423,7 @@ fun MusicLibraryContent(
                   imageVector = imageVector,
                   contentDescription = null,
                   tint = androidx.compose.material3.LocalContentColor.current,
-                  modifier =
-                    if (bottomBarBackdrop != null) {
-                      Modifier.graphicsLayer {
-                        rotationZ = if (quickPlayFabDirect) 0f else (checkedProgress * 90f)
-                      }
-                    } else {
-                      Modifier.animateIcon({ if (quickPlayFabDirect) 0f else checkedProgress })
-                    },
+                  modifier = Modifier.animateIcon({ if (quickPlayFabDirect) 0f else checkedProgress }),
                 )
               }
             }
@@ -1444,7 +1432,6 @@ fun MusicLibraryContent(
           if (!quickPlayFabDirect) {
             val menuVisible = isFabExpanded.value && !quickPlayFabDirect
             AppFabMenuItem(
-              visible = menuVisible,
               onClick = {
                 isFabExpanded.value = false
                 musicViewModel.playAllSongs(context, songs, shuffle = false)
@@ -1453,7 +1440,6 @@ fun MusicLibraryContent(
               text = { Text("Play All Songs") },
             )
             AppFabMenuItem(
-              visible = menuVisible,
               onClick = {
                 isFabExpanded.value = false
                 scope.launch {
@@ -1469,7 +1455,6 @@ fun MusicLibraryContent(
               text = { Text(stringResource(R.string.ui_resume_last_audio)) },
             )
             AppFabMenuItem(
-              visible = menuVisible,
               onClick = {
                 isFabExpanded.value = false
                 musicViewModel.playAllSongs(context, songs, shuffle = true)
@@ -1480,7 +1465,6 @@ fun MusicLibraryContent(
           }
         }
       }
-    }
 
     AnimatedVisibility(
       visible = activeSelectionManager.isInSelectionMode,
