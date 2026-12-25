@@ -8536,6 +8536,37 @@ class PlayerViewModel(
       )
   }
 
+  // Panel experiments are scoped to this player and never written to preferences.
+  private val _hdrPreview = MutableStateFlow(HdrPreview())
+  internal val hdrPreview = _hdrPreview.asStateFlow()
+  private val hdrPreviewRequests = Channel<Unit>(Channel.CONFLATED)
+  private val hdrPreviewWorker by lazy {
+    viewModelScope.launch(Dispatchers.IO) {
+      for (request in hdrPreviewRequests) {
+        // Sample the latest slider value off the UI thread without reloading shaders.
+        PlaybackSession.withVideoOutput(false) {
+          if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) return@withVideoOutput false
+          runCatching {
+            applyHdrScreenOutputProperties(
+              _hdrScreenMode.value,
+              hdrToysDisplayPeakNits(appContext),
+              decoderPreferences.boostSdrToHdr.get(),
+              _hdrPreview.value,
+            )
+          }.onFailure { Log.w(TAG, "HDR preview failed", it) }.isSuccess
+        }
+        delay(50)
+      }
+    }
+  }
+
+  internal fun previewHdr(value: HdrPreview) {
+    if (_hdrPreview.value == value || MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) return
+    _hdrPreview.value = value
+    hdrPreviewWorker.start()
+    hdrPreviewRequests.trySend(Unit)
+  }
+
   fun toggleHdrScreenOutput() {
     if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) return
     val nextMode =
@@ -8609,7 +8640,7 @@ class PlayerViewModel(
       runCatching {
         val boostSdr = decoderPreferences.boostSdrToHdr.get()
         // Init-time options are already applied by MPVView. Runtime transitions only need properties.
-        applyHdrScreenOutputProperties(resolvedMode, hdrToysDisplayPeakNits(appContext), boostSdr)
+        applyHdrScreenOutputProperties(resolvedMode, hdrToysDisplayPeakNits(appContext), boostSdr, _hdrPreview.value)
         applyHdrToysMode(resolvedMode)
         true
       }.onFailure { e ->

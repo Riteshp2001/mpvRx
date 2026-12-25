@@ -1356,7 +1356,12 @@
   <string name="hdr_mode_bt2020_description">BT.2020 / BT.1886 conversion using hdr-toys gamut mapping</string>
   <string name="hdr_mode_linear">Linear HDR</string>
   <string name="hdr_mode_linear_short">Linear</string>
-  <string name="hdr_mode_linear_description">Native linear HDR. Inverse tone mapping stays on and tone mapping is locked to Clip.</string>
+  <string name="hdr_preview_peak">Target peak · %1$s</string>
+  <string name="hdr_preview_nits">%1$d nits</string>
+  <string name="hdr_preview_default">Default</string>
+  <string name="hdr_preview_reset">Reset</string>
+  <string name="hdr_preview_visualize">Visualize</string>
+  <string name="hdr_mode_linear_description">Native HDR with inverse tone mapping.</string>
   <string name="hdr_linear_inverse_ownership">The app locks this to yes for Linear HDR. Assign it to mpv.conf to control it yourself.</string>
   <string name="hdr_linear_tone_ownership">The app locks this to clip for Linear HDR. Assign it to mpv.conf to control it yourself.</string>
   <string name="pref_section_support">Support</string>

@@ -240,6 +240,25 @@ private fun linearHdrSettings(): List<Pair<String, String>> =
     toneMapping = "clip",
   )
 
+internal enum class LinearToneMap(val option: String) {
+  Clip("clip"),
+  Auto("auto"),
+  Spline("spline"),
+  Bt2390("bt.2390"),
+  Bt2446a("bt.2446a"),
+  Reinhard("reinhard"),
+  Mobius("mobius"),
+  Hable("hable"),
+  Gamma("gamma"),
+  Linear("linear"),
+}
+
+internal data class HdrPreview(
+  val peakNits: Int? = null,
+  val algorithm: LinearToneMap = LinearToneMap.Clip,
+  val visualize: Boolean = false,
+)
+
 /** Apply HDR settings as mpv init-time options (before playback starts). */
 fun applyHdrScreenOutputOptions(
   mode: HdrScreenMode,
@@ -258,10 +277,11 @@ fun applyHdrScreenOutputOptions(
  * idempotent and independent of their previous state. gpu-next marks these options UPDATE_VIDEO,
  * therefore property writes trigger the renderer to rebuild its video output state.
  */
-fun applyHdrScreenOutputProperties(
+internal fun applyHdrScreenOutputProperties(
   mode: HdrScreenMode,
   displayPeakNits: Int,
   boostSdrToHdr: Boolean = false,
+  preview: HdrPreview = HdrPreview(),
 ) {
   val nativePq =
     mode == HdrScreenMode.OFF && FongMiMpv.isBuildSupported &&
@@ -269,6 +289,16 @@ fun applyHdrScreenOutputProperties(
       PlaybackSession.getPropertyString("video-params/gamma") == "pq"
   val changedOptions =
     hdrScreenOutputSettings(mode, displayPeakNits, boostSdrToHdr, nativePq)
+      .map { (property, value) ->
+        property to when {
+          property == "target-peak" && preview.peakNits != null && (nativePq || mode != HdrScreenMode.OFF) ->
+            preview.peakNits.coerceIn(100, 1000).toString()
+          mode != HdrScreenMode.LINEAR -> value
+          property == "tone-mapping" -> preview.algorithm.option
+          property == "tone-mapping-visualize" && preview.visualize -> "yes"
+          else -> value
+        }
+      }
       .filter { (property, value) ->
         !MpvConfigOverridePolicy.isOwnedByMpvConf(property) &&
           PlaybackSession.getPropertyString(property) != value
