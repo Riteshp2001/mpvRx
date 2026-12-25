@@ -21,6 +21,8 @@ class GesturePreferences(
   val nestedTabSwipesEnabled = preferenceStore.getBoolean("nested_tab_swipes_enabled", true)
   val confirmBackToExit = preferenceStore.getBoolean("confirm_back_to_exit", false)
   val showSeekbarDuringHorizontalSeeking = preferenceStore.getBoolean("show_seekbar_during_horizontal_seeking", false)
+  val preventSeekbarTap = preferenceStore.getBoolean("prevent_seekbar_tap", false)
+  val useRelativeSeeking = preferenceStore.getBoolean("use_relative_seeking", true)
   val doubleTapToSeekDuration = preferenceStore.getInt("double_tap_to_seek_duration", 10)
 
   /** Base step of a D-pad seek on TV; holding the key scales it up. */

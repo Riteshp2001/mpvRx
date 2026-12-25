@@ -2461,7 +2461,7 @@ class PlayerViewModel(
     if (bookmark.bookTrackId != null) {
       AudiobookPlayback.seekToBookmark(bookmark.bookTrackId, bookmark.positionMs)
     } else {
-      PlaybackSession.command("seek", (bookmark.positionMs / 1000.0).toString(), "absolute+exact")
+      seekToExact(bookmark.positionMs / 1000.0)
     }
   }
 
@@ -2477,7 +2477,7 @@ class PlayerViewModel(
       val target = clampSeekTarget(chapter.start.toDouble()).toFloat()
       _pendingChapterSeek.value = PendingChapterSeek(PlaybackSession.state.value.generation, chapter.start)
       _precisePosition.value = target
-      PlaybackSession.command("seek", chapter.start.toString(), "absolute+exact")
+      seekToExact(chapter.start.toDouble())
       syncplayManager.updatePlayerState(chapter.start.toDouble(), paused ?: false, doSeek = true)
     }
   }
@@ -4225,6 +4225,10 @@ class PlayerViewModel(
   // Serial of the final request whose target the thumb holds until mpv lands there, or 0.
   private val settlingScrubSerial = AtomicLong()
   private val scrubSeekWorker: Job by lazy { launchScrubSeekWorker() }
+
+  // Rex PlaybackManager tap-seek coalescing: one pending seekTo/seekBy at a time.
+  private var tapSeekJob: Job? = null
+  @Volatile private var lastTapSeekAtMs = 0L
   private val mpvSeekingState by lazy { PlaybackSession.propBoolean["seeking"] }
   private var horizontalSeekUpdateDismissJob: Job? = null
 
@@ -4295,6 +4299,10 @@ class PlayerViewModel(
 
     // mpv-android's seekbar step (SEEK_BAR_PRECISION = 2). Finer moves only re-decode the same frame.
     const val SCRUB_SEEK_STEP_SECONDS = 0.5
+
+    // Rex PlaybackManager tap/scrub coalescing windows.
+    const val SEEK_COALESCE_LOCAL_MS = 40L
+    const val SEEK_COALESCE_REMOTE_MS = 150L
 
     // mpv keeps `seeking` set while seeks queue up, so this much idle time means the last one landed.
     const val SCRUB_SETTLE_IDLE_MS = 120L
@@ -6322,8 +6330,10 @@ class PlayerViewModel(
   }
 
   // ==================== Seeking ====================
-  // Taps and skips go straight to mpv, which coalesces queued seeks itself. Scrubs (seekbar drag and
-  // horizontal swipe) seek from a background worker instead, see [ScrubSeek].
+  // Tap seeks follow Rex PlaybackManager: one pending seek at a time, coalesced (40ms local /
+  // 150ms remote), sent from IO, exact only for precise seeking or clips under 2 minutes.
+  // Scrubs (seekbar drag and horizontal swipe) seek live on every move from a background
+  // worker instead, see [ScrubSeek].
 
   fun seekBy(offset: Int) {
     cancelFrameSeek()
@@ -6335,20 +6345,47 @@ class PlayerViewModel(
       AudiobookPlayback.seekBy(offset)
       return
     }
-    val durationSeconds = PlaybackSession.getPropertyDouble("duration") ?: _preciseDuration.value.toDouble()
-    val currentPos = PlaybackSession.getPropertyDouble("time-pos") ?: _precisePosition.value.toDouble()
-    val reachesEnd = durationSeconds > 0.0 && currentPos + offset >= durationSeconds
-    if (reachesEnd) {
-      // Keep the existing explicit EOF transition when skipping past the final frame.
-      PlaybackSession.command("seek", "100", "absolute-percent+exact")
-    } else {
-      PlaybackSession.command("seek", offset.toString(), "relative")
-    }
-    syncplayManager.updatePlayerState(
-      if (reachesEnd) durationSeconds else (currentPos + offset).coerceAtLeast(0.0),
-      paused ?: false,
-      doSeek = true,
-    )
+    // Rex PlaybackManager.seekBy: cancel the pending tap seek, then seek from IO so the
+    // blocking native call never stalls the UI thread. Mode is relative+exact only for
+    // precise seeking or short clips, relative+keyframes otherwise.
+    tapSeekJob?.cancel()
+    val generation = PlaybackSession.state.value.generation
+    tapSeekJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        if (!isActive) return@launch
+        val durationSeconds =
+          PlaybackSession.getPropertyDouble("duration") ?: _preciseDuration.value.toDouble()
+        val currentPos =
+          PlaybackSession.getPropertyDouble("time-pos") ?: _precisePosition.value.toDouble()
+        val reachesEnd = durationSeconds > 0.0 && currentPos + offset >= durationSeconds
+        val sent =
+          if (reachesEnd) {
+            // Keep the existing explicit EOF transition when skipping past the final frame.
+            PlaybackSession.commandForGenerationIf(
+              generation,
+              { true },
+              "seek",
+              "100",
+              "absolute-percent+exact",
+            )
+          } else {
+            PlaybackSession.commandForGenerationIf(
+              generation,
+              { true },
+              "seek",
+              offset.toString(),
+              if (shouldUsePreciseSeeking(durationSeconds)) "relative+exact" else "relative+keyframes",
+            )
+          }
+        lastTapSeekAtMs = android.os.SystemClock.elapsedRealtime()
+        if (sent) {
+          syncplayManager.updatePlayerState(
+            if (reachesEnd) durationSeconds else (currentPos + offset).coerceAtLeast(0.0),
+            paused ?: false,
+            doSeek = true,
+          )
+        }
+      }
   }
 
   /** TV scrubbing never consults the phone's touch/double-tap mappings or saved duration. */
@@ -6377,12 +6414,15 @@ class PlayerViewModel(
     return if (loopA != null && loopB != null) target.coerceIn(minOf(loopA, loopB), maxOf(loopA, loopB)) else target
   }
 
-  /** Seekbar drag or tap: seeks follow the thumb in 0.5 s steps, off the UI thread. */
+  /**
+   * Seekbar drag or tap, Rex-style: every move queues a live seek with no step
+   * quantization and playback keeps running (the worker coalesces to the newest
+   * target and throttles to Rex's 40ms/150ms window). Runs per pointer event, so it
+   * never calls into mpv itself.
+   */
   fun scrubTo(position: Float) {
     if (!position.isFinite()) return
-    pausePlaybackForScrub()
     val target = clampSeekTarget(position.toDouble())
-    if (abs(target - lastScrubTarget) < SCRUB_SEEK_STEP_SECONDS) return
     cancelFrameSeek()
     lastScrubTarget = target
     queueScrubSeek(target, isFinal = false)
@@ -6404,7 +6444,6 @@ class PlayerViewModel(
   /** Ends a seekbar drag or tap. The thumb stays on [position] until mpv has landed there. */
   fun seekFromScrub(position: Float) {
     if (!position.isFinite()) return
-    pausePlaybackForScrub()
     _pendingChapterSeek.value = null
     val target = clampSeekTarget(position.toDouble())
     cancelFrameSeek()
@@ -6415,8 +6454,9 @@ class PlayerViewModel(
   }
 
   /**
-   * Horizontal swipe, as mpv-android's seek gesture: the thumb follows the finger on every move,
-   * seeks follow it in 0.5 s steps. This runs for each pointer event, so it never calls into mpv.
+   * Horizontal swipe, as in Rex: playback pauses while swiping, the thumb follows the
+   * finger on every move, and every move queues a live seek. This runs for each pointer
+   * event, so it never calls into mpv itself.
    */
   fun gestureSeekTo(position: Float) {
     if (!position.isFinite()) return
@@ -6425,16 +6465,15 @@ class PlayerViewModel(
     val target = clampSeekTarget(position.toDouble())
     isGestureSeeking = true
     _precisePosition.value = target.toFloat()
-    if (abs(target - lastScrubTarget) < SCRUB_SEEK_STEP_SECONDS) return
     cancelFrameSeek()
     lastScrubTarget = target
     queueScrubSeek(target, isFinal = false)
   }
 
   /**
-   * Ends a swipe (null cancels it). Its live seeks already followed the finger, so mpv seeks again
-   * only if the last step never reached it, or exactly when it was released at the end.
-   * The thumb stays on the target until mpv lands there.
+   * Ends a swipe (null cancels it). Its live seeks already followed the finger, so the final
+   * request only re-seeks when the last live target never reached mpv (coalesced away), or
+   * exactly when it was released at the end. The thumb stays on the target until mpv lands there.
    */
   fun finishGestureSeek(position: Float?) {
     // A swipe that never moved the thumb has nothing to seek to, nor a thumb to hold.
@@ -6509,37 +6548,37 @@ class PlayerViewModel(
 
   private fun launchScrubSeekWorker(): Job =
     viewModelScope.launch(Dispatchers.IO.limitedParallelism(1)) {
-      // The target this scrub last sent to mpv. A new scrub, file or outside seek starts afresh.
-      var lastSent = Double.NaN
-      var sentEpoch = -1L
-      var sentGeneration = -1L
+      // seek live on every move (the conflated channel
+      // already keeps only the newest target), throttled to Rex's 40ms local / 150ms
+      // remote window since the last sent seek; the final seek of a scrub always lands.
+      // Per-file duration/remote state is cached for the seek-mode rule below.
+      var lastSentAtMs = 0L
+      var cachedGeneration = -1L
+      var cachedDurationSeconds = 0.0
+      var cachedCoalesceMs = SEEK_COALESCE_LOCAL_MS
       for (seek in scrubSeeks) {
         try {
-          if (seek.epoch != sentEpoch || seek.generation != sentGeneration) {
-            lastSent = Double.NaN
-            sentEpoch = seek.epoch
-            sentGeneration = seek.generation
+          if (seek.generation != cachedGeneration) {
+            cachedGeneration = seek.generation
+            cachedDurationSeconds =
+              PlaybackSession.getPropertyDouble("duration") ?: _preciseDuration.value.toDouble()
+            val isRemote =
+              PlaybackSession.getPropertyString("path")?.startsWith("http", ignoreCase = true) == true
+            cachedCoalesceMs = if (isRemote) SEEK_COALESCE_REMOTE_MS else SEEK_COALESCE_LOCAL_MS
           }
           if (seek.serial != scrubSerial.get()) {
-            // A newer request replaced this one; a replaced final request still ends its scrub.
-            if (seek.isFinal) lastSent = Double.NaN
+            // A newer request replaced this one; the conflated channel drops it entirely.
             continue
           }
-          // Releasing within one step of the last live seek would only replay its decode and freeze the picture.
-          // A release at the end always seeks: the live step landed on a keyframe before it.
-          val needsSeek =
-            seek.target.isFinite() &&
-              (
-                seek.toEnd ||
-                  !seek.isFinal ||
-                  lastSent.isNaN() ||
-                  abs(
-                    seek.target - lastSent,
-                  ) >= SCRUB_SEEK_STEP_SECONDS
-              )
+          val tooSoon =
+            !seek.isFinal &&
+              lastSentAtMs > 0L &&
+              android.os.SystemClock.uptimeMillis() - lastSentAtMs < cachedCoalesceMs
+          val needsSeek = seek.target.isFinite() && (seek.toEnd || !tooSoon)
           // Unlike setting time-pos, `seek` lets mpv show a frame from each spot before taking the next one.
           // A seek from another path voids this one; that check runs under the native lock, so this
-          // seek can never land after it. A newer scrub target merely follows this one.
+          // seek can never land after it. A newer scrub target merely follows this one. Mode follows
+          // Rex seekTo: exact only for precise seeking or clips under 2 minutes, keyframes otherwise.
           val sent =
             needsSeek &&
               if (seek.toEnd) {
@@ -6556,12 +6595,11 @@ class PlayerViewModel(
                   { seek.epoch == scrubEpoch.get() },
                   "seek",
                   seek.target.toString(),
-                  "absolute",
+                  if (shouldUsePreciseSeeking(cachedDurationSeconds)) "absolute+exact" else "absolute+keyframes",
                 )
               }
-          if (sent) lastSent = seek.target
+          if (sent) lastSentAtMs = android.os.SystemClock.uptimeMillis()
           if (seek.isFinal) {
-            lastSent = Double.NaN
             if (sent || !needsSeek) awaitScrubSeekSettled(seek.serial)
             releaseScrubHold(seek.serial)
           }
@@ -6636,9 +6674,62 @@ class PlayerViewModel(
     cancelFrameSeek()
     cancelScrubSeeks()
     val target = clampSeekTarget(position.toDouble())
-    PlaybackSession.command("seek", target.toString(), if (fast) "absolute+keyframes" else "absolute+exact")
+    // Rex PlaybackManager.seekTo: one pending tap seek at a time, coalesced to 40ms for
+    // local files and 150ms for network streams, then sent from IO. Exact only when
+    // precise seeking is on or the clip is under 2 minutes, keyframes otherwise, so a
+    // long-GOP file no longer stalls on every tap seek.
+    tapSeekJob?.cancel()
+    val generation = PlaybackSession.state.value.generation
+    tapSeekJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        if (!isActive) return@launch
+        val isRemote =
+          PlaybackSession.getPropertyString("path")?.startsWith("http", ignoreCase = true) == true
+        val coalesceMs = if (isRemote) SEEK_COALESCE_REMOTE_MS else SEEK_COALESCE_LOCAL_MS
+        val waitMs = coalesceMs - (android.os.SystemClock.elapsedRealtime() - lastTapSeekAtMs)
+        if (waitMs > 0) delay(waitMs)
+        if (!isActive) return@launch
+        val durationSeconds =
+          PlaybackSession.getPropertyDouble("duration") ?: _preciseDuration.value.toDouble()
+        lastTapSeekAtMs = android.os.SystemClock.elapsedRealtime()
+        val mode =
+          when {
+            fast -> "absolute+keyframes"
+            shouldUsePreciseSeeking(durationSeconds) -> "absolute+exact"
+            else -> "absolute+keyframes"
+          }
+        PlaybackSession.commandForGenerationIf(generation, { true }, "seek", target.toString(), mode)
+      }
     syncplayManager.updatePlayerState(target, paused ?: false, doSeek = true)
   }
+
+  /**
+   * Rex PlaybackManager.seekToExact: a discrete jump to a known timestamp (chapter or
+   * bookmark) always lands exactly, with no coalescing delay and the fractional
+   * timestamp kept, so landing a keyframe early cannot flash the previous chapter.
+   * The global hr-seek option is deliberately left alone.
+   */
+  private fun seekToExact(positionSeconds: Double) {
+    if (!positionSeconds.isFinite() || positionSeconds < 0) return
+    tapSeekJob?.cancel()
+    val target = clampSeekTarget(positionSeconds)
+    val generation = PlaybackSession.state.value.generation
+    viewModelScope.launch(Dispatchers.IO) {
+      if (!isActive) return@launch
+      lastTapSeekAtMs = android.os.SystemClock.elapsedRealtime()
+      PlaybackSession.commandForGenerationIf(
+        generation,
+        { true },
+        "seek",
+        target.toString(),
+        "absolute+exact",
+      )
+    }
+  }
+
+  /** Rex's precise-seeking rule: explicit preference, or a clip under 2 minutes. */
+  private fun shouldUsePreciseSeeking(durationSeconds: Double): Boolean =
+    playerPreferences.usePreciseSeeking.get() || durationSeconds.toInt() in 1..119
 
   fun leftSeek() {
     val seconds = doubleTapToSeekDuration

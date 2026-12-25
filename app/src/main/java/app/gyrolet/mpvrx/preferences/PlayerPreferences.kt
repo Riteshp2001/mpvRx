@@ -71,6 +71,8 @@ class PlayerPreferences(
   val showDoubleTapOvals = preferenceStore.getBoolean("show_double_tap_ovals", true)
   val showSeekTimeWhileSeeking = preferenceStore.getBoolean("show_seek_time_while_seeking", true)
   val usePreciseSeeking = preferenceStore.getBoolean("use_precise_seeking", false)
+  val whiteSeekBar = preferenceStore.getBoolean("white_seekbar", false)
+  val speedAdjustedRemainingTime = preferenceStore.getBoolean("speed_adjusted_remaining_time", false)
 
   val showBufferedRange = preferenceStore.getBoolean("show_buffered_range", true)
   val showChapterIndicators = preferenceStore.getBoolean("show_chapter_indicators", true)

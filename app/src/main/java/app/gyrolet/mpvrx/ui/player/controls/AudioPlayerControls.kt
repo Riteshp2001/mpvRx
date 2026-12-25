@@ -3530,9 +3530,9 @@ fun AudioPlayerControls(
           SeekbarWithTimers(
             isLive = isLiveMedia,
             position = timelinePosition,
-            committedPosition = timelinePosition,
             duration = timelineDuration.coerceAtLeast(1f),
             remaining = effectiveRemaining,
+            speed = playbackSpeed ?: 1f,
             onValueChange = { value -> if (!isAudiobook) viewModel.scrubTo(value) },
             onValueChangeFinished = viewModel::seekAudioTo,
             timersInverted = Pair(false, invertDuration),

@@ -701,6 +701,16 @@
   <string name="pref_player_display_hide_player_control_time">Hide player control time</string>
   <string name="show_splash_ovals_on_double_tap_to_seek">Show ripple on tap seeks</string>
   <string name="show_time_on_double_tap_to_seek">Show seek time</string>
+  <string name="pref_gesture_prevent_seekbar_tap_title">Prevent Seeking on Accidental Taps</string>
+  <string name="pref_gesture_prevent_seekbar_tap_summary">Video will only seek by dragging the seekbar, not by tapping it.</string>
+  <string name="pref_gesture_use_relative_seeking_title">Use Relative Seeking</string>
+  <string name="pref_gesture_use_relative_seeking_summary">Seek relative to drag start position instead of absolute finger position.</string>
+  <string name="pref_player_white_seekbar_title">White video progress bar</string>
+  <string name="pref_player_white_seekbar_summary">Make the video progress bar white in player screen</string>
+  <string name="pref_player_speed_adjusted_remaining_title">Speed-based remaining time</string>
+  <string name="pref_player_speed_adjusted_remaining_summary">Adjust the remaining time by the playback speed (a 2-minute video at 2x shows 1 minute remaining)</string>
+  <string name="pref_appearance_enable_bounce_animation_title">Enable bouncy animations</string>
+  <string name="pref_appearance_enable_bounce_animation_summary">Seekbar animates with a bounce effect while scrubbing</string>
   <string name="player_sheets_frame_navigation_title">Frame Navigation</string>
   <string name="player_sheets_frame_navigation_snapshot_saved" translatable="false">Saved to Pictures/mpvSnaps</string>
   <string name="player_sheets_frame_navigation_include_subtitles">Include subtitles in snapshot</string>

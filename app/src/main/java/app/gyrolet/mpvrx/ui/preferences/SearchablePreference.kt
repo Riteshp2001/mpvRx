@@ -480,6 +480,51 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
+          titleRes = R.string.pref_gesture_use_relative_seeking_title,
+          summaryRes = R.string.pref_gesture_use_relative_seeking_summary,
+          keywords = listOf("relative", "seek", "drag", "seekbar", "absolute"),
+          category = "Player",
+          screen = PlayerPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_gesture_prevent_seekbar_tap_title,
+          summaryRes = R.string.pref_gesture_prevent_seekbar_tap_summary,
+          keywords = listOf("prevent", "tap", "seekbar", "accidental", "seek"),
+          category = "Player",
+          screen = PlayerPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_player_white_seekbar_title,
+          summaryRes = R.string.pref_player_white_seekbar_summary,
+          keywords = listOf("white", "seekbar", "progress", "bar", "color"),
+          category = "Player",
+          screen = PlayerPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_player_speed_adjusted_remaining_title,
+          summaryRes = R.string.pref_player_speed_adjusted_remaining_summary,
+          keywords = listOf("speed", "remaining", "time", "clock", "2x"),
+          category = "Player",
+          screen = PlayerPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_appearance_enable_bounce_animation_title,
+          summaryRes = R.string.pref_appearance_enable_bounce_animation_summary,
+          keywords = listOf("bounce", "bouncy", "animation", "seekbar", "squeeze"),
+          category = "Appearance",
+          screen = AppearancePreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
           titleRes = R.string.pref_tv_seek_duration_title,
           keywords = listOf("seek", "duration", "remote", "dpad", "skip", "seconds", "custom", "tv"),
           category = "Player",

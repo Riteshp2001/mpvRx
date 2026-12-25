@@ -425,6 +425,32 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
 
                     PreferenceDivider()
 
+                    val enableBounceAnimation by preferences.enableBounceAnimation.collectAsState()
+                    SwitchPreference(
+                      modifier =
+                        Modifier.settingsSearchTarget(
+                          R.string.pref_appearance_enable_bounce_animation_title,
+                        ),
+                      value = enableBounceAnimation,
+                      onValueChange = preferences.enableBounceAnimation::set,
+                      title = {
+                        Text(
+                          text = stringResource(id = R.string.pref_appearance_enable_bounce_animation_title),
+                        )
+                      },
+                      summary = {
+                        Text(
+                          text =
+                            stringResource(
+                              id = R.string.pref_appearance_enable_bounce_animation_summary,
+                            ),
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      },
+                    )
+
+                    PreferenceDivider()
+
                     val useSystemFont by preferences.useSystemFont.collectAsState()
                     val googleFontFamily by preferences.googleFontFamily.collectAsState()
                     val activeFontName =
