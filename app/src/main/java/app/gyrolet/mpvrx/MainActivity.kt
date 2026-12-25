@@ -226,7 +226,14 @@ open class MainActivity : AppCompatActivity() {
             !rendererNoticePreferences.getBoolean(NON_VULKAN_NOTICE_SHOWN, false),
         )
       }
-      val deviceSupportsVulkan = remember { VulkanCapabilities.isDeviceSupported(this@MainActivity) }
+      var deviceSupportsVulkan by remember { mutableStateOf<Boolean?>(null) }
+      LaunchedEffect(showRendererBuildNotice) {
+        if (showRendererBuildNotice && deviceSupportsVulkan == null) {
+          deviceSupportsVulkan = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            VulkanCapabilities.isDeviceSupported(applicationContext)
+          }
+        }
+      }
 
       val isSystemInDarkTheme = isSystemInDarkTheme()
       val isDarkMode =
@@ -276,7 +283,7 @@ open class MainActivity : AppCompatActivity() {
           // Above the browser and outside its inset padding: the music player fills the window.
           InAppMusicPlayerSheet(musicSheet)
           RemotePairingPrompt()
-          if (showRendererBuildNotice) {
+          if (showRendererBuildNotice && deviceSupportsVulkan != null) {
             val acknowledgeNotice = {
               rendererNoticePreferences.edit().putBoolean(NON_VULKAN_NOTICE_SHOWN, true).apply()
               showRendererBuildNotice = false
@@ -287,7 +294,7 @@ open class MainActivity : AppCompatActivity() {
               text = {
                 Text(
                   getString(
-                    if (deviceSupportsVulkan) {
+                    if (deviceSupportsVulkan == true) {
                       R.string.renderer_build_notice_supported_device
                     } else {
                       R.string.renderer_build_notice_unsupported_device

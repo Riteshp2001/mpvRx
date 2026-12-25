@@ -15,11 +15,18 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Process
+import android.os.SystemClock
 import android.util.LruCache
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import net.mediaarea.mediainfo.lib.MediaInfo
 import java.io.File
@@ -42,6 +49,13 @@ object MediaInfoOps {
   private const val BASIC_METADATA_CACHE_ENTRIES = 512
   private val basicMetadataCache = LruCache<String, VideoMetadata>(BASIC_METADATA_CACHE_ENTRIES)
   private val videoCodecCache = LruCache<String, VideoCodecDescriptor>(BASIC_METADATA_CACHE_ENTRIES)
+  private const val INCOMPLETE_PROBE_RETRY_MS = 60_000L
+  private data class IncompleteProbe(val result: Result<VideoMetadata>, val attemptedAt: Long)
+  private val incompleteProbes = LruCache<String, IncompleteProbe>(BASIC_METADATA_CACHE_ENTRIES)
+  private val incompleteCodecs = LruCache<String, Long>(BASIC_METADATA_CACHE_ENTRIES)
+  // Independent folder/library/playlist jobs used to each start their own native probes.
+  private val probeLocks = Array(64) { Mutex() }
+  private val probeSlots = Semaphore(2)
 
   private fun basicMetadataCacheKey(
     uri: Uri,
@@ -339,62 +353,81 @@ object MediaInfoOps {
   ): Result<VideoMetadata> =
     withContext(Dispatchers.IO) {
       val cacheKey = cacheKeyOverride ?: basicMetadataCacheKey(uri, fileName)
-      synchronized(basicMetadataCache) {
-        basicMetadataCache.get(cacheKey)
-      }?.let { cached -> return@withContext Result.success(cached) }
-
-      val result =
-        runCatching {
-          val metadata =
-            platformProbe(context, uri)?.metadata
-              ?: throw IOException("Could not open media file")
-          val isVideo = metadata.width > 0 || metadata.height > 0 || FileTypeUtils.isVideoFile(File(fileName))
-          val missingFrameRate = !metadata.fps.isFinite() || metadata.fps <= 0f
-          // Android's extractors skip most subtitle tracks (all of them in Matroska) and name others
-          // only generically, so the container probe also runs unless every track already has a name.
-          val container =
-            if (isVideo && (missingFrameRate || !hasSpecificSubtitleLabels(metadata.subtitleCodec))) {
-              ContainerMetadataProbe.read(
-                context,
-                uri,
-                readFrameRate = missingFrameRate,
-                readDuration = metadata.durationMs <= 0L,
-              )
-            } else {
-              null
+      val versioned = cacheKeyOverride != null || uri.scheme.equals("file", ignoreCase = true)
+      val lock = probeLocks[(cacheKey.hashCode() and Int.MAX_VALUE) % probeLocks.size]
+      lock.withLock {
+        basicMetadataCache.get(cacheKey)?.let { return@withLock Result.success(it) }
+        if (versioned) {
+          incompleteProbes.get(cacheKey)?.let { previous ->
+            if (SystemClock.elapsedRealtime() - previous.attemptedAt < INCOMPLETE_PROBE_RETRY_MS) {
+              return@withLock previous.result
             }
-          if (container == null) {
-            metadata
-          } else {
-            metadata.copy(
-              sizeBytes = metadata.sizeBytes.takeIf { it > 0L } ?: container.sizeBytes,
-              durationMs = metadata.durationMs.takeIf { it > 0L } ?: container.durationMs,
-              width = metadata.width.takeIf { it > 0 } ?: container.width,
-              height = metadata.height.takeIf { it > 0 } ?: container.height,
-              fps = metadata.fps.takeIf { it.isFinite() && it > 0f } ?: container.fps,
-              hasEmbeddedSubtitles = metadata.hasEmbeddedSubtitles || container.hasEmbeddedSubtitles,
-              subtitleCodec = mergeSubtitleLabels(metadata.subtitleCodec, container.subtitleCodec),
-              videoCodec = metadata.videoCodec.ifBlank { container.videoCodec },
-              videoCodecMimeType = metadata.videoCodecMimeType.ifBlank { container.videoCodecMimeType },
-            )
-          }
-        }.onFailure { error ->
-          if (error is CancellationException) throw error
-          Log.w(TAG, "Could not read metadata for $fileName", error)
-        }
-      result.getOrNull()?.takeIf { it.durationMs > 0L }?.let { metadata ->
-        synchronized(basicMetadataCache) { basicMetadataCache.put(cacheKey, metadata) }
-        if (metadata.videoCodec.isNotBlank()) {
-          synchronized(videoCodecCache) {
-            videoCodecCache.put(
-              cacheKey,
-              VideoCodecDescriptor(metadata.videoCodec, metadata.videoCodecMimeType),
-            )
+            incompleteProbes.remove(cacheKey)
           }
         }
+        val result = probeSlots.withPermit { probeBasicMetadata(context, uri, fileName) }
+        // A cancelled listing must not poison a later request for that media item.
+        currentCoroutineContext().ensureActive()
+        val metadata = result.getOrNull()
+        if (metadata != null && metadata.durationMs > 0L) {
+          basicMetadataCache.put(cacheKey, metadata)
+          incompleteProbes.remove(cacheKey)
+          if (metadata.videoCodec.isNotBlank()) {
+            videoCodecCache.put(cacheKey, VideoCodecDescriptor(metadata.videoCodec, metadata.videoCodecMimeType))
+          }
+        } else if (versioned) {
+          // Do not persist incomplete/failed reads in Room. Back off briefly for the same
+          // version so simultaneous chip/cover refreshes do not reopen an unsupported file.
+          incompleteProbes.put(cacheKey, IncompleteProbe(result, SystemClock.elapsedRealtime()))
+        }
+        result
       }
-      result
     }
+
+  private suspend fun probeBasicMetadata(
+    context: Context,
+    uri: Uri,
+    fileName: String,
+  ): Result<VideoMetadata> {
+    return runCatching {
+      val metadata =
+        platformProbe(context, uri)?.metadata
+          ?: throw IOException("Could not open media file")
+      val isVideo = metadata.width > 0 || metadata.height > 0 || FileTypeUtils.isVideoFile(File(fileName))
+      val missingFrameRate = !metadata.fps.isFinite() || metadata.fps <= 0f
+      // Android's extractors skip most subtitle tracks (all of them in Matroska) and name others
+      // only generically, so the container probe also runs unless every track already has a name.
+      val container =
+        if (isVideo && (missingFrameRate || !hasSpecificSubtitleLabels(metadata.subtitleCodec))) {
+          ContainerMetadataProbe.read(
+            context,
+            uri,
+            readFrameRate = missingFrameRate,
+            readDuration = metadata.durationMs <= 0L,
+          )
+        } else {
+          null
+        }
+      if (container == null) {
+        metadata
+      } else {
+        metadata.copy(
+          sizeBytes = metadata.sizeBytes.takeIf { it > 0L } ?: container.sizeBytes,
+          durationMs = metadata.durationMs.takeIf { it > 0L } ?: container.durationMs,
+          width = metadata.width.takeIf { it > 0 } ?: container.width,
+          height = metadata.height.takeIf { it > 0 } ?: container.height,
+          fps = metadata.fps.takeIf { it.isFinite() && it > 0f } ?: container.fps,
+          hasEmbeddedSubtitles = metadata.hasEmbeddedSubtitles || container.hasEmbeddedSubtitles,
+          subtitleCodec = mergeSubtitleLabels(metadata.subtitleCodec, container.subtitleCodec),
+          videoCodec = metadata.videoCodec.ifBlank { container.videoCodec },
+          videoCodecMimeType = metadata.videoCodecMimeType.ifBlank { container.videoCodecMimeType },
+        )
+      }
+    }.onFailure { error ->
+      if (error is CancellationException) throw error
+      Log.w(TAG, "Could not read metadata for $fileName", error)
+    }
+  }
 
   suspend fun extractVideoCodec(
     context: Context,
@@ -404,19 +437,48 @@ object MediaInfoOps {
   ): VideoCodecDescriptor =
     withContext(Dispatchers.IO) {
       val cacheKey = cacheKeyOverride ?: basicMetadataCacheKey(uri, fileName)
-      synchronized(videoCodecCache) {
-        videoCodecCache.get(cacheKey)
-      }?.let { return@withContext it }
+      val versioned = cacheKeyOverride != null || uri.scheme.equals("file", ignoreCase = true)
+      val lock = probeLocks[(cacheKey.hashCode() and Int.MAX_VALUE) % probeLocks.size]
+      lock.withLock {
+        videoCodecCache.get(cacheKey)?.let { return@withLock it }
+        val basic = basicMetadataCache.get(cacheKey)
+        val incomplete = incompleteProbes.get(cacheKey)?.takeIf {
+          versioned && SystemClock.elapsedRealtime() - it.attemptedAt < INCOMPLETE_PROBE_RETRY_MS
+        }
+        if (basic?.videoCodec?.isNotBlank() == true || incomplete != null) {
+          // The full probe already attempted the framework and container fallbacks.
+          val metadata = basic ?: incomplete?.result?.getOrNull()
+          return@withLock VideoCodecDescriptor(
+            metadata?.videoCodec.orEmpty().ifBlank { "UNKNOWN" },
+            metadata?.videoCodecMimeType.orEmpty(),
+          )
+        }
+        if (versioned) {
+          val lastAttempt = incompleteCodecs.get(cacheKey)
+          if (lastAttempt != null && SystemClock.elapsedRealtime() - lastAttempt < INCOMPLETE_PROBE_RETRY_MS) {
+            return@withLock VideoCodecDescriptor("UNKNOWN", "")
+          }
+        }
 
-      val metadata = runCatching { platformProbe(context, uri)?.metadata }.getOrNull()
-      val codec =
-        metadata?.let {
-          VideoCodecDescriptor(it.videoCodec.ifBlank { "UNKNOWN" }, it.videoCodecMimeType)
-        } ?: VideoCodecDescriptor("UNKNOWN", "")
-      if (codec.mimeType.isNotBlank()) {
-        synchronized(videoCodecCache) { videoCodecCache.put(cacheKey, codec) }
+        // A persisted metadata hit may still need its codec. Keep this path a cheap framework
+        // probe rather than starting a full container scan just for the codec indicator.
+        val metadata = probeSlots.withPermit {
+          runCatching { platformProbe(context, uri)?.metadata }.onFailure {
+            if (it is CancellationException) throw it
+          }.getOrNull()
+        }
+        currentCoroutineContext().ensureActive()
+        val codec =
+          metadata?.let { VideoCodecDescriptor(it.videoCodec.ifBlank { "UNKNOWN" }, it.videoCodecMimeType) }
+            ?: VideoCodecDescriptor("UNKNOWN", "")
+        if (codec.mimeType.isNotBlank()) {
+          videoCodecCache.put(cacheKey, codec)
+          incompleteCodecs.remove(cacheKey)
+        } else if (versioned) {
+          incompleteCodecs.put(cacheKey, SystemClock.elapsedRealtime())
+        }
+        codec
       }
-      codec
     }
 
   private data class PlatformProbe(
