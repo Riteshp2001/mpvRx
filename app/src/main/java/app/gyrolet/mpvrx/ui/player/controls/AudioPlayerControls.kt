@@ -121,7 +121,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -129,6 +132,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -152,7 +156,11 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -283,6 +291,30 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+@OptIn(ExperimentalTextApi::class)
+private val TitleMorphFonts: List<FontFamily> =
+  listOf(500, 550, 600, 650, 700, 750, 800).map { wght ->
+    FontFamily(
+      Font(
+        resId = R.font.gflex_variable,
+        weight = FontWeight(wght),
+        variationSettings = FontVariation.Settings(FontVariation.weight(wght)),
+      ),
+    )
+  }
+
+@OptIn(ExperimentalTextApi::class)
+private val ArtistMorphFonts: List<FontFamily> =
+  listOf(400, 450, 500).map { wght ->
+    FontFamily(
+      Font(
+        resId = R.font.gflex_variable,
+        weight = FontWeight(wght),
+        variationSettings = FontVariation.Settings(FontVariation.weight(wght)),
+      ),
+    )
+  }
 
 internal data class AudioPresentationMetadata(
   val artwork: Bitmap?,
@@ -1158,15 +1190,39 @@ private fun ImmersiveArtworkBackground(
   nextArtworkUrl: String?,
   hasPrevious: Boolean,
   hasNext: Boolean,
+  inAppSheet: InAppMusicSheetState? = null,
 ) {
   val reducedMotion = AppMotion.playerReducedMotion()
+  val sharedScope = app.gyrolet.mpvrx.ui.player.LocalSharedTransitionScope.current
+  val animVisScope = app.gyrolet.mpvrx.ui.player.LocalPlayerAnimatedVisibilityScope.current
   BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
     val artworkHeight = if (landscape) maxHeight else minOf(maxHeight * 0.64f, maxWidth * 1.7f)
     val viewportWidth = constraints.maxWidth.toFloat()
+    @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+    val immersiveSharedMod =
+      if (
+        inAppSheet != null &&
+        inAppSheet.spatialZoomEnabled &&
+        !inAppSheet.openedFromMiniPlayer &&
+        !inAppSheet.collapsingToMiniPlayer &&
+        sharedScope != null &&
+        animVisScope != null
+      ) {
+        with(sharedScope) {
+          Modifier.sharedElement(
+            sharedContentState = rememberSharedContentState("active-player-artwork"),
+            animatedVisibilityScope = animVisScope,
+            boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+          )
+        }
+      } else {
+        Modifier
+      }
     Box(
       Modifier
         .fillMaxWidth()
         .height(artworkHeight)
+        .then(immersiveSharedMod)
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithCache {
           val artworkMask =
@@ -1832,6 +1888,9 @@ fun AudioPlayerControls(
       ).then(modifier),
   ) {
     val immersiveViewportWidthPx = constraints.maxWidth.toFloat()
+    val sharedScope = app.gyrolet.mpvrx.ui.player.LocalSharedTransitionScope.current
+    val animVisScope = app.gyrolet.mpvrx.ui.player.LocalPlayerAnimatedVisibilityScope.current
+    val spatialFadeModifier: @Composable () -> Modifier = { Modifier }
     Box(
       Modifier
         .fillMaxSize()
@@ -1870,8 +1929,9 @@ fun AudioPlayerControls(
         },
     ) {
       if (showImmersiveArtwork) {
+        val transitionArt = activeCoverOverride ?: albumArtBitmap
         ImmersiveArtworkBackground(
-          bitmap = activeCoverOverride ?: albumArtBitmap,
+          bitmap = transitionArt,
           artworkUrl = currentArtworkUri?.takeUnless { isLocalArtworkSource(currentMediaSource) },
           motionArtwork = currentAudioPresentation?.motionArtwork?.takeIf { activeCoverOverride == null },
           localMotionArtworkUri =
@@ -1895,6 +1955,7 @@ fun AudioPlayerControls(
             },
           hasPrevious = prevItem != null,
           hasNext = nextItem != null,
+          inAppSheet = inAppSheet,
         )
       }
       if (isPortrait && showImmersiveArtwork) {
@@ -1907,7 +1968,7 @@ fun AudioPlayerControls(
               0f to headerShadeColor.copy(alpha = 0.78f),
               fadeStart to headerShadeColor.copy(alpha = 0.68f),
               (fadeStart + (1f - fadeStart) * 0.5f) to headerShadeColor.copy(alpha = 0.24f),
-              1f to headerShadeColor.copy(alpha = 0f),
+              1f to Color.Transparent,
             )
           }
         Box(Modifier.fillMaxWidth().height(vignetteHeight).background(vignette))
@@ -2547,36 +2608,24 @@ fun AudioPlayerControls(
 
                   // 3. Current Cover Art Card
                   val currentOffset = currentSwipeOffset
+                  @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
                   val artworkMorphModifier =
-                    if (inAppSheet != null) {
-                      Modifier
-                        .onGloballyPositioned { coords ->
-                          if (inAppSheet.expansion >= 0.99f) {
-                            inAppSheet.fullArtworkBounds = coords.boundsInRoot()
-                          }
-                        }.graphicsLayer {
-                          val fraction = inAppSheet.expansion
-                          val fullArt = inAppSheet.fullArtworkBounds
-                          val miniArt = inAppSheet.miniArtworkBounds
-                          if (fraction < 1f && !fullArt.isEmpty && !miniArt.isEmpty && fullArt.width > 0f) {
-                            val targetScale = (miniArt.width / fullArt.width).coerceIn(0.08f, 1f)
-                            val s = androidx.compose.ui.util.lerp(targetScale, 1f, fraction)
-                            scaleX = s
-                            scaleY = s
-                            translationX =
-                              androidx.compose.ui.util.lerp(
-                                miniArt.center.x - fullArt.center.x,
-                                0f,
-                                fraction,
-                              ) * (1f - fraction)
-                            translationY =
-                              androidx.compose.ui.util.lerp(
-                                miniArt.center.y - fullArt.center.y,
-                                0f,
-                                fraction,
-                              ) * (1f - fraction) * 0.25f
-                          }
-                        }
+                    if (
+                      !showImmersiveArtwork &&
+                      inAppSheet != null &&
+                      inAppSheet.spatialZoomEnabled &&
+                      !inAppSheet.openedFromMiniPlayer &&
+                      !inAppSheet.collapsingToMiniPlayer &&
+                      sharedScope != null &&
+                      animVisScope != null
+                    ) {
+                      with(sharedScope) {
+                        Modifier.sharedElement(
+                          sharedContentState = rememberSharedContentState("active-player-artwork"),
+                          animatedVisibilityScope = animVisScope,
+                          boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+                        )
+                      }
                     } else {
                       Modifier
                     }
@@ -2590,8 +2639,9 @@ fun AudioPlayerControls(
                   ) {
                     Box(Modifier.fillMaxSize()) {
                       if (!showImmersiveArtwork) {
+                        val cardTransitionArt = activeCoverOverride ?: albumArtBitmap
                         CoverArtCardImage(
-                          bitmap = activeCoverOverride ?: albumArtBitmap,
+                          bitmap = cardTransitionArt,
                           artworkUrl = currentArtworkUri?.takeUnless { isLocalArtworkSource(currentMediaSource) },
                           contentScale = coverScale,
                           motionArtwork =
@@ -2643,52 +2693,155 @@ fun AudioPlayerControls(
               audiobook?.book?.title ?: cleanSongTitle(lastValidTitle, displayArtist)
             }
 
-          // 1. Song Title Only
-          Text(
-            text = displayTitle,
-            style =
-              (if (isCompactLandscape) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
-                .copy(
-                  fontWeight = FontWeight.ExtraBold,
-                  fontSize =
-                    if (isShortLandscape) {
-                      18.sp
-                    } else if (isCompactLandscape) {
-                      22.sp
-                    } else {
-                      MaterialTheme.typography.headlineMedium.fontSize
-                    },
-                  lineHeight =
-                    if (isShortLandscape) {
-                      22.sp
-                    } else if (isCompactLandscape) {
-                      26.sp
-                    } else {
-                      MaterialTheme.typography.headlineMedium.lineHeight
-                    },
+          @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+          val titleMorphModifier =
+            if (
+              inAppSheet != null &&
+              inAppSheet.spatialZoomEnabled &&
+              !inAppSheet.openedFromMiniPlayer &&
+              !inAppSheet.collapsingToMiniPlayer &&
+              sharedScope != null &&
+              animVisScope != null
+            ) {
+              with(sharedScope) {
+                Modifier
+                  .sharedElement(
+                    sharedContentState = rememberSharedContentState("active-player-title"),
+                    animatedVisibilityScope = animVisScope,
+                    boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+                  ).skipToLookaheadSize()
+              }
+            } else {
+              Modifier
+            }
+          @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+          val artistMorphModifier =
+            if (
+              inAppSheet != null &&
+              inAppSheet.spatialZoomEnabled &&
+              !inAppSheet.openedFromMiniPlayer &&
+              !inAppSheet.collapsingToMiniPlayer &&
+              sharedScope != null &&
+              animVisScope != null
+            ) {
+              with(sharedScope) {
+                Modifier
+                  .sharedElement(
+                    sharedContentState = rememberSharedContentState("active-player-artist"),
+                    animatedVisibilityScope = animVisScope,
+                    boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
+                  ).skipToLookaheadSize()
+              }
+            } else {
+              Modifier
+            }
+          @OptIn(ExperimentalTextApi::class)
+          val morphT =
+            if (inAppSheet != null && !inAppSheet.openedFromMiniPlayer && !inAppSheet.collapsingToMiniPlayer) {
+              inAppSheet.expansion.coerceIn(0f, 1f)
+            } else {
+              1f
+            }
+          val isTextMorphing = morphT < 0.999f
+          val titleMorphFontFamily =
+            if (isTextMorphing) {
+              val idx = (morphT * (TitleMorphFonts.size - 1)).roundToInt().coerceIn(TitleMorphFonts.indices)
+              TitleMorphFonts[idx]
+            } else {
+              fontFamilyForText(displayTitle)
+            }
+          val artistMorphFontFamily =
+            if (isTextMorphing) {
+              val idx = (morphT * (ArtistMorphFonts.size - 1)).roundToInt().coerceIn(ArtistMorphFonts.indices)
+              ArtistMorphFonts[idx]
+            } else {
+              fontFamilyForText(displayArtist)
+            }
+          val morphedTitleColor =
+            if (isTextMorphing) {
+              androidx.compose.ui.graphics.lerp(
+                MaterialTheme.colorScheme.primary,
+                MaterialTheme.colorScheme.onSurface,
+                morphT,
+              )
+            } else {
+              MaterialTheme.colorScheme.onSurface
+            }
+          val morphedArtistColor =
+            if (isTextMorphing) {
+              androidx.compose.ui.graphics.lerp(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                morphT,
+              )
+            } else {
+              MaterialTheme.colorScheme.onSurfaceVariant
+            }
+          Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start,
+          ) {
+            // 1. Song Title Only
+            Text(
+              text = displayTitle,
+              style =
+                (if (isCompactLandscape) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
+                  .copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize =
+                      if (isShortLandscape) {
+                        18.sp
+                      } else if (isCompactLandscape) {
+                        22.sp
+                      } else {
+                        MaterialTheme.typography.headlineMedium.fontSize
+                      },
+                    lineHeight =
+                      if (isShortLandscape) {
+                        22.sp
+                      } else if (isCompactLandscape) {
+                        26.sp
+                      } else {
+                        MaterialTheme.typography.headlineMedium.lineHeight
+                      },
+                  ),
+              fontFamily = titleMorphFontFamily,
+              color = morphedTitleColor,
+              maxLines = 1,
+              minLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier =
+                titleMorphModifier.then(
+                  if (inAppSheet?.isSettledOpen != false) {
+                    Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                  } else {
+                    Modifier
+                  },
                 ),
-            fontFamily = fontFamilyForText(displayTitle),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            minLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-          )
-          Spacer(modifier = Modifier.height(2.dp))
+            )
+            Spacer(modifier = Modifier.height(2.dp))
 
-          // 2. Singer / Artist Name
-          Text(
-            text = displayArtist,
-            style =
-              (if (isCompactLandscape) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium)
-                .copy(fontWeight = FontWeight.Medium),
-            fontFamily = fontFamilyForText(displayArtist),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            minLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-          )
+            // 2. Singer / Artist Name
+            Text(
+              text = displayArtist,
+              style =
+                (if (isCompactLandscape) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium)
+                  .copy(fontWeight = FontWeight.Medium),
+              fontFamily = artistMorphFontFamily,
+              color = morphedArtistColor,
+              maxLines = 1,
+              minLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier =
+                artistMorphModifier.then(
+                  if (inAppSheet?.isSettledOpen != false) {
+                    Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                  } else {
+                    Modifier
+                  },
+                ),
+            )
+          }
           Spacer(modifier = Modifier.height(2.dp))
 
           // 3. Track Info | A-B Loop Control
@@ -2715,7 +2868,7 @@ fun AudioPlayerControls(
             }
 
           Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(spatialFadeModifier()),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
@@ -4078,6 +4231,7 @@ fun AudioPlayerControls(
                   Modifier
                     .fillMaxWidth()
                     .then(headerContentPadding)
+                    .then(spatialFadeModifier())
                     .then(
                       if (showInPlaceLyrics) {
                         sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen)
@@ -4107,38 +4261,36 @@ fun AudioPlayerControls(
             Column(
               modifier =
                 Modifier
-                  .padding(horizontal = controlsSidePadding)
-                  .then(
-                    if (showInPlaceLyrics) {
-                      sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen)
-                    } else {
-                      Modifier
-                    },
-                  ),
+                  .then(sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen))
+                  .padding(horizontal = controlsSidePadding),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
               Spacer(modifier = Modifier.height(4.dp))
               trackMetadataView()
-              if (!showInPlaceLyrics) {
-                Spacer(modifier = Modifier.height(6.dp))
-                currentLyricStripView()
-                Spacer(modifier = Modifier.height(4.dp))
-              } else {
-                Spacer(modifier = Modifier.height(6.dp))
-                lyricsSourceLineView()
-                Spacer(modifier = Modifier.height(4.dp))
+              Box(modifier = Modifier.fillMaxWidth().then(spatialFadeModifier())) {
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                  if (!showInPlaceLyrics) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    currentLyricStripView()
+                    Spacer(modifier = Modifier.height(4.dp))
+                  } else {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    lyricsSourceLineView()
+                    Spacer(modifier = Modifier.height(4.dp))
+                  }
+                  seekbarView()
+                  Spacer(modifier = Modifier.height(22.dp))
+                  playbackControlsRow()
+                  if (showVolumeSlider) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    volumeSliderView(Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(10.dp))
+                  } else {
+                    Spacer(modifier = Modifier.height(18.dp))
+                  }
+                  bottomActionRow()
+                }
               }
-              seekbarView()
-              Spacer(modifier = Modifier.height(22.dp))
-              playbackControlsRow()
-              if (showVolumeSlider) {
-                Spacer(modifier = Modifier.height(8.dp))
-                volumeSliderView(Modifier.fillMaxWidth())
-                Spacer(modifier = Modifier.height(10.dp))
-              } else {
-                Spacer(modifier = Modifier.height(18.dp))
-              }
-              bottomActionRow()
             }
           }
         }
