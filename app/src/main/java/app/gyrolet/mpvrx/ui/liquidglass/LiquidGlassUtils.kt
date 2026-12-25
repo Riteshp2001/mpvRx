@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -164,10 +165,15 @@ data class LiquidGlassSettings(
     )
 }
 
+internal val LocalGlassSettings = compositionLocalOf<LiquidGlassSettings?> { null }
+
 @Composable
-fun rememberLiquidGlassSettings(): LiquidGlassSettings {
+fun rememberLiquidGlassSettings(): LiquidGlassSettings =
+  LocalGlassSettings.current ?: collectGlassSettings(LocalPlayerHdrOutputEnabled.current)
+
+@Composable
+internal fun collectGlassSettings(hdrVideoOutput: Boolean): LiquidGlassSettings {
   val preferences = koinInject<AppearancePreferences>()
-  val hdrVideoOutput = LocalPlayerHdrOutputEnabled.current
   val opacity by preferences.liquidGlassOpacity.collectAsState()
   val blur by preferences.liquidGlassBlur.collectAsState()
   val refractionHeight by preferences.liquidGlassRefractionHeight.collectAsState()

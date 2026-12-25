@@ -1435,7 +1435,10 @@ class PlayerActivity :
         // remains attached. React to the mode separately from the surface selection.
         var previousHdrSignature: Pair<Boolean, HdrScreenMode>? = null
         combine(
-          appearancePreferences.liquidGlassEnabled.changes(),
+          combine(
+            appearancePreferences.liquidGlassEnabled.changes(),
+            appearancePreferences.liquidGlassInVideoPlayer.changes(),
+          ) { enabled, inVideo -> enabled && inVideo },
           combine(
             decoderPreferences.hdrScreenOutput.changes(),
             PlaybackSession.propString["video-params/gamma"],
