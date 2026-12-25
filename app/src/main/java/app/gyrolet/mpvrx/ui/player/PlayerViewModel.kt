@@ -3389,6 +3389,13 @@ class PlayerViewModel(
         }
       }
     }
+    viewModelScope.launch(playbackStateDispatcher) {
+      subtitlesPreferences.removeHI.changes().distinctUntilChanged().drop(1).collect { removeHI ->
+        if (mpvCoreReadyState.value) {
+          applySubtitleSdhFilter(removeHI, reloadSubtitles = true)
+        }
+      }
+    }
 
     // Precise seeks decode from the previous keyframe, which visibly stalls long-GOP files, so seeks
     // snap to keyframes unless asked, or for clips under 2 minutes and A-B loops where exactness is cheap.

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player
 
+import app.gyrolet.mpvrx.preferences.MpvConfigOverridePolicy
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
 import org.koin.core.context.GlobalContext
@@ -133,6 +134,28 @@ fun applySubtitleBlendMode() {
 fun applySubtitleScales() {
   PlaybackSession.setPropertyFloat("sub-scale", subtitlesPreferences.subScale.get())
   PlaybackSession.setPropertyFloat("secondary-sub-scale", subtitlesPreferences.secondarySubScale.get())
+}
+
+/**
+ * Applies mpv's built-in SDH/hearing-impaired subtitle cue filter options.
+ * Reloads active subtitle tracks when toggled mid-playback so cached cues update immediately.
+ */
+fun applySubtitleSdhFilter(
+  removeHI: Boolean,
+  reloadSubtitles: Boolean = false,
+) {
+  val value = if (removeHI) "yes" else "no"
+  val sdhChanged =
+    !MpvConfigOverridePolicy.isOwnedByMpvConf("sub-filter-sdh") &&
+      PlaybackSession.getPropertyString("sub-filter-sdh") != value
+  val sdhHarderChanged =
+    !MpvConfigOverridePolicy.isOwnedByMpvConf("sub-filter-sdh-harder") &&
+      PlaybackSession.getPropertyString("sub-filter-sdh-harder") != value
+  PlaybackSession.setPropertyString("sub-filter-sdh", value)
+  PlaybackSession.setPropertyString("sub-filter-sdh-harder", value)
+  if (reloadSubtitles && (sdhChanged || sdhHarderChanged)) {
+    PlaybackSession.command("sub-reload")
+  }
 }
 
 /** Blending into the video would bake subtitle pixels into mpv's own zoom and pan. */
