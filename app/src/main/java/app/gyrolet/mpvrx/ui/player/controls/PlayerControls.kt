@@ -2347,15 +2347,14 @@ fun PlayerControls(
                   remaining = effectiveRemaining,
                   speed = playbackSpeed ?: 1f,
                   onValueChange = {
-                    isSeeking = true
-                    resetControlsTimestamp.value = System.currentTimeMillis()
-                    // The seekbar owns its thumb during relative drags. Commit once on release.
-                    if (!relativeSeek) viewModel.scrubTo(it)
+                    // isSeeking already suspends auto-hide. Restart its timer only on release.
+                    if (!isSeeking) isSeeking = true
+                    if (relativeSeek) viewModel.previewVideoSeek(it) else viewModel.scrubTo(it)
                   },
                   onValueChangeFinished = { targetPosition ->
                     isSeeking = false
                     resetControlsTimestamp.value = System.currentTimeMillis()
-                    viewModel.seekFromScrub(targetPosition)
+                    viewModel.seekFromScrub(targetPosition, relativeVideo = relativeSeek)
                     viewModel.showControls()
                   },
                   timersInverted = Pair(false, invertDuration),

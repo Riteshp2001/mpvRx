@@ -626,7 +626,7 @@ private fun SeekbarContent(
   val isVisuallyInteracting = isUserInteracting || isTouchPressed || isTouchDragged
   val clipRange by ClipEditorUiState.state.collectAsState()
   val safeDuration = duration.takeIf { it.isFinite() && it > 0f } ?: 0f
-  val currentPos = positionProvider()
+  val currentPosition by rememberUpdatedState(positionProvider)
   val overlayTrackHeight by animateDpAsState(
     targetValue =
       when (seekbarStyle) {
@@ -649,10 +649,7 @@ private fun SeekbarContent(
       ),
     label = "seekbar_marker_height",
   )
-  var latestInteractionPosition by remember { mutableFloatStateOf(currentPos) }
-
-  // The drag detector outlives recompositions. Read the displayed thumb at gesture start.
-  val currentThumb by rememberUpdatedState(currentPos)
+  var latestInteractionPosition by remember { mutableFloatStateOf(0f) }
 
   // Rex squeeze: while scrubbing (or swipe-seeking) the whole bar squeezes to 75%
   // height, then springs back with a bounce when released.
@@ -721,13 +718,10 @@ private fun SeekbarContent(
   // TV remote scrubbing: the underlying Seeker is a touch-only slider (rendered at alpha 0),
   // so the seekbar is not reachable or operable by the D-pad. When focused on Android TV,
   // LEFT/RIGHT preview + commit a precise position so the remote can land on the bar and scrub.
-  var dpadSeekPosition by remember { mutableFloatStateOf(currentPos) }
+  var dpadSeekPosition by remember { mutableFloatStateOf(0f) }
   val dpadStep = (safeDuration * 0.02f).coerceIn(1f, 30f)
   val dpadBigStep = (safeDuration * 0.10f).coerceIn(5f, 120f)
   var isDpadScrubbing by remember { mutableStateOf(false) }
-  LaunchedEffect(currentPos, isDpadScrubbing) {
-    if (!isDpadScrubbing) dpadSeekPosition = currentPos
-  }
   val seekKeyModifier =
     if (isTelevision) {
       Modifier
@@ -743,6 +737,7 @@ private fun SeekbarContent(
                 val repeats = event.nativeKeyEvent.repeatCount
                 val step = if (repeats > 0) dpadBigStep else dpadStep
                 val dir = if (event.key == Key.DirectionLeft) -1f else 1f
+                if (!isDpadScrubbing) dpadSeekPosition = currentPosition()
                 isDpadScrubbing = true
                 dpadSeekPosition = (dpadSeekPosition + dir * step).coerceIn(0f, safeDuration)
                 onUserInteractionChange(true)
@@ -970,12 +965,11 @@ private fun SeekbarContent(
 
     fun handleSeekFinishedValue() {
       val targetPosition = latestInteractionPosition.coerceIn(0f, currentDuration)
-      scope.launch {
-        animatedPosition.snapTo(targetPosition)
-        currentOnUserPositionChange(targetPosition)
-        currentOnValueChangeFinished(targetPosition)
-        currentOnUserInteractionChange(false)
-      }
+      // A cancelled animation must never swallow the final seek or leave playback paused.
+      scope.launch { animatedPosition.snapTo(targetPosition) }
+      currentOnUserPositionChange(targetPosition)
+      currentOnValueChangeFinished(targetPosition)
+      currentOnUserInteractionChange(false)
     }
 
     Box(
@@ -1008,11 +1002,14 @@ private fun SeekbarContent(
             )
           }
           .pointerInput(useRelativeSeeking, isLayoutRtl) {
+            var dragStart = 0f
+            var dragPixels = 0f
             detectDragGestures(
               onDragStart = {
                 isTouchDragged = true
-                latestInteractionPosition =
-                  currentThumb.takeIf { it.isFinite() }?.coerceIn(0f, currentDuration) ?: 0f
+                dragStart = currentPosition().takeIf { it.isFinite() }?.coerceIn(0f, currentDuration) ?: 0f
+                dragPixels = 0f
+                latestInteractionPosition = dragStart
               },
               onDragEnd = {
                 isTouchDragged = false
@@ -1027,9 +1024,14 @@ private fun SeekbarContent(
               if (currentDuration <= 0f) return@detectDragGestures
               val newPosition =
                 if (useRelativeSeeking) {
-                  // Apply deltas to the clamped target so reversing at an edge responds immediately.
-                  val delta = if (isLayoutRtl) -dragAmount.x else dragAmount.x
-                  latestInteractionPosition + delta / size.width.coerceAtLeast(1) * currentDuration
+                  // Anchor the drag to the displayed position, independent of decoder updates.
+                  dragPixels += if (isLayoutRtl) -dragAmount.x else dragAmount.x
+                  val target = dragStart + dragPixels / size.width.coerceAtLeast(1) * currentDuration
+                  if (target < 0f || target > currentDuration) {
+                    dragStart = target.coerceIn(0f, currentDuration)
+                    dragPixels = 0f
+                  }
+                  target
                 } else {
                   val fraction =
                     if (isLayoutRtl) {

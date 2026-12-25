@@ -4158,6 +4158,7 @@ class PlayerViewModel(
 
   // Like mpv-android's userIsOperatingSeekbar: playback positions never move the thumb mid-swipe.
   @Volatile private var isGestureSeeking = false
+  @Volatile private var videoThumbDragging = false
   private var lastScrubTarget = Double.NaN
   private var frameSeekJob: Job? = null
 
@@ -4178,6 +4179,7 @@ class PlayerViewModel(
     val isFinal: Boolean,
     // A final request released at the media end: seeks exactly to the end instead of a keyframe.
     val toEnd: Boolean = false,
+    val relativeVideo: Boolean = false,
   )
 
   private val scrubSeeks = Channel<ScrubSeek>(Channel.CONFLATED)
@@ -4265,7 +4267,7 @@ class PlayerViewModel(
     }
   }
 
-  private fun isScrubHoldingPosition(): Boolean = isGestureSeeking || settlingScrubSerial.get() != 0L
+  private fun isScrubHoldingPosition(): Boolean = videoThumbDragging || isGestureSeeking || settlingScrubSerial.get() != 0L
 
   private fun publishPrecisePosition(time: Double) {
     val posFloat = time.toFloat()
@@ -6438,15 +6440,35 @@ class PlayerViewModel(
   }
 
   /** Ends a seekbar drag or tap. The thumb stays on [position] until mpv has landed there. */
-  fun seekFromScrub(position: Float) {
+  fun seekFromScrub(position: Float, relativeVideo: Boolean = false) {
     if (!position.isFinite()) return
     _pendingChapterSeek.value = null
     val target = clampSeekTarget(position.toDouble())
     cancelFrameSeek()
     lastScrubTarget = Double.NaN
-    queueScrubSeek(target, isFinal = true, toEnd = reachesMediaEnd(target))
+    val pausedAfterRelease =
+      if (videoThumbDragging) synchronized(scrubPlaybackLock) { scrubPlaybackWasPlaying?.not() } else null
+    queueScrubSeek(target, isFinal = true, toEnd = reachesMediaEnd(target), relativeVideo = relativeVideo)
+    videoThumbDragging = false
     _precisePosition.value = target.toFloat()
-    syncplayManager.updatePlayerState(target, paused ?: false, doSeek = true)
+    syncplayManager.updatePlayerState(target, pausedAfterRelease ?: paused ?: false, doSeek = true)
+  }
+
+  // Rex-style video scrubbing: freeze playback, preview whole seconds on the worker,
+  // and retain the fractional thumb position for the final seek.
+  fun previewVideoSeek(position: Float) {
+    if (!position.isFinite()) return
+    if (!videoThumbDragging) {
+      videoThumbDragging = true
+      pausePlaybackForScrub()
+      _pendingChapterSeek.value = null
+      cancelFrameSeek()
+      lastScrubTarget = Double.NaN
+    }
+    val target = clampSeekTarget(position.toInt().toDouble())
+    if (target == lastScrubTarget) return
+    lastScrubTarget = target
+    queueScrubSeek(target, isFinal = false, relativeVideo = true)
   }
 
   /**
@@ -6509,6 +6531,7 @@ class PlayerViewModel(
     target: Double,
     isFinal: Boolean,
     toEnd: Boolean = false,
+    relativeVideo: Boolean = false,
   ) {
     val serial = scrubSerial.incrementAndGet()
     // A drag or swipe in progress owns the thumb itself; only the end of a scrub holds it on a target.
@@ -6522,6 +6545,7 @@ class PlayerViewModel(
         target = target,
         isFinal = isFinal,
         toEnd = toEnd,
+        relativeVideo = relativeVideo,
       ),
     )
   }
@@ -6529,6 +6553,7 @@ class PlayerViewModel(
   /** Drops scrub seeks that have not reached mpv yet, so they can never land after a newer seek. */
   private fun cancelScrubSeeks(restorePlayback: Boolean = true) {
     _pendingChapterSeek.value = null
+    videoThumbDragging = false
     scrubEpoch.incrementAndGet()
     scrubSerial.incrementAndGet()
     settlingScrubSerial.set(0L)
@@ -6555,6 +6580,7 @@ class PlayerViewModel(
       for (seek in scrubSeeks) {
         try {
           if (seek.generation != cachedGeneration) {
+            lastSentAtMs = 0L
             cachedGeneration = seek.generation
             cachedDurationSeconds =
               PlaybackSession.getPropertyDouble("duration") ?: _preciseDuration.value.toDouble()
@@ -6570,10 +6596,20 @@ class PlayerViewModel(
             !seek.isFinal &&
               lastSentAtMs > 0L &&
               android.os.SystemClock.uptimeMillis() - lastSentAtMs < cachedCoalesceMs
-          val needsSeek = seek.target.isFinite() && (seek.toEnd || !tooSoon)
+          if (tooSoon && seek.relativeVideo) {
+            // Keep the trailing preview when the finger stops between two throttle ticks.
+            // A newer target supersedes it, and release bypasses the remaining delay.
+            while (seek.serial == scrubSerial.get()) {
+              val remaining = cachedCoalesceMs - (android.os.SystemClock.uptimeMillis() - lastSentAtMs)
+              if (remaining <= 0L) break
+              delay(minOf(remaining, 8L))
+            }
+            if (seek.serial != scrubSerial.get()) continue
+          }
+          val needsSeek = seek.target.isFinite() && (seek.toEnd || !tooSoon || seek.relativeVideo)
           // Unlike setting time-pos, `seek` lets mpv show a frame from each spot before taking the next one.
           // A seek from another path voids this one; that check runs under the native lock, so this
-          // seek can never land after it. A newer scrub target merely follows this one. Mode follows
+          // seek can never land after it. Skip obsolete relative previews under the same lock.
           // Preview keyframes while dragging. Decode to the precise position only on release.
           val sent =
             needsSeek &&
@@ -6588,7 +6624,7 @@ class PlayerViewModel(
               } else {
                 PlaybackSession.commandForGenerationIf(
                   seek.generation,
-                  { seek.epoch == scrubEpoch.get() },
+                  { seek.epoch == scrubEpoch.get() && (!seek.relativeVideo || seek.serial == scrubSerial.get()) },
                   "seek",
                   seek.target.toString(),
                   if (seek.isFinal && shouldUsePreciseSeeking(cachedDurationSeconds)) "absolute+exact" else "absolute+keyframes",
@@ -6596,6 +6632,11 @@ class PlayerViewModel(
               }
           if (sent) lastSentAtMs = android.os.SystemClock.uptimeMillis()
           if (seek.isFinal) {
+            // Resume after mpv accepts the final command. Keep only the thumb held while
+            // the decoder settles. EOF still belongs to the playlist/repeat handler.
+            if (seek.relativeVideo && sent && !seek.toEnd && seek.serial == scrubSerial.get()) {
+              restorePlaybackAfterScrub()
+            }
             if (sent || !needsSeek) awaitScrubSeekSettled(seek.serial)
             releaseScrubHold(seek.serial)
           }
