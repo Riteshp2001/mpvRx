@@ -202,10 +202,10 @@ private fun peekForward(
   direction: Int,
   speed: Float,
 ): ContentTransform {
-  val duration = navigationDurationMillis(speed, 280)
-  return slideInHorizontally(tween(duration, easing = NavigationEnterEasing)) { width ->
+  val duration = navigationDurationMillis(speed, 260)
+  return slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { width ->
     direction * width
-  } togetherWith veilOut(tween(duration, easing = LinearEasing), targetColor = PeekOpenScrim)
+  } togetherWith veilOut(tween(duration, easing = FastOutSlowInEasing), targetColor = PeekOpenScrim)
 }
 
 /** The screen slides aside to uncover the dimmed previous screen. */
@@ -215,7 +215,7 @@ private fun peekBack(
   gesture: Boolean,
   travelPx: Int,
 ): ContentTransform {
-  val duration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 280)
+  val duration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 260)
   val easing = if (gesture) LinearEasing else FastOutSlowInEasing
   return unveilIn(tween(duration, easing = easing), initialColor = PeekScrim) togetherWith
     slideBackOut(exitDirection, duration, gesture, travelPx)

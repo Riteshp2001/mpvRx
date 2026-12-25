@@ -97,7 +97,13 @@ fun MoreSheet(
         } else {
           stringResource(R.string.timer_remaining, DateUtils.formatElapsedTime(remainingTime.toLong()))
         }
-      MoreHeaderAction(Icons.RoundedFilled.Timer, timerLabel, showActionLabels, onOpenSleepTimerSheet)
+      MoreHeaderAction(
+        Icons.RoundedFilled.Timer,
+        timerLabel,
+        showActionLabels,
+        onOpenSleepTimerSheet,
+        highlighted = remainingTime > 0,
+      )
       if (onEnterEqualizerSheet != null) {
         MoreHeaderAction(
           Icons.RoundedFilled.Equalizer,
