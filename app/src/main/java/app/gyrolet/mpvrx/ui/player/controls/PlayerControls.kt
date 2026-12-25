@@ -189,6 +189,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.player.declaredMediaKind
+import app.gyrolet.mpvrx.ui.player.isNativeHdrSource
 import app.gyrolet.mpvrx.ui.player.shouldUseTextureRendering
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.playerRippleConfiguration
@@ -448,6 +449,7 @@ fun PlayerControls(
   val liquidGlassPreference by appearancePreferences.liquidGlassEnabled.collectAsState()
   val liquidGlassInVideoPlayer by appearancePreferences.liquidGlassInVideoPlayer.collectAsState()
   val liquidGlassInHdr by appearancePreferences.liquidGlassInHdr.collectAsState()
+  val sourceGamma by PlaybackSession.propString["video-params/gamma"].collectAsStateWithLifecycle()
   val hdrOutputPreference by koinInject<DecoderPreferences>().hdrScreenOutput.collectAsState()
   val mediaCodecEmbedPreference by koinInject<DecoderPreferences>().mediaCodecEmbed.collectAsState()
   // Glass needs the video on the Compose-recordable renderer, so this mirrors the renderer choice.
@@ -456,7 +458,7 @@ fun PlayerControls(
   val videoLiquidGlass =
     shouldUseTextureRendering(
       liquidGlass = liquidGlassPreference && liquidGlassInVideoPlayer,
-      hdrOutput = hdrOutputPreference,
+      hdrOutput = hdrOutputPreference || isNativeHdrSource(sourceGamma),
       liquidGlassInHdr = liquidGlassInHdr,
       mediaCodecEmbed = mediaCodecEmbedPreference,
     )

@@ -150,10 +150,11 @@ internal fun hdrScreenOutputSettings(
   mode: HdrScreenMode,
   displayPeakNits: Int = HDR_TOYS_MAX_REFERENCE_WHITE_NITS,
   boostSdrToHdr: Boolean = false,
+  nativePq: Boolean = false,
 ): List<Pair<String, String>> {
   val settings =
     when (mode) {
-      HdrScreenMode.OFF -> offSettings()
+      HdrScreenMode.OFF -> offSettings(nativePq)
       HdrScreenMode.LINEAR -> linearHdrSettings()
       else -> hdrToysSettings(checkNotNull(mode.hdrToysProfile), displayPeakNits)
     }
@@ -190,13 +191,16 @@ private fun commonSettings(
     "glsl-shader-opts" to shaderOptions,
   )
 
-private fun offSettings(): List<Pair<String, String>> =
+private fun offSettings(nativePq: Boolean): List<Pair<String, String>> =
   commonSettings(
-    targetColorspaceHint = "auto",
-    targetColorspaceHintMode = "target",
-    targetPrim = "auto",
-    targetTrc = "auto",
-    targetPeak = "auto",
+    // Negotiate a PQ swapchain but keep modest highlight headroom over 203-nit white.
+    // Source passthrough alone leaves all highlight mapping to the compositor.
+    targetColorspaceHint = if (nativePq) "yes" else "auto",
+    targetColorspaceHintMode = if (!nativePq && FongMiMpv.isBuildSupported) "source" else "target",
+    targetPrim = if (nativePq) "bt.2020" else "auto",
+    targetTrc = if (nativePq) "pq" else "auto",
+    targetPeak = if (nativePq) "250" else "auto",
+    toneMapping = if (nativePq) "spline" else "auto",
     inverseToneMapping = "no",
     hdrComputePeak = "auto",
     shaderOptions = "",
@@ -259,8 +263,12 @@ fun applyHdrScreenOutputProperties(
   displayPeakNits: Int,
   boostSdrToHdr: Boolean = false,
 ) {
+  val nativePq =
+    mode == HdrScreenMode.OFF && FongMiMpv.isBuildSupported &&
+      PlaybackSession.videoOutput == "gpu-next" &&
+      PlaybackSession.getPropertyString("video-params/gamma") == "pq"
   val changedOptions =
-    hdrScreenOutputSettings(mode, displayPeakNits, boostSdrToHdr)
+    hdrScreenOutputSettings(mode, displayPeakNits, boostSdrToHdr, nativePq)
       .filter { (property, value) ->
         !MpvConfigOverridePolicy.isOwnedByMpvConf(property) &&
           PlaybackSession.getPropertyString(property) != value

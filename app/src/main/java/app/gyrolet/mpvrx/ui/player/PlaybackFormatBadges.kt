@@ -297,11 +297,9 @@ internal fun PlaybackSession.PropertyReader.selectedVideoRangeBadges(
     sawHdr10Plus ||
       sampleHdr10Plus &&
       transfer in PQ_TRANSFERS &&
-      (
-        decoded.hasHdr10PlusScene() ||
-          reported.hasHdr10PlusScene() ||
-          node("video-out-params")?.asMap()?.hasHdr10PlusScene() == true
-      )
+      // Renderer peak detection can populate scene values for static HDR10.
+      // Only trust the decoder, never video-params or video-out-params.
+      node("video-dec-params")?.asMap()?.hasHdr10PlusScene() == true
   return hdrBadges(
     hdrTag = tag,
     transfer = transfer,
@@ -334,6 +332,12 @@ private fun MPVNode?.formatTags(fields: Set<String>): String? =
     .mapNotNull { (_, value) -> value.asString()?.take(120) }
     .joinToString(" / ")
     .takeIf(String::isNotBlank)
+
+internal fun isNativeHdrSource(gamma: String?): Boolean {
+  if (!FongMiMpv.isBuildSupported) return false
+  val transfer = gamma?.lowercase(Locale.ROOT)
+  return transfer in PQ_TRANSFERS || transfer in HLG_TRANSFERS
+}
 
 private fun Map<String, MPVNode>.hasHdr10PlusScene(): Boolean =
   HDR10_PLUS_SCENE_FIELDS.any { (get(it)?.asDouble() ?: 0.0) > 0.0 }

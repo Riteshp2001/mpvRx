@@ -6574,7 +6574,7 @@ class PlayerViewModel(
           // Unlike setting time-pos, `seek` lets mpv show a frame from each spot before taking the next one.
           // A seek from another path voids this one; that check runs under the native lock, so this
           // seek can never land after it. A newer scrub target merely follows this one. Mode follows
-          // Rex seekTo: exact only for precise seeking or clips under 2 minutes, keyframes otherwise.
+          // Preview keyframes while dragging. Decode to the precise position only on release.
           val sent =
             needsSeek &&
               if (seek.toEnd) {
@@ -6591,7 +6591,7 @@ class PlayerViewModel(
                   { seek.epoch == scrubEpoch.get() },
                   "seek",
                   seek.target.toString(),
-                  if (shouldUsePreciseSeeking(cachedDurationSeconds)) "absolute+exact" else "absolute+keyframes",
+                  if (seek.isFinal && shouldUsePreciseSeeking(cachedDurationSeconds)) "absolute+exact" else "absolute+keyframes",
                 )
               }
           if (sent) lastSentAtMs = android.os.SystemClock.uptimeMillis()

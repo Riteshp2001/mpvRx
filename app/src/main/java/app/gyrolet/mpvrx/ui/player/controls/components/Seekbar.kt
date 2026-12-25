@@ -621,8 +621,6 @@ private fun SeekbarContent(
   // replacing the invisible slider this bar used before.
   var isTouchPressed by remember { mutableStateOf(false) }
   var isTouchDragged by remember { mutableStateOf(false) }
-  var dragStartValue by remember { mutableFloatStateOf(0f) }
-  var accumulatedDragPx by remember { mutableFloatStateOf(0f) }
   var lastHapticSecond by remember { mutableIntStateOf(Int.MIN_VALUE) }
   val seekHaptics = rememberAppHaptics()
   val isVisuallyInteracting = isUserInteracting || isTouchPressed || isTouchDragged
@@ -653,11 +651,8 @@ private fun SeekbarContent(
   )
   var latestInteractionPosition by remember { mutableFloatStateOf(currentPos) }
 
-  LaunchedEffect(currentPos, isUserInteracting) {
-    if (!isUserInteracting) {
-      latestInteractionPosition = currentPos
-    }
-  }
+  // The drag detector outlives recompositions. Read the displayed thumb at gesture start.
+  val currentThumb by rememberUpdatedState(currentPos)
 
   // Rex squeeze: while scrubbing (or swipe-seeking) the whole bar squeezes to 75%
   // height, then springs back with a bounce when released.
@@ -1012,16 +1007,12 @@ private fun SeekbarContent(
               },
             )
           }
-          .pointerInput(useRelativeSeeking) {
+          .pointerInput(useRelativeSeeking, isLayoutRtl) {
             detectDragGestures(
               onDragStart = {
                 isTouchDragged = true
-                dragStartValue =
-                  positionProvider()
-                    .takeIf { it.isFinite() }
-                    ?.coerceIn(0f, currentDuration)
-                    ?: latestInteractionPosition
-                accumulatedDragPx = 0f
+                latestInteractionPosition =
+                  currentThumb.takeIf { it.isFinite() }?.coerceIn(0f, currentDuration) ?: 0f
               },
               onDragEnd = {
                 isTouchDragged = false
@@ -1036,8 +1027,9 @@ private fun SeekbarContent(
               if (currentDuration <= 0f) return@detectDragGestures
               val newPosition =
                 if (useRelativeSeeking) {
-                  accumulatedDragPx += if (isLayoutRtl) -dragAmount.x else dragAmount.x
-                  dragStartValue + (accumulatedDragPx / size.width) * currentDuration
+                  // Apply deltas to the clamped target so reversing at an edge responds immediately.
+                  val delta = if (isLayoutRtl) -dragAmount.x else dragAmount.x
+                  latestInteractionPosition + delta / size.width.coerceAtLeast(1) * currentDuration
                 } else {
                   val fraction =
                     if (isLayoutRtl) {

@@ -1421,13 +1421,25 @@ class PlayerActivity :
   private fun setupPlayerControls(ready: Boolean = true) {
     if (ready && !playerControlsReady) {
       playerControlsReady = true
+      if (FongMiMpv.isBuildSupported) {
+        lifecycleScope.launch {
+          PlaybackSession.propString["video-params/gamma"].collect { gamma ->
+            if (gamma != null && !decoderPreferences.hdrScreenOutput.get() && canIssueMpvCommands()) {
+              viewModel.refreshHdrScreenOutputForCurrentVideo()
+            }
+          }
+        }
+      }
       lifecycleScope.launch {
         // HDR shader/color-space changes can invalidate the sample even when the same TextureView
         // remains attached. React to the mode separately from the surface selection.
         var previousHdrSignature: Pair<Boolean, HdrScreenMode>? = null
         combine(
           appearancePreferences.liquidGlassEnabled.changes(),
-          decoderPreferences.hdrScreenOutput.changes(),
+          combine(
+            decoderPreferences.hdrScreenOutput.changes(),
+            PlaybackSession.propString["video-params/gamma"],
+          ) { enabled, gamma -> enabled || isNativeHdrSource(gamma) },
           decoderPreferences.hdrScreenMode.changes(),
           appearancePreferences.liquidGlassInHdr.changes(),
           decoderPreferences.mediaCodecEmbed.changes(),
