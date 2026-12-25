@@ -666,6 +666,17 @@
   <string name="player_aspect_crop">Crop</string>
   <string name="player_aspect_stretch">Stretch</string>
   <string name="player_aspect_display_mode">Display mode</string>
+  <string name="player_sheets_aspect_ratio_advanced_zoom_toggle">Advanced Zoom</string>
+  <string name="player_sheets_aspect_ratio_advanced_zoom_description">Independently stretch or crop the horizontal and vertical axes, useful for removing black bars</string>
+  <string name="player_sheets_aspect_ratio_horizontal_zoom_value">Horizontal Zoom: %1$.2fx</string>
+  <string name="player_sheets_aspect_ratio_vertical_zoom_value">Vertical Zoom: %1$.2fx</string>
+  <string name="player_sheets_aspect_ratio_decrease_horizontal_zoom">Decrease horizontal zoom</string>
+  <string name="player_sheets_aspect_ratio_increase_horizontal_zoom">Increase horizontal zoom</string>
+  <string name="player_sheets_aspect_ratio_decrease_vertical_zoom">Decrease vertical zoom</string>
+  <string name="player_sheets_aspect_ratio_increase_vertical_zoom">Increase vertical zoom</string>
+  <string name="player_sheets_aspect_ratio_reset_horizontal_zoom">Reset horizontal zoom</string>
+  <string name="player_sheets_aspect_ratio_reset_vertical_zoom">Reset vertical zoom</string>
+  <string name="player_sheets_aspect_ratio_reset_advanced_zoom">Reset Advanced Zoom</string>
   <string name="crash_screen_title">Unexpected error</string>
   <string name="crash_screen_subtitle">An unexpected error occurred in %s. Share the logs in a GitHub issue.</string>
   <string name="crash_screen_logs_title">Crash logs:</string>

@@ -2573,6 +2573,20 @@ class PlayerViewModel(
   private val _currentAspectRatio = MutableStateFlow(-1.0)
   val currentAspectRatio: StateFlow<Double> = _currentAspectRatio.asStateFlow()
 
+  // Advanced zoom (Rex): independent horizontal/vertical stretch via mpv's
+  // video-scale-x / video-scale-y, persisted across sessions and media loads.
+  private val _advancedZoomEnabled =
+    MutableStateFlow(playerPreferences.advancedZoomEnabled.get())
+  val advancedZoomEnabled: StateFlow<Boolean> = _advancedZoomEnabled.asStateFlow()
+
+  private val _videoScaleX =
+    MutableStateFlow(playerPreferences.defaultVideoScaleX.get().coerceIn(VIDEO_SCALE_MIN, VIDEO_SCALE_MAX))
+  val videoScaleX: StateFlow<Float> = _videoScaleX.asStateFlow()
+
+  private val _videoScaleY =
+    MutableStateFlow(playerPreferences.defaultVideoScaleY.get().coerceIn(VIDEO_SCALE_MIN, VIDEO_SCALE_MAX))
+  val videoScaleY: StateFlow<Float> = _videoScaleY.asStateFlow()
+
   // Timer
   val remainingTime = PlaybackSession.sleepTimerRemaining
 
@@ -4303,6 +4317,10 @@ class PlayerViewModel(
     // Rex PlaybackManager tap/scrub coalescing windows.
     const val SEEK_COALESCE_LOCAL_MS = 40L
     const val SEEK_COALESCE_REMOTE_MS = 150L
+
+    // Rex advanced zoom (separate horizontal/vertical stretch) range.
+    const val VIDEO_SCALE_MIN = 0.5f
+    const val VIDEO_SCALE_MAX = 2.0f
 
     // mpv keeps `seeking` set while seeks queue up, so this much idle time means the last one landed.
     const val SCRUB_SETTLE_IDLE_MS = 120L
@@ -7196,7 +7214,68 @@ class PlayerViewModel(
     }
   }
 
+  fun setAdvancedZoomEnabled(enabled: Boolean) {
+    _advancedZoomEnabled.value = enabled
+    playerPreferences.advancedZoomEnabled.set(enabled)
+    if (enabled) {
+      // Rex: enabling advanced zoom hands sizing to the per-axis scales.
+      setVideoZoom(0f)
+      applyVideoScales()
+    } else {
+      setVideoScaleX(1f)
+      setVideoScaleY(1f)
+    }
+  }
+
+  fun setVideoScaleX(scale: Float) {
+    val coerced = scale.coerceIn(VIDEO_SCALE_MIN, VIDEO_SCALE_MAX)
+    _videoScaleX.value = coerced
+    playerPreferences.defaultVideoScaleX.set(coerced)
+    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("video-scale-x")) {
+      PlaybackSession.setPropertyDouble("video-scale-x", coerced.toDouble())
+    }
+    onAmbientGeometryChanged()
+  }
+
+  fun setVideoScaleY(scale: Float) {
+    val coerced = scale.coerceIn(VIDEO_SCALE_MIN, VIDEO_SCALE_MAX)
+    _videoScaleY.value = coerced
+    playerPreferences.defaultVideoScaleY.set(coerced)
+    if (!MpvConfigOverridePolicy.isOwnedByMpvConf("video-scale-y")) {
+      PlaybackSession.setPropertyDouble("video-scale-y", coerced.toDouble())
+    }
+    onAmbientGeometryChanged()
+  }
+
+  fun resetAdvancedZoom() {
+    setVideoScaleX(1f)
+    setVideoScaleY(1f)
+  }
+
+  /** Re-applies the advanced-zoom scales to mpv, or the neutral 1.0 when disabled. */
+  private fun applyVideoScales() {
+    if (_advancedZoomEnabled.value) {
+      if (!MpvConfigOverridePolicy.isOwnedByMpvConf("video-scale-x")) {
+        PlaybackSession.setPropertyDouble("video-scale-x", _videoScaleX.value.toDouble())
+      }
+      if (!MpvConfigOverridePolicy.isOwnedByMpvConf("video-scale-y")) {
+        PlaybackSession.setPropertyDouble("video-scale-y", _videoScaleY.value.toDouble())
+      }
+    } else {
+      _videoScaleX.value = 1f
+      _videoScaleY.value = 1f
+      if (!MpvConfigOverridePolicy.isOwnedByMpvConf("video-scale-x")) {
+        PlaybackSession.setPropertyDouble("video-scale-x", 1.0)
+      }
+      if (!MpvConfigOverridePolicy.isOwnedByMpvConf("video-scale-y")) {
+        PlaybackSession.setPropertyDouble("video-scale-y", 1.0)
+      }
+    }
+  }
+
   fun restoreSavedVideoAspect(showUpdate: Boolean = false) {
+    // Rex re-applies the advanced-zoom scales on every media load.
+    applyVideoScales()
     val customAspectRatio = playerPreferences.lastCustomAspectRatio.get()
     if (customAspectRatio > 0f) {
       setCustomAspectRatio(customAspectRatio.toDouble(), showUpdate, resetZoom = false)

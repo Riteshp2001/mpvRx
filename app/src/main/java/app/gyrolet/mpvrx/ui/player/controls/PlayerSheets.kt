@@ -614,6 +614,9 @@ fun PlayerSheets(
       val customRatiosSet by playerPreferences.customAspectRatios.collectAsState()
       val currentRatio by viewModel.currentAspectRatio.composeCollectAsState()
       val currentMode by viewModel.videoAspect.composeCollectAsState()
+      val advancedZoomEnabled by viewModel.advancedZoomEnabled.composeCollectAsState()
+      val videoScaleX by viewModel.videoScaleX.composeCollectAsState()
+      val videoScaleY by viewModel.videoScaleY.composeCollectAsState()
       val customRatios =
         customRatiosSet.mapNotNull { str ->
           val parts = str.split("|")
@@ -646,6 +649,13 @@ fun PlayerSheets(
             viewModel.changeVideoAspect(app.gyrolet.mpvrx.ui.player.VideoAspect.Fit)
           }
         },
+        advancedZoomEnabled = advancedZoomEnabled,
+        videoScaleX = videoScaleX,
+        videoScaleY = videoScaleY,
+        onAdvancedZoomToggle = viewModel::setAdvancedZoomEnabled,
+        onScaleXChange = viewModel::setVideoScaleX,
+        onScaleYChange = viewModel::setVideoScaleY,
+        onResetAdvancedZoom = viewModel::resetAdvancedZoom,
         onDismissRequest = onDismissRequest,
       )
     }
