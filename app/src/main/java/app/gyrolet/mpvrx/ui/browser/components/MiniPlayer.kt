@@ -405,7 +405,7 @@ private fun MiniPlayerContent(
     remember(context, isAudioOnlyItem, reduceMotion, musicSheet) {
       launch@{
         // Music opens as a live sheet in this window; video and TV keep the player screen.
-        if (isAudioOnlyItem && musicSheet?.isAvailable == true) return@launch musicSheet.expand(fromMiniPlayer = true)
+        if (isAudioOnlyItem && musicSheet?.isAvailable == true) return@launch musicSheet.expand()
         val mediaId =
           PlaybackSession.state.value.currentItem
             ?.stableId

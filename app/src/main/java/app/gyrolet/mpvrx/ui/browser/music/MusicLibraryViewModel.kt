@@ -10,11 +10,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.gyrolet.mpvrx.database.entities.PlaylistEntity
 import app.gyrolet.mpvrx.database.repository.PlaylistRepository
-import app.gyrolet.mpvrx.ui.player.InAppMusicSheetState
 import app.gyrolet.mpvrx.ui.player.PlaybackItem
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PreparedPlaybackLaunchStore
-import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
 import app.gyrolet.mpvrx.utils.media.MediaLibraryEvents
 import app.gyrolet.mpvrx.utils.media.MediaUtils
@@ -404,7 +402,6 @@ class MusicLibraryViewModel :
     context: Context,
     song: MusicSong,
     songList: List<MusicSong> = _songs.value,
-    inAppSheet: InAppMusicSheetState? = null,
   ) {
     if (songList.isEmpty()) return
     val index = songList.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
@@ -420,11 +417,6 @@ class MusicLibraryViewModel :
           durationSeconds = (item.durationMs / 1000L).toInt().takeIf { it > 0 },
         )
       }
-    if (inAppSheet != null && inAppSheet.spatialZoomEnabled && !DeviceFormFactor.isTelevision(context)) {
-      MediaUtils.playInMiniPlayer(context, queueItems, index)
-      inAppSheet.expandWhenReady(fromMiniPlayer = false)
-      return
-    }
     if (MediaUtils.shouldPlayInMiniPlayerOnly(isAudio = true)) {
       MediaUtils.playInMiniPlayer(context, queueItems, index)
       return

@@ -2505,8 +2505,6 @@
   <string name="permission_video_access_summary">Allows access to videos in Downloads, Movies and DCIM.</string>
   <string name="permission_media_access_summary">Allows access to stored video and audio files.</string>
   <string name="pref_audio_immersive_artwork_summary">Edge-to-edge artwork in portrait and landscape.</string>
-  <string name="pref_audio_spatial_zoom_title">Spatial Zoom</string>
-  <string name="pref_audio_spatial_zoom_summary">Animate artwork and title directly from the track when opening or closing the player.</string>
   <string name="pref_audio_swipe_artwork_to_seek_title">Swipe artwork to seek</string>
   <string name="pref_audio_swipe_artwork_to_seek_summary">Swipe left or right to rewind or fast forward, as in videos, instead of changing songs.</string>
   <string name="pref_audio_tap_artwork_side_to_seek_title">Tap artwork sides to seek</string>

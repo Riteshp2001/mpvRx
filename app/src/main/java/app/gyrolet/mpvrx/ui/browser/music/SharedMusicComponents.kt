@@ -47,10 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -113,24 +110,6 @@ fun SharedMusicTrackListItem(
   shape: Shape? = null,
   containerColor: Color? = null,
 ) {
-  val inAppSheet = app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet.current
-  val sharedScope = app.gyrolet.mpvrx.ui.player.LocalSharedTransitionScope.current
-  val isSharedTarget =
-    inAppSheet != null &&
-      inAppSheet.spatialZoomEnabled &&
-      !inAppSheet.openedFromMiniPlayer &&
-      if (inAppSheet.pendingSharedKey != null) {
-        inAppSheet.pendingSharedKey == swipeIdentity
-      } else {
-        isPlaying
-      }
-  val sharedElementVisible =
-    !(
-      inAppSheet?.isOpen == true ||
-        inAppSheet?.collapsingToMiniPlayer == true ||
-        inAppSheet?.seekableTransitionState?.targetState == true ||
-        inAppSheet?.seekableTransitionState?.currentState == true
-    )
   val selectionShape = rememberMediaSelectionShape(isSelected, false, selectionNeighbors)
   val cardShape = if (!isSelected && shape != null) shape else selectionShape
   val preferences = koinInject<BrowserPreferences>()
@@ -152,16 +131,7 @@ fun SharedMusicTrackListItem(
         .clip(cardShape)
         .tvContextMenu(onLongClick)
         .semantics { selected = isSelected }
-        .mediaCardClickable(
-          onClick = {
-            if (!isSelected && inAppSheet != null) {
-              inAppSheet.openedFromMiniPlayer = false
-              inAppSheet.pendingSharedKey = swipeIdentity
-            }
-            onClick()
-          },
-          onLongClick = onLongClick,
-        ),
+        .mediaCardClickable(onClick = onClick, onLongClick = onLongClick),
     shape = cardShape,
     colors =
       CardDefaults.cardColors(
@@ -187,24 +157,10 @@ fun SharedMusicTrackListItem(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       val itemArtSize = if (isCircular) (coverArtSizeDp * 1.3f).toInt().coerceAtLeast(48).dp else coverArtSizeDp.dp
-      @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-      val sharedArtMod =
-        if (isSharedTarget && sharedScope != null) {
-          with(sharedScope) {
-            Modifier.sharedElementWithCallerManagedVisibility(
-              sharedContentState = rememberSharedContentState("active-player-artwork"),
-              visible = sharedElementVisible,
-              boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
-            )
-          }
-        } else {
-          Modifier
-        }
       Box(
         modifier =
           Modifier
             .size(itemArtSize)
-            .then(sharedArtMod)
             .clip(if (isCircular) CircleShape else AppShapeScale.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
@@ -241,8 +197,8 @@ fun SharedMusicTrackListItem(
           }
         }
 
-        if (isPlaying && !isSelected && inAppSheet?.spatialZoomEnabled == false) {
-          val paused by app.gyrolet.mpvrx.ui.player.PlaybackSession.propBoolean["pause"].collectAsState()
+        if (isPlaying && !isSelected) {
+          val paused by PlaybackSession.propBoolean["pause"].collectAsState()
           val isPlaybackActive = paused != true
           Box(
             modifier =
@@ -267,42 +223,13 @@ fun SharedMusicTrackListItem(
 
       Spacer(modifier = Modifier.width(14.dp))
 
-      @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-      val sharedTitleMod =
-        if (isSharedTarget && sharedScope != null) {
-          with(sharedScope) {
-            Modifier.sharedElementWithCallerManagedVisibility(
-              sharedContentState = rememberSharedContentState("active-player-title"),
-              visible = sharedElementVisible,
-              boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
-            )
-          }
-        } else {
-          Modifier
-        }
-      @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-      val sharedArtistMod =
-        if (isSharedTarget && sharedScope != null) {
-          with(sharedScope) {
-            Modifier.sharedElementWithCallerManagedVisibility(
-              sharedContentState = rememberSharedContentState("active-player-artist"),
-              visible = sharedElementVisible,
-              boundsTransform = app.gyrolet.mpvrx.ui.player.AmllSharedBoundsTransform,
-            )
-          }
-        } else {
-          Modifier
-        }
-      Column(
-        modifier = Modifier.weight(1f),
-      ) {
+      Column(modifier = Modifier.weight(1f)) {
         Text(
           text = title,
           style = if (isPlaying) MaterialTheme.typography.bodyLargeEmphasized else MaterialTheme.typography.bodyLarge,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-          modifier = sharedTitleMod,
         )
         if (!subtitle.isNullOrBlank()) {
           Text(
@@ -318,7 +245,6 @@ fun SharedMusicTrackListItem(
               } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
               },
-            modifier = sharedArtistMod,
           )
         }
       }
@@ -445,8 +371,9 @@ fun SharedMusicGridCard(
           }
         }
 
-        if (isPlaying && !isSelected && app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet.current?.spatialZoomEnabled == false) {
-          val paused by app.gyrolet.mpvrx.ui.player.PlaybackSession.propBoolean["pause"].collectAsState()
+        SelectionIndicator(isSelected, Modifier.align(Alignment.TopEnd).padding(6.dp))
+        if (isPlaying && !isSelected) {
+          val paused by PlaybackSession.propBoolean["pause"].collectAsState()
           val isPlaybackActive = paused != true
           Box(
             modifier =
@@ -464,7 +391,6 @@ fun SharedMusicGridCard(
             )
           }
         }
-        SelectionIndicator(isSelected, Modifier.align(Alignment.TopEnd).padding(6.dp))
       }
 
       Spacer(modifier = Modifier.height(if (isCircular) 8.dp else 6.dp))

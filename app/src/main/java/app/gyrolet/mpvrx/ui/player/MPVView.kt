@@ -69,7 +69,7 @@ private fun String.toMpvLanguageList(): String =
 
 class MPVView(
   context: Context,
-  attributes: AttributeSet? = null,
+  attributes: AttributeSet,
 ) : MpvSurfaceHost(context, attributes),
   KoinComponent {
   private val audioPreferences: AudioPreferences by inject()

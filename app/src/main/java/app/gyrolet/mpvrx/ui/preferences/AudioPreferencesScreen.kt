@@ -409,21 +409,6 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                 )
 
                 PreferenceDivider()
-                val spatialZoom by preferences.spatialZoom.collectAsState()
-                SwitchPreference(
-                  modifier = Modifier.settingsSearchTarget(R.string.pref_audio_spatial_zoom_title),
-                  value = spatialZoom,
-                  onValueChange = { preferences.spatialZoom.set(it) },
-                  title = { Text(stringResource(R.string.pref_audio_spatial_zoom_title)) },
-                  summary = {
-                    Text(
-                      stringResource(R.string.pref_audio_spatial_zoom_summary),
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                  },
-                )
-
-                PreferenceDivider()
                 val showVolumeSlider by preferences.showVolumeSlider.collectAsState()
                 SwitchPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_audio_volume_slider_title),

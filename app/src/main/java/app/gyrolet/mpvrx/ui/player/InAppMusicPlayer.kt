@@ -13,23 +13,9 @@ import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.BoundsTransform
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -135,20 +121,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 val LocalInAppMusicSheet = staticCompositionLocalOf<InAppMusicSheetState?> { null }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
-val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
-
-val LocalPlayerAnimatedVisibilityScope = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
-
-@OptIn(ExperimentalSharedTransitionApi::class)
-internal val AmllSharedBoundsTransform =
-  BoundsTransform { _, _ ->
-    tween(
-      durationMillis = 760,
-      easing = EaseOutCubic,
-    )
-  }
-
 @Stable
 class InAppMusicSheetState internal constructor(
   private val scope: CoroutineScope,
@@ -209,12 +181,6 @@ class InAppMusicSheetState internal constructor(
   internal var hostOrigin by mutableStateOf(Offset.Zero)
   internal var hostSize by mutableStateOf(Size.Zero)
   internal var reduceMotion = false
-  internal var spatialZoomEnabled by mutableStateOf(true)
-  internal var openedFromMiniPlayer by mutableStateOf(false)
-  internal var collapsingToMiniPlayer by mutableStateOf(false)
-  internal var pendingSharedKey by mutableStateOf<String?>(null)
-  internal var scrollToActiveTrackTrigger by mutableIntStateOf(0)
-  internal val seekableTransitionState = SeekableTransitionState(false)
 
   internal fun miniRect(): Rect = if (miniBounds.isEmpty) Rect.Zero else miniBounds.translate(-hostOrigin)
 
@@ -237,27 +203,16 @@ class InAppMusicSheetState internal constructor(
 
   internal fun sheetCornerRadius(fraction: Float): Float = miniCornerRadius * (1f - fraction.coerceIn(0f, 1f))
 
-  fun expand(fromMiniPlayer: Boolean = false): Boolean {
+  fun expand(): Boolean {
     if (!isAvailable) return false
-    openedFromMiniPlayer = fromMiniPlayer || !spatialZoomEnabled
-    collapsingToMiniPlayer = false
     isOpen = true
     requestContent()
     animateTo(1f, 0f)
     return true
   }
 
-  fun expandWhenReady(fromMiniPlayer: Boolean = false) {
-    if (expand(fromMiniPlayer)) return
-    openedFromMiniPlayer = fromMiniPlayer || !spatialZoomEnabled
-    collapsingToMiniPlayer = false
-    isOpen = true
-    requestContent()
-  }
-
   fun collapse(): Boolean {
     if (!isVisible) return false
-    collapsingToMiniPlayer = true
     isOpen = false
     animateTo(0f, 0f)
     return true
@@ -287,7 +242,6 @@ class InAppMusicSheetState internal constructor(
   internal fun startDrag() {
     motionJob?.cancel()
     requestContent()
-    if (isOpen) collapsingToMiniPlayer = true
     dragExpansion = expansion
   }
 
@@ -304,7 +258,6 @@ class InAppMusicSheetState internal constructor(
   }
 
   internal fun startBack() {
-    collapsingToMiniPlayer = true
     startDrag()
     backStart = dragExpansion
   }
@@ -343,7 +296,7 @@ class InAppMusicSheetState internal constructor(
     velocity: Float,
   ) {
     motionJob?.cancel()
-    val waitForContent = target > 0f && !isContentReady && expansion <= 0f && openedFromMiniPlayer
+    val waitForContent = target > 0f && !isContentReady && expansion <= 0f
     motionJob =
       scope.launch {
         if (waitForContent) {
@@ -359,16 +312,8 @@ class InAppMusicSheetState internal constructor(
         } else {
           animatedExpansion.animateTo(target, SheetSpring, velocity)
         }
-        if (target >= 1f) {
-          collapsingToMiniPlayer = false
-        }
         // Keep the player warm briefly, so reopening right after a collapse is instant.
-        if (target <= 0f) {
-          openedFromMiniPlayer = false
-          collapsingToMiniPlayer = false
-          pendingSharedKey = null
-          scheduleRelease(KEEP_WARM_MS)
-        }
+        if (target <= 0f) scheduleRelease(KEEP_WARM_MS)
       }
   }
 
@@ -385,12 +330,6 @@ private val SheetSpring =
     dampingRatio = Spring.DampingRatioNoBouncy,
     stiffness = 420f,
     visibilityThreshold = 0.001f,
-  )
-
-private val SheetTween =
-  tween<Float>(
-    durationMillis = 760,
-    easing = EaseOutCubic,
   )
 
 @Composable
@@ -579,39 +518,12 @@ fun InAppMusicPlayerSheet(
           MediaPlaybackService.playsAsAudio(currentItem)
       ) &&
       sessionState.phase in ShowablePhases
-  val audioPreferences = org.koin.compose.koinInject<AudioPreferences>()
-  val spatialZoomEnabled by audioPreferences.spatialZoom.collectAsState()
   state.reduceMotion = AppMotion.shouldReduceMotion()
-  SideEffect {
-    state.isAvailable = canShow
-    state.spatialZoomEnabled = spatialZoomEnabled
-  }
+  SideEffect { state.isAvailable = canShow }
 
   // Another screen took the session over, or playback ended: nothing is left to show.
-  // Do not dismiss while isOpen is waiting for a newly-started service (canShow == false -> true).
-  var wasAvailable by remember { mutableStateOf(false) }
   LaunchedEffect(canShow) {
-    if (canShow) {
-      wasAvailable = true
-    } else if (wasAvailable) {
-      if (state.isOpen) {
-        delay(450L)
-      }
-      if (!state.isAvailable) {
-        wasAvailable = false
-        state.dismiss()
-      }
-    }
-  }
-  LaunchedEffect(canShow, state.isOpen) {
-    if (canShow && state.isOpen && !state.isDragging && state.expansion <= 0f) {
-      state.expand(fromMiniPlayer = state.openedFromMiniPlayer)
-    }
-  }
-  LaunchedEffect(canShow, state.spatialZoomEnabled) {
-    if (canShow && state.spatialZoomEnabled) {
-      store.playerViewModel()
-    }
+    if (!canShow) state.dismiss()
   }
   LaunchedEffect(canShow, state.isContentRequested) {
     if (!canShow && !state.isContentRequested) store.release()
@@ -634,31 +546,6 @@ fun InAppMusicPlayerSheet(
     }
   }
 
-  val transition = rememberTransition(state.seekableTransitionState, label = "in_app_player_shared")
-  LaunchedEffect(
-    canShow,
-    state.isOpen,
-    state.isDragging,
-    state.spatialZoomEnabled,
-    state.openedFromMiniPlayer,
-    state.collapsingToMiniPlayer,
-  ) {
-    if (!canShow) return@LaunchedEffect
-    if (state.isOpen && state.spatialZoomEnabled && !state.openedFromMiniPlayer && !state.collapsingToMiniPlayer && !state.isDragging) {
-      if (state.reduceMotion) {
-        state.seekableTransitionState.snapTo(true)
-      } else {
-        state.seekableTransitionState.animateTo(true, SheetTween)
-      }
-    } else if (!state.isOpen && !state.isDragging) {
-      if (state.expansion > 0f) {
-        snapshotFlow { state.expansion }.first { it <= 0f }
-      }
-      state.seekableTransitionState.snapTo(false)
-      state.pendingSharedKey = null
-    }
-  }
-
   if (!canShow || !(state.isVisible || state.isContentRequested)) return
 
   val density = LocalDensity.current
@@ -668,7 +555,6 @@ fun InAppMusicPlayerSheet(
   // rectangle over the settings/browser behind it.
   val fullBackground = Color.Transparent
   val miniOverlayLayer = rememberGraphicsLayer()
-  val useSharedTransition = !state.openedFromMiniPlayer && !state.collapsingToMiniPlayer
   Box(
     modifier =
       modifier
@@ -684,61 +570,34 @@ fun InAppMusicPlayerSheet(
           }
         },
   ) {
-    if (!useSharedTransition) {
-      Spacer(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .drawBehind { drawSheetSurface(state, miniBackground, fullBackground, miniOverlayLayer) },
-      )
-    }
+    Spacer(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .drawBehind { drawSheetSurface(state, miniBackground, fullBackground, miniOverlayLayer) },
+    )
     Box(
       modifier =
         Modifier
           .fillMaxSize()
           .graphicsLayer {
             val fraction = state.expansion
-            if (useSharedTransition) {
-              translationX = 0f
-              translationY = 0f
-              alpha = 1f
-              scaleX = 1f
-              scaleY = 1f
+            val rect = state.sheetRect(fraction, size)
+            val contentAlpha = ((fraction - 0.2f) / 0.6f).coerceIn(0f, 1f)
+            translationX = rect.center.x - size.width / 2f
+            translationY = rect.top + slidePx * (1f - contentAlpha)
+            alpha = contentAlpha
+            if (fraction >= 1f) {
               shape = RectangleShape
               clip = false
             } else {
-              val rect = state.sheetRect(fraction, size)
-              val contentAlpha = ((fraction - 0.2f) / 0.6f).coerceIn(0f, 1f)
-              translationX = rect.center.x - size.width / 2f
-              translationY = rect.top + slidePx * (1f - contentAlpha)
-              alpha = contentAlpha
-              if (fraction >= 1f) {
-                shape = RectangleShape
-                clip = false
-              } else {
-                shape =
-                  SheetClipShape(rect.translate(Offset(-translationX, -translationY)), state.sheetCornerRadius(fraction))
-                clip = true
-              }
+              shape =
+                SheetClipShape(rect.translate(Offset(-translationX, -translationY)), state.sheetCornerRadius(fraction))
+              clip = true
             }
           }.then(if (state.isSettledOpen) Modifier else Modifier.clearAndSetSemantics { }),
     ) {
-      if (state.spatialZoomEnabled && !state.openedFromMiniPlayer) {
-        transition.AnimatedVisibility(
-          visible = { it },
-          enter = fadeIn(animationSpec = tween(durationMillis = 760, easing = EaseOutCubic)),
-          exit = fadeOut(animationSpec = tween(durationMillis = 760, easing = EaseOutCubic)),
-          modifier = Modifier.fillMaxSize(),
-        ) {
-          androidx.compose.runtime.CompositionLocalProvider(
-            LocalPlayerAnimatedVisibilityScope provides this,
-          ) {
-            InAppMusicPlayerContent(state, store)
-          }
-        }
-      } else {
-        InAppMusicPlayerContent(state, store)
-      }
+      InAppMusicPlayerContent(state, store)
       if (!state.isSettledOpen) {
         // While it moves, the sheet can be caught and thrown either way, and nothing in it reacts.
         Box(
