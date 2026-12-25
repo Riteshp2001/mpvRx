@@ -79,6 +79,7 @@ import app.gyrolet.mpvrx.repository.JellyfinRepository
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -104,6 +105,22 @@ private val LOCKABLE_FIELDS =
   )
 
 private val RATING_REGEX = Regex("^\\d{0,2}(\\.\\d{0,2})?$")
+
+@Composable
+internal fun jellyfinSheetCardColor(): Color =
+  if (liquidGlassActive()) {
+    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+  } else {
+    MaterialTheme.colorScheme.surfaceContainer
+  }
+
+@Composable
+internal fun jellyfinSheetPillColor(): Color =
+  if (liquidGlassActive()) {
+    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+  } else {
+    MaterialTheme.colorScheme.surfaceContainerHigh
+  }
 
 private enum class MetadataChipField {
   GENRES,
@@ -379,7 +396,7 @@ fun JellyfinEditMetadataSheet(
                     .width(if (isSquareArt) 88.dp else 76.dp)
                     .aspectRatio(if (isSquareArt) 1f else 2f / 3f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(jellyfinSheetPillColor())
                     .then(
                       if (onOpenEditImages != null) {
                         Modifier
@@ -449,7 +466,7 @@ fun JellyfinEditMetadataSheet(
                 current.path?.let { path ->
                   Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = jellyfinSheetCardColor(),
                     modifier = Modifier.fillMaxWidth(),
                   ) {
                     Text(
@@ -716,7 +733,7 @@ fun JellyfinEditMetadataSheet(
                   current.people.forEachIndexed { idx, person ->
                     Surface(
                       shape = RoundedCornerShape(12.dp),
-                      color = MaterialTheme.colorScheme.surfaceContainer,
+                      color = jellyfinSheetCardColor(),
                       modifier =
                         Modifier
                           .fillMaxWidth()
@@ -781,7 +798,7 @@ fun JellyfinEditMetadataSheet(
             MetadataSectionTitle("Metadata Lock")
             Surface(
               shape = RoundedCornerShape(12.dp),
-              color = MaterialTheme.colorScheme.surfaceContainer,
+              color = jellyfinSheetCardColor(),
               modifier = Modifier.fillMaxWidth(),
             ) {
               Row(
