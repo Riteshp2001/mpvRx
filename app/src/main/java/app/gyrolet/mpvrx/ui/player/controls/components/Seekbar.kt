@@ -939,7 +939,7 @@ private fun SeekbarContent(
     // Rex seekbar touch handling: a tap seeks to the tapped spot (snapped onto a nearby
     // chapter/bookmark stop, unless tap seeking is prevented), and a drag seeks either
     // relative to where the drag started or by absolute finger position. Every second
-    // crossed while scrubbing ticks haptics. Callbacks are read through updated state
+    // crossed while absolute scrubbing ticks haptics. Callbacks are read through updated state
     // so the gesture detectors never capture stale values.
     val currentDuration by rememberUpdatedState(safeDuration)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
@@ -950,7 +950,7 @@ private fun SeekbarContent(
     val seekDensity = LocalDensity.current.density
     val isLayoutRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    fun handleSeekValue(newPosition: Float) {
+    fun handleSeekValue(newPosition: Float, hapticsEnabled: Boolean = true) {
       val targetPosition = newPosition.coerceIn(0f, currentDuration)
       currentOnUserInteractionChange(true)
       latestInteractionPosition = targetPosition
@@ -958,7 +958,7 @@ private fun SeekbarContent(
       val second = targetPosition.toInt()
       if (second != lastHapticSecond) {
         lastHapticSecond = second
-        seekHaptics.tick()
+        if (hapticsEnabled) seekHaptics.tick()
       }
       currentOnValueChange(targetPosition)
     }
@@ -1041,7 +1041,7 @@ private fun SeekbarContent(
                     }
                   fraction * currentDuration
                 }
-              handleSeekValue(newPosition)
+              handleSeekValue(newPosition, hapticsEnabled = !useRelativeSeeking)
             }
           },
     )
