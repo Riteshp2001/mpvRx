@@ -128,6 +128,9 @@ fun JellyfinDetailSheet(
   onItemClick: (JellyfinItem) -> Unit,
   onPersonClick: ((JellyfinPerson) -> Unit)? = null,
   onDeleteItem: ((JellyfinItem) -> Unit)? = null,
+  onEditMetadata: ((JellyfinItem) -> Unit)? = null,
+  onIdentify: ((JellyfinItem) -> Unit)? = null,
+  onEditImages: ((JellyfinItem) -> Unit)? = null,
   onDownload: ((JellyfinItem) -> Unit)? = null,
   onCancelDownload: ((JellyfinItem) -> Unit)? = null,
   onDownloadSeason: (() -> Unit)? = null,
@@ -302,7 +305,8 @@ fun JellyfinDetailSheet(
     onDismissRequest = onDismiss,
     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor = MaterialTheme.colorScheme.onSurface,
-    showDragHandle = false,
+    showDragHandle = true,
+    overlayDragHandle = true,
   ) {
     Column(
       modifier =
@@ -896,6 +900,38 @@ fun JellyfinDetailSheet(
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(22.dp),
               )
+            }
+
+            // Edit Metadata Button
+            if (onEditMetadata != null) {
+              FilledTonalIconButton(
+                onClick = { onEditMetadata(item) },
+                shape = CircleShape,
+                modifier = Modifier.size(52.dp).tvFocusHighlight(CircleShape),
+              ) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.Edit,
+                  contentDescription = "Edit Metadata",
+                  tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                  modifier = Modifier.size(22.dp),
+                )
+              }
+            }
+
+            // Edit Images (Cover / Backdrop Picker) Button
+            if (onEditImages != null) {
+              FilledTonalIconButton(
+                onClick = { onEditImages(item) },
+                shape = CircleShape,
+                modifier = Modifier.size(52.dp).tvFocusHighlight(CircleShape),
+              ) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.Image,
+                  contentDescription = "Edit Images",
+                  tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                  modifier = Modifier.size(22.dp),
+                )
+              }
             }
 
             // Delete Media Button (Allowed if user/item has deletion permissions)
