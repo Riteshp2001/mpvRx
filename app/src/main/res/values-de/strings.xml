@@ -2962,6 +2962,8 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="player_layout_preset_title">Wiedergabelayout</string>
     <string name="pref_audio_crossfade_title">Überblenden</string>
     <string name="pref_audio_crossfade_summary">Blendet das Ende jedes Songs in den nächsten der Warteschlange über</string>
+  <string name="pref_ignore_audio_focus_title">Audiofokus ignorieren</string>
+  <string name="pref_ignore_audio_focus_summary">Audio und Video zusammen mit anderen Apps weiter abspielen, ohne zu pausieren oder die Lautstärke zu senken</string>
     <string name="pref_audio_crossfade_value">%1$d s, jeder Song wird in den nächsten übergeblendet</string>
   <string name="pref_audio_drc_title">Dynamikbereich-Kompression (DRC)</string>
   <string name="pref_audio_drc_summary">Dynamikbereich des Tons komprimieren, um leise Dialoge zu verstärken und laute Geräusche zu dämpfen</string>

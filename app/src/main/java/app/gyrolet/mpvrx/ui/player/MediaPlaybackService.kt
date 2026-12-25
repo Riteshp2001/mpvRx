@@ -614,7 +614,7 @@ class MediaPlaybackService :
   private var quietNotificationPosted = false
   private val audioFocusChangeListener =
     AudioManager.OnAudioFocusChangeListener { change ->
-      if (mpvAccessReleased || handingBackToActivity) {
+      if (mpvAccessReleased || handingBackToActivity || audioPreferences.ignoreAudioFocus.get()) {
         return@OnAudioFocusChangeListener
       }
       when (change) {
@@ -873,6 +873,20 @@ class MediaPlaybackService :
         }
     }
 
+
+    serviceScope.launch {
+      audioPreferences.ignoreAudioFocus.changes().distinctUntilChanged().collect { ignore ->
+        if (mpvAccessReleased) return@collect
+        if (ignore) {
+          abandonAudioOwnership()
+        } else if (canHandleDetachedTransport() &&
+          PlaybackSession.getPropertyBoolean("pause") == false &&
+          !takeAudioOwnership()
+        ) {
+          PlaybackSession.setPropertyBoolean("pause", true)
+        }
+      }
+    }
 
     serviceScope.launch {
       // Audio always keeps playing in the background. Turning the video switch off ends a video
@@ -1486,6 +1500,10 @@ class MediaPlaybackService :
    * assistant), so mpvRx wins. During a phone call the request fails and playback waits.
    */
   fun takeAudioOwnership(reclaim: Boolean = false): Boolean {
+    if (audioPreferences.ignoreAudioFocus.get()) {
+      abandonAudioOwnership()
+      return true
+    }
     // During a foreground handoff, returning true means "ownership is intentionally not needed".
     // Do not request focus and bounce it back to PlayerActivity; that focus ping-pong is exactly
     // what can turn a notification tap into an unexpected pause.

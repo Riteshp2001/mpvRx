@@ -2938,6 +2938,8 @@
   <string name="player_layout_preset_title">再生操作の配置</string>
     <string name="pref_audio_crossfade_title">クロスフェード</string>
     <string name="pref_audio_crossfade_summary">各曲の終わりをキュー内の次の曲につなげます</string>
+  <string name="pref_ignore_audio_focus_title">オーディオフォーカスを無視</string>
+  <string name="pref_ignore_audio_focus_summary">他のアプリと同時に音声や動画を再生し、一時停止や音量の低下を防ぎます</string>
     <string name="pref_audio_crossfade_value">%1$d 秒、各曲を次の曲につなげます</string>
   <string name="pref_audio_drc_title">ダイナミックレンジ压縮 (DRC)</string>
   <string name="pref_audio_drc_summary">オーディオのダイナミックレンジを圧縮し、静かな台詞を強調して大きな音を軽めます</string>

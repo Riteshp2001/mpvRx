@@ -690,6 +690,21 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
               )
 
               PreferenceDivider()
+              val ignoreAudioFocus by preferences.ignoreAudioFocus.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_ignore_audio_focus_title),
+                value = ignoreAudioFocus,
+                onValueChange = preferences.ignoreAudioFocus::set,
+                title = { Text(stringResource(R.string.pref_ignore_audio_focus_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_ignore_audio_focus_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
               val keepAudioOnTaskRemoved by preferences.keepAudioOnTaskRemoved.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_audio_keep_on_task_removed_title),

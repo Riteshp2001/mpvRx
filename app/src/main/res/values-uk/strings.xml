@@ -2935,6 +2935,8 @@
   <string name="player_layout_preset_title">Розташування керування</string>
     <string name="pref_audio_crossfade_title">Плавний перехід</string>
     <string name="pref_audio_crossfade_summary">Плавно поєднує кінець кожної пісні з наступною в черзі</string>
+  <string name="pref_ignore_audio_focus_title">Ігнорувати аудіофокус</string>
+  <string name="pref_ignore_audio_focus_summary">Продовжувати відтворення аудіо й відео разом з іншими програмами без паузи та зниження гучності</string>
     <string name="pref_audio_crossfade_value">%1$d с, плавний перехід між піснями</string>
   <string name="pref_audio_drc_title">Стиснення динамічного діапазону (DRC)</string>
   <string name="pref_audio_drc_summary">Стискати динамічний діапазон, щоб підсилити тихі діалоги та приглушити гучні звуки</string>

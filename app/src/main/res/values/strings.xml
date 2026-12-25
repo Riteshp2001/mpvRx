@@ -724,6 +724,8 @@
     <item quantity="other">%1$d seconds</item>
   </plurals>
   <!-- Background Playback -->
+  <string name="pref_ignore_audio_focus_title">Ignore audio focus</string>
+  <string name="pref_ignore_audio_focus_summary">Keep audio and video playing alongside other apps without pausing or lowering volume</string>
   <string name="pref_audio_keep_on_task_removed_title">Keep music playing when removed from Recents</string>
   <string name="pref_audio_keep_on_task_removed_summary">Music and audiobooks continue in the background after swiping mpvRx away from Recents. Videos still stop</string>
   <string name="pref_video_background_playback_title">Video Player Background Playback</string>

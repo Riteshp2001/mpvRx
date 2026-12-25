@@ -2969,6 +2969,8 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="player_layout_preset_title">Layout de reprodução</string>
     <string name="pref_audio_crossfade_title">Crossfade</string>
     <string name="pref_audio_crossfade_summary">Mescla o final de cada música com a próxima da fila</string>
+  <string name="pref_ignore_audio_focus_title">Ignorar o foco de áudio</string>
+  <string name="pref_ignore_audio_focus_summary">Continuar reproduzindo áudio e vídeo com outros apps sem pausar nem reduzir o volume</string>
     <string name="pref_audio_crossfade_value">%1$d s, mescla cada música com a próxima</string>
   <string name="pref_audio_drc_title">Compressão de faixa dinâmica (DRC)</string>
   <string name="pref_audio_drc_summary">Comprimir a faixa dinâmica do áudio para realçar diálogos baixos e suavizar sons altos</string>

@@ -2962,6 +2962,8 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="player_layout_preset_title">Diseño de reproducción</string>
     <string name="pref_audio_crossfade_title">Fundido cruzado</string>
     <string name="pref_audio_crossfade_summary">Funde el final de cada canción con la siguiente de la cola</string>
+  <string name="pref_ignore_audio_focus_title">Ignorar el foco de audio</string>
+  <string name="pref_ignore_audio_focus_summary">Seguir reproduciendo audio y vídeo junto con otras aplicaciones sin pausar ni bajar el volumen</string>
     <string name="pref_audio_crossfade_value">%1$d s, funde cada canción con la siguiente</string>
   <string name="pref_audio_drc_title">Compresión de rango dinámico (DRC)</string>
   <string name="pref_audio_drc_summary">Comprimir el rango dinámico del audio para realzar los diálogos bajos y suavizar los sonidos fuertes</string>

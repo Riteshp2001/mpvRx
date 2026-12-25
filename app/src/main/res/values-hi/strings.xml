@@ -2881,6 +2881,8 @@
   <string name="player_layout_preset_title">प्लेबैक लेआउट</string>
     <string name="pref_audio_crossfade_title">क्रॉसफ़ेड</string>
     <string name="pref_audio_crossfade_summary">हर गाने के अंत को कतार के अगले गाने में मिलाता है</string>
+  <string name="pref_ignore_audio_focus_title">ऑडियो फ़ोकस को अनदेखा करें</string>
+  <string name="pref_ignore_audio_focus_summary">दूसरे ऐप्लिकेशन के साथ ऑडियो और वीडियो चलाते रहें, बिना रुके या आवाज़ कम किए</string>
     <string name="pref_audio_crossfade_value">%1$d सेकंड, हर गाने को अगले में मिलाता है</string>
   <string name="pref_audio_drc_title">डायनामिक रेंज कम्प्रेशन (DRC)</string>
   <string name="pref_audio_drc_summary">धीमी बोलचाल को बढ़ाने और तेज आवाज़ों को कम करने के लिए ऑडियो डायनामिक रेंज कंप्रेस करें</string>

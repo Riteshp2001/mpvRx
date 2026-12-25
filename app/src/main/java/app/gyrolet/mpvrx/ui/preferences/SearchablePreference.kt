@@ -1314,6 +1314,15 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
+          titleRes = R.string.pref_ignore_audio_focus_title,
+          summaryRes = R.string.pref_ignore_audio_focus_summary,
+          keywords = listOf("audio", "focus", "ignore", "mix", "simultaneous", "音频焦点", "同时播放"),
+          category = "Audio",
+          screen = AudioPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
           titleRes = R.string.pref_audio_keep_on_task_removed_title,
           summaryRes = R.string.pref_audio_keep_on_task_removed_summary,
           keywords = listOf("music", "audiobook", "recents", "background", "kill", "task removed", "swipe away"),

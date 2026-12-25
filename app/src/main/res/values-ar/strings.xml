@@ -3048,6 +3048,8 @@
   <string name="player_layout_preset_title">تخطيط التشغيل</string>
     <string name="pref_audio_crossfade_title">التلاشي المتقاطع</string>
     <string name="pref_audio_crossfade_summary">يمزج نهاية كل أغنية بالأغنية التالية في قائمة الانتظار</string>
+  <string name="pref_ignore_audio_focus_title">تجاهل التركيز الصوتي</string>
+  <string name="pref_ignore_audio_focus_summary">متابعة تشغيل الصوت والفيديو مع التطبيقات الأخرى دون إيقاف مؤقت أو خفض مستوى الصوت</string>
     <string name="pref_audio_crossfade_value">%1$d ث، يمزج كل أغنية بالتالية</string>
   <string name="pref_audio_drc_title">ضغط المدى الديناميكي (DRC)</string>
   <string name="pref_audio_drc_summary">ضغط النطاق الديناميكي للصوت لتعزيز الحوار الهادئ وتخفيف الأصوات العالية</string>
