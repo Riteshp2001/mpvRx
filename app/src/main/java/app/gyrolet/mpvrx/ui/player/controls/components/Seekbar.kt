@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,6 +86,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -462,6 +465,9 @@ internal fun speedAdjustedRemainingSeconds(
 ): Float = (end - position) / speed.coerceIn(0.05f, 100f)
 
 private const val SEEK_POSITION_SNAP_THRESHOLD_SECONDS = 2f
+private val MIN_SEEKBAR_SCRUB_WIDTH = 120.dp
+private val MIN_TIMER_ROW_WIDTH = 80.dp + 80.dp + MIN_SEEKBAR_SCRUB_WIDTH + 4.dp
+private const val MAX_TIMER_FONT_SCALE = 1.35f
 
 @Composable
 internal fun SeekbarWithTimers(
@@ -527,6 +533,48 @@ internal fun SeekbarWithTimers(
   // Animate only continuous playback ticks; saved-position restores and seeks must land instantly.
   val animatedPosition = remember { Animatable(position) }
   val scope = rememberCoroutineScope()
+  val seekbarContent: @Composable (Modifier) -> Unit = { seekbarModifier ->
+    SeekbarContent(
+      positionProvider = {
+        if (isUserInteracting) {
+          userPosition
+        } else if (externalScrubbing ||
+          kotlin.math.abs(position - animatedPosition.value) > SEEK_POSITION_SNAP_THRESHOLD_SECONDS
+        ) {
+          position
+        } else {
+          animatedPosition.value
+        }
+      },
+      duration = duration,
+      chapters = chapters,
+      skipSegments = skipSegments,
+      paused = paused,
+      isPortrait = isPortrait,
+      isUserInteracting = isUserInteracting,
+      seekbarStyle = seekbarStyle,
+      useWavySeekbar = useWavySeekbar,
+      showWavyVisualizer = showWavyVisualizer,
+      waveFeatures = waveFeatures,
+      wavePalette = wavePalette,
+      waveSheetOpen = waveSheetOpen,
+      loopStart = loopStart,
+      loopEnd = loopEnd,
+      bufferDuration = bufferDuration,
+      onUserInteractionChange = { isUserInteracting = it },
+      onUserPositionChange = { userPosition = it },
+      onValueChange = onValueChange,
+      onValueChangeFinished = onValueChangeFinished,
+      scope = scope,
+      animatedPosition = animatedPosition,
+      whiteSeekBar = whiteSeekBar,
+      enableBounceAnimation = enableBounceAnimation,
+      preventSeekbarTap = preventSeekbarTap,
+      useRelativeSeeking = useRelativeSeeking,
+      externalScrubbing = externalScrubbing,
+      modifier = seekbarModifier,
+    )
+  }
 
   LaunchedEffect(position, isUserInteracting, externalScrubbing) {
     if (!isUserInteracting && position != animatedPosition.value) {
@@ -635,76 +683,79 @@ internal fun SeekbarWithTimers(
       }
     }
   } else {
-    Row(
-      modifier = modifier.height(if (showWavyVisualizer) 64.dp else 48.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-      VideoTimer(
-        value = if (isUserInteracting) userPosition else position,
-        isInverted = timersInverted.first,
-        textColor = timerTextColor,
-        onClick = {
-          clickEvent()
-          positionTimerOnClick()
-        },
-        modifier = Modifier.width(60.dp),
-      )
-
-      SeekbarContent(
-        positionProvider = {
-          if (isUserInteracting) {
-            userPosition
-          } else if (externalScrubbing ||
-            kotlin.math.abs(position - animatedPosition.value) > SEEK_POSITION_SNAP_THRESHOLD_SECONDS
+    val seekbarHeight = if (showWavyVisualizer) 64.dp else 48.dp
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+      if (maxWidth < MIN_TIMER_ROW_WIDTH) {
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          seekbarContent(Modifier.fillMaxWidth().height(seekbarHeight))
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            position
-          } else {
-            animatedPosition.value
+            VideoTimer(
+              value = if (isUserInteracting) userPosition else position,
+              isInverted = timersInverted.first,
+              textColor = timerTextColor,
+              onClick = {
+                clickEvent()
+                positionTimerOnClick()
+              },
+              modifier = Modifier.widthIn(min = 60.dp),
+            )
+            if (isLive) {
+              LiveBadge()
+            } else {
+              VideoTimer(
+                value = durationTimerValue,
+                isInverted = timersInverted.second,
+                textColor = timerTextColor,
+                onClick = {
+                  clickEvent()
+                  durationTimerOnCLick()
+                },
+                modifier = Modifier.widthIn(min = 60.dp),
+              )
+            }
           }
-        },
-        duration = duration,
-        chapters = chapters,
-        skipSegments = skipSegments,
-        paused = paused,
-        isPortrait = isPortrait,
-        isUserInteracting = isUserInteracting,
-        seekbarStyle = seekbarStyle,
-        useWavySeekbar = useWavySeekbar,
-        showWavyVisualizer = showWavyVisualizer,
-        waveFeatures = waveFeatures,
-        wavePalette = wavePalette,
-        waveSheetOpen = waveSheetOpen,
-        loopStart = loopStart,
-        loopEnd = loopEnd,
-        bufferDuration = bufferDuration,
-        onUserInteractionChange = { isUserInteracting = it },
-        onUserPositionChange = { userPosition = it },
-        onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
-        scope = scope,
-        animatedPosition = animatedPosition,
-        whiteSeekBar = whiteSeekBar,
-        enableBounceAnimation = enableBounceAnimation,
-        preventSeekbarTap = preventSeekbarTap,
-        useRelativeSeeking = useRelativeSeeking,
-        externalScrubbing = externalScrubbing,
-        modifier = Modifier.weight(1f).height(if (showWavyVisualizer) 64.dp else 48.dp),
-      )
-
-      if (isLive) {
-        LiveBadge(Modifier.width(60.dp))
+        }
       } else {
-        VideoTimer(
-          value = durationTimerValue,
-          isInverted = timersInverted.second,
-          textColor = timerTextColor,
-          onClick = {
-            clickEvent()
-            durationTimerOnCLick()
-          },
-          modifier = Modifier.width(60.dp),
-        )
+        Row(
+          modifier = Modifier.height(seekbarHeight),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          VideoTimer(
+            value = if (isUserInteracting) userPosition else position,
+            isInverted = timersInverted.first,
+            textColor = timerTextColor,
+            onClick = {
+              clickEvent()
+              positionTimerOnClick()
+            },
+            modifier = Modifier.widthIn(min = 60.dp),
+          )
+
+          seekbarContent(Modifier.weight(1f).height(seekbarHeight))
+
+          if (isLive) {
+            LiveBadge(Modifier.width(60.dp))
+          } else {
+            VideoTimer(
+              value = durationTimerValue,
+              isInverted = timersInverted.second,
+              textColor = timerTextColor,
+              onClick = {
+                clickEvent()
+                durationTimerOnCLick()
+              },
+              modifier = Modifier.widthIn(min = 60.dp),
+            )
+          }
+        }
       }
     }
   }
@@ -2593,22 +2644,30 @@ fun VideoTimer(
   val seconds = value.toInt()
   val timeText = remember(seconds, isInverted) { Utils.prettyTime(seconds, isInverted) }
   val interactionSource = remember { MutableInteractionSource() }
-  Text(
-    modifier =
-      modifier
-        .clickable(
-          interactionSource = interactionSource,
-          indication = ripple(),
-          onClick = onClick,
-        ).focusProperties { canFocus = false }
-        .padding(horizontal = 4.dp)
-        .stableNumericWidth(timeText)
-        .wrapContentHeight(Alignment.CenterVertically),
-    text = timeText,
-    color = textColor,
-    textAlign = TextAlign.Center,
-    style = MaterialTheme.typography.labelSmall.withTabularDigits(),
-  )
+  val density = LocalDensity.current
+  CompositionLocalProvider(
+    LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_TIMER_FONT_SCALE)),
+  ) {
+    Text(
+      modifier =
+        modifier
+          .clickable(
+            interactionSource = interactionSource,
+            indication = ripple(),
+            onClick = onClick,
+          ).focusProperties { canFocus = false }
+          .padding(horizontal = 4.dp)
+          .stableNumericWidth(timeText)
+          .wrapContentHeight(Alignment.CenterVertically),
+      text = timeText,
+      color = textColor,
+      textAlign = TextAlign.Center,
+      style = MaterialTheme.typography.labelSmall.withTabularDigits(),
+      maxLines = 1,
+      softWrap = false,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
 }
 
 @Composable
