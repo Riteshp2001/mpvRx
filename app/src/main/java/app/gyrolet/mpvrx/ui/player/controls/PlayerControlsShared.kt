@@ -354,11 +354,19 @@ fun RenderPlayerButton(
       }
 
       PlayerButton.PLAYLIST -> {
+        val sleepTimerActive by PlaybackSession.sleepTimerRemaining.collectAsState()
         ControlsButton(
           icon = Icons.RoundedFilled.PlaylistPlay,
           onClick = { onOpenSheet(Sheets.Playlist) },
           enabled = viewModel.hasPlaylistSupport(),
           title = stringResource(R.string.ui_playlist),
+          color =
+            when {
+              sleepTimerActive > 0 -> MaterialTheme.colorScheme.primary
+              borderless -> controlColor
+              else -> buttonContentColor
+            },
+          active = sleepTimerActive > 0,
           modifier = Modifier.size(buttonSize),
         )
       }

@@ -202,10 +202,11 @@ private fun peekForward(
   direction: Int,
   speed: Float,
 ): ContentTransform {
-  val duration = navigationDurationMillis(speed, 260)
-  return slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { width ->
+  val slideDuration = navigationDurationMillis(speed, 300)
+  val veilDuration = navigationDurationMillis(speed, 180)
+  return slideInHorizontally(tween(slideDuration, easing = FastOutSlowInEasing)) { width ->
     direction * width
-  } togetherWith veilOut(tween(duration, easing = FastOutSlowInEasing), targetColor = PeekOpenScrim)
+  } togetherWith veilOut(tween(veilDuration, easing = LinearEasing), targetColor = PeekOpenScrim)
 }
 
 /** The screen slides aside to uncover the dimmed previous screen. */
@@ -215,10 +216,11 @@ private fun peekBack(
   gesture: Boolean,
   travelPx: Int,
 ): ContentTransform {
-  val duration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 260)
-  val easing = if (gesture) LinearEasing else FastOutSlowInEasing
-  return unveilIn(tween(duration, easing = easing), initialColor = PeekScrim) togetherWith
-    slideBackOut(exitDirection, duration, gesture, travelPx)
+  val slideDuration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 300)
+  val revealDuration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 180)
+  val revealEasing = if (gesture) LinearEasing else NavigationEnterEasing
+  return unveilIn(tween(revealDuration, easing = revealEasing), initialColor = PeekScrim) togetherWith
+    slideBackOut(exitDirection, slideDuration, gesture, travelPx)
 }
 
 // Keep the preview on screen even at full progress. A tween finishes from that position without

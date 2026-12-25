@@ -233,7 +233,6 @@ internal fun PlayerSettingsPanel(
             Box(
               Modifier
                 .fillMaxSize()
-                .padding(horizontal = 2.dp)
                 .padding(bottom = 4.dp)
                 .clipToBounds(),
             ) {
