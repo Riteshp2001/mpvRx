@@ -26,7 +26,7 @@ enum class HdrToysProfile(
         "hdr-toys/utils/clip_both.glsl",
         "hdr-toys/transfer-function/pq_inv.glsl",
         "hdr-toys/tone-mapping/astra.glsl",
-        "hdr-toys/gamut-mapping/bottosson.glsl",
+        "hdr-toys/gamut-mapping/flores.glsl",
         "hdr-toys/transfer-function/bt1886.glsl",
       ),
     shaderOptions = listOf("auto_exposure_limit_positive" to "1.02"),
@@ -39,7 +39,7 @@ enum class HdrToysProfile(
         "hdr-toys/utils/clip_both.glsl",
         "hdr-toys/transfer-function/hlg_inv.glsl",
         "hdr-toys/tone-mapping/astra.glsl",
-        "hdr-toys/gamut-mapping/bottosson.glsl",
+        "hdr-toys/gamut-mapping/flores.glsl",
         "hdr-toys/transfer-function/bt1886.glsl",
       ),
   ),
@@ -49,7 +49,7 @@ enum class HdrToysProfile(
     shaderPaths =
       listOf(
         "hdr-toys/transfer-function/bt1886_inv.glsl",
-        "hdr-toys/gamut-mapping/bottosson.glsl",
+        "hdr-toys/gamut-mapping/flores.glsl",
         "hdr-toys/transfer-function/bt1886.glsl",
       ),
   ),
