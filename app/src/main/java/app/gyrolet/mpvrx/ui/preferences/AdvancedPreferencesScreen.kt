@@ -1083,7 +1083,6 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_advanced_ui_diagnostics_title),
                 value = uiDiagnosticsEnabled,
-                enabled = verboseLogging,
                 onValueChange = preferences.uiDiagnosticsEnabled::set,
                 title = { Text(stringResource(R.string.pref_advanced_ui_diagnostics_title)) },
                 summary = {

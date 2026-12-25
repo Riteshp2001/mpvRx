@@ -449,6 +449,7 @@ fun PlayerControls(
   val aiEnabled by aiPreferences.enabled.collectAsState()
   val realtimeSubsEnabled by aiPreferences.realtimeSubsEnabled.collectAsState()
   val liquidGlassPreference by appearancePreferences.liquidGlassEnabled.collectAsState()
+  val glassInAudio by appearancePreferences.liquidGlassInAudioPlayer.collectAsState()
   val liquidGlassInVideoPlayer by appearancePreferences.liquidGlassInVideoPlayer.collectAsState()
   val liquidGlassInHdr by appearancePreferences.liquidGlassInHdr.collectAsState()
   val sourceGamma by PlaybackSession.propString["video-params/gamma"].collectAsStateWithLifecycle()
@@ -667,7 +668,7 @@ fun PlayerControls(
   }
   // Audio here shows album art from its own layer, which glass samples without a video renderer.
   val enableLiquidGlass =
-    if (defaultAudioPlayer) liquidGlassPreference && liquidGlassInVideoPlayer else videoLiquidGlass
+    if (defaultAudioPlayer) liquidGlassPreference && glassInAudio else videoLiquidGlass
 
   val playerActivity = LocalActivity.current as PlayerActivity
   val configuration = LocalConfiguration.current
@@ -2303,6 +2304,7 @@ fun PlayerControls(
                 val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsStateWithLifecycle()
                 val seekbarStyle by appearancePreferences.seekbarStyle.collectAsState()
                 val useWavySeekbar by playerPreferences.useWavySeekbar.collectAsState()
+                val relativeSeek by gesturePreferences.useRelativeSeeking.collectAsState()
                 val displayedSeekbarPosition = precisePosition
                 val isPlayerSeeking = isSeeking || (mpvSeekingState.value ?: false)
                 // Memoize the immutable copies so they are not reallocated on every position
@@ -2347,7 +2349,8 @@ fun PlayerControls(
                   onValueChange = {
                     isSeeking = true
                     resetControlsTimestamp.value = System.currentTimeMillis()
-                    viewModel.scrubTo(it)
+                    // The seekbar owns its thumb during relative drags. Commit once on release.
+                    if (!relativeSeek) viewModel.scrubTo(it)
                   },
                   onValueChangeFinished = { targetPosition ->
                     isSeeking = false

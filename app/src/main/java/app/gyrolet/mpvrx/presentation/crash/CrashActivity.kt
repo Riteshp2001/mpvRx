@@ -71,6 +71,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.coroutineScope
 import app.gyrolet.mpvrx.BuildConfig
+import app.gyrolet.mpvrx.preferences.preference.defaultSharedPreferences
 import app.gyrolet.mpvrx.MainActivity
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -155,6 +156,31 @@ class CrashActivity : AppCompatActivity() {
         throw cancellation
       } catch (_: Exception) {
         Toast.makeText(this@CrashActivity, R.string.crash_screen_copy_failed, Toast.LENGTH_LONG).show()
+      }
+    }
+  }
+
+  private var savingReport by mutableStateOf(false)
+
+  private fun saveReport() {
+    val report = reportFile ?: return
+    if (savingReport) return
+    savingReport = true
+    lifecycle.coroutineScope.launch {
+      try {
+        val result = withContext(Dispatchers.IO) {
+          val uri = defaultSharedPreferences().getString("mpv_conf_storage_location_uri", null)
+          if (uri.isNullOrBlank()) return@withContext R.string.debug_logs_config_required
+          val saved = saveDebugLogsToConfigDir(this@CrashActivity, uri, report.readText(), crashReport = true)
+          if (saved == null) R.string.debug_logs_config_save_failed else R.string.crash_config_saved
+        }
+        Toast.makeText(this@CrashActivity, result, Toast.LENGTH_LONG).show()
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        Toast.makeText(this@CrashActivity, R.string.debug_logs_config_save_failed, Toast.LENGTH_LONG).show()
+      } finally {
+        savingReport = false
       }
     }
   }
@@ -402,6 +428,13 @@ class CrashActivity : AppCompatActivity() {
                 Icon(Icons.RoundedFilled.Share, null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.crash_screen_share))
+              }
+              FilledTonalButton(
+                onClick = ::saveReport,
+                enabled = reportFile != null && !savingReport,
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Text(stringResource(R.string.crash_save_to_config))
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 TextButton(

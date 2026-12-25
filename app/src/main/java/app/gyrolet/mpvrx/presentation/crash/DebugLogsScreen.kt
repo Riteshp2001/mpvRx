@@ -185,7 +185,6 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
 
   fun clearCapturedLogs() {
     AppLogBuffer.clear()
-    UiDiagnostics.clear()
     liveEntries = emptyList()
     pausedEntries = if (isPaused) emptyList() else null
     expandedEntryIds = emptySet()
@@ -607,21 +606,15 @@ private fun buildDebugLogText(
   includeDeviceInfo: Boolean,
   maxBytes: Int,
 ): String {
-  val diagnostics = UiDiagnostics.diagnosticsText(256 * 1024)
-  val diagnosticsSection =
-    if (diagnostics.isBlank()) "" else "\n\nUI diagnostics:\n$diagnostics"
-  if (entries.isEmpty() && diagnosticsSection.isEmpty()) return ""
+  if (entries.isEmpty()) return ""
   val prefix =
     if (includeDeviceInfo) {
       "${CrashActivity.collectDeviceInfo()}\n\nApp log:\n"
     } else {
       ""
     }
-  val logBudget =
-    (maxBytes - prefix.toByteArray(Charsets.UTF_8).size - diagnosticsSection.toByteArray(Charsets.UTF_8).size)
-      .coerceAtLeast(0)
-  val appLog = if (entries.isEmpty()) "" else AppLogBuffer.text(entries, logBudget)
-  return (prefix + appLog + diagnosticsSection).trimEnd()
+  val logBudget = (maxBytes - prefix.toByteArray(Charsets.UTF_8).size).coerceAtLeast(0)
+  return (prefix + AppLogBuffer.text(entries, logBudget)).trimEnd()
 }
 
 private fun createDebugLogsShareFile(
@@ -667,14 +660,17 @@ private fun shareDebugLogsFile(
 }
 
 /**
- * Writes the log text to a `logs` subfolder of the user-selected configuration folder.
+ * Writes debug logs and crash reports to separate subfolders in the selected configuration tree.
  * Returns the written file, or null when the text was blank or could not be written.
  */
-private fun saveDebugLogsToConfigDir(
+internal fun saveDebugLogsToConfigDir(
   context: Context,
   configUri: String,
   text: String,
+  crashReport: Boolean = false,
 ): DocumentFile? {
+  val directory = if (crashReport) "crashes" else CONFIG_LOG_DIR_NAME
+  val prefix = if (crashReport) "crash-" else DEBUG_LOG_FILE_PREFIX
   if (text.isBlank()) return null
 
   return runCatching {
@@ -682,11 +678,11 @@ private fun saveDebugLogsToConfigDir(
       openPersistedTreeDocument(context, configUri, requireWrite = true)
         ?: error("Configuration folder is not writable")
     val logDirectory =
-      root.findChildIgnoreCase(CONFIG_LOG_DIR_NAME) ?: root.createDirectory(CONFIG_LOG_DIR_NAME)
+      root.findChildIgnoreCase(directory) ?: root.createDirectory(directory)
         ?: error("Could not create configuration logs folder")
     check(logDirectory.isDirectory && logDirectory.canWrite()) { "Configuration logs folder is not writable" }
     val file =
-      logDirectory.createFile("text/plain", "$DEBUG_LOG_FILE_PREFIX${System.currentTimeMillis()}.txt")
+      logDirectory.createFile("text/plain", "$prefix${System.currentTimeMillis()}.txt")
         ?: error("Could not create debug log file")
     try {
       val output =
@@ -698,11 +694,13 @@ private fun saveDebugLogsToConfigDir(
       throw error
     }
 
-    listTreeFilesSafely(logDirectory)
-      .filter { candidate -> candidate.isFile && candidate.name?.startsWith(DEBUG_LOG_FILE_PREFIX) == true }
-      .sortedByDescending { it.name }
-      .drop(DEBUG_LOG_KEEP)
-      .forEach { candidate -> val _ = runCatching { candidate.delete() } }
+    if (!crashReport) {
+      listTreeFilesSafely(logDirectory)
+        .filter { candidate -> candidate.isFile && candidate.name?.startsWith(DEBUG_LOG_FILE_PREFIX) == true }
+        .sortedByDescending { it.name }
+        .drop(DEBUG_LOG_KEEP)
+        .forEach { candidate -> val _ = runCatching { candidate.delete() } }
+    }
 
     file
   }.onFailure { error -> Log.w(DEBUG_LOG_TAG, "Could not save debug logs to selected configuration folder", error) }

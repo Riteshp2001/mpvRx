@@ -299,8 +299,8 @@ internal fun ResponsiveBottomSheet(
       reservedTopInsets = WindowInsets.safeDrawing,
       modifier =
         Modifier
-          .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
           .then(popupBlur?.modifier ?: Modifier)
+          .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
           .then(if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier),
     ) { resize ->
       val diagnosticSheetName = title ?: "BottomSheet"

@@ -18,50 +18,17 @@ import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.utils.logging.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
-import java.util.concurrent.ConcurrentLinkedQueue
 
-/**
- * UI/animation diagnostics (#1230), kept in this one file so it can be removed whole: the only
- * hooks are [init] from App, the screen enter/exit calls from the navigation host, the sheet
- * enter/exit calls from the two sheet hosts, the activity calls from App's lifecycle callbacks,
- * the Advanced-settings toggle, and the export append in the debug-log text builder. Every hook
- * is a no-op unless the feature runs.
- *
- * It runs in every build, but only while the Advanced-settings toggle is on AND verbose logging
- * is on — the combination is re-evaluated whenever either preference changes. While running it
- * records screen/activity/sheet open and close, per-screen visible time and frame counts, stalls,
- * and periodic summaries to its own log file (`ui-diagnostics.log` in filesDir, size-capped) and
- * mirrors the same lines through [Log] under the `UiDiag` tag, so they also appear in the in-app
- * log viewer and crash reports. The debug-log export appends the diagnostic file's tail alongside
- * the app log.
- */
+/** Optional frame and navigation events use the normal app log and its retention limit. */
 object UiDiagnostics {
   private const val TAG = "UiDiag"
-  private const val FILE_NAME = "ui-diagnostics.log"
-  private const val MAX_FILE_BYTES = 1024 * 1024L
-  private const val KEEP_BYTES = 512 * 1024L
   private const val SUMMARY_INTERVAL_MS = 10_000L
   private const val STALL_LOG_INTERVAL_MS = 250L
-  private const val DRAIN_INTERVAL_MS = 2_000L
-
-  private lateinit var applicationScope: CoroutineScope
-  private val pending = ConcurrentLinkedQueue<String>()
-  private val timeFormat =
-    ThreadLocal.withInitial { SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT) }
-
-  @Volatile private var enabled = false
-  private var appContext: Context? = null
-  private var drainJob: Job? = null
+  private var enabled = false
   private var refreshRateHz = 60f
 
   // Frame/screen counters are only touched on the main thread (frame callback and the hooks).
@@ -91,8 +58,8 @@ object UiDiagnostics {
     scope: CoroutineScope,
     preferences: AdvancedPreferences,
   ) {
-    applicationScope = scope
-    appContext = context.applicationContext
+    // Remove the obsolete duplicate log left by previous versions.
+    scope.launch(Dispatchers.IO) { runCatching { File(context.filesDir, "ui-diagnostics.log").delete() } }
     refreshRateHz =
       runCatching {
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
@@ -100,34 +67,29 @@ object UiDiagnostics {
         windowManager?.defaultDisplay?.refreshRate
       }.getOrNull()?.takeIf { it > 0f } ?: 60f
     scope.launch(Dispatchers.Main.immediate) {
-      combine(
-        preferences.uiDiagnosticsEnabled.changes(),
-        preferences.verboseLogging.changes(),
-      ) { diagnosticsOn, verboseOn -> diagnosticsOn && verboseOn }
-        .distinctUntilChanged()
-        .collect { setEnabled(it, scope) }
+      preferences.uiDiagnosticsEnabled.changes().distinctUntilChanged().collect { setEnabled(it) }
     }
   }
 
   fun onActivityStarted(name: String) {
+    currentActivity = name
     startedActivities++
     if (!enabled) return
     if (startedActivities == 1) startFrames()
-    currentActivity = name
     logEvent("ACTIVITY_START name=$name")
   }
 
   fun onActivityStopped(name: String) {
+    if (currentActivity == name) currentActivity = null
     startedActivities = (startedActivities - 1).coerceAtLeast(0)
     if (!enabled) return
     if (startedActivities == 0) Choreographer.getInstance().removeFrameCallback(frameCallback)
-    if (currentActivity == name) currentActivity = null
     logEvent("ACTIVITY_STOP name=$name")
   }
 
   fun onActivityResumed(name: String) {
-    if (!enabled) return
     currentActivity = name
+    if (!enabled) return
     logEvent("ACTIVITY_RESUME name=$name")
   }
 
@@ -137,80 +99,52 @@ object UiDiagnostics {
   }
 
   fun onScreenEntered(name: String) {
-    if (!enabled) return
     currentScreen = name
+    if (!enabled) return
     screenEnteredElapsedMs = SystemClock.elapsedRealtime()
     screen.reset()
     logEvent("SCREEN_ENTER name=$name")
   }
 
   fun onScreenExited(name: String) {
-    if (!enabled || currentScreen != name) return
+    if (currentScreen != name) return
+    currentScreen = null
+    if (!enabled) return
     val visibleMs = SystemClock.elapsedRealtime() - screenEnteredElapsedMs
     logEvent("SCREEN_EXIT name=$name visibleMs=$visibleMs $screen")
-    currentScreen = null
   }
 
   fun onSheetEntered(name: String) {
-    if (!enabled) return
     currentSheet = name
+    if (!enabled) return
     sheetEnteredElapsedMs = SystemClock.elapsedRealtime()
     logEvent("SHEET_ENTER name=$name")
   }
 
   fun onSheetExited(name: String) {
-    if (!enabled || currentSheet != name) return
+    if (currentSheet != name) return
+    currentSheet = null
+    if (!enabled) return
     val visibleMs = SystemClock.elapsedRealtime() - sheetEnteredElapsedMs
     logEvent("SHEET_EXIT name=$name visibleMs=$visibleMs")
-    currentSheet = null
   }
 
-  /** The diagnostic log's tail, for the debug-log export. Call from an IO thread. */
-  @Synchronized
-  fun diagnosticsText(maxBytes: Int): String {
-    drain()
-    val context = appContext ?: return ""
-    val file = File(context.filesDir, FILE_NAME)
-    if (!file.isFile) return ""
-    return runCatching { file.readBytes().logTail(maxBytes).decodeToString() }.getOrDefault("")
-  }
-
-  fun clear() {
-    if (appContext == null) return
-    // Empty strings mark a clear in the same queue as writes, including during export.
-    pending.add("")
-    applicationScope.launch(Dispatchers.IO) { drain() }
-  }
-
-  private fun setEnabled(
-    on: Boolean,
-    scope: CoroutineScope,
-  ) {
+  private fun setEnabled(on: Boolean) {
     if (on == enabled) return
     enabled = on
     if (on) {
       window.reset()
+      screen.reset()
+      screenEnteredElapsedMs = SystemClock.elapsedRealtime()
+      sheetEnteredElapsedMs = screenEnteredElapsedMs
       if (startedActivities > 0) startFrames()
-      drainJob =
-        scope.launch(Dispatchers.IO) {
-          while (isActive) {
-            delay(DRAIN_INTERVAL_MS)
-            drain()
-          }
-        }
       logEvent(
         "DIAG_START version=${BuildConfig.VERSION_NAME}(${BuildConfig.GIT_SHA}) " +
-          "refreshHz=$refreshRateHz verbose=on",
+          "refreshHz=$refreshRateHz",
       )
     } else {
       Choreographer.getInstance().removeFrameCallback(frameCallback)
       logEvent("DIAG_STOP ${summaryLine("summary")}")
-      currentScreen = null
-      currentSheet = null
-      currentActivity = null
-      drainJob?.cancel()
-      drainJob = null
-      scope.launch(Dispatchers.IO) { drain() }
     }
   }
 
@@ -277,40 +211,6 @@ object UiDiagnostics {
   private fun formatMs(value: Double): String = String.format(Locale.US, "%.1f", value)
 
   private fun logEvent(event: String) {
-    val line = "${timeFormat.get()!!.format(Date())} $TAG: $event"
-    pending.add(line)
     Log.i(TAG, event)
   }
-
-  @Synchronized
-  private fun drain() {
-    val context = appContext ?: return
-    if (pending.isEmpty()) return
-    val file = File(context.filesDir, FILE_NAME)
-    val lines = StringBuilder()
-    var clear = false
-    while (true) {
-      val line = pending.poll() ?: break
-      if (line.isEmpty()) {
-        clear = true
-        lines.clear()
-      } else {
-        lines.appendLine(line)
-      }
-    }
-    runCatching {
-      if (clear) file.writeText(lines.toString()) else file.appendText(lines.toString())
-      if (file.length() > MAX_FILE_BYTES) {
-        file.writeBytes(file.readBytes().logTail(KEEP_BYTES.toInt()))
-      }
-    }
-  }
-}
-
-// Keep complete UTF-8 lines within the byte budget, even for non-ASCII titles.
-internal fun ByteArray.logTail(maxBytes: Int): ByteArray {
-  if (size <= maxBytes) return this
-  var start = size - maxBytes.coerceAtLeast(0)
-  while (start < size && this[start - 1] != '\n'.code.toByte()) start++
-  return copyOfRange(start, size)
 }

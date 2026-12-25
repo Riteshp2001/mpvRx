@@ -514,7 +514,9 @@
   <string name="pref_advanced_verbose_logging_title">Verbose logging</string>
   <string name="pref_advanced_verbose_logging_summary">Helps in debugging but may hinder performance</string>
   <string name="pref_advanced_ui_diagnostics_title">UI &amp; animation diagnostics</string>
-  <string name="pref_advanced_ui_diagnostics_summary">Records screen, activity and sheet open/close plus frame timing and jank to a diagnostic log included in log exports. Runs only while verbose logging is also on.</string>
+  <string name="crash_save_to_config">Save crash report to config folder</string>
+  <string name="crash_config_saved">Report saved in the crashes subfolder of your configuration folder.</string>
+  <string name="pref_advanced_ui_diagnostics_summary">Record navigation, frame timing and animation stalls in the debug log.</string>
   <string name="pref_advanced_clear_playback_history">Clear playback history</string>
   <string name="pref_advanced_clear_playback_history_confirm_title">Are you sure you want to clear your playback history?</string>
   <string name="pref_advanced_clear_playback_history_confirm_subtitle">This will clear all your previous media\'s playback saved settings</string>
