@@ -127,16 +127,6 @@ class MusicLibraryViewModel :
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
   init {
-    viewModelScope.launch(Dispatchers.IO) {
-      // Preload only the tiny binary snapshot (no MediaStore IPC) so Music renders on Frame 1
-      // with zero spinner while the live scan stays lazy until ensureLibraryLoaded().
-      val cached = MusicLibraryScanner.loadSongSnapshot(context)
-      if (cached.isNotEmpty() && allSongsState.value.isEmpty()) {
-        allSongsState.value = cached
-        applyFilters()
-        _isLoading.value = false
-      }
-    }
     viewModelScope.launch {
       playlistRepository.getOrCreateFavoritesPlaylist(isAudio = true)
     }
@@ -161,17 +151,7 @@ class MusicLibraryViewModel :
   /** Reads the library the first time a screen needs it. Later calls are no-ops. */
   fun ensureLibraryLoaded() {
     if (!libraryLoadRequested.compareAndSet(false, true)) return
-    viewModelScope.launch {
-      if (allSongsState.value.isEmpty()) {
-        val cached = MusicLibraryScanner.loadSongSnapshot(context)
-        if (cached.isNotEmpty() && allSongsState.value.isEmpty()) {
-          allSongsState.value = cached
-          applyFilters()
-          _isLoading.value = false
-        }
-      }
-      refreshLibrary(context)
-    }
+    viewModelScope.launch { refreshLibrary(context) }
   }
 
   val filteredSongs: StateFlow<List<MusicSong>> =
@@ -257,22 +237,13 @@ class MusicLibraryViewModel :
     context: Context,
     forceRefresh: Boolean = false,
   ) {
-    // Keep cached songs visible with zero spinner flash during background refresh.
-    if (allSongsState.value.isEmpty()) {
-      _isLoading.value = true
-    }
+    _isLoading.value = true
     try {
-      // Sync known audiobooks in parallel so it never stalls the first Music paint.
-      viewModelScope.launch(Dispatchers.IO) {
-        try {
-          app.gyrolet.mpvrx.domain.audiobook.AudiobookMarkerUtils
-            .syncKnownAudiobooks(context, audiobookDao)
-        } catch (e: CancellationException) {
-          throw e
-        } catch (_: Exception) {
-        }
+      withContext(Dispatchers.IO) {
+        app.gyrolet.mpvrx.domain.audiobook.AudiobookMarkerUtils
+          .syncKnownAudiobooks(context, audiobookDao)
       }
-      val scannedSongs =
+      allSongsState.value =
         MusicLibraryScanner.scanSongs(context, forceRefresh = forceRefresh) { indexedSongs ->
           if (allSongsState.value.isEmpty()) {
             allSongsState.value = indexedSongs
@@ -280,11 +251,7 @@ class MusicLibraryViewModel :
           }
           _isLoading.value = false
         }
-      allSongsState.value = scannedSongs
       applyFilters()
-      if (scannedSongs.isNotEmpty() || forceRefresh) {
-        MusicLibraryScanner.saveSongSnapshot(context, scannedSongs)
-      }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {

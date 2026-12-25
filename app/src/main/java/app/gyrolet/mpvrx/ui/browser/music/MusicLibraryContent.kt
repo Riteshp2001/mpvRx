@@ -374,7 +374,7 @@ fun MusicLibraryContent(
   val permissionState =
     PermissionUtils.handleStoragePermission(
       audioOnly = true,
-      onPermissionGranted = { musicViewModel.ensureLibraryLoaded() },
+      onPermissionGranted = { musicViewModel.scanLibrary(context) },
     )
 
   LaunchedEffect(pagerState, visibleTabs) {
@@ -730,25 +730,12 @@ fun MusicLibraryContent(
         ) {
           // Playlists are not part of the condition: the Favorites playlist always exists, which kept
           // the first scan from ever showing this and flashed "No songs found" instead.
-          // Grace delay prevents a 1-frame spinner flash when the cached snapshot finishes loading.
-          val showEmptyLoading = isLoading && songs.isEmpty() && albums.isEmpty() && artists.isEmpty()
-          var showSpinner by remember { mutableStateOf(false) }
-          LaunchedEffect(showEmptyLoading) {
-            if (!showEmptyLoading) {
-              showSpinner = false
-            } else {
-              kotlinx.coroutines.delay(120L)
-              showSpinner = true
-            }
-          }
-          if (showEmptyLoading) {
+          if (isLoading && songs.isEmpty() && albums.isEmpty() && artists.isEmpty()) {
             Box(
               modifier = Modifier.fillMaxSize(),
               contentAlignment = Alignment.Center,
             ) {
-              if (showSpinner) {
-                CircularProgressIndicator()
-              }
+              CircularProgressIndicator()
             }
           } else {
             NavigationPager(
