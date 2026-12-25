@@ -24,13 +24,18 @@ Per-video orientation memory can restore a media-specific choice the next time t
 
 Background playback keeps the active queue alive when you return to browser screens or leave the foreground. Audio and video share one persistent playback session, so changing tabs should not create a second queue.
 
-When background playback has no visible video surface, mpvRx stops rendering and
-switches the video track to a light software decoder that decodes keyframes only,
-while audio keeps playing. The track stays selected, so the read-ahead cache of a
-network or local file survives a trip to Home, Recents or the lock screen. Returning
-to the player restores the hardware decoder once the new surface is ready. A visible
-mini-player, Popup Play window, or PiP window continues to show video. Paused playback stays paused
-across these handoffs.
+When a playing video loses its visible surface, mpvRx stops rendering and switches its
+selected video track to light software decoding (keyframes only) while audio keeps playing.
+Keeping the track selected preserves the demuxer's read-ahead cache instead of discarding it
+on every trip to Home, Recents or the lock screen. Returning to the player restores the
+prior decoder options once the new surface is ready.
+
+Paused playback remains paused. When the paused position is in a known seekable cache range,
+mpvRx retains the video track and restores that exact position after the renderer returns
+rather than leaving the picture at a later keyframe. If no safe cached position is known
+(for example an unseekable stream), mpvRx uses its normal suspend/reselect path to protect
+playback position; the cache may need rebuffering. A visible mini-player, Popup Play window,
+or PiP window continues to show video.
 
 Android may require notification permission for transport controls. Aggressive vendor battery optimization can still stop long-running background work; exempt mpvRx only when the device actually interrupts playback.
 
