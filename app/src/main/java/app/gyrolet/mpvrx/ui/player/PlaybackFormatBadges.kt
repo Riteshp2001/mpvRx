@@ -1168,6 +1168,7 @@ internal fun sourceBadge(
   val isMp4 = formats.any { it in MP4_FORMATS }
   val is3gp = formats.any { it in THREE_GP_FORMATS }
   return when {
+    extension == "m4a" -> PlaybackFormatBadge("M4A")
     (isMatroska || isWebM) && extension == "webm" || isWebM && !isMatroska ->
       PlaybackFormatBadge(
         "WebM",
@@ -1537,7 +1538,7 @@ private val SPEAKER_POSITIONS =
       "lw",
       "rw",
     )
-private val MP4_FORMATS = setOf("mp4", "m4v", "m4a")
+private val MP4_FORMATS = setOf("mp4", "m4v")
 private val THREE_GP_FORMATS = setOf("3gp", "3gpp", "3g2")
 private val RESOLUTION_ASSETS =
   setOf(
