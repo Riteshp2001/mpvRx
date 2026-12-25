@@ -418,6 +418,23 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
                   )
                 },
               )
+
+              PreferenceDivider()
+
+              val removeHI by preferences.removeHI.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_remove_hi_title),
+                value = removeHI,
+                enabled = setOf("sub-filter-sdh", "sub-filter-sdh-harder").none(configOwnedOptions::contains),
+                onValueChange = { preferences.removeHI.set(it) },
+                title = { Text(stringResource(R.string.pref_subtitles_remove_hi_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_subtitles_remove_hi_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
             }
           }
 
