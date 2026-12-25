@@ -592,7 +592,6 @@ fun PlayerSheets(
         onDismissRequest = onDismissRequest,
         speedControlEnabled = "speed" !in configOwnedOptions,
         pitchCorrectionEnabled = "audio-pitch-correction" !in configOwnedOptions,
-        skipSilenceEnabled = "af" !in configOwnedOptions,
       )
     }
 

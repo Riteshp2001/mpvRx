@@ -633,7 +633,6 @@ class PlayerActivity :
    */
   private val audioFocusChangeListener =
     AudioManager.OnAudioFocusChangeListener { focusChange ->
-      if (audioPreferences.ignoreAudioFocus.get()) return@OnAudioFocusChangeListener
       PlaybackActivityOwner.runIfOwner(playbackOwnerToken, Unit) {
         when (focusChange) {
           AudioManager.AUDIOFOCUS_LOSS -> {
@@ -1064,20 +1063,6 @@ class PlayerActivity :
       }
     }
 
-    lifecycleScope.launch {
-      audioPreferences.ignoreAudioFocus.changes().distinctUntilChanged().collect { ignore ->
-        if (!mpvInitialized || !ownsPlaybackSession()) return@collect
-        if (ignore) {
-          abandonAudioFocus()
-        } else if (MediaPlaybackService.activityForeground &&
-          !isBackgroundPlaybackSessionActive &&
-          PlaybackSession.getPropertyBoolean("pause") == false &&
-          !requestAudioFocus()
-        ) {
-          PlaybackSession.setPropertyBoolean("pause", true)
-        }
-      }
-    }
   }
 
   override fun attachBaseContext(newBase: Context?) {
@@ -2038,11 +2023,6 @@ class PlayerActivity :
    * @return true if audio focus was granted immediately, false otherwise
    */
   override fun requestAudioFocus(): Boolean {
-    if (audioPreferences.ignoreAudioFocus.get()) {
-      // Release any previous request as well, so other apps keep their focus while we mix.
-      abandonAudioFocus()
-      return true
-    }
     if (holdsAudioFocus) return true
     // Every caller is about to play. Asking again also takes focus back from an app that only
     // borrowed it, so playing in mpvRx pauses the other app. A call still makes it fail or wait.
@@ -4417,7 +4397,7 @@ class PlayerActivity :
    * playback is detached from this screen.
    */
   private fun ensureAudioFocusWhilePlaying() {
-    if (audioPreferences.ignoreAudioFocus.get() || holdsAudioFocus || audioFocusRequest == null) return
+    if (holdsAudioFocus || audioFocusRequest == null) return
     if (!MediaPlaybackService.activityForeground || !ownsPlaybackSession() || isFinishing || isDestroyed) return
     if (!requestAudioFocus()) PlaybackSession.setPropertyBoolean("pause", true)
   }

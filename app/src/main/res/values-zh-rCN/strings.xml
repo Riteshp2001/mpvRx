@@ -540,8 +540,6 @@
     <item quantity="other">%1$d 秒</item>
   </plurals>
   <!-- Background Playback -->
-  <string name="pref_ignore_audio_focus_title">忽略音频焦点</string>
-  <string name="pref_ignore_audio_focus_summary">允许音频和视频与其他应用同时播放，不因音频焦点变化暂停或降低音量</string>
   <string name="pref_video_background_playback_title">后台播放（视频播放器）</string>
   <string name="pref_video_background_playback_summary">返回主屏幕、切换应用或关闭屏幕时继续播放视频。长按播放器中的后台播放按钮可单次在后台播放。</string>
   <string name="pref_video_background_on_back_title">返回键时继续播放视频</string>
@@ -1791,20 +1789,8 @@
   <string name="lyrics_source_local">本地 (.lrc)</string>
   <string name="pref_enable_p2p_streaming_title">启用 P2P 种子流媒体播放</string>
   <string name="pref_enable_p2p_streaming_summary">通过磁力链接和种子文件流媒体播放可播放的媒体</string>
-  <string name="pref_audio_drc_title">动态范围压缩 (DRC)</string>
-  <string name="pref_audio_drc_summary">压缩音频动态范围，以增强安静的对白并减弱响亮的声音</string>
   <string name="pref_audio_effects">音频处理</string>
   <string name="generic_default">默认</string>
-  <string name="pref_audio_night_mode">夜间模式</string>
-  <string name="pref_audio_night_mode_off">关闭</string>
-  <string name="pref_audio_night_mode_light">轻度</string>
-  <string name="pref_audio_night_mode_medium">中度</string>
-  <string name="pref_audio_night_mode_strong">强</string>
-  <string name="pref_audio_amplification">音量放大</string>
-  <string name="pref_audio_amplification_value">+%1$s dB</string>
-  <string name="pref_audio_center_mix">中置声道电平</string>
-  <string name="pref_audio_center_mix_value">%1$s dB</string>
-  <string name="pref_audio_center_mix_unavailable">需要多声道音轨</string>
   <string name="pref_audio_channels_surround">5.1 环绕声</string>
   <string name="pref_audio_visualizer_style_particle">粒子</string>
   <string name="pref_section_p2p_streaming">P2P 流媒体播放</string>
@@ -2950,10 +2936,6 @@
   <string name="pref_layout_seekbar_above">进度条在上方</string>
   <string name="pref_layout_seekbar_below">进度条在下方</string>
   <string name="player_layout_preset_title">播放布局</string>
-  <string name="pref_audio_spatial_title">空间音频</string>
-  <string name="pref_audio_spatial_summary">拓宽立体声音场，带来更沉浸的听觉体验</string>
-    <string name="pref_audio_skip_silence_title">跳过静音</string>
-    <string name="pref_audio_skip_silence_summary">缩短静音片段，如播客和有声书中的停顿</string>
     <string name="pref_audio_crossfade_title">淡入淡出</string>
     <string name="pref_audio_crossfade_summary">将每首歌曲的结尾与队列中的下一首融合</string>
     <string name="pref_audio_crossfade_value">%1$d 秒，将每首歌曲融入下一首</string>

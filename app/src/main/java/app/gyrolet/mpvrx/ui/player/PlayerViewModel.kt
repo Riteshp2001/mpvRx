@@ -43,7 +43,6 @@ import app.gyrolet.mpvrx.domain.syncplay.SyncplayPlaybackState
 import app.gyrolet.mpvrx.domain.torrent.TorrentStreamingState
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AudioChannels
-import app.gyrolet.mpvrx.preferences.AudioNightMode
 import app.gyrolet.mpvrx.preferences.AudioPassthrough
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
@@ -2259,34 +2258,17 @@ class PlayerViewModel(
       filterList.add(customAf)
     }
 
-    // 2. Dynamic Range Compression (DRC)
-    if (audioPreferences.drcEnabled.get()) {
-      filterList.add("lavfi=[acompressor=threshold=-20dB:ratio=4:attack=5:release=50:makeup=2]")
-    }
-
-    // Night mode lifts quiet dialogue and ambience. The threshold is derived from the makeup
-    // gain so full-scale peaks come out unchanged; no lookahead, so audio stays in sync.
-    val nightMode = audioPreferences.nightMode.get()
-    if (nightMode != AudioNightMode.OFF) {
-      val makeupGain = Math.pow(10.0, nightMode.makeupDb / 20.0).toFloat()
-      filterList.add(
-        "lavfi=[acompressor=threshold=${formatEqualizerNumber(nightMode.thresholdDb)}dB:" +
-          "ratio=${formatEqualizerNumber(nightMode.ratio)}:attack=20:release=250:" +
-          "makeup=${formatEqualizerNumber(makeupGain)}]",
-      )
-    }
-
-    // 3. Volume Normalization (dynaudnorm)
+    // 2. Volume Normalization (dynaudnorm)
     if (audioPreferences.volumeNormalization.get()) {
       filterList.add("dynaudnorm")
     }
 
-    // 4. Reverse Stereo filter
+    // 3. Reverse Stereo filter
     if (audioPreferences.audioChannels.get() == AudioChannels.ReverseStereo) {
       filterList.add("pan=[stereo|c0=c1|c1=c0]")
     }
 
-    // 5. Equalizer filters (if enabled). One lavfi graph owns the whole curve so Android AudioFx
+    // 4. Equalizer filters (if enabled). One lavfi graph owns the whole curve so Android AudioFx
     // cannot apply a second, device-dependent EQ on top of it.
     if (state.isEnabled) {
       val filters = state.activeFilters()
@@ -2307,13 +2289,6 @@ class PlayerViewModel(
           }
         filterList.add("lavfi=[$graph]")
       }
-    }
-
-    // Amplification is deliberately after the tone controls: it is the final trim before the
-    // device, separate from mpv's own volume so it can be remembered across files.
-    val amplificationDb = audioPreferences.amplificationDb.get().coerceIn(0, 12)
-    if (amplificationDb > 0) {
-      filterList.add("volume=volume=$amplificationDb" + "dB")
     }
 
     val afString = filterList.joinToString(",")
@@ -3323,11 +3298,8 @@ class PlayerViewModel(
     viewModelScope.launch(playbackStateDispatcher) {
       combine(
         audioPreferences.volumeNormalization.changes(),
-        audioPreferences.drcEnabled.changes(),
-        audioPreferences.nightMode.changes(),
-        audioPreferences.amplificationDb.changes(),
         audioPreferences.audioChannels.changes(),
-      ) { _, _, _, _, _ -> }
+      ) { _, _ -> }
         // Re-sending the unchanged filter chain to a playing core rebuilds it and audibly hiccups.
         .drop(if (hostedInBrowser) 1 else 0)
         .collect {

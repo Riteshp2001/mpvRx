@@ -1305,36 +1305,9 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
-          titleRes = R.string.pref_audio_spatial_title,
-          summaryRes = R.string.pref_audio_spatial_summary,
-          keywords = listOf("spatial", "stereo", "wide", "immersive", "music", "audio"),
-          category = "Audio",
-          screen = AudioPreferencesScreen,
-        ),
-      )
-      add(
-        SearchablePreference(
-          titleRes = R.string.pref_audio_skip_silence_title,
-          summaryRes = R.string.pref_audio_skip_silence_summary,
-          keywords = listOf("skip", "silence", "trim", "pause", "podcast", "audiobook", "audio"),
-          category = "Audio",
-          screen = AudioPreferencesScreen,
-        ),
-      )
-      add(
-        SearchablePreference(
           titleRes = R.string.pref_audio_volume_normalization_title,
           summaryRes = R.string.pref_audio_volume_normalization_summary,
           keywords = listOf("volume", "normalization", "loudness", "audio", "sound"),
-          category = "Audio",
-          screen = AudioPreferencesScreen,
-        ),
-      )
-      add(
-        SearchablePreference(
-          titleRes = R.string.pref_ignore_audio_focus_title,
-          summaryRes = R.string.pref_ignore_audio_focus_summary,
-          keywords = listOf("audio", "focus", "ignore", "mix", "simultaneous", "音频焦点", "同时播放"),
           category = "Audio",
           screen = AudioPreferencesScreen,
         ),
@@ -2270,10 +2243,6 @@ object SearchablePreferences {
         screen = AudioPreferencesScreen,
         anchorItemIndex = 5,
         SearchEntrySpec(R.string.pref_autoplay_next_audio_title, listOf("autoplay", "next", "audio", "music")),
-        SearchEntrySpec(
-          R.string.pref_audio_drc_title,
-          listOf("audio", "dynamic range", "compression", "drc", "loudness"),
-        ),
         SearchEntrySpec(R.string.pref_lyrics_auto_translate, listOf("lyrics", "translation", "automatic", "language")),
         SearchEntrySpec(R.string.pref_lyrics_target_language, listOf("lyrics", "translation", "target", "language")),
         SearchEntrySpec(R.string.pref_lyrics_display_mode, listOf("lyrics", "translation", "display", "style")),

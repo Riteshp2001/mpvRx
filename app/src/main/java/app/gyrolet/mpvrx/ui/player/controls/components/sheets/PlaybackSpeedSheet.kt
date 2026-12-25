@@ -62,7 +62,6 @@ fun PlaybackSpeedSheet(
   onDismissRequest: () -> Unit,
   speedControlEnabled: Boolean = true,
   pitchCorrectionEnabled: Boolean = true,
-  skipSilenceEnabled: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
   val speedHaptics =
@@ -268,18 +267,6 @@ fun PlaybackSpeedSheet(
         compact = true,
       )
 
-      // The playback session applies the filter when the preference changes.
-      val skipSilence by audioPreferences.skipSilence.collectAsState()
-      SwitchPreference(
-        value = skipSilence,
-        enabled = skipSilenceEnabled,
-        onValueChange = audioPreferences.skipSilence::set,
-        title = { Text(stringResource(R.string.pref_audio_skip_silence_title)) },
-        summary = { Text(stringResource(R.string.pref_audio_skip_silence_summary)) },
-        titleStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-        summaryStyle = MaterialTheme.typography.bodySmall,
-        compact = true,
-      )
     }
   }
 }

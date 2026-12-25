@@ -23,22 +23,12 @@ class AudioPreferences(
   val audioPitchCorrection = preferenceStore.getBoolean("audio_pitch_correction", true)
   val audioChannels = preferenceStore.getEnum("audio_channels", AudioChannels.AutoSafe)
   val volumeBoostCap = preferenceStore.getInt("audio_volume_boost_cap", 30)
-  val ignoreAudioFocus = preferenceStore.getBoolean("ignore_audio_focus", false)
   /** Music and audiobooks keep playing when mpvRx is removed from Recents; video always ends. */
   val keepAudioOnTaskRemoved = preferenceStore.getBoolean("audio_keep_on_task_removed", true)
   val volumeNormalization = preferenceStore.getBoolean("audio_volume_normalization", false)
-  val spatialAudio = preferenceStore.getBoolean("audio_spatial_audio", false)
-  /** Lifts dialogue and quiet sounds so playback stays intelligible at a low volume. */
-  val nightMode = preferenceStore.getEnum("audio_night_mode", AudioNightMode.OFF)
-  /** Extra gain in dB applied after the EQ, on top of mpv's own volume. */
-  val amplificationDb = preferenceStore.getInt("audio_amplification_db", 0)
-  /** Center (dialogue/vocal) trim in dB when a multichannel track is folded to stereo. */
-  val centerMixDb = preferenceStore.getInt("audio_center_mix_db", 0)
-  val skipSilence = preferenceStore.getBoolean("audio_skip_silence", false)
 
   /** mpvlib's --audio-crossfade between songs that play one after another; 0 is off. */
   val crossfadeSeconds = preferenceStore.getInt("audio_crossfade_seconds", 0)
-  val drcEnabled = preferenceStore.getBoolean("audio_drc_enabled", false)
   val audioOutput = preferenceStore.getEnum("audio_output", AudioOutput.Auto)
   val audioPassthrough = preferenceStore.getEnum("audio_passthrough", AudioPassthrough.Off)
   val equalizerEnabled = preferenceStore.getBoolean("audio_equalizer_enabled", false)
@@ -214,25 +204,4 @@ enum class AudioChannels(
   /** Keep a 5.1 layout instead of letting the device fold a surround track to stereo. */
   Surround51(R.string.pref_audio_channels_surround, "audio-channels", "5.1"),
   ReverseStereo(R.string.pref_audio_channels_stereo_reversed, "af", "pan=[stereo|c0=c1|c1=c0]"),
-}
-
-/**
- * Night mode as upward compression: quiet sounds get the full makeup gain, loud ones less, and
- * full scale stays at full scale. The threshold is derived from the makeup so the compressor is
- * transparent at 0 dBFS.
- */
-enum class AudioNightMode(
-  @StringRes val title: Int,
-  val makeupDb: Int,
-  val ratio: Float,
-) {
-  OFF(R.string.pref_audio_night_mode_off, 0, 4f),
-  LIGHT(R.string.pref_audio_night_mode_light, 6, 4f),
-  MEDIUM(R.string.pref_audio_night_mode_medium, 10, 4f),
-  STRONG(R.string.pref_audio_night_mode_strong, 15, 4f),
-  ;
-
-  /** Negative dB threshold; 4:1 compression with the makeup gain cancels out at 0 dBFS. */
-  val thresholdDb: Float
-    get() = if (makeupDb == 0) 0f else -(makeupDb * ratio / (ratio - 1f))
 }

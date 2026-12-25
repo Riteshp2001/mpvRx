@@ -408,26 +408,10 @@
   <string name="pref_audio_pitch_correction_summary">Keep the original pitch when playback speed changes.</string>
   <string name="pref_audio_volume_normalization_title">Volume normalization</string>
   <string name="pref_audio_volume_normalization_summary">Automatically adjust audio volume to maintain consistent loudness levels</string>
-  <string name="pref_audio_spatial_title">Spatial audio</string>
-  <string name="pref_audio_spatial_summary">Widens stereo tracks for a more immersive feel</string>
-  <string name="pref_audio_skip_silence_title">Skip silence</string>
-  <string name="pref_audio_skip_silence_summary">Shortens silent stretches, such as pauses in podcasts and audiobooks</string>
   <string name="pref_audio_crossfade_title">Crossfade</string>
   <string name="pref_audio_crossfade_summary">Blends the end of each song into the next one in the queue</string>
   <string name="pref_audio_crossfade_value">%1$d s, blends each song into the next one</string>
-  <string name="pref_audio_drc_title">Dynamic range compression (DRC)</string>
-  <string name="pref_audio_drc_summary">Compress audio dynamic range to boost quiet dialogue and tame loud sounds</string>
   <string name="pref_audio_effects">Audio processing</string>
-  <string name="pref_audio_night_mode">Night mode</string>
-  <string name="pref_audio_night_mode_off">Off</string>
-  <string name="pref_audio_night_mode_light">Light</string>
-  <string name="pref_audio_night_mode_medium">Medium</string>
-  <string name="pref_audio_night_mode_strong">Strong</string>
-  <string name="pref_audio_amplification">Amplification</string>
-  <string name="pref_audio_amplification_value">+%1$s dB</string>
-  <string name="pref_audio_center_mix">Center mix level</string>
-  <string name="pref_audio_center_mix_value">%1$s dB</string>
-  <string name="pref_audio_center_mix_unavailable">Needs a multichannel track</string>
   <string name="pref_music_tabs_title">Music Library Tabs</string>
   <string name="pref_audio_visualizer_style_title">Visualizer style</string>
   <string name="audio_footer_show_artwork">Show album artwork</string>
@@ -730,8 +714,6 @@
     <item quantity="other">%1$d seconds</item>
   </plurals>
   <!-- Background Playback -->
-  <string name="pref_ignore_audio_focus_title">Ignore audio focus</string>
-  <string name="pref_ignore_audio_focus_summary">Keep audio and video playing alongside other apps without pausing or lowering volume</string>
   <string name="pref_audio_keep_on_task_removed_title">Keep music playing when removed from Recents</string>
   <string name="pref_audio_keep_on_task_removed_summary">Music and audiobooks continue in the background after swiping mpvRx away from Recents. Videos still stop</string>
   <string name="pref_video_background_playback_title">Video Player Background Playback</string>

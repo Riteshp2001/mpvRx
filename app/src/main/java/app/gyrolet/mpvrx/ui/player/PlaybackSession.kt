@@ -27,7 +27,6 @@ import app.gyrolet.mpvrx.domain.network.NetworkPlaybackUri
 import app.gyrolet.mpvrx.domain.network.XtreamPlaybackUri
 import app.gyrolet.mpvrx.network.AndroidCookieJar
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
-import app.gyrolet.mpvrx.preferences.AudioChannels
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.preferences.DolbyVisionFel
@@ -168,25 +167,12 @@ object PlaybackSession : MPVLib.EventObserver {
   // keep the rest of a long file on software decoding.
   private const val VIDEO_DECODE_FAILURES_BEFORE_SOFTWARE_FALLBACK = 3
   private const val VIDEO_DECODE_FAILURE_BURST_GAP_MS = 1_000L
-  private const val SPATIAL_AUDIO_LABEL = "mpvrx-spatial"
-
-  // Increase side/mid ratio without adding peak gain: each row's absolute weights sum to 1.
-  private const val SPATIAL_AUDIO_FILTER =
-    "@mpvrx-spatial:lavfi=[pan=stereo|c0=0.85*c0-0.15*c1|c1=0.85*c1-0.15*c0]"
-  private const val SKIP_SILENCE_LABEL = "mpvrx-skipsilence"
-
-  // mpvlib's skipsilence filter shortens silence the way ExoPlayer's skip silence does.
-  private const val SKIP_SILENCE_NAME = "skipsilence"
-  private const val SKIP_SILENCE_FILTER = "@$SKIP_SILENCE_LABEL:$SKIP_SILENCE_NAME"
-  private const val CENTER_MIX_LABEL = "mpvrx-center-mix"
   private const val CROSSFADE_OPTION = "audio-crossfade"
   private const val CROSSFADE_NEXT_OPTION = "audio-crossfade-next"
 
   // How long before its duration eof-reached may come at the real end of a file.
   private const val END_OF_FILE_SLACK_SECONDS = 2.0
-  private var spatialAudioObserverStarted = false
-  private var appliedSpatialFilter: String? = null
-  private var appliedCenterMixFilter: String? = null
+  private var autoEqObserverStarted = false
 
   // Whether mpv holds the end of the playing song back to crossfade it into the song that load()
   // starts next (--audio-crossfade-next), and the crossfade's length.
@@ -793,7 +779,6 @@ object PlaybackSession : MPVLib.EventObserver {
         }
 
         applicationContext = context.applicationContext
-        appliedSpatialFilter = null
         appliedAutoEqFilter = null
         failedAutoEqGeneration = null
         autoEqUnavailableState.value = false
@@ -857,7 +842,7 @@ object PlaybackSession : MPVLib.EventObserver {
           observeProperty(STATISTICS_STATE_PROPERTY, MPVLib.MpvFormat.MPV_FORMAT_NODE)
           observeProperty("audio-params", MPVLib.MpvFormat.MPV_FORMAT_NODE)
           observeProperty("audio-out-params", MPVLib.MpvFormat.MPV_FORMAT_NODE)
-          startSpatialAudioObserverLocked()
+          startAutoEqObserverLocked()
           activeCoreConfigurationKey = coreConfigurationKey
           activeUserScriptsKey = userScriptsKey
           updateState { it.copy(phase = PlaybackPhase.IDLE, paused = true, error = null) }
@@ -2445,7 +2430,7 @@ object PlaybackSession : MPVLib.EventObserver {
       // cannot restore a suspended track in LOADING; retry once this generation is READY.
       restoreSuspendedVideoTrackLocked()
       applyDeferredVideoSelectionLocked()
-      applySpatialAudioLocked()
+      applyAutoEqLocked()
       publishTimelinePropertiesLocked()
       propBoolean.emit("pause", desiredPaused)
       refreshBufferingState()
@@ -3367,19 +3352,16 @@ object PlaybackSession : MPVLib.EventObserver {
   }
 
   /** The session owns this filter so toggles and track changes also work without a player screen. */
-  private fun startSpatialAudioObserverLocked() {
-    if (spatialAudioObserverStarted) return
-    spatialAudioObserverStarted = true
+  private fun startAutoEqObserverLocked() {
+    if (autoEqObserverStarted) return
+    autoEqObserverStarted = true
     nativeEvents.launch {
       combine(
-        audioPreferences.spatialAudio.changes(),
-        audioPreferences.audioChannels.changes(),
-        audioPreferences.centerMixDb.changes(),
         combine(audioPreferences.autoEqProfile.changes(), audioPreferences.autoEqEnabled.changes()) { saved, active ->
           if (active) saved else ""
         },
         audioPreferences.equalizerEnabled.changes(),
-      ) { _, _, _, savedAutoEq, _ -> savedAutoEq }
+      ) { savedAutoEq, _ -> savedAutoEq }
         .collect { savedAutoEq ->
           val profile = AutoEq.restore(savedAutoEq)
           nativeLock.withLock {
@@ -3387,14 +3369,9 @@ object PlaybackSession : MPVLib.EventObserver {
             failedAutoEqGeneration = null
             appliedAutoEqFilter = null
             autoEqUnavailableState.value = savedAutoEq.isNotBlank() && profile == null
-            applySpatialAudioLocked()
+            applyAutoEqLocked()
           }
         }
-    }
-    nativeEvents.launch {
-      audioPreferences.skipSilence.changes().collect {
-        nativeLock.withLock { applySkipSilenceLocked() }
-      }
     }
     nativeEvents.launch {
       combine(
@@ -3459,149 +3436,7 @@ object PlaybackSession : MPVLib.EventObserver {
   ): Boolean {
     val crossfadeSlack = if (crossfadeIntoNextLoad) minOf(crossfadeSeconds, duration / 2) else 0.0
     val endThreshold = duration - END_OF_FILE_SLACK_SECONDS - crossfadeSlack
-    if (duration <= 0.0 || position >= endThreshold) return true
-
-    return withReadyCore(false) {
-      if (MPVLib.getPropertyBoolean("eof-reached") != true) return@withReadyCore false
-      val filters = MPVLib.getPropertyNode("af")?.asArray()
-      val skippingSilence =
-        filters?.any { it["name"]?.asString() == SKIP_SILENCE_NAME && it["enabled"]?.asBoolean() == true } == true
-      if (!skippingSilence) return@withReadyCore false
-
-      // The demuxer may have finished while the audible clock is still before a skipped
-      // stretch. For streams, still require that the reader made it to the end of the track.
-      val cache = MPVLib.getPropertyNode("demuxer-cache-state") ?: return@withReadyCore false
-      if (cache["eof"]?.asBoolean() != true) return@withReadyCore false
-      val readerPosition = cache["reader-pts"]?.asDouble()
-      readerPosition?.let { it >= endThreshold } ?: !activeFileUsesNetworkLocked()
-    }
-  }
-
-  /** Keeps mpvlib's skipsilence filter first in the chain while skip silence is on. */
-  private fun applySkipSilenceLocked() {
-    if (!nativeCoreReady || MpvConfigOverridePolicy.isOwnedByMpvConf("af")) return
-    runCatching {
-      // Encoded passthrough must reach the receiver unchanged.
-      val desired =
-        audioPreferences.skipSilence.get() &&
-          MPVLib.getPropertyString("audio-params/format")?.startsWith("spdif") != true &&
-          MPVLib.getPropertyString("audio-out-params/format")?.startsWith("spdif") != true
-      val filters = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
-      val present = filters.any { (it["label"] as? JsonPrimitive)?.content == SKIP_SILENCE_LABEL }
-      if (present && !desired) MPVLib.command("af", "remove", "@$SKIP_SILENCE_LABEL")
-      // First in the chain, so the filters after it do not change what counts as silence.
-      if (!present && desired) MPVLib.command("af", "pre", SKIP_SILENCE_FILTER)
-    }.onFailure { error ->
-      Log.w(TAG, "Unable to update skip silence", error)
-    }
-  }
-
-  private fun shouldApplySpatialAudioLocked(): Boolean {
-    if (!nativeCoreReady ||
-      !audioPreferences.spatialAudio.get() ||
-      audioPreferences.audioChannels.get() == AudioChannels.Mono ||
-      MpvConfigOverridePolicy.isOwnedByMpvConf("af")
-    ) {
-      return false
-    }
-    val current = _state.value
-    if (current.currentItem == null ||
-      loadedGeneration != current.generation ||
-      current.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
-    ) {
-      return false
-    }
-    val channels = MPVLib.getPropertyInt("audio-params/channel-count") ?: return false
-    if (channels != 2) return false
-    if (MPVLib.getPropertyString("audio-channels") == "mono") return false
-    // Encoded passthrough must reach the receiver unchanged.
-    return MPVLib.getPropertyString("audio-params/format")?.startsWith("spdif") != true &&
-      MPVLib.getPropertyString("audio-out-params/format")?.startsWith("spdif") != true
-  }
-
-  private fun desiredSpatialFilterLocked(): String? = SPATIAL_AUDIO_FILTER.takeIf { shouldApplySpatialAudioLocked() }
-
-  private fun applySpatialAudioLocked() {
-    if (!nativeCoreReady || MpvConfigOverridePolicy.isOwnedByMpvConf("af")) return
-    // Track changes and channel settings can replace or rebuild the filter chain.
-    applySkipSilenceLocked()
-    applyCenterMixLocked()
-    var changed = false
-    runCatching {
-      val desired = desiredSpatialFilterLocked()
-      val filters = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
-      val present = filters.any { (it["label"] as? JsonPrimitive)?.content == SPATIAL_AUDIO_LABEL }
-      if (desired == null && present) {
-        MPVLib.command("af", "remove", "@$SPATIAL_AUDIO_LABEL")
-      }
-      if (desired != null && (!present || appliedSpatialFilter != desired)) {
-        MPVLib.command("af", "add", desired)
-        changed = true
-        val applied = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
-        check(applied.any { (it["label"] as? JsonPrimitive)?.content == SPATIAL_AUDIO_LABEL })
-      }
-      appliedSpatialFilter = desired
-    }.onFailure { error ->
-      appliedSpatialFilter = null
-      Log.w(TAG, "Unable to update spatial audio", error)
-    }
-    applyAutoEqLocked(moveToEnd = changed)
-  }
-
-  /**
-   * Folds a multichannel track to stereo with a adjustable center level. mpv's stock stereo
-   * downmix is fixed, so this replaces it with the same weights plus the user's center trim.
-   * Only 5.1/7.1 layouts are handled; a two-channel track already has no separate center.
-   */
-  private fun desiredCenterMixFilterLocked(): String? {
-    if (!nativeCoreReady || MpvConfigOverridePolicy.isOwnedByMpvConf("af")) return null
-    val centerDb = audioPreferences.centerMixDb.get()
-    if (centerDb == 0 || audioPreferences.audioChannels.get() == AudioChannels.Mono) return null
-    val state = _state.value
-    if (state.currentItem == null ||
-      loadedGeneration != state.generation ||
-      state.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
-    ) {
-      return null
-    }
-    if (MPVLib.getPropertyString("audio-params/format")?.startsWith("spdif") == true ||
-      MPVLib.getPropertyString("audio-out-params/format")?.startsWith("spdif") == true
-    ) {
-      return null
-    }
-    val channels = MPVLib.getPropertyInt("audio-params/channel-count") ?: return null
-    val gain = 0.707f * Math.pow(10.0, centerDb / 20.0).toFloat()
-    val gainText = String.format(java.util.Locale.US, "%.3f", gain).trimEnd('0').trimEnd('.')
-    val graph =
-      when (channels) {
-        6 -> "pan=stereo|c0=0.707*c0+$gainText*c2+0.5*c4|c1=0.707*c1+$gainText*c2+0.5*c5"
-        8 ->
-          "pan=stereo|c0=0.707*c0+$gainText*c2+0.5*c4+0.354*c6|" +
-            "c1=0.707*c1+$gainText*c2+0.5*c5+0.354*c7"
-        else -> return null
-      }
-    return "@$CENTER_MIX_LABEL:lavfi=[$graph]"
-  }
-
-  private fun applyCenterMixLocked() {
-    if (!nativeCoreReady || MpvConfigOverridePolicy.isOwnedByMpvConf("af")) return
-    runCatching {
-      val desired = desiredCenterMixFilterLocked()
-      val filters = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
-      val present = filters.any { (it["label"] as? JsonPrimitive)?.content == CENTER_MIX_LABEL }
-      if (desired == null && present) {
-        MPVLib.command("af", "remove", "@$CENTER_MIX_LABEL")
-      }
-      if (desired != null && (!present || appliedCenterMixFilter != desired)) {
-        MPVLib.command("af", "add", desired)
-        val applied = MPVLib.getPropertyNode("af")?.toObject<List<JsonObject>>(Json).orEmpty()
-        check(applied.any { (it["label"] as? JsonPrimitive)?.content == CENTER_MIX_LABEL })
-      }
-      appliedCenterMixFilter = desired
-    }.onFailure { error ->
-      appliedCenterMixFilter = null
-      Log.w(TAG, "Unable to update center mix", error)
-    }
+    return duration <= 0.0 || position >= endThreshold
   }
 
   private fun desiredAutoEqFilterLocked(): String? {
@@ -3708,40 +3543,26 @@ object PlaybackSession : MPVLib.EventObserver {
       }
       // A preference update can race with a shader install. Enforce the composition boundary
       // under the same native lock, rather than trusting a blend value calculated before it.
-      val spatialFilter = if (property == "af") desiredSpatialFilterLocked() else null
-      val spatialLabel = spatialFilter?.substringBefore(':')
-      val valueWithSpatial =
+      val autoEqFilter = if (property == "af") desiredAutoEqFilterLocked() else null
+      val valueWithAmbient =
         when {
           property == "blend-subtitles" && isAmbientShaderActive -> "no"
           property == "sub-use-margins" && youTubeAmbientSubtitleMargins != null -> {
             youTubeAmbientSubtitleMargins = youTubeAmbientSubtitleMargins?.first?.let { it to value }
             "no"
           }
-          spatialFilter != null && !value.contains("$spatialLabel:") ->
-            listOf(value, spatialFilter).filter { it.isNotBlank() }.joinToString(",")
           else -> value
         }
-      val autoEqFilter = if (property == "af") desiredAutoEqFilterLocked() else null
       val withAutoEq =
-        if (autoEqFilter != null && !valueWithSpatial.contains("@${AutoEq.FILTER_LABEL}:")) {
-          listOf(valueWithSpatial, autoEqFilter).filter { it.isNotBlank() }.joinToString(",")
+        if (autoEqFilter != null && !valueWithAmbient.contains("@${AutoEq.FILTER_LABEL}:")) {
+          listOf(valueWithAmbient, autoEqFilter).filter { it.isNotBlank() }.joinToString(",")
         } else {
-          valueWithSpatial
+          valueWithAmbient
         }
-      val centerMixFilter = if (property == "af") desiredCenterMixFilterLocked() else null
-      val centerMixLabel = centerMixFilter?.substringBefore(':')
-      val effectiveValue =
-        if (centerMixFilter != null && !withAutoEq.contains("$centerMixLabel:")) {
-          listOf(withAutoEq, centerMixFilter).filter { it.isNotBlank() }.joinToString(",")
-        } else {
-          withAutoEq
-        }
-      MPVLib.setPropertyString(property, effectiveValue)
+      MPVLib.setPropertyString(property, withAutoEq)
       if (property == "af") {
-        appliedSpatialFilter = spatialFilter
         appliedAutoEqFilter = autoEqFilter
-        appliedCenterMixFilter = centerMixFilter
-        applySpatialAudioLocked()
+        applyAutoEqLocked()
       }
       when (property) {
         "user-agent" -> appliedUserAgent = value
@@ -3812,7 +3633,7 @@ object PlaybackSession : MPVLib.EventObserver {
     propLong.emit(property, null)
     propInt.emit(property, null)
     propNode.emit(property, null)
-    if (property == "audio-params" || property == "audio-out-params") applySpatialAudioLocked()
+    if (property == "audio-params" || property == "audio-out-params") applyAutoEqLocked()
     if (property in BUFFERING_STATUS_PROPERTIES) refreshBufferingState()
     observerSnapshot().forEach { observer -> val _ = runCatching { observer.eventProperty(property) } }
   }
@@ -3884,7 +3705,7 @@ object PlaybackSession : MPVLib.EventObserver {
       }
     }
     propNode.emit(property, value)
-    if (property == "audio-params" || property == "audio-out-params") applySpatialAudioLocked()
+    if (property == "audio-params" || property == "audio-out-params") applyAutoEqLocked()
     observerSnapshot().forEach { observer -> val _ = runCatching { observer.eventProperty(property, value) } }
   }
 
@@ -3904,7 +3725,7 @@ object PlaybackSession : MPVLib.EventObserver {
             if (_state.value.phase != PlaybackPhase.STOPPING) {
               updateState { it.copy(phase = PlaybackPhase.LOADING, activeGeneration = it.generation) }
               beginSessionBatteryMeasurementLocked(_state.value.generation)
-              applySpatialAudioLocked()
+              applyAutoEqLocked()
               applyCrossfadeLocked()
             }
             if (supersededStopGeneration != 0L && _state.value.generation > supersededStopGeneration) {
@@ -3986,7 +3807,7 @@ object PlaybackSession : MPVLib.EventObserver {
             applyDolbyVisionProfile7HwdecGuardLocked()
             restoreSuspendedVideoTrackLocked()
             applyDeferredVideoSelectionLocked()
-            applySpatialAudioLocked()
+            applyAutoEqLocked()
             refreshBufferingState()
             true
           }
@@ -4008,7 +3829,7 @@ object PlaybackSession : MPVLib.EventObserver {
               propBoolean.emit("pause", desiredPaused)
             }
             pendingEofSeekGeneration = null
-            applySpatialAudioLocked()
+            applyAutoEqLocked()
             if (_state.value.phase != PlaybackPhase.STOPPING) {
               val releaseHold = playbackTransitionStartHold
               if (releaseHold ||

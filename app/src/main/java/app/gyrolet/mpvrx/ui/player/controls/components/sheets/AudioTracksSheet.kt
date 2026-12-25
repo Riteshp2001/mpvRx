@@ -42,13 +42,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AudioChannels
-import app.gyrolet.mpvrx.preferences.AudioNightMode
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetSectionHeader
-import app.gyrolet.mpvrx.ui.components.AppSlider
 import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
@@ -65,7 +63,6 @@ import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlinx.collections.immutable.ImmutableList
 import org.koin.compose.koinInject
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -185,11 +182,6 @@ fun AudioTracksSheet(
           }
 
           val volumeNormalization by audioPreferences.volumeNormalization.collectAsState()
-          val drcEnabled by audioPreferences.drcEnabled.collectAsState()
-          val spatialAudio by audioPreferences.spatialAudio.collectAsState()
-          val nightMode by audioPreferences.nightMode.collectAsState()
-          val amplificationDb by audioPreferences.amplificationDb.collectAsState()
-          val centerMixDb by audioPreferences.centerMixDb.collectAsState()
 
           PlayerSheetSectionHeader(stringResource(R.string.pref_audio_effects))
           Row(
@@ -214,129 +206,6 @@ fun AudioTracksSheet(
               style = MaterialTheme.typography.bodyLarge,
             )
             IconSwitch(checked = volumeNormalization, onCheckedChange = null, enabled = audioEffectsEnabled)
-          }
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .heightIn(min = 56.dp)
-                .animatedPlayerSheetBackground(drcEnabled, MaterialTheme.shapes.medium)
-                .toggleable(
-                  value = drcEnabled,
-                  enabled = audioEffectsEnabled,
-                  role = Role.Switch,
-                  onValueChange = audioPreferences.drcEnabled::set,
-                ).padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              stringResource(R.string.pref_audio_drc_title),
-              modifier = Modifier.weight(1f),
-              style = MaterialTheme.typography.bodyLarge,
-            )
-            IconSwitch(checked = drcEnabled, onCheckedChange = null, enabled = audioEffectsEnabled)
-          }
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .heightIn(min = 56.dp)
-                .animatedPlayerSheetBackground(spatialAudio, MaterialTheme.shapes.medium)
-                .toggleable(
-                  value = spatialAudio,
-                  enabled = audioEffectsEnabled,
-                  role = Role.Switch,
-                  onValueChange = audioPreferences.spatialAudio::set,
-                ).padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              stringResource(R.string.pref_audio_spatial_title),
-              modifier = Modifier.weight(1f),
-              style = MaterialTheme.typography.bodyLarge,
-            )
-            IconSwitch(checked = spatialAudio, onCheckedChange = null, enabled = audioEffectsEnabled)
-          }
-
-          PlayerSheetSectionHeader(stringResource(R.string.pref_audio_night_mode))
-          FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            AudioNightMode.entries.forEach { mode ->
-              FilterChip(
-                selected = nightMode == mode,
-                enabled = audioEffectsEnabled,
-                onClick = { audioPreferences.nightMode.set(mode) },
-                label = { Text(text = stringResource(mode.title)) },
-                leadingIcon = null,
-                colors =
-                  androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                    containerColor = playerSheetSelectionColor(false),
-                    selectedContainerColor = playerSheetSelectionColor(true),
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                  ),
-              )
-            }
-          }
-
-          Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Text(
-                stringResource(R.string.pref_audio_amplification),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-              )
-              Text(
-                text = String.format(Locale.US, "+%d dB", amplificationDb),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-            AppSlider(
-              value = amplificationDb.toFloat(),
-              onValueChange = { value ->
-                audioPreferences.amplificationDb.set(value.roundToInt().coerceIn(0, 12))
-              },
-              valueRange = 0f..12f,
-              steps = 11,
-              enabled = audioEffectsEnabled,
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
-
-          Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Text(
-                stringResource(R.string.pref_audio_center_mix),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-              )
-              Text(
-                text = String.format(Locale.US, "%+d dB", centerMixDb),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-            AppSlider(
-              value = centerMixDb.toFloat(),
-              onValueChange = { value ->
-                audioPreferences.centerMixDb.set(value.roundToInt().coerceIn(-12, 12))
-              },
-              valueRange = -12f..12f,
-              steps = 24,
-              enabled = audioEffectsEnabled,
-              modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-              text = stringResource(R.string.pref_audio_center_mix_unavailable),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.outline,
-            )
           }
         }
       }

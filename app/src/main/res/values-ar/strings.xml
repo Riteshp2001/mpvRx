@@ -1809,20 +1809,8 @@
   <!-- Missing strings aligned with default values/strings.xml -->
   <string name="pref_enable_p2p_streaming_title">تفعيل بث التورنت P2P</string>
   <string name="pref_enable_p2p_streaming_summary">بث الوسائط القابلة للتشغيل من روابط المغناطيس وملفات التورنت</string>
-  <string name="pref_audio_drc_title">ضغط المدى الديناميكي (DRC)</string>
-  <string name="pref_audio_drc_summary">ضغط النطاق الديناميكي للصوت لتعزيز الحوار الهادئ وتخفيف الأصوات العالية</string>
   <string name="pref_audio_effects">معالجة الصوت</string>
   <string name="generic_default">الافتراضي</string>
-  <string name="pref_audio_night_mode">الوضع الليلي</string>
-  <string name="pref_audio_night_mode_off">إيقاف</string>
-  <string name="pref_audio_night_mode_light">خفيف</string>
-  <string name="pref_audio_night_mode_medium">متوسط</string>
-  <string name="pref_audio_night_mode_strong">قوي</string>
-  <string name="pref_audio_amplification">تضخيم</string>
-  <string name="pref_audio_amplification_value">+%1$s ديسيبل</string>
-  <string name="pref_audio_center_mix">مستوى القناة الوسطى</string>
-  <string name="pref_audio_center_mix_value">%1$s ديسيبل</string>
-  <string name="pref_audio_center_mix_unavailable">يتطلب مسارًا متعدد القنوات</string>
   <string name="pref_audio_channels_surround">محيطي 5.1</string>
   <string name="pref_audio_visualizer_style_particle">جسيمات</string>
   <string name="pref_section_p2p_streaming">بث P2P</string>
@@ -3058,12 +3046,6 @@
   <string name="pref_layout_seekbar_above">شريط التقديم بالأعلى</string>
   <string name="pref_layout_seekbar_below">شريط التقديم بالأسفل</string>
   <string name="player_layout_preset_title">تخطيط التشغيل</string>
-  <string name="pref_ignore_audio_focus_title">تجاهل التركيز الصوتي</string>
-  <string name="pref_ignore_audio_focus_summary">متابعة تشغيل الصوت والفيديو مع التطبيقات الأخرى دون إيقاف مؤقت أو خفض مستوى الصوت</string>
-  <string name="pref_audio_spatial_title">الصوت المكاني</string>
-  <string name="pref_audio_spatial_summary">يوسّع نطاق المسارات الستيريو لتجربة صوتية أكثر غمراً</string>
-    <string name="pref_audio_skip_silence_title">تخطي الصمت</string>
-    <string name="pref_audio_skip_silence_summary">يختصر فترات الصمت، مثل التوقفات في البودكاست والكتب الصوتية</string>
     <string name="pref_audio_crossfade_title">التلاشي المتقاطع</string>
     <string name="pref_audio_crossfade_summary">يمزج نهاية كل أغنية بالأغنية التالية في قائمة الانتظار</string>
     <string name="pref_audio_crossfade_value">%1$d ث، يمزج كل أغنية بالتالية</string>
