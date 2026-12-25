@@ -35,6 +35,7 @@ class AdvancedPreferences(
   val mpvConfOverrides = preferenceStore.getStringSet("mpv_conf_overrides", emptySet())
 
   val verboseLogging = preferenceStore.getBoolean("verbose_logging", BuildConfig.BUILD_TYPE != "release")
+  val uiDiagnosticsEnabled = preferenceStore.getBoolean("ui_diagnostics_enabled", false)
   val debugLogSizeMb = preferenceStore.getInt("debug_log_size_mb", 3)
 
   val autoBackupEnabled = preferenceStore.getBoolean(AUTO_BACKUP_ENABLED_KEY, false)

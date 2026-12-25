@@ -129,7 +129,7 @@ fun SharedAddServerDialog(
         Modifier
           .fillMaxWidth()
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 12.dp)
+          .padding(horizontal = 16.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       // Server URL Input
@@ -454,7 +454,7 @@ fun <T> SharedManageServersDialog(
         Modifier
           .fillMaxWidth()
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 12.dp)
+          .padding(horizontal = 16.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       if (servers.isEmpty()) {

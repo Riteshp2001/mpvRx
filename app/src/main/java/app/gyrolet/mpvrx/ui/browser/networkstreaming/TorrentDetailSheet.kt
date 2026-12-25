@@ -137,9 +137,7 @@ fun TorrentDetailSheet(
 
     LazyColumn(
       state = listState,
-      modifier =
-        Modifier
-          .fillMaxWidth()
+      modifier = Modifier.fillMaxWidth(),
       contentPadding = PaddingValues(bottom = 32.dp),
     ) {
       // 1. Full-Bleed Backdrop Header with floating poster & close button

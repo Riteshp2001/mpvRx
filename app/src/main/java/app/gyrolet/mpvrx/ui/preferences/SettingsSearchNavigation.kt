@@ -293,6 +293,7 @@ private val settingsSearchListAnchors: Map<Screen, List<SettingsSearchListAnchor
         SettingsSearchListAnchor(titleRes = R.string.pref_clear_thumbnail_cache_title, itemIndex = 11),
         SettingsSearchListAnchor(titleRes = R.string.pref_advanced_clear_fonts_cache, itemIndex = 11),
         SettingsSearchListAnchor(titleRes = R.string.pref_advanced_verbose_logging_title, itemIndex = 13),
+        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_ui_diagnostics_title, itemIndex = 13),
         SettingsSearchListAnchor(titleRes = R.string.pref_debug_log_size_title, itemIndex = 13),
         SettingsSearchListAnchor(titleRes = R.string.pref_advanced_dump_logs_title, itemIndex = 13),
       ),

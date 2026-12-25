@@ -51,6 +51,7 @@ import androidx.navigationevent.NavigationEvent
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.Screen
+import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.NavigationBarState
 import app.gyrolet.mpvrx.ui.player.BackAnimationStyle
@@ -309,6 +310,11 @@ internal fun ScreenNavDisplay(
         // Back gesture stays in PreEnter, so the preview still runs from that next frame on.
         var enteringFirstFrame by remember(route) { mutableStateOf(true) }
         LaunchedEffect(route) { enteringFirstFrame = false }
+        val diagnosticName = route::class.simpleName ?: route.toString()
+        DisposableEffect(route) {
+          UiDiagnostics.onScreenEntered(diagnosticName)
+          onDispose { UiDiagnostics.onScreenExited(diagnosticName) }
+        }
         val hideEnteringFirstFrame =
           enteringFirstFrame && enterExit.currentState == EnterExitState.PreEnter
         // The screen Back is taking away, from the first frame of a gesture until it has left.

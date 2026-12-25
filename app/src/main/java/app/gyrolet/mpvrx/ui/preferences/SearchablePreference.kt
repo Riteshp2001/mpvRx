@@ -1610,6 +1610,15 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
+          titleRes = R.string.pref_advanced_ui_diagnostics_title,
+          summaryRes = R.string.pref_advanced_ui_diagnostics_summary,
+          keywords = listOf("ui", "diagnostics", "animation", "frame", "jank", "performance", "beta"),
+          category = "Advanced",
+          screen = AdvancedPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
           titleRes = R.string.pref_advanced_dump_logs_title,
           summaryRes = R.string.pref_advanced_dump_logs_summary,
           keywords = listOf("logs", "debug", "dump", "share", "export"),

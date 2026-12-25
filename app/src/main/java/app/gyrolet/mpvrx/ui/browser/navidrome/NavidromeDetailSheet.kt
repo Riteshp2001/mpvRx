@@ -74,9 +74,7 @@ fun NavidromeDetailSheet(
     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
   ) {
     LazyColumn(
-      modifier =
-        Modifier
-          .fillMaxWidth()
+      modifier = Modifier.fillMaxWidth(),
       contentPadding = PaddingValues(bottom = 32.dp),
       verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {

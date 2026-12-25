@@ -11,6 +11,9 @@
 
 package app.gyrolet.mpvrx.presentation.components
 
+import androidx.compose.runtime.DisposableEffect
+import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
+
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector
@@ -371,6 +374,11 @@ fun PlayerSheet(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .padding(bottom = if (isImeVisible) 0.dp else 4.dp),
           ) { resize ->
+            val diagnosticSheetName = title ?: "PlayerSheet"
+            DisposableEffect(diagnosticSheetName) {
+              UiDiagnostics.onSheetEntered(diagnosticSheetName)
+              onDispose { UiDiagnostics.onSheetExited(diagnosticSheetName) }
+            }
             SheetOpeningHandle(
               resize = resize,
               showDragHandle = showDragHandle && canDrag,

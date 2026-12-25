@@ -1079,6 +1079,23 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
+              val uiDiagnosticsEnabled by preferences.uiDiagnosticsEnabled.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_advanced_ui_diagnostics_title),
+                value = uiDiagnosticsEnabled,
+                enabled = verboseLogging,
+                onValueChange = preferences.uiDiagnosticsEnabled::set,
+                title = { Text(stringResource(R.string.pref_advanced_ui_diagnostics_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_advanced_ui_diagnostics_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
               ExpressivePreferenceItem {
                 SliderPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.pref_debug_log_size_title),

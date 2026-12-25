@@ -30,6 +30,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
 import app.gyrolet.mpvrx.ui.components.rememberPopupBlur
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.theme.AppMotion
@@ -301,6 +303,11 @@ internal fun ResponsiveBottomSheet(
           .then(popupBlur?.modifier ?: Modifier)
           .then(if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier),
     ) { resize ->
+      val diagnosticSheetName = title ?: "BottomSheet"
+      DisposableEffect(diagnosticSheetName) {
+        UiDiagnostics.onSheetEntered(diagnosticSheetName)
+        onDispose { UiDiagnostics.onSheetExited(diagnosticSheetName) }
+      }
       val handle: @Composable () -> Unit = {
         SheetOpeningHandle(
           resize = resize,

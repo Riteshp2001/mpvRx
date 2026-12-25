@@ -165,12 +165,13 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
     }
   }
 
-  fun allCapturedText(includeDeviceInfo: Boolean = false): String =
+  suspend fun allCapturedText(includeDeviceInfo: Boolean = false): String = withContext(Dispatchers.IO) {
     buildDebugLogText(
       entries = AppLogBuffer.snapshot(),
       includeDeviceInfo = includeDeviceInfo,
       maxBytes = logSizeMb.coerceIn(1, 10) * 1024 * 1024,
     )
+  }
 
   fun togglePause() {
     if (isPaused) {
@@ -184,6 +185,7 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
 
   fun clearCapturedLogs() {
     AppLogBuffer.clear()
+    UiDiagnostics.clear()
     liveEntries = emptyList()
     pausedEntries = if (isPaused) emptyList() else null
     expandedEntryIds = emptySet()
@@ -250,8 +252,8 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
                 enabled = liveEntries.isNotEmpty(),
                 onClick = {
                   menuExpanded = false
-                  val text = allCapturedText(includeDeviceInfo = true)
                   scope.launch {
+                    val text = allCapturedText(includeDeviceInfo = true)
                     val file =
                       withContext(Dispatchers.IO) {
                         createDebugLogsShareFile(context, text)
@@ -272,8 +274,8 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
                 enabled = liveEntries.isNotEmpty(),
                 onClick = {
                   menuExpanded = false
-                  val text = allCapturedText(includeDeviceInfo = true)
                   scope.launch {
+                    val text = allCapturedText(includeDeviceInfo = true)
                     val configUri = preferences.mpvConfStorageUri.get()
                     if (configUri.isBlank()) {
                       Toast.makeText(context, R.string.debug_logs_config_required, Toast.LENGTH_LONG).show()
@@ -300,11 +302,13 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
                 enabled = liveEntries.isNotEmpty(),
                 onClick = {
                   menuExpanded = false
-                  SafeClipboard.copyPlainText(
-                    context = context,
-                    label = "mpvrx_debug_logs",
-                    text = allCapturedText(),
-                  )
+                  scope.launch {
+                    SafeClipboard.copyPlainText(
+                      context = context,
+                      label = "mpvrx_debug_logs",
+                      text = allCapturedText(),
+                    )
+                  }
                 },
               )
               DropdownMenuItem(
@@ -603,15 +607,21 @@ private fun buildDebugLogText(
   includeDeviceInfo: Boolean,
   maxBytes: Int,
 ): String {
-  if (entries.isEmpty()) return ""
+  val diagnostics = UiDiagnostics.diagnosticsText(256 * 1024)
+  val diagnosticsSection =
+    if (diagnostics.isBlank()) "" else "\n\nUI diagnostics:\n$diagnostics"
+  if (entries.isEmpty() && diagnosticsSection.isEmpty()) return ""
   val prefix =
     if (includeDeviceInfo) {
       "${CrashActivity.collectDeviceInfo()}\n\nApp log:\n"
     } else {
       ""
     }
-  val logBudget = (maxBytes - prefix.toByteArray(Charsets.UTF_8).size).coerceAtLeast(0)
-  return (prefix + AppLogBuffer.text(entries, logBudget)).trimEnd()
+  val logBudget =
+    (maxBytes - prefix.toByteArray(Charsets.UTF_8).size - diagnosticsSection.toByteArray(Charsets.UTF_8).size)
+      .coerceAtLeast(0)
+  val appLog = if (entries.isEmpty()) "" else AppLogBuffer.text(entries, logBudget)
+  return (prefix + appLog + diagnosticsSection).trimEnd()
 }
 
 private fun createDebugLogsShareFile(
