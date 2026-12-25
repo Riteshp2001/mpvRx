@@ -2230,10 +2230,7 @@ fun SeekbarStyleLivePreview(
   var showSkipMarkers by rememberSaveable { mutableStateOf(true) }
   var showLoop by rememberSaveable { mutableStateOf(false) }
   var isUserInteracting by remember { mutableStateOf(false) }
-  val interactionSource = remember { MutableInteractionSource() }
-  val isPressed by interactionSource.collectIsPressedAsState()
-  val isDragged by interactionSource.collectIsDraggedAsState()
-  val isInteracting = isUserInteracting || isPressed || isDragged
+  val isInteracting = isUserInteracting
   val scope = rememberCoroutineScope()
   val animatedPosition = remember { Animatable(position) }
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -2313,7 +2310,6 @@ fun SeekbarStyleLivePreview(
       onValueChangeFinished = { position = it },
       scope = scope,
       animatedPosition = animatedPosition,
-      interactionSource = interactionSource,
       showClipRange = false,
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(56.dp),
     )
