@@ -1079,6 +1079,9 @@ class MPVView(
       // Auto-detect font provider (system fonts, embedded fonts, etc.)
       add("sub-font-provider" to "auto")
       add("sub-vsfilter-bidi-compat" to if (subtitlesPreferences.forceRtlSubtitles.get()) "yes" else "no")
+      val removeHI = if (subtitlesPreferences.removeHI.get()) "yes" else "no"
+      add("sub-filter-sdh" to removeHI)
+      add("sub-filter-sdh-harder" to removeHI)
 
       // Delay for both primary and secondary (secondary-sub-delay exists in official mpv).
       add("sub-delay" to subDelay)

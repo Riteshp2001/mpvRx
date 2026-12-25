@@ -164,6 +164,8 @@ enum class MpvConfigOverride(
         "sub-ass-override",
         "sub-ass-justify",
         "sub-vsfilter-bidi-compat",
+        "sub-filter-sdh",
+        "sub-filter-sdh-harder",
         "secondary-sub-delay",
         "secondary-sub-scale",
         "secondary-sub-pos",

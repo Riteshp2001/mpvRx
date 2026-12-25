@@ -66,6 +66,7 @@ class SubtitlesPreferences(
   val overrideAssSubs = preferenceStore.getBoolean("sub_override_ass")
   val forceRtlSubtitles = preferenceStore.getBoolean("sub_force_ltr", false)
   val blendSubtitlesWithVideo = preferenceStore.getBoolean("sub_blend_with_video", false)
+  val removeHI = preferenceStore.getBoolean("sub_remove_hi", false)
 
   val defaultSubDelay = preferenceStore.getInt("sub_default_delay")
   val defaultSubSpeed = preferenceStore.getFloat("sub_default_speed", 1f)

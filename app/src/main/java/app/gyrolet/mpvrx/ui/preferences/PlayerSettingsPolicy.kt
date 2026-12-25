@@ -109,6 +109,7 @@ private val liveSubtitleSettings =
   setOf(
     R.string.player_sheets_sub_override_ass,
     R.string.pref_subtitles_secondary_pinch_zoom,
+    R.string.pref_subtitles_remove_hi_title,
     // These configure the next manual search, which can be performed in the current video.
     R.string.pref_subtitle_search_title,
     R.string.pref_subtitles_search_mode_title,
@@ -167,6 +168,7 @@ private val settingNativeOptions =
         "secondary-sub-pos",
       ),
     R.string.pref_subtitles_secondary_pinch_zoom to setOf("sub-scale", "secondary-sub-scale"),
+    R.string.pref_subtitles_remove_hi_title to setOf("sub-filter-sdh", "sub-filter-sdh-harder"),
     R.string.pref_decoder_try_hw_dec_title to setOf("hwdec", "hwdec-codecs"),
     R.string.pref_decoder_mediacodec_embed_title to setOf("vo", "hwdec"),
     R.string.pref_decoder_dolby_vision_title to MpvConfigControlledFeatures.DOLBY_VISION,

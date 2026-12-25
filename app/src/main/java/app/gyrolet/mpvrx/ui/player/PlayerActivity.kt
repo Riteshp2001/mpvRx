@@ -6016,6 +6016,7 @@ class PlayerActivity :
       primaryPosition = subtitlesPreferences.subPos.get(),
       forceAssOverride = subtitlesPreferences.overrideAssSubs.get(),
     )
+    applySubtitleSdhFilter(subtitlesPreferences.removeHI.get())
 
     Log.d(TAG, "Applied subtitle preferences")
   }
