@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.media.model.Video
 import app.gyrolet.mpvrx.domain.thumbnail.ThumbnailRepository
@@ -373,7 +374,13 @@ fun PlaylistSheet(
     leadingIcon = Icons.RoundedFilled.QueueMusic,
     actions = {
       onOpenSleepTimer?.let {
-        PlayerSheetAction(Icons.RoundedFilled.MoonStars, stringResource(R.string.timer_title), it)
+        val sleepTimerRemaining by PlaybackSession.sleepTimerRemaining.collectAsStateWithLifecycle()
+        PlayerSheetAction(
+          Icons.RoundedFilled.MoonStars,
+          stringResource(R.string.timer_title),
+          it,
+          highlighted = sleepTimerRemaining > 0,
+        )
       }
       PlayerSheetAction(Icons.RoundedFilled.PlaylistAdd, stringResource(R.string.save_queue_as_playlist), {
         showAddToPlaylistDialog =

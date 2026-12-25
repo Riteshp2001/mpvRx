@@ -390,6 +390,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
               if (showCustomSeekDialog) {
                 AlertDialog(
                   onDismissRequest = { showCustomSeekDialog = false },
+                  scrollableBody = true,
                   title = { Text(text = stringResource(id = R.string.pref_player_double_tap_seek_duration)) },
                   text = {
                     Column {

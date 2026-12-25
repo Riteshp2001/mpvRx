@@ -96,7 +96,9 @@ fun DraggablePanel(
   val layoutDirection = LocalLayoutDirection.current
 
   BoxWithConstraints(
-    modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
+    // Tight horizontal edge gap: on narrow/thin phones the panel width is the constraint.
+    modifier =
+      modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 6.dp, vertical = 12.dp),
     contentAlignment = panelAlignment,
   ) {
     val isPortrait = constraints.maxHeight > constraints.maxWidth

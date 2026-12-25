@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,9 +63,18 @@ fun AppAlertDialog(
   tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
   properties: DialogProperties = DialogProperties(),
   singleRowActions: Boolean = false,
+  /** Scroll the body when it exceeds the height left in landscape; leave off for lazy bodies. */
+  scrollableBody: Boolean = false,
 ) {
   val colors = MaterialTheme.colorScheme
-  val maximumHeight = (LocalConfiguration.current.screenHeightDp.dp - 48.dp).coerceAtLeast(120.dp)
+  val configuration = LocalConfiguration.current
+  // Short windows are landscape phones: give the body the height the larger
+  // portrait insets/padding used to squeeze out from under it.
+  val compactHeight = configuration.screenHeightDp < 500
+  val maximumHeight =
+    (configuration.screenHeightDp.dp - if (compactHeight) 24.dp else 48.dp).coerceAtLeast(120.dp)
+  val sectionPadding = if (compactHeight) 12.dp else 20.dp
+  val bodyScrollState = rememberScrollState()
   val hasHeader = title != null || icon != null
   val sections = (if (hasHeader) 1 else 0) + (if (text != null) 1 else 0) + 1
   val bodyIndex = if (hasHeader) 1 else 0
@@ -78,7 +89,9 @@ fun AppAlertDialog(
       tonalElevation = if (popupBlur != null) 0.dp else tonalElevation,
     ) {
       Column(
-        modifier = Modifier.widthIn(min = 280.dp, max = 560.dp).heightIn(max = maximumHeight).padding(8.dp),
+        modifier =
+          Modifier.widthIn(min = 280.dp, max = 560.dp).heightIn(max = maximumHeight)
+            .padding(if (compactHeight) 4.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {
         if (hasHeader) {
@@ -89,7 +102,7 @@ fun AppAlertDialog(
             contentColor = titleContentColor,
           ) {
             Row(
-              modifier = Modifier.padding(20.dp),
+              modifier = Modifier.padding(sectionPadding),
               horizontalArrangement = Arrangement.spacedBy(16.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -119,7 +132,10 @@ fun AppAlertDialog(
             color = surfaceColor,
             contentColor = textContentColor,
           ) {
-            Box(Modifier.padding(20.dp)) {
+            Box(
+              Modifier.padding(sectionPadding)
+                .then(if (scrollableBody) Modifier.verticalScroll(bodyScrollState) else Modifier),
+            ) {
               ProvideTextStyle(MaterialTheme.typography.bodyLarge) { text() }
             }
           }

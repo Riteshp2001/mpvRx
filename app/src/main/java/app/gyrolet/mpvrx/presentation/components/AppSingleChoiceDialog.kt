@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -47,6 +48,8 @@ fun <T> AppSingleChoiceDialog(
   valueToText: @Composable (T) -> AnnotatedString = { AnnotatedString(it.toString()) },
 ) {
   val selectedIndex = values.indexOf(value).coerceAtLeast(0)
+  // Landscape phones have little height: shorter rows show one more option without scrolling.
+  val compactHeight = LocalConfiguration.current.screenHeightDp < 500
   val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
   val initialFocus = rememberTvInitialFocusRequester(requestKey = selectedIndex)
   AppAlertDialog(
@@ -95,7 +98,7 @@ fun <T> AppSingleChoiceDialog(
               modifier =
                 Modifier
                   .fillMaxWidth()
-                  .heightIn(min = 56.dp)
+                  .heightIn(min = if (compactHeight) 48.dp else 56.dp)
                   .then(if (index == selectedIndex) Modifier.tvInitialFocus(initialFocus) else Modifier)
                   .tvFocusHighlight(shape, clipToShape = false)
                   .selectable(
@@ -107,7 +110,7 @@ fun <T> AppSingleChoiceDialog(
                       onDismissRequest()
                       onValueChange(itemValue)
                     },
-                  ).padding(horizontal = 16.dp, vertical = 12.dp),
+                  ).padding(horizontal = 16.dp, vertical = if (compactHeight) 8.dp else 12.dp),
               horizontalArrangement = Arrangement.spacedBy(16.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {

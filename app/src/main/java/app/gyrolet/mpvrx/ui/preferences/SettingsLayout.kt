@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
  */
 internal object SettingsLayout {
   val horizontalMargin: Dp = 16.dp
-  val panelHorizontalMargin: Dp = 12.dp
+  val panelHorizontalMargin: Dp = 8.dp
   val sectionHeaderTop: Dp = 24.dp
   val sectionHeaderBottom: Dp = 8.dp
   val cardVerticalPadding: Dp = 4.dp

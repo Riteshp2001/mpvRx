@@ -641,11 +641,9 @@ fun PlayerSheetAction(
         modifier = Modifier.size(22.dp),
         tint =
           if (enabled && highlighted) {
-            if (LocalPlayerGlassSurfaceActive.current) {
-              MaterialTheme.colorScheme.onSurface
-            } else {
-              MaterialTheme.colorScheme.primary
-            }
+            // Highlighted means the Monet accent, even on a glass surface: onSurface
+            // is the resting tint there, so branching on glass made active states invisible.
+            MaterialTheme.colorScheme.primary
           } else {
             androidx.compose.material3.LocalContentColor.current
           },

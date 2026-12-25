@@ -8,6 +8,8 @@ import android.os.Build
 import android.view.RoundedCorner
 import android.view.View
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -32,6 +34,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEvent
 import app.gyrolet.mpvrx.ui.player.BackAnimationStyle
@@ -192,21 +195,28 @@ private fun expressiveBack(
       fadeIn(tween(duration, easing = EmphasizedEasing))
   ) togetherWith
     (
-      slideBackOut(exitDirection, duration, gesture, travelPx) +
+      slideBackOut(
+        exitDirection,
+        tween(duration, easing = if (gesture) LinearEasing else FastOutSlowInEasing),
+        gesture,
+        travelPx,
+      ) +
         scaleOut(tween(duration, easing = EmphasizedEasing), targetScale = 0.85f)
     )
 }
 
 // The new page covers the old one edge-first, without shrinking or fading through it.
+// Slide and scrim veil share one duration+easing: splitting them made the motion read
+// as a mix of travelling and fading instead of one slide. (One tween object cannot be
+// shared: slide animates IntOffset, veil animates Color.)
 private fun peekForward(
   direction: Int,
   speed: Float,
 ): ContentTransform {
-  val slideDuration = navigationDurationMillis(speed, 300)
-  val veilDuration = navigationDurationMillis(speed, 180)
-  return slideInHorizontally(tween(slideDuration, easing = FastOutSlowInEasing)) { width ->
+  val duration = navigationDurationMillis(speed, 280)
+  return slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { width ->
     direction * width
-  } togetherWith veilOut(tween(veilDuration, easing = LinearEasing), targetColor = PeekOpenScrim)
+  } togetherWith veilOut(tween(duration, easing = FastOutSlowInEasing), targetColor = PeekOpenScrim)
 }
 
 /** The screen slides aside to uncover the dimmed previous screen. */
@@ -216,21 +226,47 @@ private fun peekBack(
   gesture: Boolean,
   travelPx: Int,
 ): ContentTransform {
-  val slideDuration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 300)
-  val revealDuration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 180)
-  val revealEasing = if (gesture) LinearEasing else NavigationEnterEasing
-  return unveilIn(tween(revealDuration, easing = revealEasing), initialColor = PeekScrim) togetherWith
-    slideBackOut(exitDirection, slideDuration, gesture, travelPx)
+  val duration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 280)
+  val easing = if (gesture) LinearEasing else FastOutSlowInEasing
+  return unveilIn(tween(duration, easing = easing), initialColor = PeekScrim) togetherWith
+    slideBackOut(exitDirection, tween(duration, easing = easing), gesture, travelPx)
+}
+
+/**
+ * Peek with no scrim/fade at all: the entering page slides over, or the leaving page slides
+ * off, at one speed. Used inside the player settings panel, where the veil fading at a
+ * different rate than the slide looked like speed and fade mixed together.
+ */
+internal fun purePeekForward(
+  direction: Int,
+  speed: Float,
+): ContentTransform {
+  val duration = navigationDurationMillis(speed, 280)
+  return slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { width ->
+    direction * width
+  } togetherWith ExitTransition.None
+}
+
+internal fun purePeekBack(
+  exitDirection: Int,
+  speed: Float,
+  gesture: Boolean,
+  travelPx: Int,
+): ContentTransform {
+  val duration = if (gesture) GESTURE_SPAN_MILLIS else navigationDurationMillis(speed, 280)
+  val easing = if (gesture) LinearEasing else FastOutSlowInEasing
+  return EnterTransition.None togetherWith
+    slideBackOut(exitDirection, tween(duration, easing = easing), gesture, travelPx)
 }
 
 // Keep the preview on screen even at full progress. A tween finishes from that position without
 // carrying the swipe velocity into the rest of the slide.
 private fun slideBackOut(
   exitDirection: Int,
-  duration: Int,
+  spec: FiniteAnimationSpec<IntOffset>,
   gesture: Boolean,
   travelPx: Int,
-) = slideOutHorizontally(tween(duration, easing = if (gesture) LinearEasing else FastOutSlowInEasing)) { width ->
+) = slideOutHorizontally(spec) { width ->
   val distance = if (gesture) min(width, travelPx) / 3 else width
   exitDirection * distance
 }

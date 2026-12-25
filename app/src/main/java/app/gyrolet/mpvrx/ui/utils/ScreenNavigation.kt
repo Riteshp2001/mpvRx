@@ -101,6 +101,8 @@ internal fun ScreenNavDisplay(
   tvFocusRequestKey: Any? = Unit,
   bottomOverlayClearance: Dp = 0.dp,
   bottomOverlayExempt: Set<Screen> = emptySet(),
+  /** Peek without its scrim fade: one pure slide, for panes whose pages are opaque cards. */
+  purePeekSlide: Boolean = false,
   onBack: () -> Unit = { backStack.popSafely() },
   content: @Composable (Screen) -> Unit = { it.Content() },
 ) {
@@ -172,6 +174,8 @@ internal fun ScreenNavDisplay(
         screenBackExitDirection(edge)
       }
     return when {
+      purePeekSlide && style == BackAnimationStyle.Peek && !reduceMotion ->
+        purePeekBack(exitDirection, speed, gesture, peekTravelPx)
       slidesPages && leavingOpaqueRoot ->
         backNavigationTransition(BackAnimationStyle.Peek, exitDirection, speed, gesture, peekTravelPx)
       seeThrough -> fadeThroughTransition(forward = false, speed, direction = exitDirection, slide = slidesPages)
@@ -200,6 +204,8 @@ internal fun ScreenNavDisplay(
       // [opaqueFrom], otherwise the screen being left is the transparent one.
       val bothOpaque = opaqueToOpaque(backStack.lastIndex) && backStack.lastIndex > opaqueFromIndex
       when {
+        purePeekSlide && style == BackAnimationStyle.Peek && !reduceMotion ->
+          purePeekForward(direction, speed)
         // Settings is an opaque cover over the browser, so the page underneath can stay in place
         // instead of fading through, even when it is transparent for wallpaper.
         slidesPages && targetState.isOpaqueRoot ->

@@ -3648,6 +3648,8 @@ fun AudioPlayerControls(
         val timer by app.gyrolet.mpvrx.ui.player.AudiobookPlayback.timer
           .collectAsStateWithLifecycle()
         val equalizerEnabled by audioPreferences.equalizerEnabled.collectAsState()
+        val musicSleepTimerRemaining by PlaybackSession.sleepTimerRemaining.collectAsStateWithLifecycle()
+        val sleepTimerActive = musicSleepTimerRemaining > 0 || (isAudiobook && timer != null)
         val showPlaylistButton = !useDualPane
         val isQueueActive = showPlaylistButton && sheetShown == Sheets.Playlist
         val barHeight =
@@ -3844,7 +3846,9 @@ fun AudioPlayerControls(
               ExpressiveTransportSideButton(
                 size = barHeight,
                 modifier = Modifier.width(endWidth),
-                active = isQueueActive,
+                // Same active fill/corner as the equalizer button: queue open, or a sleep
+                // timer running, so the timer state stays visible from the main screen.
+                active = isQueueActive || sleepTimerActive,
                 onClick = {
                   onOpenSheet(Sheets.Playlist)
                   actionHaptics.confirm()
@@ -3859,7 +3863,7 @@ fun AudioPlayerControls(
                   tint =
                     when {
                       liquidGlassEnabled -> MaterialTheme.colorScheme.onSurface
-                      isQueueActive -> MaterialTheme.colorScheme.onPrimaryContainer
+                      isQueueActive || sleepTimerActive -> MaterialTheme.colorScheme.onPrimaryContainer
                       else -> MaterialTheme.colorScheme.onSecondaryContainer
                     },
                   modifier = Modifier.size(endIconSize),
@@ -4531,11 +4535,17 @@ private fun UpNextPlaylistContent(
           modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
       }
+      val sleepTimerRemaining by PlaybackSession.sleepTimerRemaining.collectAsStateWithLifecycle()
       IconButton(onClick = onOpenSleepTimer) {
         Icon(
           imageVector = Icons.RoundedFilled.MoonStars,
           contentDescription = stringResource(R.string.timer_title),
-          tint = MaterialTheme.colorScheme.onSurface,
+          tint =
+            if (sleepTimerRemaining > 0) {
+              MaterialTheme.colorScheme.primary
+            } else {
+              MaterialTheme.colorScheme.onSurface
+            },
           modifier = Modifier.size(22.dp),
         )
       }
