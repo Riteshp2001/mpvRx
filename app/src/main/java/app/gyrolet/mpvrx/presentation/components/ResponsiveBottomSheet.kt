@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -36,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -229,6 +231,7 @@ internal fun ResponsiveBottomSheet(
   containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
   contentColor: Color = contentColorFor(containerColor),
   showDragHandle: Boolean = true,
+  overlayDragHandle: Boolean = false,
   title: String? = null,
   leadingIcon: AppIcon? = null,
   leadingContent: (@Composable () -> Unit)? = null,
@@ -295,25 +298,39 @@ internal fun ResponsiveBottomSheet(
           .then(popupBlur?.modifier ?: Modifier)
           .then(if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier),
     ) { resize ->
-      SheetOpeningHandle(
-        resize = resize,
-        showDragHandle = showDragHandle && !window.television && dismissEnabled,
-        gesturesEnabled = dismissEnabled,
-        resizeEnabled =
-          dismissEnabled &&
-            sheetState.currentValue == SheetValue.Expanded &&
-            sheetState.targetValue == SheetValue.Expanded &&
-            !sheetState.isAnimationRunning,
-      )
-      if (title != null) {
-        PlayerSheetHeader(
-          title = title,
-          leadingContent = leadingContent ?: { SheetHeaderIcon(leadingIcon) },
-          subtitle = subtitle,
-          actions = actions,
+      val handle: @Composable () -> Unit = {
+        SheetOpeningHandle(
+          resize = resize,
+          showDragHandle = showDragHandle && !window.television && dismissEnabled,
+          gesturesEnabled = dismissEnabled,
+          resizeEnabled =
+            dismissEnabled &&
+              sheetState.currentValue == SheetValue.Expanded &&
+              sheetState.targetValue == SheetValue.Expanded &&
+              !sheetState.isAnimationRunning,
         )
       }
-      content()
+      if (overlayDragHandle && title == null) {
+        Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+          Column(modifier = Modifier.fillMaxWidth()) {
+            content()
+          }
+          Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            handle()
+          }
+        }
+      } else {
+        handle()
+        if (title != null) {
+          PlayerSheetHeader(
+            title = title,
+            leadingContent = leadingContent ?: { SheetHeaderIcon(leadingIcon) },
+            subtitle = subtitle,
+            actions = actions,
+          )
+        }
+        content()
+      }
     }
   }
 }

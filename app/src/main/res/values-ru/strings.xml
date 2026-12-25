@@ -968,8 +968,8 @@
   <string name="hdr_mode_linear_passthrough">Линейный прямой вывод (hdr-toys)</string>
   <string name="hdr_mode_linear_passthrough_short">Линейный прямой вывод</string>
   <string name="hdr_mode_linear_passthrough_description">Выводит HDR на этот экран. Сначала Astra из hdr-toys приводит каждое видео к пиковой яркости экрана. Нужен gpu-next с Vulkan.</string>
-  <string name="hdr_mode_bt2100_pq_description">PQ в стиле HDR10 с тональным отображением Astra и преобразованием гаммы Bottosson</string>
-  <string name="hdr_mode_bt2100_hlg_description">HLG HDR через цепочку шейдеров Astra и Bottosson из hdr-toys</string>
+  <string name="hdr_mode_bt2100_pq_description">PQ в стиле HDR10 с тональным отображением Astra и преобразованием гаммы Flores</string>
+  <string name="hdr_mode_bt2100_hlg_description">HLG HDR через цепочку шейдеров Astra и Flores из hdr-toys</string>
   <string name="hdr_mode_bt2020_description">Преобразование BT.2020 / BT.1886 с отображением гаммы hdr-toys</string>
   <string name="hdr_mode_linear">Линейный HDR</string>
   <string name="hdr_mode_linear_short">Линейный</string>

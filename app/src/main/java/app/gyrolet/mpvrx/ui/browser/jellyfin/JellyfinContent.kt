@@ -108,13 +108,10 @@ import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.MediaLayoutMode
 import app.gyrolet.mpvrx.preferences.MediaServerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.presentation.components.captureLiquidGlassBackdrop
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
-import app.gyrolet.mpvrx.ui.browser.components.rememberBrowserBottomBarBackdrop
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
-import app.gyrolet.mpvrx.ui.browser.fab.WithOptionalLiquidGlassBackdrop
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.cards.MediaSelectionGridGap
 import app.gyrolet.mpvrx.ui.browser.cards.mediaSelectionNeighbors
@@ -477,7 +474,6 @@ fun JellyfinContent(
       }
     }
 
-  val fabBackdrop = rememberBrowserBottomBarBackdrop()
   Box(
     modifier =
       modifier
@@ -514,7 +510,6 @@ fun JellyfinContent(
       focusRequestKey = uiState.isLoading to uiState.isMusicLoading,
       modifier =
         Modifier
-          .captureLiquidGlassBackdrop(fabBackdrop)
           .tvInitialFocus(contentFocusRequester),
     ) {
       PullRefreshBox(
@@ -1504,8 +1499,7 @@ fun JellyfinContent(
         (uiState.currentItems.isNotEmpty() || uiState.resumeItems.isNotEmpty() || uiState.heroItems.isNotEmpty())
     val menuVisible = isFabExpanded && !quickPlayFabDirect
 
-    WithOptionalLiquidGlassBackdrop(backdrop = fabBackdrop) {
-      FloatingActionButtonMenu(
+    FloatingActionButtonMenu(
         modifier =
           Modifier
             .align(Alignment.BottomEnd)
@@ -1541,7 +1535,6 @@ fun JellyfinContent(
       ) {
         if (!quickPlayFabDirect) {
           AppFabMenuItem(
-            visible = menuVisible,
             modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
             onClick = {
               isFabExpanded = false
@@ -1552,7 +1545,6 @@ fun JellyfinContent(
           )
 
           AppFabMenuItem(
-            visible = menuVisible,
             modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
             onClick = {
               isFabExpanded = false
@@ -1563,7 +1555,6 @@ fun JellyfinContent(
           )
 
           AppFabMenuItem(
-            visible = menuVisible,
             modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
             onClick = {
               isFabExpanded = false
@@ -1574,7 +1565,6 @@ fun JellyfinContent(
           )
 
           AppFabMenuItem(
-            visible = menuVisible,
             modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
             onClick = {
               isFabExpanded = false
@@ -1584,12 +1574,15 @@ fun JellyfinContent(
             text = { Text(stringResource(R.string.pref_advanced_enable_recently_played_title)) },
           )
         }
-      }
     }
   }
 
   // Cinematic Media Detail Sheet (Material 3 Expressive)
   uiState.activeServer?.let { server ->
+    var editMetadataItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var identifyTarget by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
+    var editImagesTarget by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+
     JellyfinDetailSheet(
       item = uiState.detailItem,
       server = server,
@@ -1611,6 +1604,9 @@ fun JellyfinContent(
           viewModel.closeDetail()
         }
       },
+      onEditMetadata = { itemToEdit -> editMetadataItemId = itemToEdit.id },
+      onIdentify = { itemToIdentify -> identifyTarget = Triple(itemToIdentify.id, itemToIdentify.type, itemToIdentify.name) },
+      onEditImages = { itemForImages -> editImagesTarget = Triple(itemForImages.id, itemForImages.name, itemForImages.type) },
       onDownload = { itemToDownload -> viewModel.downloadItem(itemToDownload) },
       onCancelDownload = { itemToCancel -> viewModel.cancelDownload(itemToCancel.id) },
       onDownloadSeason = { viewModel.downloadSelectedSeason() },
@@ -1620,6 +1616,48 @@ fun JellyfinContent(
       downloadProgressMap = downloadProgressMap,
       seriesProgress = seriesProgress,
       isSeriesDownloading = isSeriesDownloading,
+    )
+
+    JellyfinEditMetadataSheet(
+      itemId = editMetadataItemId,
+      server = server,
+      repository = viewModel.repository,
+      onDismiss = { editMetadataItemId = null },
+      onSaved = {
+        editMetadataItemId?.let { viewModel.refreshAfterMetadataEdit(it) }
+      },
+      onOpenIdentify = { id, type, currentTitle ->
+        editMetadataItemId = null
+        identifyTarget = Triple(id, type, currentTitle)
+      },
+      onOpenEditImages = { id, title ->
+        editMetadataItemId = null
+        editImagesTarget = Triple(id, title, uiState.detailItem?.type ?: "Movie")
+      },
+    )
+
+    JellyfinIdentifySheet(
+      itemId = identifyTarget?.first,
+      initialItemType = identifyTarget?.second ?: "Movie",
+      initialSearchName = identifyTarget?.third,
+      server = server,
+      repository = viewModel.repository,
+      onDismiss = { identifyTarget = null },
+      onApplied = {
+        identifyTarget?.first?.let { viewModel.refreshAfterMetadataEdit(it) }
+      },
+    )
+
+    JellyfinEditImagesSheet(
+      itemId = editImagesTarget?.first,
+      itemTitle = editImagesTarget?.second.orEmpty(),
+      itemType = editImagesTarget?.third ?: "Movie",
+      server = server,
+      repository = viewModel.repository,
+      onDismiss = { editImagesTarget = null },
+      onImagesChanged = {
+        editImagesTarget?.first?.let { viewModel.refreshAfterMetadataEdit(it) }
+      },
     )
 
     JellyfinPersonSheet(

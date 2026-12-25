@@ -666,6 +666,17 @@
   <string name="player_aspect_crop">Crop</string>
   <string name="player_aspect_stretch">Stretch</string>
   <string name="player_aspect_display_mode">Display mode</string>
+  <string name="player_sheets_aspect_ratio_advanced_zoom_toggle">Advanced Zoom</string>
+  <string name="player_sheets_aspect_ratio_advanced_zoom_description">Independently stretch or crop the horizontal and vertical axes, useful for removing black bars</string>
+  <string name="player_sheets_aspect_ratio_horizontal_zoom_value">Horizontal Zoom: %1$.2fx</string>
+  <string name="player_sheets_aspect_ratio_vertical_zoom_value">Vertical Zoom: %1$.2fx</string>
+  <string name="player_sheets_aspect_ratio_decrease_horizontal_zoom">Decrease horizontal zoom</string>
+  <string name="player_sheets_aspect_ratio_increase_horizontal_zoom">Increase horizontal zoom</string>
+  <string name="player_sheets_aspect_ratio_decrease_vertical_zoom">Decrease vertical zoom</string>
+  <string name="player_sheets_aspect_ratio_increase_vertical_zoom">Increase vertical zoom</string>
+  <string name="player_sheets_aspect_ratio_reset_horizontal_zoom">Reset horizontal zoom</string>
+  <string name="player_sheets_aspect_ratio_reset_vertical_zoom">Reset vertical zoom</string>
+  <string name="player_sheets_aspect_ratio_reset_advanced_zoom">Reset Advanced Zoom</string>
   <string name="crash_screen_title">Unexpected error</string>
   <string name="crash_screen_subtitle">An unexpected error occurred in %s. Share the logs in a GitHub issue.</string>
   <string name="crash_screen_logs_title">Crash logs:</string>
@@ -701,6 +712,16 @@
   <string name="pref_player_display_hide_player_control_time">Hide player control time</string>
   <string name="show_splash_ovals_on_double_tap_to_seek">Show ripple on tap seeks</string>
   <string name="show_time_on_double_tap_to_seek">Show seek time</string>
+  <string name="pref_gesture_prevent_seekbar_tap_title">Prevent Seeking on Accidental Taps</string>
+  <string name="pref_gesture_prevent_seekbar_tap_summary">Video will only seek by dragging the seekbar, not by tapping it.</string>
+  <string name="pref_gesture_use_relative_seeking_title">Use Relative Seeking</string>
+  <string name="pref_gesture_use_relative_seeking_summary">Seek relative to drag start position instead of absolute finger position.</string>
+  <string name="pref_player_white_seekbar_title">White video progress bar</string>
+  <string name="pref_player_white_seekbar_summary">Make the video progress bar white in player screen</string>
+  <string name="pref_player_speed_adjusted_remaining_title">Speed-based remaining time</string>
+  <string name="pref_player_speed_adjusted_remaining_summary">Adjust the remaining time by the playback speed (a 2-minute video at 2x shows 1 minute remaining)</string>
+  <string name="pref_appearance_enable_bounce_animation_title">Enable bouncy animations</string>
+  <string name="pref_appearance_enable_bounce_animation_summary">Seekbar animates with a bounce effect while scrubbing</string>
   <string name="player_sheets_frame_navigation_title">Frame Navigation</string>
   <string name="player_sheets_frame_navigation_snapshot_saved" translatable="false">Saved to Pictures/mpvSnaps</string>
   <string name="player_sheets_frame_navigation_include_subtitles">Include subtitles in snapshot</string>
@@ -1330,10 +1351,10 @@
   <string name="hdr_mode_linear_passthrough_description">Sends HDR to this screen. hdr-toys Astra first tone maps each video to the peak brightness of the screen. Needs gpu-next with Vulkan.</string>
   <string name="hdr_mode_bt2100_pq" translatable="false">BT.2100 PQ</string>
   <string name="hdr_mode_pq_short" translatable="false">PQ</string>
-  <string name="hdr_mode_bt2100_pq_description">HDR10-style PQ with Astra tone mapping and Bottosson gamut mapping</string>
+  <string name="hdr_mode_bt2100_pq_description">HDR10-style PQ with Astra tone mapping and Flores gamut mapping</string>
   <string name="hdr_mode_bt2100_hlg" translatable="false">BT.2100 HLG</string>
   <string name="hdr_mode_hlg_short" translatable="false">HLG</string>
-  <string name="hdr_mode_bt2100_hlg_description">HLG HDR through the hdr-toys Astra and Bottosson shader chain</string>
+  <string name="hdr_mode_bt2100_hlg_description">HLG HDR through the hdr-toys Astra and Flores shader chain</string>
   <string name="hdr_mode_bt2020" translatable="false">BT.2020</string>
   <string name="hdr_mode_bt2020_description">BT.2020 / BT.1886 conversion using hdr-toys gamut mapping</string>
   <string name="hdr_mode_linear">Linear HDR</string>
@@ -2495,8 +2516,6 @@
   <string name="permission_video_access_summary">Allows access to videos in Downloads, Movies and DCIM.</string>
   <string name="permission_media_access_summary">Allows access to stored video and audio files.</string>
   <string name="pref_audio_immersive_artwork_summary">Edge-to-edge artwork in portrait and landscape.</string>
-  <string name="pref_audio_spatial_zoom_title">Spatial Zoom</string>
-  <string name="pref_audio_spatial_zoom_summary">Animate artwork and title directly from the track when opening or closing the player.</string>
   <string name="pref_audio_swipe_artwork_to_seek_title">Swipe artwork to seek</string>
   <string name="pref_audio_swipe_artwork_to_seek_summary">Swipe left or right to rewind or fast forward, as in videos, instead of changing songs.</string>
   <string name="pref_audio_tap_artwork_side_to_seek_title">Tap artwork sides to seek</string>

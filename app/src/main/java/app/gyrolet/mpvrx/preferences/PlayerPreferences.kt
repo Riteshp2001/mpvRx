@@ -71,6 +71,8 @@ class PlayerPreferences(
   val showDoubleTapOvals = preferenceStore.getBoolean("show_double_tap_ovals", true)
   val showSeekTimeWhileSeeking = preferenceStore.getBoolean("show_seek_time_while_seeking", true)
   val usePreciseSeeking = preferenceStore.getBoolean("use_precise_seeking", false)
+  val whiteSeekBar = preferenceStore.getBoolean("white_seekbar", false)
+  val speedAdjustedRemainingTime = preferenceStore.getBoolean("speed_adjusted_remaining_time", false)
 
   val showBufferedRange = preferenceStore.getBoolean("show_buffered_range", true)
   val showChapterIndicators = preferenceStore.getBoolean("show_chapter_indicators", true)
@@ -84,6 +86,9 @@ class PlayerPreferences(
   val customAspectRatios = preferenceStore.getStringSet("custom_aspect_ratios", emptySet())
   val lastVideoAspect = preferenceStore.getEnum("last_video_aspect", VideoAspect.Fit)
   val lastCustomAspectRatio = preferenceStore.getFloat("last_custom_aspect_ratio", -1f)
+  val advancedZoomEnabled = preferenceStore.getBoolean("advanced_zoom_enabled", false)
+  val defaultVideoScaleX = preferenceStore.getFloat("default_video_scale_x", 1f)
+  val defaultVideoScaleY = preferenceStore.getFloat("default_video_scale_y", 1f)
 
   val defaultSpeed = preferenceStore.getFloat("default_speed", 1f)
   val speedPresets =

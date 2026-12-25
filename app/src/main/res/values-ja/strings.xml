@@ -956,8 +956,8 @@
   <string name="hdr_mode_linear_passthrough">リニアパススルー (hdr-toys)</string>
   <string name="hdr_mode_linear_passthrough_short">リニアパススルー</string>
   <string name="hdr_mode_linear_passthrough_description">この画面に HDR を送ります。先に hdr-toys の Astra が各動画を画面のピーク輝度に合わせてトーンマッピングします。gpu-next と Vulkan が必要です。</string>
-  <string name="hdr_mode_bt2100_pq_description">AstraトーンマッピングとBottosson色域マッピングを使用したHDR10形式のPQ</string>
-  <string name="hdr_mode_bt2100_hlg_description">hdr-toysのAstraおよびBottossonシェーダーチェーンによるHLG HDR</string>
+  <string name="hdr_mode_bt2100_pq_description">AstraトーンマッピングとFlores色域マッピングを使用したHDR10形式のPQ</string>
+  <string name="hdr_mode_bt2100_hlg_description">hdr-toysのAstraおよびFloresシェーダーチェーンによるHLG HDR</string>
   <string name="hdr_mode_bt2020_description">hdr-toysの色域マッピングを使用したBT.2020 / BT.1886変換</string>
   <string name="hdr_mode_linear">リニアHDR</string>
   <string name="hdr_mode_linear_short">リニア</string>

@@ -2295,6 +2295,7 @@ fun PlayerControls(
                 val precisePosition by viewModel.precisePosition.collectAsStateWithLifecycle()
                 val invertDuration by playerPreferences.invertDuration.collectAsState()
                 val remaining by PlaybackSession.propFloat["playtime-remaining"].collectAsStateWithLifecycle()
+                val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsStateWithLifecycle()
                 val seekbarStyle by appearancePreferences.seekbarStyle.collectAsState()
                 val useWavySeekbar by playerPreferences.useWavySeekbar.collectAsState()
                 val displayedSeekbarPosition = precisePosition
@@ -2334,10 +2335,10 @@ fun PlayerControls(
                 SeekbarWithTimers(
                   isLive = isLiveMedia,
                   position = displayedSeekbarPosition,
-                  committedPosition = precisePosition,
                   externalScrubbing = isHorizontalSeekActive,
                   duration = seekbarDuration,
                   remaining = effectiveRemaining,
+                  speed = playbackSpeed ?: 1f,
                   onValueChange = {
                     isSeeking = true
                     resetControlsTimestamp.value = System.currentTimeMillis()

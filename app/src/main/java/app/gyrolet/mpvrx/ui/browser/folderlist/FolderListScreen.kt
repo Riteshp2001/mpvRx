@@ -127,7 +127,6 @@ import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
-import app.gyrolet.mpvrx.ui.browser.fab.WithOptionalLiquidGlassBackdrop
 import app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper
 import app.gyrolet.mpvrx.ui.browser.filesystem.FileSystemBrowserRootScreen
 import app.gyrolet.mpvrx.ui.browser.medialibrary.MediaLibraryContent
@@ -1098,8 +1097,7 @@ object FolderListScreen : Screen {
           onDismiss = { isFabExpanded.value = false },
         )
 
-        WithOptionalLiquidGlassBackdrop(backdrop = bottomBarBackdrop) {
-          val isFabShouldBeVisible =
+        val isFabShouldBeVisible =
             showQuickPlayFab &&
               !selectionManager.isInSelectionMode &&
               !isSearchSelectionMode &&
@@ -1175,7 +1173,6 @@ object FolderListScreen : Screen {
           ) {
             if (!quickPlayFabDirect) {
               AppFabMenuItem(
-                visible = menuVisible,
                 onClick = {
                   isFabExpanded.value = false
                   filePicker.launch(if (audioOnly) arrayOf("audio/*") else FileTypeUtils.videoPickerMimeTypes())
@@ -1191,7 +1188,6 @@ object FolderListScreen : Screen {
               )
 
               AppFabMenuItem(
-                visible = menuVisible,
                 onClick = {
                   isFabExpanded.value = false
                   coroutineScope.launch {
@@ -1215,7 +1211,6 @@ object FolderListScreen : Screen {
               )
 
               AppFabMenuItem(
-                visible = menuVisible,
                 onClick = {
                   isFabExpanded.value = false
                   showLinkDialog.value = true
@@ -1230,7 +1225,6 @@ object FolderListScreen : Screen {
                 },
               )
             }
-          }
         }
 
         // Independent Floating Bottom Bar - positioned at absolute bottom

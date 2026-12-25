@@ -976,8 +976,8 @@
   <string name="hdr_mode_linear_passthrough">تمرير خطي (hdr-toys)</string>
   <string name="hdr_mode_linear_passthrough_short">تمرير خطي</string>
   <string name="hdr_mode_linear_passthrough_description">يرسل HDR إلى هذه الشاشة. يعيّن Astra من hdr-toys درجات كل مقطع أولًا وفق ذروة سطوع الشاشة. يتطلب gpu-next مع Vulkan.</string>
-  <string name="hdr_mode_bt2100_pq_description">PQ بنمط HDR10 مع تعيين درجات Astra وتعيين نطاق ألوان Bottosson</string>
-  <string name="hdr_mode_bt2100_hlg_description">HLG HDR عبر سلسلة تأثيرات hdr-toys من Astra وBottosson</string>
+  <string name="hdr_mode_bt2100_pq_description">PQ بنمط HDR10 مع تعيين درجات Astra وتعيين نطاق ألوان Flores</string>
+  <string name="hdr_mode_bt2100_hlg_description">HLG HDR عبر سلسلة تأثيرات hdr-toys من Astra وFlores</string>
   <string name="hdr_mode_bt2020_description">تحويل BT.2020 / BT.1886 باستخدام تعيين نطاق الألوان من hdr-toys</string>
   <string name="hdr_mode_linear">HDR خطي</string>
   <string name="hdr_mode_linear_short">خطي</string>

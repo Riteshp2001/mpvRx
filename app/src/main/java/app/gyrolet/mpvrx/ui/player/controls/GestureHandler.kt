@@ -230,6 +230,8 @@ fun GestureHandler(
   val swapVolumeAndBrightness by playerPreferences.swapVolumeAndBrightness.collectAsState()
   val pinchToZoomGesture by playerPreferences.pinchToZoomGesture.collectAsState()
   val panAndZoomEnabled by playerPreferences.panAndZoomEnabled.collectAsState()
+  // Rex: pinch/pan zoom steps aside while advanced zoom owns the video scaling.
+  val advancedZoomEnabled by viewModel.advancedZoomEnabled.collectAsState()
   val horizontalSwipeToSeek by playerPreferences.horizontalSwipeToSeek.collectAsState()
   val horizontalSwipeSensitivity by playerPreferences.horizontalSwipeSensitivity.collectAsState()
   var isLongPressing by remember { mutableStateOf(false) }
@@ -1533,7 +1535,7 @@ fun GestureHandler(
                     // A linked pinch resizes both tracks, so keep both visible.
                     viewModel.setSubtitleGestureHighlight(true, selected.target.takeUnless { linkSecondaryScale })
                     pinchHighlightShown = true
-                  } else if (pinchToZoomGesture || panAndZoomEnabled) {
+                  } else if ((pinchToZoomGesture || panAndZoomEnabled) && !advancedZoomEnabled) {
                     isSubZoomMode = false
                     zoom = viewModel.videoZoom.value
                   } else {
@@ -1576,7 +1578,7 @@ fun GestureHandler(
                         }
                       }
                     }
-                  } else if (pinchToZoomGesture || panAndZoomEnabled) {
+                  } else if ((pinchToZoomGesture || panAndZoomEnabled) && !advancedZoomEnabled) {
                     // Activate on significant pinch movement OR mid movement (pan)
                     val distDelta = abs(dist - prevDist)
                     val midDeltaX = abs(midX - prevMidX)

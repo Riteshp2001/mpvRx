@@ -666,6 +666,70 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
+              val useRelativeSeeking by gesturePreferences.useRelativeSeeking.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_use_relative_seeking_title),
+                value = useRelativeSeeking,
+                onValueChange = gesturePreferences.useRelativeSeeking::set,
+                title = { Text(stringResource(R.string.pref_gesture_use_relative_seeking_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_gesture_use_relative_seeking_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              val preventSeekbarTap by gesturePreferences.preventSeekbarTap.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_prevent_seekbar_tap_title),
+                value = preventSeekbarTap,
+                onValueChange = gesturePreferences.preventSeekbarTap::set,
+                title = { Text(stringResource(R.string.pref_gesture_prevent_seekbar_tap_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_gesture_prevent_seekbar_tap_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              val whiteSeekBar by preferences.whiteSeekBar.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_player_white_seekbar_title),
+                value = whiteSeekBar,
+                onValueChange = preferences.whiteSeekBar::set,
+                title = { Text(stringResource(R.string.pref_player_white_seekbar_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_player_white_seekbar_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
+              val speedAdjustedRemainingTime by preferences.speedAdjustedRemainingTime.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_player_speed_adjusted_remaining_title),
+                value = speedAdjustedRemainingTime,
+                onValueChange = preferences.speedAdjustedRemainingTime::set,
+                title = { Text(stringResource(R.string.pref_player_speed_adjusted_remaining_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_player_speed_adjusted_remaining_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
               val customSkipDuration by preferences.customSkipDuration.collectAsState()
               ExpressivePreferenceItem {
                 SliderPreference(

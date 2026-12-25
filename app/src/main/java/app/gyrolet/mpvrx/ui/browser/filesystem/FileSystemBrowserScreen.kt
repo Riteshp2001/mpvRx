@@ -112,7 +112,6 @@ import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
-import app.gyrolet.mpvrx.ui.browser.fab.WithOptionalLiquidGlassBackdrop
 import app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper
 import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.browser.selection.SelectionManager
@@ -869,8 +868,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
     )
 
     if (isAppRoot) {
-      WithOptionalLiquidGlassBackdrop(backdrop = bottomBarBackdrop) {
-        val isFabShouldBeVisible =
+      val isFabShouldBeVisible =
           showQuickPlayFab &&
             !isInSelectionMode &&
             isFabVisible.value &&
@@ -944,7 +942,6 @@ fun FileSystemBrowserScreen(path: String? = null) {
         ) {
           if (!quickPlayFabDirect) {
             AppFabMenuItem(
-              visible = menuVisible,
               onClick = {
                 isFabExpanded.value = false
                 filePicker.launch(FileTypeUtils.videoPickerMimeTypes())
@@ -960,7 +957,6 @@ fun FileSystemBrowserScreen(path: String? = null) {
             )
 
             AppFabMenuItem(
-              visible = menuVisible,
               onClick = {
                 isFabExpanded.value = false
                 coroutineScope.launch {
@@ -986,7 +982,6 @@ fun FileSystemBrowserScreen(path: String? = null) {
             )
 
             AppFabMenuItem(
-              visible = menuVisible,
               onClick = {
                 isFabExpanded.value = false
                 showLinkDialog.value = true
@@ -1001,7 +996,6 @@ fun FileSystemBrowserScreen(path: String? = null) {
               },
             )
           }
-        }
       }
     }
 

@@ -894,8 +894,8 @@
   <string name="hdr_mode_linear_passthrough">लीनियर पासथ्रू (hdr-toys)</string>
   <string name="hdr_mode_linear_passthrough_short">लीनियर पासथ्रू</string>
   <string name="hdr_mode_linear_passthrough_description">इस स्क्रीन को HDR भेजता है। hdr-toys का Astra पहले हर वीडियो को स्क्रीन की अधिकतम चमक के अनुसार टोन मैप करता है। gpu-next और Vulkan ज़रूरी हैं।</string>
-  <string name="hdr_mode_bt2100_pq_description">Astra टोन मैपिंग और Bottosson गैमट मैपिंग के साथ HDR10-स्टाइल PQ</string>
-  <string name="hdr_mode_bt2100_hlg_description">hdr-toys Astra और Bottosson शेडर चेन के जरिए HLG HDR</string>
+  <string name="hdr_mode_bt2100_pq_description">Astra टोन मैपिंग और Flores गैमट मैपिंग के साथ HDR10-स्टाइल PQ</string>
+  <string name="hdr_mode_bt2100_hlg_description">hdr-toys Astra और Flores शेडर चेन के जरिए HLG HDR</string>
   <string name="hdr_mode_bt2020_description">hdr-toys गैमट मैपिंग का इस्तेमाल करके BT.2020 / BT.1886 कन्वर्शन</string>
   <string name="hdr_mode_linear">लीनियर HDR</string>
   <string name="hdr_mode_linear_short">लीनियर</string>

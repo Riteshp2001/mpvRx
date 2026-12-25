@@ -13,16 +13,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +71,13 @@ fun AspectRatioSheet(
   onSelectRatio: (Double) -> Unit,
   onAddCustomRatio: (String, Double) -> Unit,
   onDeleteCustomRatio: (AspectRatio) -> Unit,
+  advancedZoomEnabled: Boolean = false,
+  videoScaleX: Float = 1f,
+  videoScaleY: Float = 1f,
+  onAdvancedZoomToggle: (Boolean) -> Unit = {},
+  onScaleXChange: (Float) -> Unit = {},
+  onScaleYChange: (Float) -> Unit = {},
+  onResetAdvancedZoom: () -> Unit = {},
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -178,6 +193,158 @@ fun AspectRatioSheet(
         onAdd = onAddCustomRatio,
         modifier = Modifier.padding(top = MaterialTheme.spacing.medium),
       )
+
+      // Advanced zoom (Rex): stretch or crop the horizontal and vertical axes
+      // independently, like MX Player's custom stretch.
+      PlayerSheetSectionHeader(
+        stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_toggle),
+      )
+
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+      ) {
+        Switch(checked = advancedZoomEnabled, onCheckedChange = onAdvancedZoomToggle)
+        Spacer(modifier = Modifier.width(MaterialTheme.spacing.small))
+        Column {
+          Text(
+            text = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_toggle),
+            style = MaterialTheme.typography.bodyMedium,
+            color =
+              if (advancedZoomEnabled) {
+                MaterialTheme.colorScheme.primary
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+              },
+          )
+          Text(
+            text = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+
+      if (advancedZoomEnabled) {
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+
+        StretchAxisControl(
+          label = stringResource(R.string.player_sheets_aspect_ratio_horizontal_zoom_value, videoScaleX),
+          value = videoScaleX,
+          onValueChange = onScaleXChange,
+          decreaseDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_decrease_horizontal_zoom),
+          increaseDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_increase_horizontal_zoom),
+          resetDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_reset_horizontal_zoom),
+        )
+
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+
+        StretchAxisControl(
+          label = stringResource(R.string.player_sheets_aspect_ratio_vertical_zoom_value, videoScaleY),
+          value = videoScaleY,
+          onValueChange = onScaleYChange,
+          decreaseDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_decrease_vertical_zoom),
+          increaseDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_increase_vertical_zoom),
+          resetDescription =
+            stringResource(R.string.player_sheets_aspect_ratio_reset_vertical_zoom),
+        )
+
+        if (videoScaleX != 1f || videoScaleY != 1f) {
+          Button(
+            onClick = onResetAdvancedZoom,
+            modifier =
+              Modifier
+                .padding(horizontal = 20.dp)
+                .padding(top = MaterialTheme.spacing.small),
+          ) {
+            Text(
+              text = stringResource(R.string.player_sheets_aspect_ratio_reset_advanced_zoom),
+              style = MaterialTheme.typography.labelMedium,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+private const val ADVANCED_ZOOM_MIN = 0.5f
+private const val ADVANCED_ZOOM_MAX = 2.0f
+private const val ADVANCED_ZOOM_STEP = 0.05f
+
+/** One stretch axis (Rex AdvancedZoomAxisControl): label, reset, − slider +). */
+@Composable
+private fun StretchAxisControl(
+  label: String,
+  value: Float,
+  onValueChange: (Float) -> Unit,
+  decreaseDescription: String,
+  increaseDescription: String,
+  resetDescription: String,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp),
+  ) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      Text(text = label, style = MaterialTheme.typography.bodyMedium)
+
+      if (value != 1f) {
+        IconButton(
+          onClick = { onValueChange(1f) },
+          modifier = Modifier.size(24.dp),
+        ) {
+          Icon(
+            Icons.RoundedFilled.Refresh,
+            contentDescription = resetDescription,
+            modifier = Modifier.size(16.dp),
+          )
+        }
+      }
+    }
+
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      FilledTonalIconButton(
+        onClick = { onValueChange((value - ADVANCED_ZOOM_STEP).coerceAtLeast(ADVANCED_ZOOM_MIN)) },
+        modifier = Modifier.size(36.dp),
+      ) {
+        Icon(
+          Icons.RoundedFilled.Remove,
+          contentDescription = decreaseDescription,
+          modifier = Modifier.size(18.dp),
+        )
+      }
+
+      Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = ADVANCED_ZOOM_MIN..ADVANCED_ZOOM_MAX,
+        modifier = Modifier.weight(1f),
+      )
+
+      FilledTonalIconButton(
+        onClick = { onValueChange((value + ADVANCED_ZOOM_STEP).coerceAtMost(ADVANCED_ZOOM_MAX)) },
+        modifier = Modifier.size(36.dp),
+      ) {
+        Icon(
+          Icons.RoundedFilled.Add,
+          contentDescription = increaseDescription,
+          modifier = Modifier.size(18.dp),
+        )
+      }
     }
   }
 }

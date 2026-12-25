@@ -960,8 +960,8 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="hdr_mode_linear_passthrough">Passagem direta linear (hdr-toys)</string>
   <string name="hdr_mode_linear_passthrough_short">Passagem direta linear</string>
   <string name="hdr_mode_linear_passthrough_description">Envia HDR para esta tela. Antes, o Astra do hdr-toys ajusta cada vídeo ao brilho máximo da tela. Requer gpu-next com Vulkan.</string>
-  <string name="hdr_mode_bt2100_pq_description">PQ no estilo HDR10 com mapeamento de tons Astra e mapeamento de gama Bottosson</string>
-  <string name="hdr_mode_bt2100_hlg_description">HDR HLG pela cadeia de shaders Astra e Bottosson do hdr-toys</string>
+  <string name="hdr_mode_bt2100_pq_description">PQ no estilo HDR10 com mapeamento de tons Astra e mapeamento de gama Flores</string>
+  <string name="hdr_mode_bt2100_hlg_description">HDR HLG pela cadeia de shaders Astra e Flores do hdr-toys</string>
   <string name="hdr_mode_bt2020_description">Conversão BT.2020 / BT.1886 usando mapeamento de gama do hdr-toys</string>
   <string name="hdr_mode_linear">HDR linear</string>
   <string name="hdr_mode_linear_short">Linear</string>
