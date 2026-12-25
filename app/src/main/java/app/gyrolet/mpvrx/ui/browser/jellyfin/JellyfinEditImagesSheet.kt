@@ -534,7 +534,7 @@ fun JellyfinEditImagesSheet(
             titleSearchResults.forEach { result ->
               Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = jellyfinSheetCardColor(),
                 modifier =
                   Modifier
                     .width(96.dp)
@@ -783,7 +783,7 @@ fun JellyfinEditImagesSheet(
                 .fillMaxWidth()
                 .heightIn(max = 320.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(jellyfinSheetPillColor()),
             contentAlignment = Alignment.Center,
           ) {
             RemoteImage(
@@ -884,7 +884,7 @@ private fun CurrentServerImageCard(
   val context = LocalContext.current
   Surface(
     shape = RoundedCornerShape(12.dp),
-    color = MaterialTheme.colorScheme.surfaceContainer,
+    color = jellyfinSheetCardColor(),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column {
@@ -894,7 +894,7 @@ private fun CurrentServerImageCard(
             .fillMaxWidth()
             .aspectRatio(aspectRatio)
             .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(jellyfinSheetPillColor()),
       ) {
         if (!image.url.isNullOrBlank()) {
           RemoteImage(
@@ -965,7 +965,7 @@ private fun RemoteImageCandidateCard(
 ) {
   Surface(
     shape = RoundedCornerShape(12.dp),
-    color = MaterialTheme.colorScheme.surfaceContainer,
+    color = jellyfinSheetCardColor(),
     modifier =
       Modifier
         .fillMaxWidth()
@@ -980,7 +980,7 @@ private fun RemoteImageCandidateCard(
             .fillMaxWidth()
             .aspectRatio(aspectRatio)
             .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(jellyfinSheetPillColor()),
       ) {
         if (!image.url.isNullOrBlank()) {
           RemoteImage(

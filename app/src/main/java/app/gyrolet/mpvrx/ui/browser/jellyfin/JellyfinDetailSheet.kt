@@ -1274,7 +1274,7 @@ fun JellyfinDetailSheet(
             )
 
             LazyRow(
-              horizontalArrangement = Arrangement.spacedBy(14.dp),
+              horizontalArrangement = Arrangement.spacedBy(16.dp),
               contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
               modifier = Modifier.bleedHorizontally(16.dp).tvFocusGroup().fillMaxWidth(),
             ) {
@@ -1283,12 +1283,12 @@ fun JellyfinDetailSheet(
                   horizontalAlignment = Alignment.CenterHorizontally,
                   modifier =
                     Modifier
-                      .width(72.dp)
+                      .width(96.dp)
                       .clip(RoundedCornerShape(12.dp))
                       .tvFocusHighlight(RoundedCornerShape(12.dp), clipToShape = false)
                       .clickable(enabled = onPersonClick != null) { onPersonClick?.invoke(person) }
                       .padding(vertical = 4.dp),
-                  verticalArrangement = Arrangement.spacedBy(4.dp),
+                  verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                   val personImageUrl =
                     remember(person.id, person.primaryImageTag, server.serverUrl, server.accessToken) {
@@ -1296,7 +1296,7 @@ fun JellyfinDetailSheet(
                         serverUrl = server.serverUrl,
                         itemId = person.id,
                         imageTag = person.primaryImageTag,
-                        maxWidth = 200,
+                        maxWidth = 300,
                         token = server.accessToken,
                       )
                     }
@@ -1309,21 +1309,21 @@ fun JellyfinDetailSheet(
                       contentScale = ContentScale.Crop,
                       modifier =
                         Modifier
-                          .size(56.dp)
+                          .size(80.dp)
                           .clip(CircleShape),
                     )
                   } else {
                     Box(
                       modifier =
                         Modifier
-                          .size(56.dp)
+                          .size(80.dp)
                           .clip(CircleShape)
                           .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                       contentAlignment = Alignment.Center,
                     ) {
                       Text(
                         text = person.name.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
@@ -1332,10 +1332,10 @@ fun JellyfinDetailSheet(
 
                   Text(
                     text = person.name,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                   )

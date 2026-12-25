@@ -141,19 +141,6 @@ fun JellyfinIdentifySheet(
   val isSquareArt = showAlbumArtist
   val canSearch = !isSearching && (searchName.isNotBlank() || providerIds.values.any { it.isNotBlank() })
 
-  LaunchedEffect(itemId) {
-    repository.getIdentifyTarget(server, itemId).onSuccess { loaded ->
-      target = loaded
-      if (loaded.type in IDENTIFIABLE_TYPES) itemType = loaded.type
-      if (searchName.isBlank()) searchName = loaded.name
-      if (yearText.isBlank() && loaded.year != null) yearText = loaded.year.toString()
-      if (albumArtist.isBlank() && !loaded.albumArtist.isNullOrBlank()) albumArtist = loaded.albumArtist
-    }
-    repository.getExternalIdProviders(server, itemId).onSuccess { loadedProviders ->
-      providers = loadedProviders.filter { it.isSearchableFor(itemType) }
-    }
-  }
-
   fun performSearch(overrideYear: String? = null) {
     val effectiveYearText = overrideYear ?: yearText
     val name = searchName.trim()
@@ -189,6 +176,26 @@ fun JellyfinIdentifySheet(
             isSearching = false
           }
       }
+  }
+
+  LaunchedEffect(itemId, initialSearchName) {
+    repository.getIdentifyTarget(server, itemId).onSuccess { loaded ->
+      target = loaded
+      if (loaded.type in IDENTIFIABLE_TYPES) itemType = loaded.type
+      if (searchName.isBlank()) searchName = loaded.name
+      val titleChanged =
+        !initialSearchName.isNullOrBlank() && !initialSearchName.equals(loaded.name, ignoreCase = true)
+      if (!titleChanged && yearText.isBlank() && loaded.year != null) {
+        yearText = loaded.year.toString()
+      }
+      if (albumArtist.isBlank() && !loaded.albumArtist.isNullOrBlank()) albumArtist = loaded.albumArtist
+    }
+    if (!initialSearchName.isNullOrBlank()) {
+      performSearch()
+    }
+    repository.getExternalIdProviders(server, itemId).onSuccess { loadedProviders ->
+      providers = loadedProviders.filter { it.isSearchableFor(itemType) }
+    }
   }
 
   fun applyMatch(result: JellyfinIdentifyResult) {
@@ -277,7 +284,7 @@ fun JellyfinIdentifySheet(
       target?.let { t ->
         Surface(
           shape = RoundedCornerShape(12.dp),
-          color = MaterialTheme.colorScheme.surfaceContainer,
+          color = jellyfinSheetCardColor(),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Row(
@@ -546,7 +553,7 @@ fun JellyfinIdentifySheet(
                   match.providerIds.forEach { (k, v) ->
                     Surface(
                       shape = RoundedCornerShape(6.dp),
-                      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                      color = jellyfinSheetPillColor(),
                     ) {
                       Text(
                         text = "${providerIdDisplayLabel(k)}: $v",
@@ -570,7 +577,7 @@ fun JellyfinIdentifySheet(
 
           Surface(
             shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = jellyfinSheetCardColor(),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Row(
@@ -639,7 +646,7 @@ private fun IdentifyResultCard(
 ) {
   Surface(
     shape = RoundedCornerShape(14.dp),
-    color = MaterialTheme.colorScheme.surfaceContainer,
+    color = jellyfinSheetCardColor(),
     modifier =
       Modifier
         .fillMaxWidth()
@@ -657,7 +664,7 @@ private fun IdentifyResultCard(
             .width(if (isSquareArt) 72.dp else 64.dp)
             .aspectRatio(if (isSquareArt) 1f else 2f / 3f)
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(jellyfinSheetPillColor()),
         contentAlignment = Alignment.Center,
       ) {
         if (!result.imageUrl.isNullOrBlank()) {
@@ -706,7 +713,7 @@ private fun IdentifyResultCard(
             result.providerIds.entries.take(3).forEach { (k, v) ->
               Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = jellyfinSheetPillColor(),
               ) {
                 Text(
                   text = "${providerIdDisplayLabel(k)}: $v",
