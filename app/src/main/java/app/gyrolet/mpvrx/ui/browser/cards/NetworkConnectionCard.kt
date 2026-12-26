@@ -9,28 +9,19 @@
 
 package app.gyrolet.mpvrx.ui.browser.cards
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,19 +30,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NetworkConnectionCard(
   connection: NetworkConnection,
@@ -66,245 +54,134 @@ fun NetworkConnectionCard(
   isConnecting: Boolean = false,
   error: String? = null,
 ) {
-  var isPressed by remember { mutableStateOf(false) }
-  val targetScale = if (isPressed) 0.98f else 1.0f
-  val scale by animateFloatAsState(
-    targetValue = targetScale,
-    animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Spatial.Expressive,
-    label = "NetworkConnectionCardScale",
-  )
+  var showOptions by remember { mutableStateOf(false) }
+  val status =
+    when {
+      isConnecting -> R.string.ui_connecting
+      isConnected -> R.string.network_server_connected
+      error != null -> R.string.network_server_connection_error
+      else -> R.string.network_server_disconnected
+    }
 
-  Card(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .graphicsLayer {
-          scaleX = scale
-          scaleY = scale
-        }.pointerInput(Unit) {
-          awaitPointerEventScope {
-            while (true) {
-              val event = awaitPointerEvent()
-              if (event.changes.any { it.pressed }) {
-                isPressed = true
-              } else {
-                isPressed = false
-              }
-            }
-          }
-        },
-    shape = AppShapeScale.large,
-    colors =
-      CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-      ),
+  Surface(
+    modifier = modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
   ) {
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(16.dp),
-    ) {
-      // Header with name and actions
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+          Icon(
+            imageVector = Icons.RoundedFilled.FolderOpen,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(10.dp).size(20.dp),
+          )
+        }
+        Column(Modifier.weight(1f)) {
           Text(
-            text = connection.name,
-            style = MaterialTheme.typography.titleMediumEmphasized,
-            color = MaterialTheme.colorScheme.onSurface,
+            connection.name,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = "${connection.protocol.displayName} • ${connection.host}:${connection.port}",
-            style = MaterialTheme.typography.bodyMedium,
+            "${connection.protocol.displayName} · ${connection.host}:${connection.port}",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
-
-        Row {
-          IconButton(onClick = { onEdit(connection) }) {
-            Icon(
-              Icons.RoundedFilled.Edit,
-              contentDescription =
-                androidx.compose.ui.res
-                  .stringResource(app.gyrolet.mpvrx.R.string.ui_edit),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Box {
+          IconButton(onClick = { showOptions = true }) {
+            Icon(Icons.RoundedFilled.MoreVert, contentDescription = stringResource(R.string.network_server_actions))
           }
-          IconButton(onClick = { onDelete(connection) }) {
-            Icon(
-              Icons.RoundedFilled.Delete,
-              contentDescription =
-                androidx.compose.ui.res
-                  .stringResource(app.gyrolet.mpvrx.R.string.delete),
-              tint = MaterialTheme.colorScheme.error,
+          val menuSize = if (isConnected) 4 else 3
+          AppDropdownMenu(showOptions, onDismissRequest = { showOptions = false }) {
+            AppDropdownMenuItem(
+              text = { Text(stringResource(R.string.ui_edit)) },
+              index = 0,
+              itemCount = menuSize,
+              onClick = {
+                showOptions = false
+                onEdit(connection)
+              },
+            )
+            AppDropdownMenuItem(
+              text = { Text(stringResource(R.string.ui_connect_automatically_on_app_launch)) },
+              trailingIcon = { Checkbox(checked = connection.autoConnect, onCheckedChange = null) },
+              selected = connection.autoConnect,
+              index = 1,
+              itemCount = menuSize,
+              onClick = {
+                showOptions = false
+                onAutoConnectChange(connection, !connection.autoConnect)
+              },
+            )
+            if (isConnected) {
+              AppDropdownMenuItem(
+                text = { Text(stringResource(R.string.ui_disconnect)) },
+                index = 2,
+                itemCount = menuSize,
+                onClick = {
+                  showOptions = false
+                  onDisconnect(connection)
+                },
+              )
+            }
+            AppDropdownMenuItem(
+              text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+              index = menuSize - 1,
+              itemCount = menuSize,
+              onClick = {
+                showOptions = false
+                onDelete(connection)
+              },
             )
           }
         }
       }
-
-      // Connection details
-      if (connection.path != "/") {
+      if (connection.path != "/" && connection.path.isNotBlank()) {
         Text(
-          text = "Path: ${connection.path}",
+          connection.path,
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(top = 4.dp),
-        )
-      }
-
-      if (connection.username.isNotEmpty() && !connection.isAnonymous) {
-        Text(
-          text = "User: ${connection.username}",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(top = 4.dp),
-        )
-      }
-
-      // Error message
-      if (error != null) {
-        Text(
-          text = "Error: $error",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.error,
-          maxLines = 3,
+          maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.padding(top = 8.dp),
         )
       }
-
-      // Auto-connect checkbox
+      if (error != null) {
+        Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 3)
+      }
       Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .toggleable(
-              value = connection.autoConnect,
-              role = Role.Checkbox,
-              onValueChange = { onAutoConnectChange(connection, it) },
-            )
-            // Keep the checkbox outline inside the row's rounded ripple clip, including at
-            // the lower-left corner. The top gap belongs outside that clip.
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Checkbox(
-          checked = connection.autoConnect,
-          onCheckedChange = null,
-        )
         Text(
-          text =
-            androidx.compose.ui.res.stringResource(
-              app.gyrolet.mpvrx.R.string.ui_connect_automatically_on_app_launch,
-            ),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          stringResource(status),
+          modifier = Modifier.weight(1f),
+          style = MaterialTheme.typography.labelMedium,
+          color =
+            when {
+              isConnected -> MaterialTheme.colorScheme.primary
+              error != null -> MaterialTheme.colorScheme.error
+              else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
         )
-      }
-
-      // Connection button
-      Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.Start,
-      ) {
-        when {
-          isConnecting -> {
-            FilledTonalButton(
-              onClick = { },
-              enabled = false,
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                CircularProgressIndicator(
-                  modifier = Modifier.size(16.dp),
-                  strokeWidth = 2.dp,
-                  color = LocalContentColor.current,
-                )
-                Text(
-                  androidx.compose.ui.res
-                    .stringResource(app.gyrolet.mpvrx.R.string.ui_connecting),
-                )
-              }
-            }
-          }
-
-          isConnected -> {
-            FlowRow(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              FilledTonalButton(
-                onClick = { onBrowse(connection) },
-                colors =
-                  ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                  ),
-              ) {
-                Icon(
-                  Icons.RoundedFilled.FolderOpen,
-                  contentDescription = null,
-                  modifier = Modifier.padding(end = 8.dp),
-                )
-                Text(
-                  androidx.compose.ui.res
-                    .stringResource(app.gyrolet.mpvrx.R.string.ui_browse),
-                )
-              }
-
-              FilledTonalButton(
-                onClick = { onDisconnect(connection) },
-                colors =
-                  ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                  ),
-              ) {
-                Icon(
-                  Icons.RoundedFilled.LinkOff,
-                  contentDescription = null,
-                  modifier = Modifier.padding(end = 8.dp),
-                )
-                Text(
-                  androidx.compose.ui.res
-                    .stringResource(app.gyrolet.mpvrx.R.string.ui_disconnect),
-                )
-              }
-            }
-          }
-
-          else -> {
-            FilledTonalButton(
-              onClick = { onConnect(connection) },
-              colors =
-                ButtonDefaults.filledTonalButtonColors(
-                  containerColor = MaterialTheme.colorScheme.primaryContainer,
-                  contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            ) {
-              Icon(
-                Icons.RoundedFilled.Link,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 8.dp),
-              )
-              Text(
-                androidx.compose.ui.res
-                  .stringResource(app.gyrolet.mpvrx.R.string.ui_connect),
-              )
-            }
+        FilledTonalButton(
+          onClick = { if (isConnected) onBrowse(connection) else onConnect(connection) },
+          enabled = !isConnecting,
+        ) {
+          if (isConnecting) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+          } else {
+            Text(stringResource(if (isConnected) R.string.ui_browse else R.string.ui_connect))
           }
         }
       }

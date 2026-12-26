@@ -11,10 +11,11 @@ package app.gyrolet.mpvrx.ui.browser.networkstreaming
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,19 +24,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,14 +60,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -75,6 +77,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.database.entities.NetworkStreamEntryEntity
 import app.gyrolet.mpvrx.database.repository.NetworkStreamEntryRepository
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
 import app.gyrolet.mpvrx.domain.network.ConnectionStatus
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
 import app.gyrolet.mpvrx.domain.torrent.TorrentStreamingEngine
@@ -217,6 +221,18 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
       } else {
         proceedToPlay(url)
       }
+    }
+
+    fun openTorrent(source: String, title: String? = null): Boolean {
+      if (torrentPickerViewModel == null) {
+        app.gyrolet.mpvrx.ui.components.AppToast
+          .makeText(context, R.string.network_torrent_unavailable, app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT)
+          .show()
+        return false
+      }
+      torrentPickerViewModel.open(TorrentSelectionInput(source = source, title = title))
+      showTorrentPicker = true
+      return true
     }
 
     LaunchedEffect(torrentPickerViewModel) {
@@ -370,7 +386,8 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
                   },
                 onCancelSelection = { },
                 onSortClick = null,
-                onSearchClick = null,
+                onSearchClick =
+                  if (pagerState.currentPage == NetworkTab.SYNC_PLAY.ordinal) null else ({ isSearching = true }),
                 onSettingsClick = {
                   backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PreferencesScreen)
                 },
@@ -431,30 +448,6 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
           HorizontalDivider(Modifier.padding(horizontal = BrowserHeaderCornerRadius))
         }
       },
-      floatingActionButton = {
-        when (pagerState.currentPage) {
-          NetworkTab.LOCAL_NETWORK.ordinal -> {
-            ExtendedFloatingActionButton(
-              onClick = { showAddSheet = true },
-              icon = { Icon(Icons.RoundedFilled.Add, contentDescription = null) },
-              text = {
-                Text(
-                  stringResource(R.string.ui_add_connection),
-                )
-              },
-              modifier = FabPlacement.scaffoldButton(),
-            )
-          }
-          NetworkTab.MEDIA.ordinal -> {
-            ExtendedFloatingActionButton(
-              onClick = { showAddMediaDialog = true },
-              icon = { Icon(Icons.RoundedFilled.Add, contentDescription = null) },
-              text = { Text("Add Media") },
-              modifier = FabPlacement.scaffoldButton(),
-            )
-          }
-        }
-      },
     ) { padding ->
       Box(
         modifier =
@@ -478,6 +471,12 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
                 bookmarks = filteredFolderBookmarks,
                 connectionStatuses = connectionStatuses,
                 recentLinks = filteredRecentLinks,
+                searchQuery = searchQuery,
+                onClearSearch = {
+                  searchQuery = ""
+                  isSearching = false
+                },
+                onAddConnection = { showAddSheet = true },
                 isPreparingLink =
                   showYtdlpInstallPrompt ||
                     showYtdlpInstallProgress ||
@@ -485,10 +484,10 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
                 onPlayLink = { url ->
                   val playableSource = normalizeTorrentSource(url) ?: url.trim()
                   if (isTorrentSource(playableSource)) {
-                    showTorrentPicker = true
-                    torrentPickerViewModel?.open(TorrentSelectionInput(source = playableSource))
+                    openTorrent(playableSource)
                   } else {
                     playLinkGatingYtdlp(playableSource)
+                    true
                   }
                 },
                 onPlayRecent = { entry ->
@@ -504,8 +503,7 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
                   val playableSource =
                     normalizeTorrentSource(entry.canonicalSourceUri) ?: entry.canonicalSourceUri.trim()
                   if (isTorrentSource(playableSource)) {
-                    showTorrentPicker = true
-                    torrentPickerViewModel?.open(TorrentSelectionInput(source = playableSource, title = entry.fileName))
+                    openTorrent(playableSource, entry.fileName)
                   } else {
                     when (linkDownloadCoordinator.enqueue(playableSource, entry.fileName)) {
                       app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator.Route.UNSUPPORTED ->
@@ -561,6 +559,7 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
               MediaContent(
                 mediaGroups = filteredMediaGroups,
                 searchQuery = searchQuery,
+                onAddMedia = { showAddMediaDialog = true },
                 onPlayMedia = { entry ->
                   val playableSource =
                     normalizeTorrentSource(entry.canonicalSourceUri) ?: entry.canonicalSourceUri.trim()
@@ -658,8 +657,7 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
         onSubmit = { url ->
           val playableSource = normalizeTorrentSource(url) ?: url.trim()
           if (isTorrentSource(playableSource)) {
-            showTorrentPicker = true
-            torrentPickerViewModel?.open(TorrentSelectionInput(source = playableSource))
+            openTorrent(playableSource)
           } else {
             viewModel.saveLinkToMedia(playableSource)
             MediaUtils.playFile(playableSource, context, "network_stream")
@@ -786,8 +784,11 @@ private fun LocalNetworkContent(
   bookmarks: List<ResolvedNetworkFolderBookmark>,
   connectionStatuses: Map<Long, ConnectionStatus>,
   recentLinks: List<NetworkStreamEntryEntity>,
+  searchQuery: String,
+  onClearSearch: () -> Unit,
+  onAddConnection: () -> Unit,
   isPreparingLink: Boolean,
-  onPlayLink: (String) -> Unit,
+  onPlayLink: (String) -> Boolean,
   onPlayRecent: (NetworkStreamEntryEntity) -> Unit,
   onSaveToMedia: (NetworkStreamEntryEntity) -> Unit,
   onDeleteRecent: (String) -> Unit,
@@ -801,72 +802,151 @@ private fun LocalNetworkContent(
   onManageBookmarks: () -> Unit,
 ) {
   val navBarHeight = app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight.current
-  val bottomOverlayClearance = navBarHeight
-  // With a remote, the first D-pad stop is a saved connection (or bookmark) to browse rather than
-  // the stream URL field; the field moves below them (#1035).
+  val listState = rememberLazyListState()
+  val scope = rememberCoroutineScope()
+  var linkUrl by rememberSaveable { mutableStateOf("") }
+  var showAllRecent by rememberSaveable { mutableStateOf(false) }
+  val searching = searchQuery.isNotBlank()
   val streamLinkLast =
     app.gyrolet.mpvrx.utils.device.DeviceFormFactor
-      .isTelevision(LocalContext.current) &&
-      (connections.isNotEmpty() || bookmarks.isNotEmpty())
-  LazyColumn(
-    modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = bottomOverlayClearance + 16.dp),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-  ) {
-    // 1. Stream Link Section (URL input & recent streams with Save to Media action)
-    val streamLinkItem: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
-      item(key = "stream_link_section") {
-        StreamLinkSection(
-          recentLinks = recentLinks,
-          isPreparing = isPreparingLink,
-          onPlayLink = onPlayLink,
-          onPlayRecent = onPlayRecent,
-          onSaveToTorrent = onSaveToMedia,
-          onDeleteRecent = onDeleteRecent,
-        )
-      }
-    }
-    if (!streamLinkLast) streamLinkItem()
+      .isTelevision(LocalContext.current) && (connections.isNotEmpty() || bookmarks.isNotEmpty())
 
-    if (bookmarks.isNotEmpty()) {
-      item {
-        NetworkBookmarkSection(
-          bookmarks = bookmarks,
-          onOpen = onOpenBookmark,
-          onManage = onManageBookmarks,
-        )
+  Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    LazyColumn(
+      state = listState,
+      modifier = Modifier.widthIn(max = 860.dp).fillMaxSize(),
+      contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = navBarHeight + 24.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      val streamLinkItem: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        item(key = "stream_link") {
+          StreamLinkSection(
+            linkUrl = linkUrl,
+            onLinkChanged = { linkUrl = it },
+            isPreparing = isPreparingLink,
+            onPlayLink = onPlayLink,
+          )
+        }
       }
-    }
+      if (!searching && !streamLinkLast) streamLinkItem()
 
-    // 2. Saved Network Connections Section
-    if (connections.isEmpty()) {
-      item {
-        EmptyStateCard(
-          icon = Icons.RoundedFilled.SignalWifiStatusbarConnectedNoInternet4,
-          title = stringResource(R.string.ui_no_network_connections),
-          subtitle = stringResource(R.string.ui_add_smb_ftp_or_webdav_connections_to_browse_network_files),
-        )
+      if (!searching || connections.isNotEmpty()) {
+        item(key = "connections_header") {
+          NetworkSectionHeader(
+            title = stringResource(R.string.network_saved_servers),
+            action = {
+              if (!streamLinkLast) NetworkAddButton(R.string.ui_add_connection, onAddConnection)
+            },
+          )
+        }
       }
-    } else {
+      if (!searching && connections.isEmpty()) {
+        item(key = "connections_empty") {
+          Text(
+            text = stringResource(R.string.network_saved_servers_empty),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
       items(connections, key = { it.id }, contentType = { "connection" }) { connection ->
         val status = connectionStatuses[connection.id]
         NetworkConnectionCard(
           connection = connection,
-          onConnect = { onConnect(it) },
-          onDisconnect = { onDisconnect(it) },
-          onEdit = { onEdit(it) },
-          onDelete = { onDelete(it) },
+          onConnect = onConnect,
+          onDisconnect = onDisconnect,
+          onEdit = onEdit,
+          onDelete = onDelete,
           onBrowse = { onBrowse(it, status) },
-          onAutoConnectChange = { conn, autoConnect -> onAutoConnectChange(conn, autoConnect) },
+          onAutoConnectChange = onAutoConnectChange,
           isConnected = status?.isConnected ?: false,
           isConnecting = status?.isConnecting ?: false,
           error = status?.error,
-          modifier = Modifier.padding(bottom = 0.dp),
         )
       }
-    }
+      if (!searching && streamLinkLast) {
+        item(key = "add_connection") { NetworkAddButton(R.string.ui_add_connection, onAddConnection) }
+      }
 
-    if (streamLinkLast) streamLinkItem()
+      if (bookmarks.isNotEmpty()) {
+        item(key = "folder_bookmarks") {
+          NetworkBookmarkSection(bookmarks, onOpen = onOpenBookmark, onManage = onManageBookmarks)
+        }
+      }
+
+      if (!searching && streamLinkLast) streamLinkItem()
+
+      if (recentLinks.isNotEmpty()) {
+        item(key = "recent_header") {
+          NetworkSectionHeader(
+            title = stringResource(R.string.network_recent_streams),
+            action = {
+              if (!searching && recentLinks.size > 3) {
+                TextButton(onClick = { showAllRecent = !showAllRecent }) {
+                  Text(stringResource(if (showAllRecent) R.string.network_show_fewer else R.string.network_show_all))
+                }
+              }
+            },
+          )
+        }
+        val visibleLinks = if (showAllRecent || searching) recentLinks else recentLinks.take(3)
+        items(visibleLinks, key = { it.stableKey }, contentType = { "recent_link" }) { entry ->
+          RecentStreamRow(
+            entry = entry,
+            onPlay = { onPlayRecent(entry) },
+            onUseLink = {
+              linkUrl = entry.canonicalSourceUri
+              if (searching) onClearSearch()
+              val linkItemIndex = if (streamLinkLast && !searching) {
+                2 + connections.size + if (bookmarks.isNotEmpty()) 1 else 0
+              } else {
+                0
+              }
+              scope.launch { listState.animateScrollToItem(linkItemIndex) }
+            },
+            onDownload = { onSaveToMedia(entry) },
+            onRemove = { onDeleteRecent(entry.stableKey) },
+          )
+        }
+      } else if (searching && bookmarks.isEmpty() && connections.isEmpty()) {
+        item(key = "no_results") {
+          EmptyStateCard(
+            icon = Icons.RoundedFilled.Search,
+            title = stringResource(R.string.ui_no_results_found),
+            subtitle = stringResource(R.string.ui_no_items_match, searchQuery),
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun NetworkSectionHeader(
+  title: String,
+  action: @Composable () -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.Bold,
+      modifier = Modifier.weight(1f).semantics { heading() },
+    )
+    action()
+  }
+}
+
+@Composable
+private fun NetworkAddButton(labelRes: Int, onClick: () -> Unit) {
+  FilledTonalButton(onClick = onClick) {
+    Icon(Icons.RoundedFilled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+    Text(stringResource(labelRes), modifier = Modifier.padding(start = 6.dp))
   }
 }
 
@@ -879,6 +959,7 @@ private fun SyncPlayContent() {
 private fun MediaContent(
   mediaGroups: List<MediaStreamGroup>,
   searchQuery: String,
+  onAddMedia: () -> Unit,
   onPlayMedia: (NetworkStreamEntryEntity) -> Unit,
   onDeleteMediaFile: (String) -> Unit,
   onDeleteMediaGroup: (MediaStreamGroup) -> Unit,
@@ -933,10 +1014,20 @@ private fun MediaContent(
           ),
       ) {
         item {
+          NetworkSectionHeader(
+            title = stringResource(R.string.network_saved_media),
+            action = { NetworkAddButton(R.string.network_add_media, onAddMedia) },
+          )
+        }
+        item {
           EmptyStateCard(
             icon = Icons.RoundedFilled.Movie,
-            title = stringResource(R.string.ui_no_saved_media_title),
-            subtitle = stringResource(R.string.ui_no_saved_media_description),
+            title = stringResource(
+              if (searchQuery.isBlank()) R.string.ui_no_saved_media_title else R.string.ui_no_results_found,
+            ),
+            subtitle =
+              if (searchQuery.isBlank()) stringResource(R.string.ui_no_saved_media_description) else
+                stringResource(R.string.ui_no_items_match, searchQuery),
           )
         }
       }
@@ -946,7 +1037,15 @@ private fun MediaContent(
         contentPadding = PaddingValues(bottom = bottomOverlayClearance + 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
       ) {
-        // 1. Featured Hero Carousel Banner
+        item(key = "saved_media_header") {
+          Box(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)) {
+            NetworkSectionHeader(
+              title = stringResource(R.string.network_saved_media),
+              action = { NetworkAddButton(R.string.network_add_media, onAddMedia) },
+            )
+          }
+        }
+        // Featured carousel.
         if (heroGroups.isNotEmpty() && searchQuery.isBlank()) {
           item {
             TorrentHeroBanner(
@@ -1012,7 +1111,7 @@ private fun MediaContent(
               } else {
                 "Saved Links (${mediaGroups.size})"
               },
-            subtitle = if (searchQuery.isNotBlank()) null else "Stream instantly with high-speed hardware acceleration",
+            subtitle = null,
           )
         }
 
@@ -1106,264 +1205,181 @@ private fun EmptyStateCard(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StreamLinkSection(
-  recentLinks: List<NetworkStreamEntryEntity>,
+  linkUrl: String,
+  onLinkChanged: (String) -> Unit,
   isPreparing: Boolean,
-  onPlayLink: (String) -> Unit,
-  onPlayRecent: (NetworkStreamEntryEntity) -> Unit,
-  onSaveToTorrent: (NetworkStreamEntryEntity) -> Unit,
-  onDeleteRecent: (String) -> Unit,
+  onPlayLink: (String) -> Boolean,
 ) {
   val context = LocalContext.current
   val keyboardController = LocalSoftwareKeyboardController.current
-  val isTelevision =
-    app.gyrolet.mpvrx.utils.device.DeviceFormFactor
-      .isTelevision(context)
-  val playStreamContentDescription = stringResource(R.string.ui_play_stream)
-  var linkUrl by rememberSaveable { mutableStateOf("") }
+  val isTelevision = app.gyrolet.mpvrx.utils.device.DeviceFormFactor.isTelevision(context)
 
-  fun pasteFromClipboard() {
-    val clipboardManager =
-      context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-    val clipData = clipboardManager?.primaryClip
-    if (clipData != null && clipData.itemCount > 0) {
-      val text =
-        clipData
-          .getItemAt(0)
-          .text
-          ?.toString()
-          ?.trim()
-          .orEmpty()
-      if (text.isNotBlank()) {
-        linkUrl = SharedUrlExtractor.normalizeInput(text)
-      }
+  fun playCurrentLink() {
+    val source = SharedUrlExtractor.normalizeInput(linkUrl)
+    if (source.isBlank() || isPreparing) return
+    if (onPlayLink(source)) {
+      keyboardController?.hide()
+      onLinkChanged("")
     }
   }
 
-  fun playCurrentLink() {
-    val sanitizedUrl = SharedUrlExtractor.normalizeInput(linkUrl)
-    if (sanitizedUrl.isBlank()) return
-
-    keyboardController?.hide()
-    onPlayLink(sanitizedUrl)
-    linkUrl = ""
-  }
-
-  Column(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 6.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+  Surface(
+    shape = MaterialTheme.shapes.extraLarge,
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    modifier = Modifier.fillMaxWidth(),
   ) {
-    // 1. Stream URL Input Box
-    Card(
-      modifier = Modifier.fillMaxWidth(),
-      colors =
-        CardDefaults.cardColors(
-          containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-      shape = RoundedCornerShape(16.dp),
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(
+          shape = MaterialTheme.shapes.medium,
+          color = MaterialTheme.colorScheme.primaryContainer,
+          contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+          Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.padding(10.dp).size(22.dp))
+        }
+        Text(
+          text = stringResource(R.string.network_play_link),
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+        )
+      }
+      OutlinedTextField(
+        value = linkUrl,
+        onValueChange = onLinkChanged,
+        enabled = !isPreparing,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.ui_enter_stream_url)) },
+        trailingIcon = {
+          if (linkUrl.isNotEmpty()) {
+            IconButton(onClick = { onLinkChanged("") }, enabled = !isPreparing) {
+              Icon(Icons.RoundedFilled.Close, contentDescription = stringResource(R.string.ui_clear_stream_url))
+            }
+          }
+        },
+        singleLine = true,
+        shape = MaterialTheme.shapes.large,
+        colors =
+          OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+          ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, showKeyboardOnFocus = !isTelevision),
+        keyboardActions = KeyboardActions(onGo = { playCurrentLink() }),
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        OutlinedTextField(
-          value = linkUrl,
-          onValueChange = { linkUrl = it },
-          enabled = !isPreparing,
-          modifier = Modifier.weight(1f),
-          placeholder = {
-            Text(
-              text = stringResource(R.string.ui_enter_stream_url),
-              color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            )
-          },
-          leadingIcon = {
-            Icon(
-              imageVector = Icons.RoundedFilled.Link,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-              modifier = Modifier.size(20.dp),
-            )
-          },
-          trailingIcon = {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              IconButton(onClick = { pasteFromClipboard() }, enabled = !isPreparing) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.ContentPaste,
-                  contentDescription = stringResource(R.string.ui_paste_stream_url),
-                  modifier = Modifier.size(18.dp),
-                )
-              }
-              if (linkUrl.isNotBlank()) {
-                IconButton(onClick = { linkUrl = "" }, enabled = !isPreparing) {
-                  Icon(
-                    imageVector = Icons.RoundedFilled.Close,
-                    contentDescription = stringResource(R.string.ui_clear_stream_url),
-                    modifier = Modifier.size(18.dp),
-                  )
-                }
-              }
+        FilledTonalButton(
+          onClick = {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            val clip = clipboard?.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+              val text = clip.getItemAt(0).text?.toString().orEmpty()
+              if (text.isNotBlank()) onLinkChanged(SharedUrlExtractor.normalizeInput(text))
             }
           },
-          singleLine = true,
-          shape = RoundedCornerShape(14.dp),
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-              unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-              focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-              unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-          // A remote passing over the field must not raise the keyboard; OK on it still does.
-          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, showKeyboardOnFocus = !isTelevision),
-          keyboardActions =
-            KeyboardActions(
-              onGo = { playCurrentLink() },
-            ),
-        )
-        Spacer(modifier = Modifier.size(6.dp))
+          enabled = !isPreparing,
+        ) {
+          Icon(Icons.RoundedFilled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+          Text(stringResource(R.string.network_paste_link), modifier = Modifier.padding(start = 6.dp))
+        }
         Button(
           onClick = { playCurrentLink() },
           enabled = linkUrl.isNotBlank() && !isPreparing,
-          contentPadding = PaddingValues(12.dp),
-          shape = RoundedCornerShape(14.dp),
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.primary,
-            ),
-          modifier =
-            Modifier.semantics {
-              contentDescription = playStreamContentDescription
-            },
         ) {
           if (isPreparing) {
-            CircularProgressIndicator(
-              modifier = Modifier.size(20.dp),
-              strokeWidth = 2.dp,
-            )
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
           } else {
-            Icon(
-              imageVector = Icons.RoundedFilled.PlayArrow,
-              contentDescription = null,
-              modifier = Modifier.size(20.dp),
-            )
+            Icon(Icons.RoundedFilled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
           }
+          Text(
+            stringResource(if (isPreparing) R.string.network_preparing_link else R.string.ui_play),
+            modifier = Modifier.padding(start = 6.dp),
+          )
         }
       }
     }
+  }
+}
 
-    // 2. Top 3 Recent Stream Links with Quick Autofill & Torrent Save
-    val topRecent = remember(recentLinks) { recentLinks.take(3) }
-    if (topRecent.isNotEmpty()) {
-      Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Row(
-          modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          Icon(
-            imageVector = Icons.RoundedFilled.Link,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(14.dp),
-          )
+@Composable
+private fun RecentStreamRow(
+  entry: NetworkStreamEntryEntity,
+  onPlay: () -> Unit,
+  onUseLink: () -> Unit,
+  onDownload: () -> Unit,
+  onRemove: () -> Unit,
+) {
+  var menuOpen by remember { mutableStateOf(false) }
+  val title = remember(entry.fileName, entry.canonicalSourceUri) {
+    MediaInfoParser.parseStreamTitle(entry.canonicalSourceUri, entry.fileName)
+  }
+  val host = remember(entry.canonicalSourceUri) {
+    android.net.Uri.parse(entry.canonicalSourceUri).host.orEmpty()
+  }
+  Surface(
+    onClick = onPlay,
+    modifier = Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(Icons.RoundedFilled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+      Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (host.isNotEmpty()) {
           Text(
-            text = stringResource(R.string.ui_recent_streams),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            host,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
-
-        topRecent.forEach { entry ->
-          Surface(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .clickable {
-                  linkUrl = entry.canonicalSourceUri
-                },
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-          ) {
-            Row(
-              modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Icon(
-                imageVector = Icons.RoundedFilled.Link,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-              )
-              Column(modifier = Modifier.weight(1f)) {
-                val displayTitle =
-                  remember(entry.fileName, entry.canonicalSourceUri) {
-                    MediaInfoParser.parseStreamTitle(entry.canonicalSourceUri, entry.fileName)
-                  }
-                Text(
-                  text = displayTitle,
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.Medium,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                  text = entry.canonicalSourceUri,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
-              IconButton(
-                onClick = { onSaveToTorrent(entry) },
-                modifier = Modifier.size(32.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.Download,
-                  contentDescription = stringResource(R.string.downloads_download),
-                  tint = MaterialTheme.colorScheme.secondary,
-                  modifier = Modifier.size(18.dp),
-                )
-              }
-              IconButton(
-                onClick = { onDeleteRecent(entry.stableKey) },
-                modifier = Modifier.size(32.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.Delete,
-                  contentDescription = stringResource(R.string.delete),
-                  tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                  modifier = Modifier.size(16.dp),
-                )
-              }
-              IconButton(
-                onClick = { onPlayRecent(entry) },
-                modifier = Modifier.size(32.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.PlayArrow,
-                  contentDescription = stringResource(R.string.ui_play),
-                  tint = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.size(20.dp),
-                )
-              }
-            }
-          }
+      }
+      Box {
+        IconButton(onClick = { menuOpen = true }) {
+          Icon(Icons.RoundedFilled.MoreVert, contentDescription = stringResource(R.string.network_stream_options))
+        }
+        AppDropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
+          AppDropdownMenuItem(
+            text = { Text(stringResource(R.string.network_use_link)) },
+            index = 0,
+            itemCount = 3,
+            onClick = {
+              menuOpen = false
+              onUseLink()
+            },
+          )
+          AppDropdownMenuItem(
+            text = { Text(stringResource(R.string.downloads_download)) },
+            index = 1,
+            itemCount = 3,
+            onClick = {
+              menuOpen = false
+              onDownload()
+            },
+          )
+          AppDropdownMenuItem(
+            text = { Text(stringResource(R.string.delete)) },
+            index = 2,
+            itemCount = 3,
+            onClick = {
+              menuOpen = false
+              onRemove()
+            },
+          )
         }
       }
     }
