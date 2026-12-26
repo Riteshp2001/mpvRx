@@ -11,9 +11,7 @@ package app.gyrolet.mpvrx.ui.player.controls
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -66,11 +64,10 @@ fun PlayerPanels(
     contentAlignment = Alignment.CenterEnd,
     contentKey = { it.name },
     transitionSpec = {
-      if (reducedMotion) {
-        fadeIn(tween(90)) togetherWith fadeOut(tween(70))
-      } else {
-        fadeIn(tween(250)) togetherWith fadeOut(tween(200))
-      }
+      // Panels are the same right-rail presentation as playback sheets, so they share
+      // the sheet motion instead of a fade-only variant.
+      (AppMotion.Sheet.enter(slideFromEnd = true, reducedMotion = reducedMotion) togetherWith
+        AppMotion.Sheet.exit(slideFromEnd = true, reducedMotion = reducedMotion)).using(SizeTransform(clip = false))
     },
     modifier = modifier,
   ) { currentPanel ->

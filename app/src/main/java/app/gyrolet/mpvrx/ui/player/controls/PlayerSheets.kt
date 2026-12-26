@@ -17,6 +17,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +41,7 @@ import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
 import app.gyrolet.mpvrx.preferences.MpvConfigOverride
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
 import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitleSearchMode
 import app.gyrolet.mpvrx.ui.browser.dialogs.subtitlePickerExtensions
@@ -71,6 +75,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.sheets.SubtitlesSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VideoQualitySheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VideoZoomSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VisualizerStyleSheet
+import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.tv.TvDocumentUris
 import app.gyrolet.mpvrx.ui.tv.TvPickerActivity
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
@@ -121,6 +126,83 @@ fun PlayerSheets(
   statisticsAvailable: Boolean = true,
 ) {
   val qualityDownloadAction = rememberQualityDownloadAction(viewModel, sheetShown == Sheets.VideoQuality)
+  // Every sheet enters and leaves through this one transition, whatever dismissed it
+  // (close button, selection, back, scrim/drag, or a sheet-to-sheet swap). The rail
+  // presentation slides from the end edge; the bottom sheet slides from the bottom.
+  // SizeTransform is off: only alpha/translation animate, never layout.
+  val reducedMotion = AppMotion.playerReducedMotion()
+  val slideFromEnd = LocalPlaybackSheets.current
+  AnimatedContent(
+    targetState = sheetShown,
+    label = "playerSheets",
+    contentKey = { it.name },
+    transitionSpec = {
+      (AppMotion.Sheet.enter(slideFromEnd, reducedMotion) togetherWith
+        AppMotion.Sheet.exit(slideFromEnd, reducedMotion)).using(SizeTransform(clip = false))
+    },
+  ) { currentSheet ->
+    PlayerSheetContent(
+      sheetShown = currentSheet,
+      viewModel = viewModel,
+      subtitles = subtitles,
+      onAddSubtitle = onAddSubtitle,
+      onToggleSubtitle = onToggleSubtitle,
+      isSubtitleSelected = isSubtitleSelected,
+      subtitleSelectionIndicator = subtitleSelectionIndicator,
+      onRemoveSubtitle = onRemoveSubtitle,
+      audioTracks = audioTracks,
+      onAddAudio = onAddAudio,
+      onSelectAudio = onSelectAudio,
+      chapter = chapter,
+      chapters = chapters,
+      onSeekToChapter = onSeekToChapter,
+      decoder = decoder,
+      onUpdateDecoder = onUpdateDecoder,
+      speed = speed,
+      speedPresets = speedPresets,
+      onSpeedChange = onSpeedChange,
+      onAddSpeedPreset = onAddSpeedPreset,
+      onRemoveSpeedPreset = onRemoveSpeedPreset,
+      onStartSleepTimer = onStartSleepTimer,
+      onOpenPanel = onOpenPanel,
+      onShowSheet = onShowSheet,
+      onDismissRequest = onDismissRequest,
+      statisticsAvailable = statisticsAvailable,
+      qualityDownloadAction = qualityDownloadAction,
+    )
+  }
+}
+
+@Composable
+private fun PlayerSheetContent(
+  sheetShown: Sheets,
+  viewModel: app.gyrolet.mpvrx.ui.player.PlayerViewModel,
+  subtitles: ImmutableList<TrackNode>,
+  onAddSubtitle: (Uri) -> Unit,
+  onToggleSubtitle: (Int) -> Unit,
+  isSubtitleSelected: (Int) -> Boolean,
+  subtitleSelectionIndicator: (Int) -> String?,
+  onRemoveSubtitle: (Int) -> Unit,
+  audioTracks: ImmutableList<TrackNode>,
+  onAddAudio: (Uri) -> Unit,
+  onSelectAudio: (TrackNode) -> Unit,
+  chapter: Segment?,
+  chapters: ImmutableList<Segment>,
+  onSeekToChapter: (Int) -> Unit,
+  decoder: Decoder,
+  onUpdateDecoder: (Decoder) -> Unit,
+  speed: Float,
+  speedPresets: List<Float>,
+  onSpeedChange: (Float) -> Unit,
+  onAddSpeedPreset: (Float) -> Unit,
+  onRemoveSpeedPreset: (Float) -> Unit,
+  onStartSleepTimer: (Int, Boolean) -> Unit,
+  onOpenPanel: (Panels) -> Unit,
+  onShowSheet: (Sheets) -> Unit,
+  onDismissRequest: () -> Unit,
+  statisticsAvailable: Boolean = true,
+  qualityDownloadAction: ((TrackNode) -> Unit)? = null,
+) {
   if (sheetShown == Sheets.None) return
 
   DisposableEffect(sheetShown) {

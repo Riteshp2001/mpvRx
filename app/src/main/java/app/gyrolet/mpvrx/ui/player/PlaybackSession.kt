@@ -159,7 +159,15 @@ class PlaybackProperty<T> internal constructor(
 @Suppress("TooManyFunctions")
 object PlaybackSession : MPVLib.EventObserver {
   private const val TAG = "PlaybackSession"
-  private const val MAIN_THREAD_READ_TIMEOUT_MS = 2_000L
+  // A healthy property read answers in well under a millisecond; 500ms is already
+  // generous headroom. Blocking the main thread longer than this per read queues up
+  // input events behind repeated reads during a stall and ends in an input ANR.
+  private const val MAIN_THREAD_READ_TIMEOUT_MS = 500L
+
+  // After a timed-out read, fail main-thread reads fast for this long instead of
+  // re-blocking on every poll (e.g. once-per-second stats reads) while the core is
+  // still stalled behind the audio thread.
+  private const val MAIN_THREAD_READ_STALL_COOLDOWN_MS = 2_000L
 
   // Video decode failures in one burst before forcing software decoding (#1138), as many as mpv's
   // own hwdec-software-fallback needs. A decoder that rejects every frame fails at the frame rate;
@@ -453,6 +461,7 @@ object PlaybackSession : MPVLib.EventObserver {
       Thread(runnable, "mpv-main-read").apply { isDaemon = true }
     }
   private val stalledMainThreadRead = AtomicReference<Future<*>?>(null)
+  private val mainThreadReadStalledUntilMs = AtomicLong(0L)
   private val advancedPreferences by lazy {
     org.koin.java.KoinJavaComponent
       .get<AdvancedPreferences>(AdvancedPreferences::class.java)
@@ -4842,12 +4851,23 @@ object PlaybackSession : MPVLib.EventObserver {
       if (!stalled.isDone) return null
       stalledMainThreadRead.compareAndSet(stalled, null)
     }
+    if (SystemClock.elapsedRealtime() < mainThreadReadStalledUntilMs.get()) return null
     val future = mainThreadReadExecutor.submit(Callable { withReadyCore(null, read) })
     return try {
       future.get(MAIN_THREAD_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     } catch (_: TimeoutException) {
       stalledMainThreadRead.set(future)
+      mainThreadReadStalledUntilMs.set(
+        SystemClock.elapsedRealtime() + MAIN_THREAD_READ_STALL_COOLDOWN_MS,
+      )
       Log.w(TAG, "mpv did not answer '$property' within ${MAIN_THREAD_READ_TIMEOUT_MS}ms; skipping main-thread read")
+      null
+    } catch (_: InterruptedException) {
+      Thread.currentThread().interrupt()
+      stalledMainThreadRead.set(future)
+      mainThreadReadStalledUntilMs.set(
+        SystemClock.elapsedRealtime() + MAIN_THREAD_READ_STALL_COOLDOWN_MS,
+      )
       null
     } catch (e: ExecutionException) {
       throw e.cause ?: e

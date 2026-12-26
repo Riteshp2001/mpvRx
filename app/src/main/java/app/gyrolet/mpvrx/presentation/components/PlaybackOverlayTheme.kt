@@ -174,11 +174,13 @@ internal fun TrackSheet(
       val padding = PaddingValues(vertical = 8.dp)
       if (maxWidth >= if (hasLanguages) 688.dp else 536.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+          // Languages first, then adjustments, then the tracks themselves on the rail's
+          // end side: the swap the subtitle/audio sheets were asking for.
           if (hasLanguages) {
             LazyColumn(Modifier.width(152.dp), contentPadding = padding, content = languages)
           }
-          LazyColumn(Modifier.weight(1f), contentPadding = padding, content = tracks)
           LazyColumn(Modifier.weight(1f), contentPadding = padding, content = adjustments)
+          LazyColumn(Modifier.weight(1f), contentPadding = padding, content = tracks)
         }
       } else {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = padding) {

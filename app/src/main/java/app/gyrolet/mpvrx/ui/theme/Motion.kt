@@ -25,6 +25,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -96,6 +100,7 @@ object AppMotion {
     spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness)
 
   val EnterEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+  val ExitEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 
   /** A small, interruptible hand-off for changing actions; never changes their touch target. */
   fun iconChange(reduceMotion: Boolean): ContentTransform =
@@ -137,6 +142,47 @@ object AppMotion {
     /** Dp-specific variants for animateDpAsState. */
     val ExpressiveDp: SpringSpec<Dp> = spring(dampingRatio = 0.8f, stiffness = 380f)
     val StandardDp: SpringSpec<Dp> = spring(dampingRatio = 0.9f, stiffness = 700f)
+  }
+
+  /**
+   * The one sheet motion for every player sheet and panel: fade plus a short slide
+   * (a quarter of the screen at most) in and out. Only alpha and translation run —
+   * no size, blur or shadow work — so even lists stay cheap on low-end devices.
+   * Reduced motion keeps the fade and drops the slide.
+   */
+  object Sheet {
+    const val EnterMillis = 260
+    const val ExitMillis = 200
+    const val ReducedEnterMillis = 90
+    const val ReducedExitMillis = 70
+
+    fun enter(
+      slideFromEnd: Boolean,
+      reducedMotion: Boolean,
+    ): EnterTransition =
+      if (reducedMotion) {
+        fadeIn(tween(ReducedEnterMillis))
+      } else if (slideFromEnd) {
+        fadeIn(tween(EnterMillis, easing = EnterEasing)) +
+          slideInHorizontally(tween(EnterMillis, easing = EnterEasing)) { it / 4 }
+      } else {
+        fadeIn(tween(EnterMillis, easing = EnterEasing)) +
+          slideInVertically(tween(EnterMillis, easing = EnterEasing)) { it / 4 }
+      }
+
+    fun exit(
+      slideFromEnd: Boolean,
+      reducedMotion: Boolean,
+    ): ExitTransition =
+      if (reducedMotion) {
+        fadeOut(tween(ReducedExitMillis))
+      } else if (slideFromEnd) {
+        fadeOut(tween(ExitMillis, easing = ExitEasing)) +
+          slideOutHorizontally(tween(ExitMillis, easing = ExitEasing)) { it / 4 }
+      } else {
+        fadeOut(tween(ExitMillis, easing = ExitEasing)) +
+          slideOutVertically(tween(ExitMillis, easing = ExitEasing)) { it / 4 }
+      }
   }
 
   /** Effect animations — color and alpha transitions (no overshoot). */
