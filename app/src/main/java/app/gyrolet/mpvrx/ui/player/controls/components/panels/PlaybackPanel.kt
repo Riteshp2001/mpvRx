@@ -39,7 +39,7 @@ internal fun PlaybackPanel(
   modifier: Modifier = Modifier,
   header: @Composable () -> Unit,
   scrollContent: Boolean = true,
-  maxPanelWidth: Dp = 544.dp,
+  maxPanelWidth: Dp = 640.dp,
   content: @Composable () -> Unit,
 ) {
   PlaybackOverlay(onDismissRequest, modifier, maxPanelWidth) {
