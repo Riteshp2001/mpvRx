@@ -12,7 +12,11 @@ package app.gyrolet.mpvrx.ui.player.controls.components.panels
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -36,13 +40,28 @@ fun VideoSettingsPanel(
       )
     },
   ) {
-    Column(
-      Modifier.padding(MaterialTheme.spacing.medium),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      VideoSettingsFilterPresetsCard(shape = TrackShape)
-      VideoSettingsFiltersCard(shape = TrackShape)
-      VideoSettingsDebandCard(shape = TrackShape)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+      val wide = maxWidth >= 500.dp
+      Column(
+        Modifier.padding(MaterialTheme.spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        // Presets span the full width (their chips reflow to one row); below them
+        // Filters and Deband sit side by side in the wide rail.
+        VideoSettingsFilterPresetsCard(shape = TrackShape)
+        if (wide) {
+          Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Box(Modifier.weight(1f)) { VideoSettingsFiltersCard(shape = TrackShape) }
+            Box(Modifier.weight(1f)) { VideoSettingsDebandCard(shape = TrackShape) }
+          }
+        } else {
+          VideoSettingsFiltersCard(shape = TrackShape)
+          VideoSettingsDebandCard(shape = TrackShape)
+        }
+      }
     }
   }
 }

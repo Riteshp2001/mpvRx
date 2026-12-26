@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -261,6 +262,8 @@ private fun PlayerControlPanel(
   PlaybackPanel(
     onDismissRequest = onDismissRequest,
     modifier = Modifier.fillMaxSize(),
+    // Wider rail so every drawer button fits in a 4-column grid without scrolling.
+    maxPanelWidth = 640.dp,
     header = { PlayerControlPanelHeader(onDismissRequest) },
   ) {
     CompositionLocalProvider(
@@ -293,43 +296,48 @@ private fun PlayerControlPanelContent(
   activeButtons: Set<PlayerButton>,
   renderButton: @Composable (PlayerButton) -> Unit,
 ) {
-  // A weighted 3-column grid never wraps because of density, font scale, or icon sizes.
-  // Fixed rows preserve control order; the final row never stretches missing cells.
+  // A weighted grid never wraps because of density, font scale, or icon sizes. The column
+  // count follows the (widened) panel width so all buttons fit without scrolling; fixed
+  // rows preserve control order and the final row never stretches missing cells.
   val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-  val tileHeight = ((screenHeight - 148.dp) / 3f).coerceIn(68.dp, 104.dp)
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val columnCount = if (maxWidth >= 480.dp) 4 else PANEL_COLUMN_COUNT
+    val rowCount = ((buttons.size + columnCount - 1) / columnCount).coerceAtLeast(1)
+    val tileHeight = ((screenHeight - 148.dp) / rowCount.toFloat()).coerceIn(64.dp, 104.dp)
 
-  Column(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
-        .tvFocusGroup(),
-    verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
-  ) {
-    buttons.chunked(PANEL_COLUMN_COUNT).forEachIndexed { rowIndex, rowButtons ->
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
-      ) {
-        rowButtons.forEachIndexed { columnIndex, button ->
-          PlayerControlTile(
-            button = button,
-            active = button in activeButtons,
-            renderButton = renderButton,
-            tileHeight = tileHeight,
-            shape =
-              rememberConnectedShape(
-                index = rowIndex * PANEL_COLUMN_COUNT + columnIndex,
-                itemCount = buttons.size,
-                layout = ConnectedLayout.Grid,
-                columns = PANEL_COLUMN_COUNT,
-                tokens = AppConnectedControlShapeTokens,
-              ),
-            modifier = Modifier.weight(1f),
-          )
-        }
-        repeat(PANEL_COLUMN_COUNT - rowButtons.size) {
-          Spacer(Modifier.weight(1f))
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+          .tvFocusGroup(),
+      verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+    ) {
+      buttons.chunked(columnCount).forEachIndexed { rowIndex, rowButtons ->
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+        ) {
+          rowButtons.forEachIndexed { columnIndex, button ->
+            PlayerControlTile(
+              button = button,
+              active = button in activeButtons,
+              renderButton = renderButton,
+              tileHeight = tileHeight,
+              shape =
+                rememberConnectedShape(
+                  index = rowIndex * columnCount + columnIndex,
+                  itemCount = buttons.size,
+                  layout = ConnectedLayout.Grid,
+                  columns = columnCount,
+                  tokens = AppConnectedControlShapeTokens,
+                ),
+              modifier = Modifier.weight(1f),
+            )
+          }
+          repeat(columnCount - rowButtons.size) {
+            Spacer(Modifier.weight(1f))
+          }
         }
       }
     }

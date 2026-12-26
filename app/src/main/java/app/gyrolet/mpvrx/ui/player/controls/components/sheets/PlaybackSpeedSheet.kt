@@ -10,15 +10,17 @@
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -52,6 +54,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlaybackSpeedSheet(
   speed: Float,
@@ -83,7 +86,6 @@ fun PlaybackSpeedSheet(
     onDismissRequest = onDismissRequest,
     title = stringResource(R.string.btn_label_speed),
     leadingIcon = Icons.RoundedFilled.Speed,
-    customMaxWidth = 520.dp,
     showDragHandle = false,
   ) {
     Column(
@@ -160,22 +162,20 @@ fun PlaybackSpeedSheet(
         }
       }
 
-      // Chips and Add/Remove Button
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
+      // Presets wrap in a FlowRow so every preset is visible in the wider rail
+      // instead of hiding off the right edge of a horizontally scrolling row.
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val defaultPresets =
           remember {
             listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f)
           }
 
-        LazyRow(
-          modifier = Modifier.weight(1f),
+        FlowRow(
+          modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          items(speedPresets, key = { it }) { presetSpeed ->
+          speedPresets.forEach { presetSpeed ->
             val isDefault = defaultPresets.any { kotlin.math.abs(it - presetSpeed) < 0.001f }
             val isSelected = kotlin.math.abs(presetSpeed - sliderSpeed) < 0.01f
             val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
@@ -230,24 +230,30 @@ fun PlaybackSpeedSheet(
           }
         }
 
-        // Add / Remove Preset Buttons
+        // Add / Remove Preset Buttons. The row's height is reserved even when neither
+        // action applies (saved default), so the chips above never jump.
         val isCurrentSpeedSaved = speedPresets.any { kotlin.math.abs(it - sliderSpeed) < 0.001f }
         val isDefaultPreset = defaultPresets.any { kotlin.math.abs(it - sliderSpeed) < 0.001f }
 
-        if (isCurrentSpeedSaved && !isDefaultPreset) {
-          PlayerSheetAction(
-            icon = Icons.RoundedFilled.Remove,
-            label = stringResource(R.string.ui_remove),
-            onClick = { onRemoveSpeedPreset(sliderSpeed) },
-            enabled = speedControlEnabled,
-          )
-        } else if (!isCurrentSpeedSaved) {
-          PlayerSheetAction(
-            icon = Icons.RoundedFilled.Add,
-            label = stringResource(R.string.ui_add),
-            onClick = { onAddSpeedPreset(sliderSpeed) },
-            enabled = speedControlEnabled,
-          )
+        Box(
+          Modifier.fillMaxWidth().heightIn(min = 48.dp),
+          contentAlignment = Alignment.CenterEnd,
+        ) {
+          if (isCurrentSpeedSaved && !isDefaultPreset) {
+            PlayerSheetAction(
+              icon = Icons.RoundedFilled.Remove,
+              label = stringResource(R.string.ui_remove),
+              onClick = { onRemoveSpeedPreset(sliderSpeed) },
+              enabled = speedControlEnabled,
+            )
+          } else if (!isCurrentSpeedSaved) {
+            PlayerSheetAction(
+              icon = Icons.RoundedFilled.Add,
+              label = stringResource(R.string.ui_add),
+              onClick = { onAddSpeedPreset(sliderSpeed) },
+              enabled = speedControlEnabled,
+            )
+          }
         }
       }
 

@@ -341,7 +341,8 @@ internal fun AudioPlayerScreen(
   Box(modifier = modifier.fillMaxSize()) {
     CompositionLocalProvider(
       LocalLiquidGlassPlayerKind provides LiquidGlassPlayerKind.Audio,
-      LocalPlaybackSheets provides true,
+      // Music player keeps the old bottom-sheet presentation; the right-side playback
+      // overlay rail is video-only.
       LocalPlayerLiquidGlassActive provides enableLiquidGlass,
       LocalKyantPlayerBackdrop provides audioBackdrop.takeIf { enableLiquidGlass },
     ) {
@@ -375,7 +376,6 @@ internal fun AudioPlayerScreen(
     CompositionLocalProvider(
       LocalKyantPlayerBackdrop provides audioBackdrop.takeIf { enableLiquidGlass },
       LocalLiquidGlassPlayerKind provides LiquidGlassPlayerKind.Audio,
-      LocalPlaybackSheets provides true,
       LocalPlayerLiquidGlassActive provides enableLiquidGlass,
     ) {
       PlayerSheets(

@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -106,7 +107,7 @@ internal fun PlaybackOverlay(
       Box(
         Modifier.matchParentSize()
           .drawWithCache {
-            val side = Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.88f), Color.Transparent))
+            val side = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)))
             val top = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.60f), Color.Transparent))
             val shade = Color.Black.copy(alpha = if (size.width > size.height) 0.34f else 0.60f)
             onDrawBehind {
@@ -120,11 +121,21 @@ internal fun PlaybackOverlay(
       BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
         val horizontal = if (this.maxWidth >= 720.dp) 40.dp else 16.dp
         val vertical = if (maxHeight >= 420.dp) 28.dp else 12.dp
+        val reducedMotion = AppMotion.playerReducedMotion()
         Column(
-          Modifier.align(AbsoluteAlignment.BottomLeft)
+          Modifier.align(AbsoluteAlignment.BottomRight)
             .padding(horizontal = horizontal, vertical = vertical)
             .widthIn(max = railWidth).fillMaxWidth()
-            .heightIn(max = 620.dp)
+            // Fill the available height (instead of a fixed 620dp cap) so tall
+            // content fits without scrolling; short content still wraps.
+            .heightIn(max = (maxHeight - vertical).coerceAtLeast(240.dp))
+            // Grow/shrink instead of jumping when a section appears or is hidden: the
+            // bottom-right corner (and therefore the header's screen edge) stays pinned
+            // while the size animates, instead of the whole rail snapping to a new origin.
+            .animateContentSize(
+              animationSpec =
+                if (reducedMotion) androidx.compose.animation.core.snap() else AppMotion.Spatial.StandardSize,
+            )
             .tvFocusGroup().tvInitialFocus(focus)
             .pointerInput(Unit) {}
             .semantics { dismiss { onDismissRequest(); true } },
@@ -151,7 +162,7 @@ internal fun TrackSheet(
   PlaybackOverlay(
     onDismissRequest = onDismissRequest,
     modifier = Modifier.semantics { paneTitle = title },
-    railWidth = if (window.width > window.height && window.width >= 800.dp) 920.dp else 444.dp,
+    railWidth = if (window.width > window.height && window.width >= 720.dp) 960.dp else 444.dp,
   ) {
     PlaybackPanelHeader(title, onDismissRequest)
     BoxWithConstraints(modifier.fillMaxWidth().weight(1f, fill = false)) {
@@ -206,7 +217,7 @@ internal fun PlaybackOptions(
   PlaybackOverlay(
     onDismissRequest = close,
     modifier = Modifier.graphicsLayer { alpha = opacity.value }.semantics { if (title != null) paneTitle = title },
-    railWidth = preferredWidth ?: if (title == null) 760.dp else 560.dp,
+    railWidth = preferredWidth ?: if (title == null) 760.dp else 640.dp,
   ) {
     if (title != null) {
       Row(

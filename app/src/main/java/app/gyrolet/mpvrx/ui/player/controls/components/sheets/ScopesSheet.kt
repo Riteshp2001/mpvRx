@@ -15,11 +15,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -51,6 +51,7 @@ import app.gyrolet.mpvrx.ui.player.scopes.VideoScopeMode
 import app.gyrolet.mpvrx.ui.theme.spacing
 import kotlinx.collections.immutable.ImmutableList
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScopesSheet(
   viewModel: PlayerViewModel,
@@ -132,9 +133,10 @@ fun ScopesSheet(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
           )
-          Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
           ) {
             audioTracks.forEach { track ->
               FilterChip(
@@ -225,6 +227,7 @@ fun ScopesSheet(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScopeOptionRow(
   label: String,
@@ -233,13 +236,13 @@ private fun ScopeOptionRow(
   valueLabel: (Int) -> String,
   onSelect: (Int) -> Unit,
 ) {
-  Row(
-    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
+  Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller)) {
     Text(label, style = MaterialTheme.typography.labelLarge)
-    Spacer(Modifier.width(2.dp))
+    FlowRow(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
+      verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
+    ) {
     values.forEach { value ->
       FilterChip(
         selected = selected == value,
@@ -252,6 +255,7 @@ private fun ScopeOptionRow(
             selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
           ),
       )
+    }
     }
   }
 }

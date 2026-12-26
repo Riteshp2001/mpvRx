@@ -122,7 +122,7 @@ fun PlayerPanels(
   }
 }
 
-val CARDS_MAX_WIDTH = 420.dp
+val CARDS_MAX_WIDTH = 640.dp
 val panelCardsColors: @Composable () -> CardColors = {
   val ink = MaterialTheme.colorScheme.onSurface
   CardDefaults.cardColors(

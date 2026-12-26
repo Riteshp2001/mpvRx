@@ -5,9 +5,11 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -187,7 +189,7 @@ internal fun PlayerSettingsPanel(
         onDismissRequest = close,
         modifier = Modifier.semantics { paneTitle = resources.getString(R.string.player_settings_title) },
         scrollContent = false,
-        maxPanelWidth = 520.dp,
+        maxPanelWidth = 760.dp,
         header = {
           val current = backStack.lastOrNull()
           val title =
@@ -383,8 +385,12 @@ private fun SettingsPanelHome(
         modifier = Modifier.padding(horizontal = 12.dp),
       )
     }
+    BoxWithConstraints(Modifier.weight(1f)) {
+      // Wide rail: categories form a two-column grid; favorites/search results below
+      // stay single-column because their title + pin-button rows need the width.
+      val wideCategories = maxWidth >= 560.dp
     LazyColumn(
-      modifier = Modifier.weight(1f),
+      modifier = Modifier.fillMaxSize(),
       contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
       verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
@@ -430,23 +436,71 @@ private fun SettingsPanelHome(
             style = MaterialTheme.typography.labelLarge,
           )
         }
-        itemsIndexed(categories) { index, category ->
-          Surface(
-            onClick = {
-              showScreen(category.screen)
-              onNavigate()
-            },
-            shape = rememberConnectedShape(index, categories.size, ConnectedLayout.Vertical),
-            color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-          ) {
-            Row(
-              Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
+        if (wideCategories) {
+          categories.chunked(2).forEachIndexed { rowIndex, rowCategories ->
+            item(key = "settings_category_row_$rowIndex") {
+              Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+              ) {
+                rowCategories.forEachIndexed { columnIndex, category ->
+                  val index = rowIndex * 2 + columnIndex
+                  Surface(
+                    onClick = {
+                      showScreen(category.screen)
+                      onNavigate()
+                    },
+                    shape =
+                      rememberConnectedShape(
+                        index,
+                        categories.size,
+                        ConnectedLayout.Grid,
+                        columns = 2,
+                      ),
+                    color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.weight(1f),
+                  ) {
+                    Row(
+                      Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                      Icon(category.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                      Text(
+                        stringResource(category.title),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                      )
+                      Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp))
+                    }
+                  }
+                }
+                if (rowCategories.size == 1) {
+                  Spacer(Modifier.weight(1f))
+                }
+              }
+            }
+          }
+        } else {
+          itemsIndexed(categories) { index, category ->
+            Surface(
+              onClick = {
+                showScreen(category.screen)
+                onNavigate()
+              },
+              shape = rememberConnectedShape(index, categories.size, ConnectedLayout.Vertical),
+              color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
-              Icon(category.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-              Text(stringResource(category.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-              Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp))
+              Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                Icon(category.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(stringResource(category.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp))
+              }
             }
           }
         }
@@ -461,6 +515,7 @@ private fun SettingsPanelHome(
           }
         }
       }
+    }
     }
   }
 }

@@ -13,15 +13,22 @@ import android.content.res.Configuration
 import android.text.format.DateUtils
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -29,6 +36,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,15 +49,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -85,18 +99,25 @@ fun MoreSheet(
   val mpvConfStorageLocation by advancedPreferences.mpvConfStorageUri.collectAsState()
   val showActionLabels = LocalConfiguration.current.orientation != Configuration.ORIENTATION_PORTRAIT
 
+  // Video overlay: tools live in their own column (like the audio sheet's adjustments
+  // column) instead of a cramped, horizontally scrolling header row. Other hosts keep
+  // the original header actions and chip rows.
+  val useOverlayLayout = LocalPlaybackSheets.current
+  val timerLabel =
+    if (remainingTime == 0) {
+      stringResource(R.string.timer_title)
+    } else {
+      stringResource(R.string.timer_remaining, DateUtils.formatElapsedTime(remainingTime.toLong()))
+    }
+
   PlayerSheet(
     onDismissRequest,
     modifier,
     title = stringResource(R.string.player_sheets_more_title),
     scrollHeaderActions = true,
+    customMaxWidth = if (useOverlayLayout) 760.dp else null,
     actions = {
-      val timerLabel =
-        if (remainingTime == 0) {
-          stringResource(R.string.timer_title)
-        } else {
-          stringResource(R.string.timer_remaining, DateUtils.formatElapsedTime(remainingTime.toLong()))
-        }
+      if (!useOverlayLayout) {
       MoreHeaderAction(
         Icons.RoundedFilled.Timer,
         timerLabel,
@@ -136,8 +157,34 @@ fun MoreSheet(
           onEnterSettingsPanel,
         )
       }
+      }
     },
   ) {
+    if (useOverlayLayout) {
+      MoreOverlayBody(
+        timerLabel = timerLabel,
+        remainingTime = remainingTime,
+        showStatistics = showStatistics,
+        statisticsPage = statisticsPage,
+        onOpenSleepTimerSheet = onOpenSleepTimerSheet,
+        onEnterEqualizerSheet = onEnterEqualizerSheet,
+        equalizerEnabled = equalizerEnabled,
+        onEnterFiltersPanel = onEnterFiltersPanel,
+        filtersEnabled = filtersEnabled,
+        onEnterLuaScriptsPanel = onEnterLuaScriptsPanel,
+        scriptsEnabled = mpvConfStorageLocation.isNotBlank(),
+        scriptsHighlighted = enableLuaScripts && selectedLuaScripts.isNotEmpty(),
+        scriptsLabel = if (selectedLuaScripts.isEmpty()) "Scripts" else "Scripts (${selectedLuaScripts.size})",
+        onEnterSettingsPanel = onEnterSettingsPanel,
+        anime4KUiState = anime4KUiState,
+        anime4KEnabled = anime4KEnabled,
+        onAnime4KModeSelected = onAnime4KModeSelected,
+        onStatisticsPageSelected = { page ->
+          PlaybackSession.setStatisticsPage(page)
+          if (page != 0) onDismissRequest()
+        },
+      )
+    } else {
     Column(
       modifier =
         Modifier
@@ -224,6 +271,7 @@ fun MoreSheet(
         }
       }
     }
+    }
   }
 }
 
@@ -247,6 +295,266 @@ private fun MoreHeaderAction(
         val color = if (enabled && highlighted) MaterialTheme.colorScheme.primary else LocalContentColor.current
         Icon(icon, contentDescription = null, tint = color)
         Text(label, color = color, maxLines = 1)
+      }
+    }
+  }
+}
+
+@Composable
+private fun MoreOverlayBody(
+  timerLabel: String,
+  remainingTime: Int,
+  showStatistics: Boolean,
+  statisticsPage: Int,
+  onOpenSleepTimerSheet: () -> Unit,
+  onEnterEqualizerSheet: (() -> Unit)?,
+  equalizerEnabled: Boolean,
+  onEnterFiltersPanel: () -> Unit,
+  filtersEnabled: Boolean,
+  onEnterLuaScriptsPanel: () -> Unit,
+  scriptsEnabled: Boolean,
+  scriptsHighlighted: Boolean,
+  scriptsLabel: String,
+  onEnterSettingsPanel: (() -> Unit)?,
+  anime4KUiState: Anime4KUiState,
+  anime4KEnabled: Boolean,
+  onAnime4KModeSelected: (Anime4KManager.Mode) -> Unit,
+  onStatisticsPageSelected: (Int) -> Unit,
+) {
+  val statsLabels =
+    (0..8).map { page ->
+      when (page) {
+        0 -> stringResource(R.string.player_sheets_tracks_off)
+        8 -> stringResource(R.string.player_sheets_stats_page_console)
+        else -> stringResource(R.string.player_sheets_stats_page_chip, page)
+      }
+    }
+  val animeModes = Anime4KManager.Mode.entries
+  val animeLabels = animeModes.map { stringResource(it.titleRes) }
+  val animeSelectedIndex = animeModes.indexOfFirst { it.name == anime4KUiState.selectedMode }.coerceAtLeast(0)
+
+  @Composable
+  fun toolsColumn(scrollable: Boolean) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      MoreToolRow(
+        icon = Icons.RoundedFilled.Timer,
+        label = timerLabel,
+        onClick = onOpenSleepTimerSheet,
+        highlighted = remainingTime > 0,
+      )
+      if (onEnterEqualizerSheet != null) {
+        MoreToolRow(
+          icon = Icons.RoundedFilled.Equalizer,
+          label = stringResource(R.string.btn_label_equalizer),
+          onClick = onEnterEqualizerSheet,
+          enabled = equalizerEnabled,
+        )
+      }
+      MoreToolRow(
+        icon = Icons.RoundedFilled.Tune,
+        label = stringResource(R.string.player_sheets_filters_title),
+        onClick = onEnterFiltersPanel,
+        enabled = filtersEnabled,
+      )
+      MoreToolRow(
+        icon = Icons.RoundedFilled.Code,
+        label = scriptsLabel,
+        onClick = onEnterLuaScriptsPanel,
+        enabled = scriptsEnabled,
+        highlighted = scriptsHighlighted,
+      )
+      if (onEnterSettingsPanel != null) {
+        MoreToolRow(
+          icon = Icons.RoundedFilled.Settings,
+          label = stringResource(R.string.ui_settings),
+          onClick = onEnterSettingsPanel,
+        )
+      }
+    }
+  }
+
+  @Composable
+  fun optionsColumn(scrollable: Boolean, optionColumns: Int) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      if (showStatistics) {
+        Text(
+          text = stringResource(R.string.player_sheets_stats_page_title),
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        MoreOptionGrid(
+          labels = statsLabels,
+          selectedIndex = statisticsPage.coerceIn(statsLabels.indices),
+          columns = optionColumns,
+          onSelect = onStatisticsPageSelected,
+        )
+      }
+      if (anime4KUiState.isAvailable) {
+        Text(
+          text = stringResource(R.string.anime4k_mode_title),
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        if (anime4KUiState.isHighResolution && !anime4KUiState.enableIn4k) {
+          Text(
+            text = stringResource(R.string.ui_not_available_for_4k_8k_video),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+          )
+        }
+        MoreOptionGrid(
+          labels = animeLabels,
+          selectedIndex = animeSelectedIndex,
+          columns = 2,
+          enabledFor = { index ->
+            anime4KEnabled && (anime4KUiState.allowHighRes || animeModes[index] == Anime4KManager.Mode.OFF)
+          },
+          onSelect = { index -> onAnime4KModeSelected(animeModes[index]) },
+        )
+      }
+    }
+  }
+
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (maxWidth >= 540.dp) {
+      // Audio-sheet style: tools in their own column, options in a second column;
+      // each column scrolls independently inside a fixed height, so nothing jumps.
+      Row(
+        modifier = Modifier.fillMaxWidth().height(440.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        Box(Modifier.weight(1f)) { toolsColumn(scrollable = true) }
+        Box(Modifier.weight(1f)) { optionsColumn(scrollable = true, optionColumns = 3) }
+      }
+    } else {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        toolsColumn(scrollable = false)
+        optionsColumn(scrollable = false, optionColumns = 3)
+      }
+    }
+  }
+}
+
+@Composable
+private fun MoreToolRow(
+  icon: AppIcon,
+  label: String,
+  onClick: () -> Unit,
+  enabled: Boolean = true,
+  highlighted: Boolean = false,
+) {
+  Surface(
+    onClick = onClick,
+    enabled = enabled,
+    shape = TrackShape,
+    color =
+      if (highlighted) {
+        MaterialTheme.colorScheme.primaryContainer
+      } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+      },
+    contentColor =
+      if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      val tint =
+        if (highlighted) {
+          MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+          MaterialTheme.colorScheme.primary
+        }
+      Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+      Text(
+        label,
+        Modifier.weight(1f),
+        style = MaterialTheme.typography.bodyLarge,
+        fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Icon(
+        Icons.RoundedFilled.ChevronRight,
+        contentDescription = null,
+        modifier = Modifier.size(18.dp),
+        tint = LocalContentColor.current.copy(alpha = 0.6f),
+      )
+    }
+  }
+}
+
+@Composable
+private fun MoreOptionGrid(
+  labels: List<String>,
+  selectedIndex: Int,
+  columns: Int,
+  enabledFor: (Int) -> Boolean = { true },
+  onSelect: (Int) -> Unit,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    labels.chunked(columns).forEachIndexed { rowIndex, rowLabels ->
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        rowLabels.forEachIndexed { columnIndex, label ->
+          val index = rowIndex * columns + columnIndex
+          val selected = index == selectedIndex
+          val enabled = enabledFor(index)
+          Surface(
+            shape = TrackShape,
+            color =
+              if (selected) {
+                MaterialTheme.colorScheme.primaryContainer
+              } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+              },
+            contentColor =
+              if (selected) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current,
+            modifier =
+              Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clip(TrackShape)
+                .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
+          ) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+              Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.48f),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+        }
+        repeat(columns - rowLabels.size) { Spacer(Modifier.weight(1f)) }
       }
     }
   }
@@ -284,12 +592,17 @@ fun SleepTimerSheet(
           .padding(horizontal = 20.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      if (remainingTime > 0) {
-        Text(
-          text = stringResource(R.string.timer_remaining, DateUtils.formatElapsedTime(remainingTime.toLong())),
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      // Height reserved while no timer runs, so starting one does not jump the sheet.
+      Text(
+        text =
+          if (remainingTime > 0) {
+            stringResource(R.string.timer_remaining, DateUtils.formatElapsedTime(remainingTime.toLong()))
+          } else {
+            ""
+          },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp),
+      )
       SleepTimerMinutesSlider(
         valueMinutes = minutes,
         onValueChange = { minutes = it },
