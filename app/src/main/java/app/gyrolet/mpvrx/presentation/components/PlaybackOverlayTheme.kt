@@ -5,8 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -26,7 +24,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,16 +51,6 @@ internal val LocalPlaybackSheets = staticCompositionLocalOf { false }
 internal val LocalOverlayStyle = staticCompositionLocalOf { false }
 internal val TrackShape = RoundedCornerShape(12.dp)
 
-/** Shared player-only dimensions; library screens keep their own Material theme. */
-internal object PlaybackPanelStyle {
-  val shape = RoundedCornerShape(24.dp)
-  val contentInset = 8.dp
-  val headerInset = 8.dp
-  val headerMinHeight = 56.dp
-  val headerSpacing = 8.dp
-  val sectionSpacing = 8.dp
-}
-
 @Composable
 internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), content: @Composable () -> Unit) {
   val primary = MaterialTheme.colorScheme.primary
@@ -87,7 +74,7 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
       surfaceContainerHighest = Color(0xFF34343A),
     )
   }
-  val shapes = remember { Shapes(small = TrackShape, medium = TrackShape, large = TrackShape, extraLarge = PlaybackPanelStyle.shape) }
+  val shapes = remember { Shapes(small = TrackShape, medium = TrackShape, large = TrackShape, extraLarge = RoundedCornerShape(16.dp)) }
   CompositionLocalProvider(
     LocalOverlayStyle provides true,
     LocalCompactSheetControls provides true,
@@ -105,7 +92,6 @@ internal fun PlaybackOverlay(
   modifier: Modifier = Modifier,
   railWidth: Dp = 444.dp,
   useFrostedGlass: Boolean = true,
-  stableHeight: Boolean = false,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val focus = rememberTvInitialFocusRequester()
@@ -115,9 +101,9 @@ internal fun PlaybackOverlay(
       Box(
         Modifier.matchParentSize()
           .drawWithCache {
-            val side = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.66f)))
-            val top = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent))
-            val shade = Color.Black.copy(alpha = if (size.width > size.height) 0.24f else 0.42f)
+            val side = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)))
+            val top = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.60f), Color.Transparent))
+            val shade = Color.Black.copy(alpha = if (size.width > size.height) 0.34f else 0.60f)
             onDrawBehind {
               drawRect(side)
               drawRect(shade)
@@ -136,16 +122,10 @@ internal fun PlaybackOverlay(
           if (glass) {
             Modifier.playerGlassSurface(
               backdrop = LocalKyantPlayerBackdrop.current,
-              shape = PlaybackPanelStyle.shape,
+              shape = RoundedCornerShape(24.dp),
               containerColor = MaterialTheme.colorScheme.surface,
-            )
-          } else {
-            // Same rail silhouette without a GPU backdrop effect. The video remains visible outside it.
-            Modifier
-              .clip(PlaybackPanelStyle.shape)
-              .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f))
-              .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), PlaybackPanelStyle.shape)
-          }
+            ).padding(horizontal = 10.dp, vertical = 6.dp)
+          } else Modifier
         Column(
           Modifier.align(AbsoluteAlignment.BottomRight)
             .padding(horizontal = horizontal, vertical = vertical)
@@ -153,15 +133,14 @@ internal fun PlaybackOverlay(
             // Fill the available height (instead of a fixed 620dp cap) so tall
             // content fits without scrolling; short content still wraps.
             .heightIn(max = maxHeight)
-            // Settings pages keep their header and viewport fixed while individual sections expand.
-            // Small transient sheets may still wrap around their content.
-            .then(if (stableHeight) Modifier.fillMaxHeight() else Modifier)
+            // Grow/shrink instead of jumping when a section appears or is hidden: the
+            // bottom-right corner (and therefore the header's screen edge) stays pinned
+            // while the size animates, instead of the whole rail snapping to a new origin.
             .animateContentSize(
               animationSpec =
-                if (reducedMotion || stableHeight) androidx.compose.animation.core.snap() else AppMotion.Spatial.StandardSize,
+                if (reducedMotion) androidx.compose.animation.core.snap() else AppMotion.Spatial.StandardSize,
             )
             .then(material)
-            .padding(horizontal = PlaybackPanelStyle.contentInset, vertical = 6.dp)
             .tvFocusGroup().tvInitialFocus(focus)
             .pointerInput(Unit) {}
             .semantics { dismiss { onDismissRequest(); true } },
@@ -189,13 +168,12 @@ internal fun TrackSheet(
     onDismissRequest = onDismissRequest,
     modifier = Modifier.semantics { paneTitle = title },
     railWidth = if (window.width > window.height && window.width >= 600.dp) 960.dp else 444.dp,
-    stableHeight = window.width > window.height && window.width >= 600.dp,
   ) {
     PlaybackPanelHeader(title, onDismissRequest)
     BoxWithConstraints(modifier.fillMaxWidth().weight(1f, fill = false)) {
       val padding = PaddingValues(vertical = 8.dp)
-      if (maxWidth >= if (hasLanguages) 840.dp else 720.dp) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      if (maxWidth >= if (hasLanguages) 688.dp else 536.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
           if (hasLanguages) {
             LazyColumn(Modifier.width(152.dp), contentPadding = padding, content = languages)
           }

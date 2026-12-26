@@ -55,7 +55,6 @@ private const val UNIFORM_TEXT_SCALE = 0.72f
 internal fun PlaybackFormatBadgeRow(
   modifier: Modifier = Modifier,
   tvButtonBackground: Color? = null,
-  compact: Boolean = false,
 ) {
   val preferences = koinInject<AppearancePreferences>()
   val showBadges by preferences.showMediaFormatBadges.collectAsState()
@@ -83,16 +82,11 @@ internal fun PlaybackFormatBadgeRow(
   PlayerControlSurface(BadgeRailShape, modifier, baseColor = tvButtonBackground) {
     MediaFormatBadges(
       badges = badges,
-      modifier = Modifier.padding(
-        horizontal = if (compact) 8.dp else 10.dp,
-        vertical = if (compact) 4.dp else 5.dp,
-      ),
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
       foreground = foreground,
       background = surfaceColor,
       inkEdge = inkEdge,
       colorize = colorizeBadges,
-      logoHeight = if (compact) 16.dp else MediaBadgeLogoHeight,
-      badgeSpacing = if (compact) 6.dp else 8.dp,
     )
   }
 }

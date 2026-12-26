@@ -172,7 +172,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.BrightnessSlider
 import app.gyrolet.mpvrx.ui.player.controls.components.BufferingPhase
 import app.gyrolet.mpvrx.ui.player.controls.components.ControlsButton
 import app.gyrolet.mpvrx.ui.player.controls.components.HorizontalSeekPlayerUpdate
-import app.gyrolet.mpvrx.ui.player.controls.components.SeekbarScrubPlayerUpdate
 import app.gyrolet.mpvrx.ui.player.controls.components.LocalForceDarkPlayerButtonsBackground
 import app.gyrolet.mpvrx.ui.player.controls.components.LocalPlayerButtonsOpacity
 import app.gyrolet.mpvrx.ui.player.controls.components.MediaScopesOverlay
@@ -1531,7 +1530,7 @@ fun PlayerControls(
                   is PlayerUpdates.StartedAfresh -> showResumeIndicatorOverlay
                   is PlayerUpdates.HorizontalSeek -> showActionFeedbackOverlay
                   is PlayerUpdates.FrameInfo -> true // Groups 3/4 — not in scope
-                  is PlayerUpdates.None -> isSeeking && showActionFeedbackOverlay
+                  is PlayerUpdates.None -> false
                 }
               val aspectRatio by viewModel.videoAspect.collectAsState()
               val currentAspectRatio by viewModel.currentAspectRatio.collectAsState()
@@ -1715,7 +1714,7 @@ fun PlayerControls(
                         TextPlayerUpdate((currentPlayerUpdate as PlayerUpdates.ProviderStatusText).value)
 
                       is PlayerUpdates.VideoZoom -> {
-                        val zoomPercentage = (app.gyrolet.mpvrx.ui.player.videoZoomMultiplier(videoZoom) * 100 + 0.5f).toInt()
+                        val zoomPercentage = (videoZoom * 100).toInt()
                         TextPlayerUpdate(String.format("Zoom: %d%%", zoomPercentage))
                       }
 
@@ -1737,7 +1736,6 @@ fun PlayerControls(
                         HorizontalSeekPlayerUpdate(
                           startPosition = seekUpdate.startPosition,
                           position = viewModel.precisePosition,
-                          chapters = if (showChapterIndicators) chapters else emptyList(),
                         )
                       }
 
@@ -1810,14 +1808,7 @@ fun PlayerControls(
                         TextPlayerUpdate(text)
                       }
 
-                      else -> {
-                        if (isSeeking && showActionFeedbackOverlay) {
-                          SeekbarScrubPlayerUpdate(
-                            position = viewModel.precisePosition,
-                            chapters = if (showChapterIndicators) chapters else emptyList(),
-                          )
-                        }
-                      }
+                      else -> {}
                     }
                   }
                 }
@@ -2484,7 +2475,7 @@ fun PlayerControls(
                     enter = controlsMotion.left.enter,
                     exit = controlsMotion.left.exit,
                   ) {
-                    PlaybackFormatBadgeRow(Modifier.padding(top = 4.dp), compact = true)
+                    PlaybackFormatBadgeRow(Modifier.padding(top = 5.dp))
                   }
                 }
               }

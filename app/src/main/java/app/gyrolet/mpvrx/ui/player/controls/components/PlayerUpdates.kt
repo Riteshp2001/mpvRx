@@ -11,18 +11,25 @@ package app.gyrolet.mpvrx.ui.player.controls.components
 
 import android.content.res.Configuration.ORIENTATION_PORTRAIT
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -52,7 +59,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,27 +81,12 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
-import dev.vivvvek.seeker.Segment
 import `is`.xyz.mpv.Utils
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 import kotlin.math.roundToInt
 
 private val compactSpeedIndicatorWidth = 32.dp
-
-// Shared feedback tokens: the level meters and transient numeric pills have the same
-// surface treatment and value typography, while their orientation stays gesture-specific.
-internal val FeedbackPillMinHeight = 40.dp
-
-@Composable
-internal fun feedbackPillColor(glass: Boolean): Color =
-  MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (glass) 0.45f else 0.86f)
-
-@Composable
-internal fun feedbackPillBorderColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
-
-@Composable
-internal fun feedbackValueStyle(): TextStyle = MaterialTheme.typography.bodyMedium.withTabularDigits()
 
 /** Equal-width digits where the font supports them. */
 fun TextStyle.withTabularDigits(): TextStyle = copy(fontFeatureSettings = "tnum")
@@ -155,7 +146,7 @@ private fun rememberPlayerUpdateOffset(): State<androidx.compose.ui.unit.Dp> {
 
   return animateDpAsState(
     targetValue = targetOffset,
-    animationSpec = if (AppMotion.playerReducedMotion()) snap() else tween(150),
+    animationSpec = spring(),
     label = "player_update_controls_offset",
   )
 }
@@ -171,11 +162,10 @@ fun PlayerUpdate(
   val backdrop = LocalKyantPlayerBackdrop.current
   val glassSettings = rememberLiquidGlassSettings()
   val glassEnabled = liquidGlassActive()
-  val reducedMotion = AppMotion.playerReducedMotion()
+  val reducedMotion = AppMotion.shouldReduceMotion()
   val renderGlass = glassEnabled && backdrop != null
   // Capture composable-context colors before entering DrawScope lambdas
-  val pillColor = feedbackPillColor(renderGlass)
-  val pillBorder = feedbackPillBorderColor()
+  val pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
   val contentColor = MaterialTheme.colorScheme.onSurface
 
   val glassModifier =
@@ -189,15 +179,15 @@ fun PlayerUpdate(
             liquidGlassEffects(
               glassSettings,
               blurRadius = 8.dp.toPx(),
-              refractionHeight = 10.dp.toPx(),
-              refractionAmount = 14.dp.toPx(),
+              refractionHeight = 14.dp.toPx(),
+              refractionAmount = 22.dp.toPx(),
               vibrant = true,
               refractionEnabled = !reducedMotion,
             )
           },
           highlight = {
             glassSettings.highlight(
-              Highlight.Ambient.copy(alpha = if (reducedMotion) 0.20f else 0.40f),
+              Highlight.Ambient.copy(alpha = if (reducedMotion) 0.28f else 0.52f),
             )
           },
           shadow = {
@@ -215,7 +205,6 @@ fun PlayerUpdate(
         .outsideShadow(Capsule(), radius = 8.dp)
         .clip(Capsule())
         .background(pillColor)
-        .border(1.dp, pillBorder, Capsule())
     }
 
   CompositionLocalProvider(LocalContentColor provides contentColor) {
@@ -226,14 +215,13 @@ fun PlayerUpdate(
           // animateContentSize() clips to its bounds, so it must sit inside the glass; otherwise the
           // drop shadow gets cut into a rectangular box around the capsule.
           .then(glassModifier)
-          .then(if (reducedMotion) Modifier else Modifier.animateContentSize(animationSpec = tween(140))),
+          .animateContentSize(),
     ) {
       Box(
         modifier =
           Modifier
             .stableNumericWidth(stableWidthText)
-            .heightIn(min = FeedbackPillMinHeight)
-            .padding(vertical = 6.dp, horizontal = 12.dp),
+            .padding(vertical = 4.dp, horizontal = 10.dp),
         contentAlignment = Alignment.Center,
       ) {
         content()
@@ -253,7 +241,7 @@ fun TextPlayerUpdate(
       fontWeight = FontWeight.Bold,
       textAlign = TextAlign.Center,
       color = MaterialTheme.colorScheme.onSurface,
-      style = feedbackValueStyle(),
+      style = MaterialTheme.typography.bodyMedium.withTabularDigits(),
     )
   }
 }
@@ -273,17 +261,59 @@ fun CompactSpeedIndicator(
 ) {
   val speedString = remember(currentSpeed) { currentSpeed.formatSpeed() }
 
-  // During a held speed gesture the value may change at touch-sample rate.
-  // Keeping a single text node avoids queuing an animation for every intermediate value.
-  PlayerUpdate(modifier, stableWidthText = "${speedString}×") {
-    Text(
-      text = "${speedString}×",
+  PlayerUpdate(modifier, stableWidthText = "${speedString}x") {
+    AnimatedContent(
+      targetState = speedString,
       modifier = Modifier.widthIn(min = compactSpeedIndicatorWidth),
-      fontWeight = FontWeight.Bold,
-      textAlign = TextAlign.Center,
-      style = feedbackValueStyle(),
-      color = MaterialTheme.colorScheme.onSurface,
-    )
+      contentAlignment = Alignment.Center,
+      transitionSpec = {
+        (
+          fadeIn(animationSpec = tween(100)) +
+            scaleIn(
+              initialScale = 0.85f,
+              animationSpec =
+                spring(
+                  dampingRatio = Spring.DampingRatioMediumBouncy,
+                  stiffness = Spring.StiffnessLow,
+                ),
+            ) +
+            slideInVertically(
+              initialOffsetY = { it / 3 },
+              animationSpec =
+                spring(
+                  dampingRatio = Spring.DampingRatioMediumBouncy,
+                  stiffness = Spring.StiffnessLow,
+                ),
+            )
+        ).togetherWith(
+          fadeOut(animationSpec = tween(100)) +
+            scaleOut(targetScale = 1.1f, animationSpec = tween(100)) +
+            slideOutVertically(targetOffsetY = { -it / 3 }, animationSpec = tween(100)),
+        ).using(SizeTransform(clip = false))
+      },
+      label = "SpeedJumpAnimation",
+    ) { targetSpeed ->
+      Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = targetSpeed,
+          fontWeight = FontWeight.ExtraBold,
+          textAlign = TextAlign.Center,
+          style = MaterialTheme.typography.bodyMedium.withTabularDigits(),
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+          text = "x",
+          fontWeight = FontWeight.Bold,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.padding(start = 1.dp),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+        )
+      }
+    }
   }
 }
 
@@ -392,98 +422,50 @@ fun SeekPlayerUpdate(
   currentTime: String,
   seekDelta: String,
   modifier: Modifier = Modifier,
-  chapterTitle: String? = null,
 ) {
-  val stableTextStyle = feedbackValueStyle()
+  val stableTextStyle = MaterialTheme.typography.bodyMedium.withTabularDigits()
   PlayerUpdate(modifier, stableWidthText = "$currentTime $seekDelta") {
-    Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(2.dp),
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = currentTime,
-          fontWeight = FontWeight.Bold,
-          textAlign = TextAlign.Center,
-          color = MaterialTheme.colorScheme.onSurface,
-          style = stableTextStyle,
-        )
-        if (seekDelta.isNotEmpty()) {
-          Text(
-            text = seekDelta,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            style = stableTextStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
-      if (!chapterTitle.isNullOrBlank()) {
-        Text(
-          text = chapterTitle,
-          modifier = Modifier.widthIn(max = 220.dp),
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          style = MaterialTheme.typography.labelMedium,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          textAlign = TextAlign.Center,
-        )
-      }
+      Text(
+        text = currentTime,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+        color = MaterialTheme.colorScheme.onSurface,
+        style = stableTextStyle,
+      )
+
+      Text(
+        text = " $seekDelta",
+        fontWeight = FontWeight.Normal,
+        textAlign = TextAlign.Center,
+        style = stableTextStyle,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+      )
     }
   }
 }
 
-private fun chapterTitleAt(chapters: List<Segment>, position: Float): String? {
-  // Chapter starts are sorted by the playback model. Use a binary upper bound so even
-  // long chapter/bookmark lists are cheap to inspect during a rapid scrub.
-  if (!position.isFinite()) return null
-  var low = 0
-  var high = chapters.size
-  while (low < high) {
-    val mid = low + (high - low) / 2
-    if (chapters[mid].start <= position) low = mid + 1 else high = mid
-  }
-  return chapters.getOrNull(low - 1)?.name?.takeIf { it.isNotBlank() }
-}
-
 /**
- * The swipe-seek chip reads only the live target itself. Its text recomposes when a
- * displayed second, delta, or chapter changes rather than on every touch update.
+ * The swipe-seek chip. It reads the swipe's live target itself and recomposes only when a shown
+ * second changes, so a fast swipe never re-runs the player controls around it.
  */
 @Composable
 fun HorizontalSeekPlayerUpdate(
   startPosition: Float,
   position: StateFlow<Float>,
   modifier: Modifier = Modifier,
-  chapters: List<Segment> = emptyList(),
 ) {
   val positionState = position.collectAsState()
-  val seconds by remember(positionState) { derivedStateOf { positionState.value.toInt() } }
-  val deltaSeconds by remember(positionState, startPosition) { derivedStateOf { (positionState.value - startPosition).toInt() } }
-  val chapterTitle by remember(positionState, chapters) { derivedStateOf { chapterTitleAt(chapters, positionState.value) } }
+  val seconds by remember { derivedStateOf { positionState.value.toInt() } }
+  val deltaSeconds by remember(startPosition) { derivedStateOf { (positionState.value - startPosition).toInt() } }
   val currentTime = remember(seconds) { formatSeekTime(seconds) }
   val seekDelta =
     remember(deltaSeconds) {
-      if (deltaSeconds >= 0) "+${formatSeekTime(deltaSeconds)}" else "−${formatSeekTime(-deltaSeconds)}"
+      if (deltaSeconds >= 0) "+${formatSeekTime(deltaSeconds)}" else "-${formatSeekTime(-deltaSeconds)}"
     }
-  SeekPlayerUpdate(currentTime = currentTime, seekDelta = seekDelta, modifier = modifier, chapterTitle = chapterTitle)
-}
-
-/** The timeline drag uses the same feedback pill and chapter lookup as a swipe seek. */
-@Composable
-fun SeekbarScrubPlayerUpdate(
-  position: StateFlow<Float>,
-  chapters: List<Segment>,
-  modifier: Modifier = Modifier,
-) {
-  val positionState = position.collectAsState()
-  val seconds by remember(positionState) { derivedStateOf { positionState.value.toInt() } }
-  val chapterTitle by remember(positionState, chapters) { derivedStateOf { chapterTitleAt(chapters, positionState.value) } }
-  val currentTime = remember(seconds) { formatSeekTime(seconds) }
-  SeekPlayerUpdate(currentTime = currentTime, seekDelta = "", modifier = modifier, chapterTitle = chapterTitle)
+  SeekPlayerUpdate(currentTime = currentTime, seekDelta = "[$seekDelta]", modifier = modifier)
 }
 
 private fun formatSeekTime(seconds: Int): String {

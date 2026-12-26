@@ -47,7 +47,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -90,10 +88,8 @@ import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.ui.cast.CastPlayerButton
 import app.gyrolet.mpvrx.ui.components.AppToast
-import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.AdaptiveControlsButton
-import app.gyrolet.mpvrx.ui.liquidglass.AdaptiveControlsContainer
 import app.gyrolet.mpvrx.ui.liquidglass.LiquidIconButton
 import app.gyrolet.mpvrx.ui.liquidglass.LiquidPillButton
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
@@ -103,7 +99,6 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.Sheets
-import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.VideoAspect
 import app.gyrolet.mpvrx.ui.player.clip.ClipOverlayView
 import app.gyrolet.mpvrx.ui.player.controls.components.AbLoopIcon
@@ -122,7 +117,6 @@ import dev.vivvvek.seeker.Segment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.icons.Icon as AppSymbolIcon
@@ -208,67 +202,6 @@ internal fun rememberOpenPopupPlayer(activity: PlayerActivity): (Boolean) -> Uni
   }
 }
 
-/** Give frequently used controls a readable, bounded live value without changing the drawer grid. */
-@Composable
-private fun CurrentValueControlButton(
-  icon: AppIcon,
-  title: String,
-  value: String?,
-  onClick: () -> Unit,
-  onLongClick: () -> Unit = {},
-  color: Color,
-  active: Boolean,
-  buttonSize: Dp,
-  borderless: Boolean,
-  enabled: Boolean = true,
-) {
-  if (value.isNullOrBlank()) {
-    ControlsButton(
-      icon = icon,
-      title = title,
-      onClick = onClick,
-      onLongClick = onLongClick,
-      active = active,
-      color = color,
-      enabled = enabled,
-      modifier = Modifier.size(buttonSize),
-    )
-    return
-  }
-  AdaptiveControlsContainer(
-    onClick = onClick,
-    onLongClick = onLongClick,
-    modifier = Modifier.height(buttonSize).widthIn(min = buttonSize, max = 120.dp),
-    color = color,
-    borderless = borderless,
-    buttonSize = buttonSize,
-    spacing = 6.dp,
-    horizontalPadding = 10.dp,
-    active = active,
-    enabled = enabled,
-  ) {
-    AppSymbolIcon(icon, contentDescription = title, tint = LocalContentColor.current, modifier = Modifier.size(20.dp))
-    Text(
-      text = value,
-      style = MaterialTheme.typography.labelMedium,
-      color = LocalContentColor.current,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
-  }
-}
-
-/** Never put arbitrary track titles or filenames in the small playback controls. */
-private fun TrackNode.controlLabel(): String {
-  val locale = effectiveLang?.trim()?.replace('_', '-')?.let(Locale::forLanguageTag)
-  val language = locale?.language?.takeIf { it.isNotBlank() && it != "und" }
-  if (locale != null && language != null) {
-    val display = locale.getDisplayLanguage(Locale.getDefault())
-    return display.takeIf { it.isNotBlank() && it.length <= 10 } ?: language.uppercase(Locale.ROOT)
-  }
-  return codec?.takeIf { it.length in 1..8 }?.uppercase(Locale.ROOT) ?: "#$id"
-}
-
 @Composable
 fun RenderPlayerButton(
   button: PlayerButton,
@@ -308,8 +241,6 @@ fun RenderPlayerButton(
     val advancedPreferences = koinInject<AdvancedPreferences>()
     val playerPreferences = koinInject<PlayerPreferences>()
     val enableLiquidGlass = liquidGlassActive()
-    // Narrow landscape windows need the icon-only density; portrait actions can scroll.
-    val showControlValues = !compact && (isPortrait || LocalConfiguration.current.screenWidthDp >= 720)
     when (button) {
       PlayerButton.BACK_ARROW -> {
         ControlsButton(
@@ -456,7 +387,7 @@ fun RenderPlayerButton(
         val configOwned = isMpvOptionOwnedByConfig("speed")
         AdaptiveControlsButton(
           icon = Icons.RoundedFilled.Speed,
-          text = if (showControlValues || isSpeedNonOne) "${playbackSpeed.formatSpeed()}×" else null,
+          text = if (isSpeedNonOne) "${playbackSpeed.formatSpeed()}x" else null,
           title = stringResource(R.string.ui_playback_speed),
           onClick = { onOpenSheet(Sheets.PlaybackSpeed) },
           onLongClick = { viewModel.resetPlaybackSpeed() },
@@ -897,22 +828,17 @@ fun RenderPlayerButton(
 
       PlayerButton.ASPECT_RATIO -> {
         val configOwned = isAnyMpvOptionOwnedByConfig(MpvConfigControlledFeatures.VIDEO_ASPECT)
-        val customAspect by viewModel.currentAspectRatio.collectAsState()
-        val hasCustomAspect = customAspect.isFinite() && customAspect > 0.0
-        val displayAspect = if (hasCustomAspect) String.format(Locale.getDefault(), "%.2f:1", customAspect) else stringResource(aspect.titleRes)
-        CurrentValueControlButton(
+        ControlsButton(
           icon = aspect.icon(),
           onClick = {
             viewModel.changeVideoAspect(VideoAspect.entries[(aspect.ordinal + 1) % VideoAspect.entries.size])
           },
           onLongClick = { onOpenSheet(Sheets.AspectRatios) },
           title = stringResource(aspect.titleRes),
-          value = if (showControlValues) displayAspect else null,
-          active = hasCustomAspect || aspect != VideoAspect.Fit,
+          active = aspect != VideoAspect.Fit,
           color = if (borderless) controlColor else buttonContentColor,
           enabled = !configOwned,
-          buttonSize = buttonSize,
-          borderless = borderless,
+          modifier = Modifier.size(buttonSize),
         )
       }
 
@@ -950,17 +876,8 @@ fun RenderPlayerButton(
         val audioFilters by PlaybackSession.propString["af"].collectAsState()
         val audioProcessingActive =
           !audioFilters.isNullOrBlank() || (!filtersConfigOwned && (normalization || compression))
-        val trackLabel =
-          if (!showControlValues) {
-            null
-          } else {
-            val tracks by viewModel.audioTracks.collectAsState()
-            remember(tracks) { tracks.firstOrNull(TrackNode::isSelected)?.controlLabel() }
-          }
-        CurrentValueControlButton(
-          icon = Icons.RoundedFilled.Audiotrack,
-          title = stringResource(R.string.btn_label_audio),
-          value = trackLabel,
+        ControlsButton(
+          Icons.RoundedFilled.Audiotrack,
           onClick = { onOpenSheet(Sheets.AudioTracks) },
           onLongClick = { if (!outputConfigOwned) onOpenPanel(Panels.AudioDelay) },
           color =
@@ -970,8 +887,7 @@ fun RenderPlayerButton(
               else -> buttonContentColor
             },
           active = audioProcessingActive,
-          buttonSize = buttonSize,
-          borderless = borderless,
+          modifier = Modifier.size(buttonSize),
         )
       }
 
@@ -985,23 +901,8 @@ fun RenderPlayerButton(
         val subtitlesActive =
           (primaryId?.let { it > 0 } == true && primaryVisible == true) ||
             (secondaryId?.let { it > 0 } == true && secondaryVisible == true)
-        val trackLabel =
-          if (!showControlValues) {
-            null
-          } else if (!subtitlesActive) {
-            stringResource(R.string.player_sheets_tracks_off)
-          } else {
-            val tracks by viewModel.subtitleTracks.collectAsState()
-            remember(tracks, primaryId, secondaryId, primaryVisible, secondaryVisible) {
-              val selectedTrack = tracks.firstOrNull { it.id == primaryId && primaryVisible == true }
-                ?: tracks.firstOrNull { it.id == secondaryId && secondaryVisible == true }
-              selectedTrack?.controlLabel()
-            }
-          }
-        CurrentValueControlButton(
-          icon = Icons.RoundedFilled.Subtitles,
-          title = stringResource(R.string.btn_label_subtitles),
-          value = trackLabel,
+        ControlsButton(
+          Icons.RoundedFilled.Subtitles,
           onClick = { onOpenSheet(Sheets.SubtitleTracks) },
           onLongClick = { if (!timingConfigOwned) onOpenPanel(Panels.SubtitleDelay) },
           color =
@@ -1011,8 +912,7 @@ fun RenderPlayerButton(
               else -> buttonContentColor
             },
           active = subtitlesActive,
-          buttonSize = buttonSize,
-          borderless = borderless,
+          modifier = Modifier.size(buttonSize),
         )
       }
 
