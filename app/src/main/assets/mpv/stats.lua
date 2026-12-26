@@ -1402,23 +1402,34 @@ local function append_dolby_vision(s, track)
     end
     local profile = track["dolby-vision-profile"]
     local source = track["source-dolby-vision-profile"] or profile
-    if not source then
+    local fel = mp.get_property_native("dolby-vision-fel-info")
+    local p81 = mp.get_property_native("dolby-vision-fel-p81-active")
+    if not source and not fel then
         return
     end
 
-    local route = format("P%d", source)
-    local fel = profile == 7 and mp.get_property_native("dolby-vision-fel-info")
-    if source == 7 and profile == 8 then
+    local route
+    if fel then
+        route = "P7 FEL · Dual MediaCodec + Vulkan"
+    elseif track["dolby-vision-hdr10plus-conversion"] then
+        route = format("P%s → HDR10+ conversion", source == 8 and "8.1" or tostring(source or "?"))
+    elseif p81 or (source == 7 and profile == 8) then
         route = "P7 → P8.1"
     elseif source == 7 and not profile then
         route = "P7 → HDR10 (BL)"
-    elseif fel then
-        route = "P7 FEL · Dual MediaCodec + Vulkan"
-    elseif track.decoder and mp.get_property_native("vo-configured") and
-           mp.get_property("current-vo") == "mediacodec_embed" then
-        route = route .. " Native (MediaCodec)"
+    else
+        route = format("P%d", source)
+        if track.decoder and mp.get_property_native("vo-configured") and
+            mp.get_property("current-vo") == "mediacodec_embed" then
+            route = route .. " Native (MediaCodec)"
+        end
     end
     append(s, route, {prefix=label("Dolby Vision:")})
+    local fallback = p81 and tr("Waiting for a matching enhancement frame") or
+                     mp.get_property("dolby-vision-fel-fallback-reason")
+    if fallback and source == 7 and not fel then
+        append(s, fallback, {prefix=label("FEL Fallback:")})
+    end
     if fel then
         append(s, fel["bl-decoder"], {prefix=label("BL Decoder:")})
         append(s, fel["el-decoder"], {prefix=label("EL Decoder:")})
@@ -1445,6 +1456,13 @@ local function append_decoder_output(s)
 end
 
 
+local function append_decoder(s, track)
+    if track then
+        append(s, track["decoder-component"] or track["decoder"], {prefix=label("Decoder:")})
+    end
+end
+
+
 local function add_video(s)
     local r = mp.get_property_native("video-params")
     local ro = mp.get_property_native("video-out-params")
@@ -1462,14 +1480,11 @@ local function add_video(s)
     if track and append(s, track["codec-desc"], {prefix_sep="", nl="", indent=""}) then
         append(s, track["codec-profile"], {prefix="[", nl="", indent=" ", prefix_sep="",
                no_prefix_markup=true, suffix="]"})
-        if track["codec"] ~= track["decoder"] then
-            append(s, track["decoder"], {prefix="[", nl="", indent=" ", prefix_sep="",
-                   no_prefix_markup=true, suffix="]"})
-        end
         append_property(s, "hwdec-current", {prefix="HW:", nl="",
                         indent=o.prefix_sep .. o.prefix_sep,
                         no_prefix_markup=false, suffix=""}, {no=true, [""]=true}, true)
     end
+    append_decoder(s, track)
     append_dolby_vision(s, track)
     append_decoder_output(s)
     local has_prefix = false
@@ -1578,10 +1593,6 @@ local function add_audio(s)
         append(s, track["codec-desc"], {prefix_sep="", nl="", indent=""})
         append(s, track["codec-profile"], {prefix="[", nl="", indent=" ", prefix_sep="",
                no_prefix_markup=true, suffix="]"})
-        if track["codec"] ~= track["decoder"] then
-            append(s, track["decoder"], {prefix="[", nl="", indent=" ", prefix_sep="",
-                   no_prefix_markup=true, suffix="]"})
-        end
     end
     append_property(s, "current-ao", {prefix="AO:", nl="",
                                       indent=o.prefix_sep .. o.prefix_sep})
@@ -1601,6 +1612,7 @@ local function add_audio(s)
             append(s, tr("Passthrough output initialization failed"), {prefix=label("Fallback:")})
         end
     end
+    append_decoder(s, track)
     local dev = append_property(s, "audio-device", {prefix=label("Device:")})
     local ao_mute = mp.get_property_native("ao-mute") and " " .. label("(Muted)") or ""
     append_property(s, "ao-volume", {prefix=label("AO Volume:"), suffix="%" .. ao_mute,
