@@ -2258,6 +2258,11 @@ class PlayerViewModel(
       filterList.add(customAf)
     }
 
+    // Detect quiet passages before compression or normalization raises their level.
+    if (audioPreferences.skipSilence.get() && !customAf.contains("skipsilence")) {
+      filterList.add("skipsilence")
+    }
+
     // 2. Dynamic Range Compression (DRC)
     if (audioPreferences.drcEnabled.get()) {
       filterList.add("lavfi=[acompressor=threshold=-20dB:ratio=4:attack=5:release=50:makeup=2]")
@@ -3303,9 +3308,10 @@ class PlayerViewModel(
     viewModelScope.launch(playbackStateDispatcher) {
       combine(
         audioPreferences.volumeNormalization.changes(),
+        audioPreferences.skipSilence.changes(),
         audioPreferences.drcEnabled.changes(),
         audioPreferences.audioChannels.changes(),
-      ) { _, _, _ -> }
+      ) { _, _, _, _ -> }
         // Re-sending the unchanged filter chain to a playing core rebuilds it and audibly hiccups.
         .drop(if (hostedInBrowser) 1 else 0)
         .collect {

@@ -26,6 +26,7 @@ class AudioPreferences(
   val ignoreAudioFocus = preferenceStore.getBoolean("ignore_audio_focus", false)
   /** Music and audiobooks keep playing when mpvRx is removed from Recents; video always ends. */
   val keepAudioOnTaskRemoved = preferenceStore.getBoolean("audio_keep_on_task_removed", true)
+  val skipSilence = preferenceStore.getBoolean("audio_skip_silence", false)
   val volumeNormalization = preferenceStore.getBoolean("audio_volume_normalization", false)
 
   /** mpvlib's --audio-crossfade between songs that play one after another; 0 is off. */

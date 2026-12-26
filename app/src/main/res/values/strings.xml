@@ -410,6 +410,7 @@
   <string name="pref_audio_pitch_correction_title">Enable audio pitch correction</string>
   <string name="pref_audio_pitch_correction_summary">Keep the original pitch when playback speed changes.</string>
   <string name="pref_audio_volume_normalization_title">Volume normalization</string>
+  <string name="player_audio_skip_silence">Skip silence</string>
   <string name="pref_audio_volume_normalization_summary">Automatically adjust audio volume to maintain consistent loudness levels</string>
   <string name="pref_audio_crossfade_title">Crossfade</string>
   <string name="pref_audio_crossfade_summary">Blends the end of each song into the next one in the queue</string>

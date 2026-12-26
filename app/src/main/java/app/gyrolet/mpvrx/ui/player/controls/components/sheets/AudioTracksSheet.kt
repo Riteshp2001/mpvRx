@@ -158,59 +158,64 @@ fun AudioTracksSheet(
           }
 
           val volumeNormalization by audioPreferences.volumeNormalization.collectAsState()
+          val skipSilence by audioPreferences.skipSilence.collectAsState()
           val drcEnabled by audioPreferences.drcEnabled.collectAsState()
 
           TrackSectionTitle(stringResource(R.string.pref_audio_effects))
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .heightIn(min = 56.dp)
-                .animatedPlayerSheetBackground(volumeNormalization, MaterialTheme.shapes.medium)
-                .toggleable(
-                  value = volumeNormalization,
-                  enabled = audioEffectsEnabled,
-                  role = Role.Switch,
-                  onValueChange = audioPreferences.volumeNormalization::set,
-                ).padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              stringResource(R.string.pref_audio_volume_normalization_title),
-              modifier = Modifier.weight(1f),
-              style = MaterialTheme.typography.bodyLarge,
-            )
-            IconSwitch(checked = volumeNormalization, onCheckedChange = null, enabled = audioEffectsEnabled)
-          }
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .heightIn(min = 56.dp)
-                .animatedPlayerSheetBackground(drcEnabled, MaterialTheme.shapes.medium)
-                .toggleable(
-                  value = drcEnabled,
-                  enabled = audioEffectsEnabled,
-                  role = Role.Switch,
-                  onValueChange = audioPreferences.drcEnabled::set,
-                ).padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              stringResource(R.string.pref_audio_drc_title),
-              modifier = Modifier.weight(1f),
-              style = MaterialTheme.typography.bodyLarge,
-            )
-            IconSwitch(checked = drcEnabled, onCheckedChange = null, enabled = audioEffectsEnabled)
-          }
+          AudioEffectSwitch(
+            stringResource(R.string.pref_audio_volume_normalization_title),
+            volumeNormalization,
+            audioEffectsEnabled,
+            audioPreferences.volumeNormalization::set,
+          )
+          AudioEffectSwitch(
+            stringResource(R.string.player_audio_skip_silence),
+            skipSilence,
+            audioEffectsEnabled,
+            audioPreferences.skipSilence::set,
+          )
+          AudioEffectSwitch(
+            stringResource(R.string.pref_audio_drc_title),
+            drcEnabled,
+            audioEffectsEnabled,
+            audioPreferences.drcEnabled::set,
+          )
         }
       }
     },
   )
+}
+
+@Composable
+private fun AudioEffectSwitch(
+  label: String,
+  checked: Boolean,
+  enabled: Boolean,
+  onChange: (Boolean) -> Unit,
+) {
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 8.dp, vertical = 2.dp)
+        .heightIn(min = 56.dp)
+        .animatedPlayerSheetBackground(checked, MaterialTheme.shapes.medium)
+        .toggleable(
+          value = checked,
+          enabled = enabled,
+          role = Role.Switch,
+          onValueChange = onChange,
+        ).padding(horizontal = 20.dp, vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      label,
+      modifier = Modifier.weight(1f),
+      style = MaterialTheme.typography.bodyLarge,
+    )
+    IconSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
+  }
 }
 
 @Composable
