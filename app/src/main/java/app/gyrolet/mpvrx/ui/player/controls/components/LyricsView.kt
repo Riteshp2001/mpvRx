@@ -8,7 +8,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -243,11 +242,12 @@ fun LyricsView(
   val paused by PlaybackSession.propBoolean["pause"].collectAsState()
   val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsState()
   val syncOffsetMs = state.syncOffsetMs
+  val hasSyncedLyrics = !state.lyrics?.synced.isNullOrEmpty()
   // Position polls arrive every 50-500ms; per-letter animation needs a per-frame clock.
   val smoothPositionMs =
     rememberSmoothedPositionMs(
       rawPositionMs = { (precisePosition.value * 1000).toLong() + syncOffsetMs },
-      isPlaying = paused == false,
+      isPlaying = paused == false && hasSyncedLyrics,
       speed = playbackSpeed ?: 1f,
       syncOffsetMs = syncOffsetMs,
     )
@@ -540,7 +540,6 @@ fun LyricsView(
                   showDualSubLine &&
                     hasTranslation &&
                     !transText.equals(romanizationText, ignoreCase = true)
-                val reducedMotion = AppMotion.playerReducedMotion()
 
                 val distanceFromActive =
                   if (activeLineIndex >= 0) kotlin.math.abs(index - activeLineIndex) else 0
@@ -581,11 +580,7 @@ fun LyricsView(
                 // balanced and rarely re-wrap when toggling fullscreen.
                 val lyricFontSize = if (isLyricsFullscreen) 28.sp else 26.sp
 
-                val translationFontSizeValue by animateFloatAsState(
-                  targetValue = if (isActiveLine) 18f else 16f,
-                  animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-                  label = "TranslationFontSize",
-                )
+                val translationFontSize = 16.sp
 
                 Column(
                   modifier =
@@ -662,7 +657,6 @@ fun LyricsView(
                       endTimeMs = lyricLineEndMs,
                       positionMs = smoothPositionMs,
                       baseColor = activeColor,
-                      glowColor = activeColor,
                       isActiveLine = leadLit,
                       textAlign = rowTextAlign,
                       modifier = duetWidthModifier,
@@ -706,36 +700,16 @@ fun LyricsView(
                       leadLit = leadLit,
                       hasWordTiming = hasOriginalWordTiming,
                       useProportionalSpans = isReplacingWithTranslation,
-                      reducedMotion = reducedMotion,
                       activeColor = activeColor,
                       inactiveColor = activeColor.copy(alpha = 0.42f),
                       subInactiveColor = subInactiveColor,
                       lineColor = lineColor,
                       translationColor = translationColor,
                       lyricFontSize = lyricFontSize,
-                      translationFontSize = if (hasRomanization) 15.sp else translationFontSizeValue.sp,
+                      translationFontSize = if (hasRomanization) 15.sp else translationFontSize,
                       lyricFontWeight = lineFontWeight,
                       hasRomanization = hasRomanization,
                       rowAlignment = rowAlignment,
-                      modifier = duetWidthModifier,
-                    )
-                  } else if (leadLit && hasOriginalWordTiming && !reducedMotion) {
-                    // ArchiveTune GLOW (ditto): the sung word brightens and
-                    // carries a growing shadow glow, passed words keep a
-                    // faint halo, the rest of the line waits dim.
-                    GlowingLyricText(
-                      text = displayText,
-                      words = words,
-                      endTimeMs = lyricLineEndMs,
-                      positionMs = smoothPositionMs,
-                      activeColor = activeColor,
-                      inactiveColor = activeColor.copy(alpha = 0.42f),
-                      glowColor = activeColor,
-                      fontSize = lyricFontSize,
-                      textAlign = rowTextAlign,
-                      hasRomanization = hasRomanization,
-                      fontWeight = lineFontWeight,
-                      useProportionalSpans = isReplacingWithTranslation,
                       modifier = duetWidthModifier,
                     )
                   } else if (leadLit && hasOriginalWordTiming) {
@@ -757,8 +731,6 @@ fun LyricsView(
                       text = displayText,
                       color = lineColor,
                       fontSize = lyricFontSize,
-                      // One weight per script in every state/branch so activation
-                      // never jumps text sideways while the size animates.
                       fontWeight = lineFontWeight,
                       fontFamily = fontFamilyForText(displayText),
                       textAlign = rowTextAlign,
@@ -832,7 +804,7 @@ fun LyricsView(
                     Text(
                       text = transText.orEmpty(),
                       color = translationColor,
-                      fontSize = translationFontSizeValue.sp,
+                      fontSize = translationFontSize,
                       fontWeight = FontWeight.Bold,
                       fontFamily = fontFamilyForText(transText.orEmpty()),
                       textAlign = rowTextAlign,
@@ -2098,7 +2070,6 @@ private fun AlignedDualLine(
   leadLit: Boolean,
   hasWordTiming: Boolean,
   useProportionalSpans: Boolean,
-  reducedMotion: Boolean,
   activeColor: Color,
   inactiveColor: Color,
   subInactiveColor: Color,
@@ -2174,24 +2145,7 @@ private fun AlignedDualLine(
   ) {
     alignedPairs.forEach { pair ->
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        if (leadLit && hasWordTiming && pair.origSpans.isNotEmpty() && !reducedMotion) {
-          GlowingLyricText(
-            text = pair.origWord,
-            words = words,
-            endTimeMs = endTimeMs,
-            positionMs = positionMs,
-            activeColor = activeColor,
-            inactiveColor = inactiveColor,
-            glowColor = activeColor,
-            fontSize = lyricFontSize,
-            textAlign = TextAlign.Center,
-            hasRomanization = hasRomanization,
-            fontWeight = lyricFontWeight,
-            explicitSpans = pair.origSpans,
-            softWrap = false,
-            maxLines = 1,
-          )
-        } else if (leadLit && hasWordTiming && pair.origSpans.isNotEmpty()) {
+        if (leadLit && hasWordTiming && pair.origSpans.isNotEmpty()) {
           SweepingLyricText(
             text = pair.origWord,
             words = words,
@@ -2224,30 +2178,7 @@ private fun AlignedDualLine(
           )
         }
         if (pair.subSegment.isNotEmpty()) {
-          if (leadLit && hasWordTiming && pair.subSpans.isNotEmpty() && !reducedMotion) {
-            GlowingLyricText(
-              text = pair.subSegment,
-              words = words,
-              endTimeMs = endTimeMs,
-              positionMs = positionMs,
-              activeColor = activeColor,
-              inactiveColor = subInactiveColor,
-              glowColor = activeColor,
-              fontSize = translationFontSize,
-              textAlign = TextAlign.Center,
-              hasRomanization = false,
-              fontWeight = if (hasRomanization) FontWeight.Normal else FontWeight.Bold,
-              explicitSpans = pair.subSpans,
-              activeAlpha = 0.85f,
-              peakAlpha = 0.45f,
-              peakBlurRadius = 10f,
-              haloAlpha = 0f,
-              haloBlurRadius = 0f,
-              lineHeightMultiplier = 1.2f,
-              softWrap = false,
-              maxLines = 1,
-            )
-          } else if (leadLit && hasWordTiming && pair.subSpans.isNotEmpty()) {
+          if (leadLit && hasWordTiming && pair.subSpans.isNotEmpty()) {
             SweepingLyricText(
               text = pair.subSegment,
               words = words,
@@ -2262,6 +2193,7 @@ private fun AlignedDualLine(
                   fontWeight = if (hasRomanization) FontWeight.Normal else FontWeight.Bold,
                 ),
               explicitSpans = pair.subSpans,
+              lineHeightMultiplier = 1.2f,
               softWrap = false,
               maxLines = 1,
             )

@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -279,6 +280,8 @@ fun LyricsEditorSheet(
   val scope = androidx.compose.runtime.rememberCoroutineScope()
   val density = LocalDensity.current
   val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
+  val configuration = LocalConfiguration.current
+  val compactHeight = configuration.screenHeightDp < 480 && configuration.screenWidthDp >= 600
   val reducedMotion = AppMotion.playerReducedMotion()
   val listState = rememberLazyListState()
   val changed = remember(draft, initialDraft) { !draft.hasSameContent(initialDraft) }
@@ -286,19 +289,23 @@ fun LyricsEditorSheet(
   val playbackReady = playback.phase in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
   val positionFinite by remember(rawPosition) { derivedStateOf { rawPosition.value.isFinite() } }
   val canTime = sameTrack && playbackReady && positionFinite && !editState.isSaving
+  val sampledPositionMs =
+    remember(rawPosition) {
+      derivedStateOf {
+        val seconds = rawPosition.value
+        if (seconds.isFinite()) (seconds * 1000.0).roundToLong().coerceAtLeast(0) else 0L
+      }
+    }
   val positionMs =
     rememberSmoothedPositionMs(
-      rawPositionMs = {
-        val seconds = rawPosition.value
-        if (seconds.isFinite()) (seconds * 1000.0).roundToLong().coerceAtLeast(0) else 0
-      },
-      isPlaying = paused == false && playbackReady,
+      rawPositionMs = { sampledPositionMs.value },
+      isPlaying = paused == false && playbackReady && sameTrack,
       speed = speed ?: 1f,
     )
-  val singingLine by remember(draft, sameTrack) {
+  val singingLine by remember(draft, sameTrack, sampledPositionMs) {
     derivedStateOf {
       if (sameTrack) {
-        val position = positionMs.value
+        val position = sampledPositionMs.value
         draft.lines.indexOfLast { line -> line.timeMs?.let { it <= position } == true }
       } else {
         -1
@@ -320,6 +327,26 @@ fun LyricsEditorSheet(
     }
   }
   val requestClose: () -> Unit = { if (confirmClose()) onDismiss() }
+  val saveButton: @Composable () -> Unit = {
+    Button(
+      enabled = changed && !editState.isSaving,
+      onClick = {
+        val snapshot = viewModel.lyricsEditDraft.value
+        validationError = snapshot.validationError()
+        if (validationError == null) viewModel.saveEditedLyrics(snapshot)
+      },
+    ) {
+      if (editState.isSaving) {
+        CircularProgressIndicator(
+          modifier = Modifier.size(20.dp),
+          strokeWidth = 2.dp,
+          color = MaterialTheme.colorScheme.onPrimary,
+        )
+      } else {
+        Text(stringResource(R.string.ui_save))
+      }
+    }
+  }
 
   LaunchedEffect(editState.completed) {
     if (editState.completed) {
@@ -328,11 +355,19 @@ fun LyricsEditorSheet(
     }
   }
   LaunchedEffect(selected, draft.lines.size) {
-    if (reducedMotion) listState.scrollToItem(selected) else listState.animateScrollToItem(selected)
+    val layout = listState.layoutInfo
+    val alreadyVisible = layout.visibleItemsInfo.any {
+      it.index == selected && it.offset >= layout.viewportStartOffset &&
+        it.offset + it.size <= layout.viewportEndOffset
+    }
+    if (selected in draft.lines.indices && !alreadyVisible) {
+      if (reducedMotion) listState.scrollToItem(selected) else listState.animateScrollToItem(selected)
+    }
   }
 
   PlayerSheet(
     onDismissRequest = onDismiss,
+    customMaxWidth = if (compactHeight) 720.dp else null,
     dragToDismiss = false,
     confirmDismiss = confirmClose,
     useFrostedGlass = false,
@@ -355,6 +390,7 @@ fun LyricsEditorSheet(
             overflow = TextOverflow.Ellipsis,
           )
         }
+        if (compactHeight) saveButton()
         Box {
           IconButton(onClick = { optionsExpanded = true }, enabled = !editState.isSaving) {
             Icon(Icons.RoundedFilled.MoreVert, contentDescription = stringResource(R.string.lyrics_editor_options))
@@ -771,31 +807,16 @@ fun LyricsEditorSheet(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        TextButton(onClick = requestClose, enabled = !editState.isSaving) {
-          Text(stringResource(R.string.generic_cancel))
-        }
-        Button(
-          enabled = changed && !editState.isSaving,
-          onClick = {
-            val snapshot = viewModel.lyricsEditDraft.value
-            validationError = snapshot.validationError()
-            if (validationError == null) viewModel.saveEditedLyrics(snapshot)
-          },
+      if (!compactHeight) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          if (editState.isSaving) {
-            CircularProgressIndicator(
-              modifier = Modifier.size(20.dp),
-              strokeWidth = 2.dp,
-              color = MaterialTheme.colorScheme.onPrimary,
-            )
-          } else {
-            Text(stringResource(R.string.ui_save))
+          TextButton(onClick = requestClose, enabled = !editState.isSaving) {
+            Text(stringResource(R.string.generic_cancel))
           }
+          saveButton()
         }
       }
     }
@@ -926,11 +947,14 @@ fun LyricsEditorSheet(
   }
 }
 
-/** Ticks every frame during playback, so only this text recomposes rather than the whole editor. */
+/** Throttle the live readout while keeping the capture timestamp at full precision. */
 @Composable
 private fun LyricsEditorPositionText(positionMs: State<Long>) {
+  val displayedMs by remember(positionMs) {
+    derivedStateOf { (positionMs.value / 50L * 50L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt() }
+  }
   Text(
-    LyricsDraft.formatTime(positionMs.value.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()),
+    LyricsDraft.formatTime(displayedMs),
     style = MaterialTheme.typography.titleMedium,
   )
 }
