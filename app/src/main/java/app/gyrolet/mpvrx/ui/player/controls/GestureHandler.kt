@@ -55,6 +55,7 @@ import app.gyrolet.mpvrx.ui.player.getCachedTrackSelectionId
 import app.gyrolet.mpvrx.ui.player.getSubtitleGestureRegion
 import app.gyrolet.mpvrx.ui.player.isSecondarySubtitleActiveCached
 import app.gyrolet.mpvrx.ui.player.nearestVideoZoomStop
+import app.gyrolet.mpvrx.ui.player.pinchVideoZoom
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -62,7 +63,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -230,8 +230,6 @@ fun GestureHandler(
   val swapVolumeAndBrightness by playerPreferences.swapVolumeAndBrightness.collectAsState()
   val pinchToZoomGesture by playerPreferences.pinchToZoomGesture.collectAsState()
   val panAndZoomEnabled by playerPreferences.panAndZoomEnabled.collectAsState()
-  // Rex: pinch/pan zoom steps aside while advanced zoom owns the video scaling.
-  val advancedZoomEnabled by viewModel.advancedZoomEnabled.collectAsState()
   val horizontalSwipeToSeek by playerPreferences.horizontalSwipeToSeek.collectAsState()
   val horizontalSwipeSensitivity by playerPreferences.horizontalSwipeSensitivity.collectAsState()
   var isLongPressing by remember { mutableStateOf(false) }
@@ -1436,7 +1434,8 @@ fun GestureHandler(
         }
 
         awaitEachGesture {
-          var zoom = 0f
+          var startZoom = 0f
+          var zoomStarted = false
           var zoomStops: List<Float>? = null
           var snappedZoom: Float? = null
           var gestureStarted = false
@@ -1493,6 +1492,7 @@ fun GestureHandler(
                 val midX = (p1.x + p2.x) / 2f
                 val midY = (p1.y + p2.y) / 2f
 
+                if (dist <= 0f) continue
                 if (prevDist == 0f) {
                   // First frame — capture baseline
                   prevDist = dist
@@ -1535,11 +1535,10 @@ fun GestureHandler(
                     // A linked pinch resizes both tracks, so keep both visible.
                     viewModel.setSubtitleGestureHighlight(true, selected.target.takeUnless { linkSecondaryScale })
                     pinchHighlightShown = true
-                  } else if ((pinchToZoomGesture || panAndZoomEnabled) && !advancedZoomEnabled) {
-                    isSubZoomMode = false
-                    zoom = viewModel.videoZoom.value
                   } else {
-                    isSubZoomMode = false
+                    // Uniform pinch zoom composes with the independent advanced X/Y scales.
+                    startZoom = viewModel.videoZoom.value
+                    initialDist = dist.coerceAtLeast(1f)
                   }
                 } else {
                   if (isSubZoomMode) {
@@ -1578,29 +1577,19 @@ fun GestureHandler(
                         }
                       }
                     }
-                  } else if ((pinchToZoomGesture || panAndZoomEnabled) && !advancedZoomEnabled) {
-                    // Activate on significant pinch movement OR mid movement (pan)
-                    val distDelta = abs(dist - prevDist)
-                    val midDeltaX = abs(midX - prevMidX)
-                    val midDeltaY = abs(midY - prevMidY)
-
-                    if (!gestureStarted &&
-                      (distDelta > 5f || (panAndZoomEnabled && (midDeltaX > 3f || midDeltaY > 3f)))
-                    ) {
-                      gestureStarted = true
-                      if (pinchToZoomGesture && distDelta > 5f) {
-                        viewModel.playerUpdate.update { PlayerUpdates.VideoZoom }
-                      }
+                  } else if (pinchToZoomGesture || panAndZoomEnabled) {
+                    if (!zoomStarted && pinchToZoomGesture && abs(dist - initialDist) > 5f) {
+                      zoomStarted = true
+                      viewModel.playerUpdate.update { PlayerUpdates.VideoZoom }
                     }
+                    val panStarted = panAndZoomEnabled && (abs(midX - prevMidX) > 3f || abs(midY - prevMidY) > 3f)
+                    if (zoomStarted || panStarted) gestureStarted = true
 
                     if (gestureStarted) {
                       val previousScale = 2f.pow(viewModel.videoZoom.value)
                       var justSnapped = false
-                      if (pinchToZoomGesture && prevDist > 0f && distDelta > 0.5f) {
-                        // Per-frame zoom: ratio of current distance to previous distance
-                        val zoomRatio = dist / prevDist
-                        val zoomDelta = ln(zoomRatio.toDouble()).toFloat() * 1.2f
-                        zoom = (zoom + zoomDelta).coerceIn(-1f, 3f)
+                      if (zoomStarted && dist != prevDist) {
+                        val zoom = pinchVideoZoom(startZoom, initialDist, dist)
                         val stops = zoomStops ?: viewModel.videoZoomSnapTargets(sw, sh).also { zoomStops = it }
                         val stop = nearestVideoZoomStop(zoom, stops, snappedZoom)
                         justSnapped = stop != null && stop != snappedZoom
@@ -1639,9 +1628,12 @@ fun GestureHandler(
                     }
                   }
 
-                  prevDist = dist
-                  prevMidX = midX
-                  prevMidY = midY
+                  // Retain the original midpoint until a slow pan crosses the threshold.
+                  if (gestureStarted) {
+                    prevDist = dist
+                    prevMidX = midX
+                    prevMidY = midY
+                  }
                 }
 
                 pressed.forEach { it.consume() }

@@ -160,7 +160,7 @@ fun OnlineSubtitleSearchSheet(
   PlayerSheet(
     onDismissRequest = onDismissRequest,
     title = if (isImeVisible) null else stringResource(R.string.pref_subtitle_search_title),
-    customMaxWidth = 720.dp,
+    customMaxWidth = 616.dp,
   ) {
     // Keep the query stationary as provider results arrive and the list grows.
     Column(modifier.fillMaxHeight()) {

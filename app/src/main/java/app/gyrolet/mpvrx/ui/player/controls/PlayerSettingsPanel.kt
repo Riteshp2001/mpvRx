@@ -189,7 +189,7 @@ internal fun PlayerSettingsPanel(
         onDismissRequest = close,
         modifier = Modifier.semantics { paneTitle = resources.getString(R.string.player_settings_title) },
         scrollContent = false,
-        maxPanelWidth = 760.dp,
+        maxPanelWidth = 616.dp,
         header = {
           val current = backStack.lastOrNull()
           val title =

@@ -7282,7 +7282,7 @@ class PlayerViewModel(
   fun resetAdvancedZoom() {
     setVideoScaleX(1f)
     setVideoScaleY(1f)
-    resetVideoPan()
+    resetVideoZoom()
   }
 
   /** Re-applies the advanced-zoom scales to mpv, or the neutral 1.0 when disabled. */

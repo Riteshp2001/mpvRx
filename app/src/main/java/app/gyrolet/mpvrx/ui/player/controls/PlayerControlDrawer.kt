@@ -263,7 +263,6 @@ private fun PlayerControlPanel(
     onDismissRequest = onDismissRequest,
     modifier = Modifier.fillMaxSize(),
     // Wider rail so every drawer button fits in a 4-column grid without scrolling.
-    maxPanelWidth = 640.dp,
     header = { PlayerControlPanelHeader(onDismissRequest) },
   ) {
     CompositionLocalProvider(

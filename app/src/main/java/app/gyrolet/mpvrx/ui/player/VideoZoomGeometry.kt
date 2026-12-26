@@ -8,6 +8,12 @@ import kotlin.math.pow
 
 fun videoZoomMultiplier(zoom: Float): Float = 2f.pow(zoom.coerceIn(-1f, 3f))
 
+/** mpv stores zoom as log2(scale). Use the whole pinch, independent of touch sample rate. */
+internal fun pinchVideoZoom(startZoom: Float, startSpan: Float, span: Float): Float {
+  if (startSpan <= 0f || span <= 0f || !startSpan.isFinite() || !span.isFinite()) return startZoom
+  return (startZoom + log2(span / startSpan)).coerceIn(-1f, 3f)
+}
+
 private const val ZOOM_SNAP_ENTER = 0.045f
 private const val ZOOM_SNAP_RELEASE = 0.075f
 

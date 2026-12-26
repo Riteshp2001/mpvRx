@@ -129,7 +129,7 @@ internal fun PlaybackOverlay(
         Column(
           Modifier.align(AbsoluteAlignment.BottomRight)
             .padding(horizontal = horizontal, vertical = vertical)
-            .widthIn(max = railWidth).fillMaxWidth()
+            .widthIn(max = minOf(railWidth, maxWidth * 0.90f)).fillMaxWidth()
             // Fill the available height (instead of a fixed 620dp cap) so tall
             // content fits without scrolling; short content still wraps.
             .heightIn(max = maxHeight)
@@ -167,18 +167,23 @@ internal fun TrackSheet(
   PlaybackOverlay(
     onDismissRequest = onDismissRequest,
     modifier = Modifier.semantics { paneTitle = title },
-    railWidth = if (window.width > window.height && window.width >= 600.dp) 960.dp else 444.dp,
+    railWidth =
+      when {
+        window.width <= window.height || window.width < 600.dp -> 400.dp
+        hasLanguages -> 736.dp
+        else -> 616.dp
+      },
   ) {
     PlaybackPanelHeader(title, onDismissRequest)
     BoxWithConstraints(modifier.fillMaxWidth().weight(1f, fill = false)) {
       val padding = PaddingValues(vertical = 8.dp)
-      if (maxWidth >= if (hasLanguages) 688.dp else 536.dp) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-          if (hasLanguages) {
-            LazyColumn(Modifier.width(152.dp), contentPadding = padding, content = languages)
-          }
-          LazyColumn(Modifier.weight(1f), contentPadding = padding, content = tracks)
+      if (maxWidth >= if (hasLanguages) 660.dp else 508.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
           LazyColumn(Modifier.weight(1f), contentPadding = padding, content = adjustments)
+          LazyColumn(Modifier.weight(1f), contentPadding = padding, content = tracks)
+          if (hasLanguages) {
+            LazyColumn(Modifier.width(132.dp), contentPadding = padding, content = languages)
+          }
         }
       } else {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = padding) {
@@ -220,7 +225,7 @@ internal fun PlaybackOptions(
     onDismissRequest = close,
     useFrostedGlass = useFrostedGlass,
     modifier = Modifier.graphicsLayer { alpha = opacity.value }.semantics { if (title != null) paneTitle = title },
-    railWidth = preferredWidth ?: if (title == null) 760.dp else 640.dp,
+    railWidth = preferredWidth ?: if (title == null) 616.dp else 544.dp,
   ) {
     if (title != null) {
       PlaybackPanelHeader(

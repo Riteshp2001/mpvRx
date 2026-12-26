@@ -412,7 +412,7 @@ fun PlaylistSheet(
     },
     customMaxWidth =
       when {
-        useOverlayGrid -> 960.dp
+        useOverlayGrid -> 800.dp
         !isPortrait && !isListMode && configuration.smallestScreenWidthDp >= 600 -> 1280.dp
         else -> null
       },

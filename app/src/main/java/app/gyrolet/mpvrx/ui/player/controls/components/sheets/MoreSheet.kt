@@ -115,7 +115,7 @@ fun MoreSheet(
     modifier,
     title = stringResource(R.string.player_sheets_more_title),
     scrollHeaderActions = true,
-    customMaxWidth = if (useOverlayLayout) 760.dp else null,
+    customMaxWidth = if (useOverlayLayout) 616.dp else null,
     actions = {
       if (!useOverlayLayout) {
       MoreHeaderAction(
