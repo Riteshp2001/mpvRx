@@ -17,8 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.presentation.components.PlaybackPanelStyle
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.theme.spacing
@@ -32,6 +32,7 @@ fun SubtitleSettingsPanel(
   PlaybackPanel(
     onDismissRequest = onDismissRequest,
     modifier = modifier,
+    stableHeight = true,
     header = {
       PlaybackPanelHeader(
         title = stringResource(R.string.player_sheets_subtitles_settings_title),
@@ -41,7 +42,7 @@ fun SubtitleSettingsPanel(
   ) {
     Column(
       Modifier.fillMaxWidth().padding(MaterialTheme.spacing.medium),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(PlaybackPanelStyle.sectionSpacing),
     ) {
       SubtitleSettingsTypographyCard(
         viewModel = viewModel,

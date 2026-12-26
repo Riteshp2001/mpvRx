@@ -9,36 +9,28 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import android.content.res.Configuration
 import android.text.format.DateUtils
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,35 +38,60 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
+import app.gyrolet.mpvrx.preferences.AudioPreferences
+import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
-import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.HdrScreenMode
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
+import app.gyrolet.mpvrx.ui.player.TrackNode
+import app.gyrolet.mpvrx.ui.player.VideoAspect
 import app.gyrolet.mpvrx.ui.player.anime4k.Anime4KUiState
-import app.gyrolet.mpvrx.ui.theme.spacing
+import app.gyrolet.mpvrx.ui.player.controls.components.formatSpeed
+import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.player.videoZoomMultiplier
 import org.koin.compose.koinInject
+import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+private enum class MoreSection(val title: Int) {
+  Picture(R.string.pref_player_orientation_video),
+  Sound(R.string.pref_audio),
+  Playback(R.string.pref_section_playback),
+  Advanced(R.string.pref_section_advanced),
+}
+
+private data class MoreAction(
+  val id: String,
+  val section: MoreSection,
+  val icon: AppIcon,
+  val label: String,
+  val onClick: () -> Unit,
+  val value: String? = null,
+  val enabled: Boolean = true,
+  val highlighted: Boolean = false,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MoreSheet(
   remainingTime: Int,
@@ -90,409 +107,329 @@ fun MoreSheet(
   equalizerEnabled: Boolean = true,
   anime4KEnabled: Boolean = true,
   showStatistics: Boolean = true,
+  onEnterHdrPanel: (() -> Unit)? = null,
+  hdrMode: HdrScreenMode = HdrScreenMode.OFF,
+  hdrEnabled: Boolean = true,
+  onEnterZoomSheet: (() -> Unit)? = null,
+  zoomValue: Float = 0f,
+  zoomEnabled: Boolean = true,
+  onEnterAspectSheet: (() -> Unit)? = null,
+  aspect: VideoAspect = VideoAspect.Fit,
+  customAspect: Double = -1.0,
+  aspectEnabled: Boolean = true,
+  onEnterAudioTracks: (() -> Unit)? = null,
+  audioTrack: TrackNode? = null,
+  onEnterSpeedSheet: (() -> Unit)? = null,
+  speed: Float = 1f,
+  speedEnabled: Boolean = true,
+  loopA: String? = null,
+  loopB: String? = null,
+  onSetLoopA: (() -> Unit)? = null,
+  onSetLoopB: (() -> Unit)? = null,
+  onClearLoop: (() -> Unit)? = null,
+  loopEnabled: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
   val advancedPreferences = koinInject<AdvancedPreferences>()
+  val audioPreferences = koinInject<AudioPreferences>()
+  val store = koinInject<PreferenceStore>()
+  val favoritesPreference = remember(store) { store.getStringSet("player_more_favorites") }
+  val favorites by favoritesPreference.collectAsState()
   val statisticsPage by advancedPreferences.enabledStatisticsPage.collectAsState()
   val enableLuaScripts by advancedPreferences.enableLuaScripts.collectAsState()
   val selectedLuaScripts by advancedPreferences.selectedLuaScripts.collectAsState()
   val mpvConfStorageLocation by advancedPreferences.mpvConfStorageUri.collectAsState()
-  val showActionLabels = LocalConfiguration.current.orientation != Configuration.ORIENTATION_PORTRAIT
-
-  // Video overlay: tools live in their own column (like the audio sheet's adjustments
-  // column) instead of a cramped, horizontally scrolling header row. Other hosts keep
-  // the original header actions and chip rows.
+  val equalizerActive by audioPreferences.equalizerEnabled.collectAsState()
+  val sleepAtEnd by PlaybackSession.sleepAtSongEnd.collectAsStateWithLifecycle()
+  val off = stringResource(R.string.player_sheets_tracks_off)
+  val on = stringResource(R.string.audio_info_on)
+  val scriptsHighlighted = enableLuaScripts && selectedLuaScripts.isNotEmpty()
   val useOverlayLayout = LocalPlaybackSheets.current
-  val timerLabel =
-    if (remainingTime == 0) {
-      stringResource(R.string.timer_title)
-    } else {
-      stringResource(R.string.timer_remaining, DateUtils.formatElapsedTime(remainingTime.toLong()))
+  val timerValue =
+    when {
+      remainingTime > 0 -> stringResource(R.string.timer_remaining, DateUtils.formatElapsedTime(remainingTime.toLong()))
+      sleepAtEnd -> stringResource(R.string.timer_end_of_video)
+      else -> off
     }
+  val scriptsValue =
+    when {
+      mpvConfStorageLocation.isBlank() || !enableLuaScripts -> off
+      selectedLuaScripts.isEmpty() -> stringResource(R.string.pref_manage_scripts_summary_none)
+      selectedLuaScripts.size == 1 -> stringResource(R.string.pref_manage_scripts_summary_singular)
+      else -> stringResource(R.string.pref_manage_scripts_summary_plural, selectedLuaScripts.size)
+    }
+  val audioValue = audioTrack?.let { getTrackTitle(it) }
+  val actions = buildList<MoreAction> {
+    onEnterHdrPanel?.let { open ->
+      add(MoreAction("hdr", MoreSection.Picture, Icons.RoundedFilled.HdrOn, stringResource(R.string.btn_label_hdr), open,
+        stringResource(hdrMode.shortTitleRes), hdrEnabled, hdrMode != HdrScreenMode.OFF))
+    }
+    add(MoreAction("filters", MoreSection.Picture, Icons.RoundedFilled.Tune, stringResource(R.string.player_sheets_filters_title),
+      onEnterFiltersPanel, enabled = filtersEnabled))
+    onEnterZoomSheet?.let { open ->
+      add(MoreAction("zoom", MoreSection.Picture, Icons.RoundedFilled.ZoomIn, stringResource(R.string.btn_label_zoom), open,
+        "${videoZoomMultiplier(zoomValue).formatSpeed()}×", zoomEnabled, zoomValue != 0f))
+    }
+    onEnterAspectSheet?.let { open ->
+      add(MoreAction("aspect", MoreSection.Picture, Icons.RoundedFilled.AspectRatio, stringResource(R.string.btn_label_aspect), open,
+        if (customAspect.isFinite() && customAspect > 0.0) String.format(Locale.getDefault(), "%.2f:1", customAspect) else stringResource(aspect.titleRes),
+        aspectEnabled, (customAspect.isFinite() && customAspect > 0.0) || aspect != VideoAspect.Fit))
+    }
+    onEnterAudioTracks?.let { open ->
+      add(MoreAction("audio", MoreSection.Sound, Icons.RoundedFilled.Audiotrack, stringResource(R.string.btn_label_audio), open, audioValue))
+    }
+    onEnterEqualizerSheet?.let { open ->
+      add(MoreAction("equalizer", MoreSection.Sound, Icons.RoundedFilled.Equalizer, stringResource(R.string.btn_label_equalizer), open,
+        if (equalizerActive) on else off, equalizerEnabled, equalizerActive))
+    }
+    onEnterSpeedSheet?.let { open ->
+      add(MoreAction("speed", MoreSection.Playback, Icons.RoundedFilled.Speed, stringResource(R.string.btn_label_speed), open,
+        "${speed.formatSpeed()}×", speedEnabled, speed != 1f))
+    }
+    add(MoreAction("timer", MoreSection.Playback, Icons.RoundedFilled.Timer, stringResource(R.string.timer_title),
+      onOpenSleepTimerSheet, timerValue, highlighted = remainingTime > 0 || sleepAtEnd))
+    add(MoreAction("scripts", MoreSection.Advanced, Icons.RoundedFilled.Code, stringResource(R.string.pref_section_scripts),
+      onEnterLuaScriptsPanel, scriptsValue, enabled = mpvConfStorageLocation.isNotBlank(), highlighted = scriptsHighlighted))
+    onEnterSettingsPanel?.let { open ->
+      add(MoreAction("settings", MoreSection.Advanced, Icons.RoundedFilled.Settings, stringResource(R.string.ui_settings), open))
+    }
+  }
 
   PlayerSheet(
     onDismissRequest,
     modifier,
     title = stringResource(R.string.player_sheets_more_title),
-    scrollHeaderActions = true,
-    customMaxWidth = if (useOverlayLayout) 760.dp else null,
-    actions = {
-      if (!useOverlayLayout) {
-      MoreHeaderAction(
-        Icons.RoundedFilled.Timer,
-        timerLabel,
-        showActionLabels,
-        onOpenSleepTimerSheet,
-        highlighted = remainingTime > 0,
-      )
-      if (onEnterEqualizerSheet != null) {
-        MoreHeaderAction(
-          Icons.RoundedFilled.Equalizer,
-          stringResource(R.string.btn_label_equalizer),
-          showActionLabels,
-          onEnterEqualizerSheet,
-          enabled = equalizerEnabled,
-        )
-      }
-      MoreHeaderAction(
-        Icons.RoundedFilled.Tune,
-        stringResource(R.string.player_sheets_filters_title),
-        showActionLabels,
-        onEnterFiltersPanel,
-        enabled = filtersEnabled,
-      )
-      MoreHeaderAction(
-        Icons.RoundedFilled.Code,
-        if (selectedLuaScripts.isEmpty()) "Scripts" else "Scripts (${selectedLuaScripts.size})",
-        showActionLabels,
-        onEnterLuaScriptsPanel,
-        enabled = mpvConfStorageLocation.isNotBlank(),
-        highlighted = enableLuaScripts && selectedLuaScripts.isNotEmpty(),
-      )
-      if (onEnterSettingsPanel != null) {
-        MoreHeaderAction(
-          Icons.RoundedFilled.Settings,
-          stringResource(R.string.ui_settings),
-          showActionLabels,
-          onEnterSettingsPanel,
-        )
-      }
-      }
-    },
+    customMaxWidth = if (useOverlayLayout) 560.dp else null,
   ) {
-    if (useOverlayLayout) {
-      MoreOverlayBody(
-        timerLabel = timerLabel,
-        remainingTime = remainingTime,
-        showStatistics = showStatistics,
-        statisticsPage = statisticsPage,
-        onOpenSleepTimerSheet = onOpenSleepTimerSheet,
-        onEnterEqualizerSheet = onEnterEqualizerSheet,
-        equalizerEnabled = equalizerEnabled,
-        onEnterFiltersPanel = onEnterFiltersPanel,
-        filtersEnabled = filtersEnabled,
-        onEnterLuaScriptsPanel = onEnterLuaScriptsPanel,
-        scriptsEnabled = mpvConfStorageLocation.isNotBlank(),
-        scriptsHighlighted = enableLuaScripts && selectedLuaScripts.isNotEmpty(),
-        scriptsLabel = if (selectedLuaScripts.isEmpty()) "Scripts" else "Scripts (${selectedLuaScripts.size})",
-        onEnterSettingsPanel = onEnterSettingsPanel,
-        anime4KUiState = anime4KUiState,
-        anime4KEnabled = anime4KEnabled,
-        onAnime4KModeSelected = onAnime4KModeSelected,
-        onStatisticsPageSelected = { page ->
-          PlaybackSession.setStatisticsPage(page)
-        },
-      )
-    } else {
     Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      if (showStatistics) {
-        Text(
-          text = stringResource(R.string.player_sheets_stats_page_title),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-        ) {
-          items(9, key = { it }) { page ->
-            FilterChip(
-              shape = TrackShape,
-              label = {
-                Text(
-                  when (page) {
-                    0 -> stringResource(R.string.player_sheets_tracks_off)
-                    8 -> stringResource(R.string.player_sheets_stats_page_console)
-                    else -> stringResource(R.string.player_sheets_stats_page_chip, page)
-                  },
-                )
-              },
-              selected = statisticsPage == page,
-              onClick = {
-                // One coordinator owns the chips, the preference and mpv's stats.lua state; it
-                // closes the console itself and keeps the overlay from being blind-toggled.
-                PlaybackSession.setStatisticsPage(page)
-              },
-              colors = playbackChipColors(),
-            )
-          }
-        }
-      }
-
-      // Standard Anime4K needs legacy gpu or gpu-next with Vulkan.
-      if (anime4KUiState.isAvailable) {
-        Text(
-          text = stringResource(R.string.anime4k_mode_title),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        if (anime4KUiState.isHighResolution && !anime4KUiState.enableIn4k) {
-          Text(
-            text =
-              androidx.compose.ui.res.stringResource(
-                app.gyrolet.mpvrx.R.string.ui_not_available_for_4k_8k_video,
-              ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(bottom = 4.dp),
-          )
-        }
-
-        LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-        ) {
-          items(Anime4KManager.Mode.entries, key = { it.name }) { mode ->
-            FilterChip(
-              shape = TrackShape,
-              label = { Text(stringResource(mode.titleRes)) },
-              selected = anime4KUiState.selectedMode == mode.name,
-              enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
-              colors = playbackChipColors(),
-              onClick = { onAnime4KModeSelected(mode) },
-            )
-          }
-        }
-      }
-    }
-    }
-  }
-}
-
-@Composable
-private fun MoreHeaderAction(
-  icon: AppIcon,
-  label: String,
-  showLabel: Boolean,
-  onClick: () -> Unit,
-  enabled: Boolean = true,
-  highlighted: Boolean = false,
-) {
-  if (!showLabel) {
-    PlayerSheetAction(icon, label, onClick, enabled = enabled, highlighted = highlighted)
-  } else {
-    TextButton(onClick = onClick, enabled = enabled) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-      ) {
-        val color = if (enabled && highlighted) MaterialTheme.colorScheme.primary else LocalContentColor.current
-        Icon(icon, contentDescription = null, tint = color)
-        Text(label, color = color, maxLines = 1)
-      }
-    }
-  }
-}
-
-@Composable
-private fun MoreOverlayBody(
-  timerLabel: String,
-  remainingTime: Int,
-  showStatistics: Boolean,
-  statisticsPage: Int,
-  onOpenSleepTimerSheet: () -> Unit,
-  onEnterEqualizerSheet: (() -> Unit)?,
-  equalizerEnabled: Boolean,
-  onEnterFiltersPanel: () -> Unit,
-  filtersEnabled: Boolean,
-  onEnterLuaScriptsPanel: () -> Unit,
-  scriptsEnabled: Boolean,
-  scriptsHighlighted: Boolean,
-  scriptsLabel: String,
-  onEnterSettingsPanel: (() -> Unit)?,
-  anime4KUiState: Anime4KUiState,
-  anime4KEnabled: Boolean,
-  onAnime4KModeSelected: (Anime4KManager.Mode) -> Unit,
-  onStatisticsPageSelected: (Int) -> Unit,
-) {
-  val statsLabels =
-    (0..8).map { page ->
-      when (page) {
-        0 -> stringResource(R.string.player_sheets_tracks_off)
-        8 -> stringResource(R.string.player_sheets_stats_page_console)
-        else -> stringResource(R.string.player_sheets_stats_page_chip, page)
-      }
-    }
-  val animeModes = Anime4KManager.Mode.entries
-  val animeLabels = animeModes.map { stringResource(it.titleRes) }
-  val animeSelectedIndex = animeModes.indexOfFirst { it.name == anime4KUiState.selectedMode }.coerceAtLeast(0)
-
-  @Composable
-  fun toolsColumn(scrollable: Boolean) {
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      PlaybackActionRow(
-        icon = Icons.RoundedFilled.Timer,
-        label = timerLabel,
-        onClick = onOpenSleepTimerSheet,
-        highlighted = remainingTime > 0,
-      )
-      if (onEnterEqualizerSheet != null) {
-        PlaybackActionRow(
-          icon = Icons.RoundedFilled.Equalizer,
-          label = stringResource(R.string.btn_label_equalizer),
-          onClick = onEnterEqualizerSheet,
-          enabled = equalizerEnabled,
-        )
-      }
-      PlaybackActionRow(
-        icon = Icons.RoundedFilled.Tune,
-        label = stringResource(R.string.player_sheets_filters_title),
-        onClick = onEnterFiltersPanel,
-        enabled = filtersEnabled,
-      )
-      PlaybackActionRow(
-        icon = Icons.RoundedFilled.Code,
-        label = scriptsLabel,
-        onClick = onEnterLuaScriptsPanel,
-        enabled = scriptsEnabled,
-        highlighted = scriptsHighlighted,
-      )
-      if (onEnterSettingsPanel != null) {
-        PlaybackActionRow(
-          icon = Icons.RoundedFilled.Settings,
-          label = stringResource(R.string.ui_settings),
-          onClick = onEnterSettingsPanel,
-        )
-      }
-    }
-  }
-
-  @Composable
-  fun optionsColumn(scrollable: Boolean, optionColumns: Int) {
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      if (showStatistics) {
-        Text(
-          text = stringResource(R.string.player_sheets_stats_page_title),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        MoreOptionGrid(
-          labels = statsLabels,
-          selectedIndex = statisticsPage.coerceIn(statsLabels.indices),
-          columns = optionColumns,
-          onSelect = onStatisticsPageSelected,
-        )
-      }
-      if (anime4KUiState.isAvailable) {
-        Text(
-          text = stringResource(R.string.anime4k_mode_title),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (anime4KUiState.isHighResolution && !anime4KUiState.enableIn4k) {
-          Text(
-            text = stringResource(R.string.ui_not_available_for_4k_8k_video),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-          )
-        }
-        MoreOptionGrid(
-          labels = animeLabels,
-          selectedIndex = animeSelectedIndex,
-          columns = 2,
-          enabledFor = { index ->
-            anime4KEnabled && (anime4KUiState.allowHighRes || animeModes[index] == Anime4KManager.Mode.OFF)
-          },
-          onSelect = { index -> onAnime4KModeSelected(animeModes[index]) },
-        )
-      }
-    }
-  }
-
-  BoxWithConstraints(Modifier.fillMaxWidth()) {
-    if (!showStatistics && !anime4KUiState.isAvailable) {
-      toolsColumn(scrollable = true)
-    } else if (maxWidth >= 540.dp) {
-      // Audio-sheet style: tools in their own column, options in a second column;
-      // each column scrolls independently within the available height.
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        Box(Modifier.weight(1f)) { toolsColumn(scrollable = true) }
-        Box(Modifier.weight(1f)) { optionsColumn(scrollable = true, optionColumns = 3) }
-      }
-    } else {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        toolsColumn(scrollable = false)
-        optionsColumn(scrollable = false, optionColumns = 3)
-      }
-    }
-  }
-}
-
-@Composable
-private fun MoreOptionGrid(
-  labels: List<String>,
-  selectedIndex: Int,
-  columns: Int,
-  enabledFor: (Int) -> Boolean = { true },
-  onSelect: (Int) -> Unit,
-) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    labels.chunked(columns).forEachIndexed { rowIndex, rowLabels ->
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        rowLabels.forEachIndexed { columnIndex, label ->
-          val index = rowIndex * columns + columnIndex
-          val selected = index == selectedIndex
-          val enabled = enabledFor(index)
-          Surface(
-            shape = TrackShape,
-            color = if (selected) trackSurface(true) else playbackRowColor(),
-            contentColor = trackInk(selected),
-            modifier =
-              Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .clip(TrackShape)
-                .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
-          ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-              Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.48f),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-              )
+      // A pinned action appears only here, so it is reachable quickly without duplicates.
+      val pinned = actions.filter { it.id in favorites }
+      if (pinned.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          MoreSectionHeader(stringResource(R.string.player_settings_favorites))
+          pinned.forEach { action ->
+            key(action.id) {
+              MoreActionRow(action = action, pinned = true, onToggleFavorite = {
+                favoritesPreference.set(favoritesPreference.get() - action.id)
+              })
             }
           }
         }
-        repeat(columns - rowLabels.size) { Spacer(Modifier.weight(1f)) }
+      }
+
+      MoreSection.entries.forEach { section ->
+        key(section) {
+          val rows = actions.filter { it.section == section && it.id !in favorites }
+          val hasAnime4K = section == MoreSection.Picture && anime4KUiState.isAvailable
+          val hasLoop = section == MoreSection.Playback && onSetLoopA != null && onSetLoopB != null && onClearLoop != null
+          val hasStats = section == MoreSection.Advanced && showStatistics
+          if (rows.isNotEmpty() || hasAnime4K || hasLoop || hasStats) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              MoreSectionHeader(stringResource(section.title))
+              rows.forEach { action ->
+                key(action.id) {
+                  MoreActionRow(action, pinned = false, onToggleFavorite = {
+                    favoritesPreference.set(favoritesPreference.get() + action.id)
+                  })
+                }
+              }
+              if (hasAnime4K) {
+                val modes = Anime4KManager.Mode.entries
+                val selected = modes.firstOrNull { it.name == anime4KUiState.selectedMode } ?: Anime4KManager.Mode.OFF
+                MoreDisclosure(
+                  title = stringResource(R.string.anime4k_mode_title),
+                  status = stringResource(selected.titleRes),
+                ) {
+                  if (anime4KUiState.isHighResolution && !anime4KUiState.enableIn4k) {
+                    Text(
+                      stringResource(R.string.ui_not_available_for_4k_8k_video),
+                      color = MaterialTheme.colorScheme.error,
+                      style = MaterialTheme.typography.bodySmall,
+                    )
+                  }
+                  FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    modes.forEach { mode ->
+                      FilterChip(
+                        selected = mode == selected,
+                        enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
+                        onClick = { onAnime4KModeSelected(mode) },
+                        label = { Text(stringResource(mode.titleRes)) },
+                        shape = TrackShape,
+                        colors = playbackChipColors(),
+                      )
+                    }
+                  }
+                }
+              }
+              if (hasLoop) {
+                MoreDisclosure(
+                  title = stringResource(R.string.btn_label_ab_loop),
+                  status = if (loopA != null || loopB != null) "A ${loopA ?: "—"} · B ${loopB ?: "—"}" else off,
+                ) {
+                  FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    FilterChip(
+                      selected = loopA != null,
+                      enabled = loopEnabled,
+                      onClick = { onSetLoopA?.invoke() },
+                      label = { Text("A ${loopA ?: "—"}") },
+                      shape = TrackShape,
+                      colors = playbackChipColors(),
+                    )
+                    FilterChip(
+                      selected = loopB != null,
+                      enabled = loopEnabled,
+                      onClick = { onSetLoopB?.invoke() },
+                      label = { Text("B ${loopB ?: "—"}") },
+                      shape = TrackShape,
+                      colors = playbackChipColors(),
+                    )
+                    TextButton(onClick = { onClearLoop?.invoke() }, enabled = loopEnabled && (loopA != null || loopB != null)) {
+                      Text(stringResource(R.string.generic_reset))
+                    }
+                  }
+                }
+              }
+              if (hasStats) {
+                MoreDisclosure(
+                  title = stringResource(R.string.player_sheets_stats_page_title),
+                  status = statisticsPageLabel(statisticsPage.coerceIn(0, 8)),
+                ) {
+                  FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    (0..8).forEach { page ->
+                      FilterChip(
+                        selected = statisticsPage == page,
+                        onClick = { PlaybackSession.setStatisticsPage(page) },
+                        label = { Text(statisticsPageLabel(page)) },
+                        shape = TrackShape,
+                        colors = playbackChipColors(),
+                      )
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
 }
+
+@Composable
+private fun MoreSectionHeader(title: String) {
+  Text(
+    title,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.labelLarge,
+    modifier = Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
+  )
+}
+
+@Composable
+private fun MoreActionRow(action: MoreAction, pinned: Boolean, onToggleFavorite: () -> Unit) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Surface(
+      onClick = action.onClick,
+      enabled = action.enabled,
+      shape = TrackShape,
+      color = playbackRowColor(),
+      contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (action.enabled) 1f else 0.46f),
+      modifier = Modifier.weight(1f).tvFocusHighlight(TrackShape, enabled = action.enabled),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        val accent = if (action.enabled && action.highlighted) MaterialTheme.colorScheme.primary else LocalContentColor.current
+        Icon(action.icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Text(action.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+          action.value?.let { value ->
+            Text(value, style = MaterialTheme.typography.bodySmall, color = accent.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+          }
+        }
+        Icon(Icons.RoundedFilled.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+      }
+    }
+    IconButton(
+      onClick = onToggleFavorite,
+      modifier = Modifier.tvFocusHighlight(TrackShape),
+    ) {
+      Icon(
+        if (pinned) Icons.RoundedFilled.Favorite else Icons.RoundedFilled.FavoriteBorder,
+        contentDescription = stringResource(if (pinned) R.string.player_settings_unpin else R.string.player_settings_pin) + ": " + action.label,
+        tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+@Composable
+private fun MoreDisclosure(title: String, status: String, content: @Composable () -> Unit) {
+  var expanded by rememberSaveable(title) { mutableStateOf(false) }
+  Surface(
+    shape = TrackShape,
+    color = playbackRowColor(),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column {
+      Surface(
+        onClick = { expanded = !expanded },
+        color = Color.Transparent,
+        shape = TrackShape,
+        modifier = Modifier.fillMaxWidth().tvFocusHighlight(TrackShape),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Icon(
+            if (expanded) Icons.RoundedFilled.ExpandLess else Icons.RoundedFilled.ExpandMore,
+            contentDescription = stringResource(if (expanded) R.string.generic_collapse else R.string.generic_expand),
+          )
+        }
+      }
+      if (expanded) {
+        Column(
+          Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          content()
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun statisticsPageLabel(page: Int): String =
+  when (page) {
+    0 -> stringResource(R.string.player_sheets_tracks_off)
+    8 -> stringResource(R.string.player_sheets_stats_page_console)
+    else -> stringResource(R.string.player_sheets_stats_page_chip, page)
+  }
 
 private val sleepTimerPresets = listOf(15, 30, 45, 60)
 

@@ -9,7 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -32,9 +31,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import app.gyrolet.mpvrx.presentation.components.PlayerSheetSearchField
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.TrackSheet
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.DelayType
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.TrackSyncRow
@@ -75,6 +77,8 @@ sealed class SubtitleItem {
   object Divider : SubtitleItem()
 
   object Off : SubtitleItem()
+
+  object Controls : SubtitleItem()
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -118,11 +122,28 @@ fun SubtitlesSheet(
     tracks.mapNotNull { it.effectiveLang?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty) }.distinct().sorted()
   }
   var filter by remember(languages) { mutableStateOf<String?>(null) }
+  var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+  // These already-observed mpv properties keep ordering in step with both active subtitle tracks
+  // without performing JNI queries for every track just to sort the list.
+  val primarySid by PlaybackSession.propInt["sid"].collectAsState()
+  val secondarySid by PlaybackSession.propInt["secondary-sid"].collectAsState()
+  val selectedIds = remember(tracks, primarySid, secondarySid) {
+    val ids = listOfNotNull(primarySid?.takeIf { it > 0 }, secondarySid?.takeIf { it > 0 })
+    if (primarySid == null && secondarySid == null) {
+      tracks.filter { it.isSelected }.sortedBy { it.mainSelection ?: Long.MAX_VALUE }.map { it.id }
+    } else ids
+  }
+  val initialSelectedId = selectedIds.firstOrNull { id -> tracks.any { it.id == id } }
   val items =
-    remember(tracks, filter) {
+    remember(tracks, filter, selectedIds) {
       val list = mutableListOf<SubtitleItem>()
+      // Keep the selected tracks at the top even if the language filter excludes them.
+      selectedIds.distinct().forEach { id ->
+        tracks.firstOrNull { it.id == id }?.let { list.add(SubtitleItem.Track(it)) }
+      }
       list.add(SubtitleItem.Off)
-      val visible = tracks.filter { filter == null || it.effectiveLang?.trim().equals(filter, ignoreCase = true) }
+      list.add(SubtitleItem.Controls)
+      val visible = tracks.filter { it.id !in selectedIds && (filter == null || it.effectiveLang?.trim().equals(filter, ignoreCase = true)) }
       val (external, internal) = visible.partition { it.external == true }
 
       if (internal.isNotEmpty() || external.isNotEmpty()) {
@@ -341,29 +362,6 @@ fun SubtitlesSheet(
     onDismissRequest = onDismissRequest,
     title = stringResource(R.string.btn_label_subtitles),
     modifier = modifier,
-    adjustmentsFirst = true,
-    hasLanguages = languages.size > 1,
-    languages = {
-      item { TrackSectionTitle(stringResource(R.string.pref_subtitles_search_languages)) }
-      items(listOf<String?>(null) + languages, key = { "lang:" + it.orEmpty() }) { code ->
-        val active = code == filter
-        val label = if (code == null) stringResource(R.string.track_all_languages) else {
-          remember(code, Locale.getDefault()) {
-            Locale.forLanguageTag(code).displayLanguage.takeIf { it.isNotBlank() } ?: code
-          }
-        }
-        Text(
-          text = label,
-          color = trackInk(active),
-          style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-            .tvFocusHighlight(TrackShape).clip(TrackShape)
-            .background(trackSurface(active))
-            .selectable(selected = active, role = Role.RadioButton) { filter = code }
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        )
-      }
-    },
     tracks = {
       items(
         items,
@@ -372,6 +370,7 @@ fun SubtitlesSheet(
             is SubtitleItem.Track -> item.node.id
             is SubtitleItem.Header -> item.title
             is SubtitleItem.Off -> "off"
+            is SubtitleItem.Controls -> "controls"
             is SubtitleItem.Divider -> "divider"
           }
         },
@@ -399,10 +398,23 @@ fun SubtitlesSheet(
               },
               translationEnabled = translationEnabled,
               isCurrentlyTranslating = track.id == translatingTrackId,
+              modifier = if (track.id == initialSelectedId) Modifier.tvInitialFocus(initialFocusRequester) else Modifier,
             )
           }
           is SubtitleItem.Header -> {
             TrackSectionTitle(item.title)
+          }
+          SubtitleItem.Controls -> {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              TrackSyncRow(DelayType.Subtitle)
+              if (languages.size > 1) {
+                TrackLanguageFilter(languages, filter) { filter = it }
+              }
+              Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PlaybackActionRow(Icons.RoundedFilled.Search, stringResource(R.string.pref_subtitle_search_title), onOpenOnlineSearch)
+                PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_sub), onAddSubtitle)
+              }
+            }
           }
           is SubtitleItem.Off -> {
             val haptics = rememberAppHaptics()
@@ -412,7 +424,7 @@ fun SubtitlesSheet(
                 Modifier
                   .fillMaxWidth()
                   .padding(horizontal = 8.dp, vertical = 2.dp)
-                  .tvInitialFocus(initialFocusRequester)
+                  .then(if (initialSelectedId == null) Modifier.tvInitialFocus(initialFocusRequester) else Modifier)
                   .tvFocusHighlight(shape)
                   .clip(shape)
                   .selectable(selected = subtitlesOff, role = Role.RadioButton) {
@@ -458,18 +470,17 @@ fun SubtitlesSheet(
     adjustments = {
       item(key = "subtitle_actions") {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          PlaybackActionRow(
-            Icons.RoundedFilled.Search,
-            stringResource(R.string.pref_subtitle_search_title),
-            onOpenOnlineSearch,
-          )
-          PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_sub), onAddSubtitle)
-          PlaybackActionRow(
-            Icons.RoundedFilled.Palette,
-            stringResource(R.string.player_sheets_subtitles_settings_title),
-            onOpenSubtitleSettings,
-          )
-          if (aiEnabled && realtimeSubsEnabled) {
+          TrackDisclosure(stringResource(R.string.ui_advanced_options), advancedExpanded) {
+            advancedExpanded = !advancedExpanded
+          }
+          if (advancedExpanded) {
+            PlaybackActionRow(
+              Icons.RoundedFilled.Palette,
+              stringResource(R.string.player_sheets_subtitles_settings_title),
+              onOpenSubtitleSettings,
+            )
+          }
+          if (aiEnabled && realtimeSubsEnabled && (advancedExpanded || isRealtimeSubsActive)) {
             PlaybackActionRow(
               icon = if (isRealtimeSubsActive) Icons.RoundedFilled.Close else Icons.RoundedFilled.Translate,
               label = stringResource(R.string.pref_stt_title),
@@ -485,19 +496,17 @@ fun SubtitlesSheet(
                 }
               },
             )
-            PlaybackActionRow(
-              icon = Icons.RoundedFilled.Subtitles,
-              label = stringResource(R.string.ui_include_auto_generated_subtitles),
-              onClick = onGenerateSubtitle,
-              enabled = !isGeneratingSubtitles,
-            )
+            if (advancedExpanded) {
+              PlaybackActionRow(
+                icon = Icons.RoundedFilled.Subtitles,
+                label = stringResource(R.string.ui_include_auto_generated_subtitles),
+                onClick = onGenerateSubtitle,
+                enabled = !isGeneratingSubtitles,
+              )
+            }
           }
         }
       }
-      item(key = "track_sync") {
-        TrackSyncRow(DelayType.Subtitle)
-      }
-
       if (aiEnabled && isTranslating) {
         item(key = "translation_progress") {
           Column(

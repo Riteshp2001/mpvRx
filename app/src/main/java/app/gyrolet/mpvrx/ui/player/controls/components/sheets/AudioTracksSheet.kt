@@ -29,7 +29,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,9 +81,16 @@ fun AudioTracksSheet(
   val audioChannels by audioPreferences.audioChannels.collectAsState()
   val initialFocusRequester = rememberTvInitialFocusRequester(tracks.isNotEmpty())
   val initialTrackId = remember(tracks) { tracks.firstOrNull { it.isSelected }?.id ?: tracks.firstOrNull()?.id }
+  val languages = remember(tracks) {
+    tracks.mapNotNull { it.effectiveLang?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty) }.distinct().sorted()
+  }
+  var filter by remember(languages) { mutableStateOf<String?>(null) }
+  var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+  val selectedTracks = remember(tracks) { tracks.filter { it.isSelected } }
   val (embeddedTracks, externalTracks) =
-    remember(tracks) {
-      tracks.partition { track -> track.external != true }
+    remember(tracks, filter) {
+      tracks.filter { !it.isSelected && (filter == null || it.effectiveLang?.trim().equals(filter, ignoreCase = true)) }
+        .partition { track -> track.external != true }
     }
 
   TrackSheet(
@@ -88,17 +98,21 @@ fun AudioTracksSheet(
     title = stringResource(R.string.ui_audio_tab),
     modifier = modifier,
     tracks = {
+      items(selectedTracks, key = { track -> track.id }) { track ->
+        AudioTrackCard(
+          track = track,
+          isSelected = true,
+          onClick = { onSelect(track) },
+          modifier = if (track.id == initialTrackId) Modifier.tvInitialFocus(initialFocusRequester) else Modifier,
+        )
+      }
+      item(key = "track_sync") { TrackSyncRow(DelayType.Audio) }
+      if (languages.size > 1) {
+        item(key = "track_languages") { TrackLanguageFilter(languages, filter) { filter = it } }
+      }
       item(key = "add_audio_track") {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
           PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_audio), onAddAudioTrack)
-          if (onOpenEqualizerSheet != null) {
-            PlaybackActionRow(
-              Icons.RoundedFilled.Equalizer,
-              stringResource(R.string.btn_label_equalizer),
-              onOpenEqualizerSheet,
-              enabled = equalizerControlEnabled,
-            )
-          }
         }
       }
       if (embeddedTracks.isNotEmpty()) {
@@ -129,8 +143,22 @@ fun AudioTracksSheet(
       }
     },
     adjustments = {
-      item(key = "track_sync") { TrackSyncRow(DelayType.Audio) }
-      item {
+      item(key = "audio_actions") {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          TrackDisclosure(stringResource(R.string.ui_advanced_options), advancedExpanded) {
+            advancedExpanded = !advancedExpanded
+          }
+          if (advancedExpanded && onOpenEqualizerSheet != null) {
+            PlaybackActionRow(
+              Icons.RoundedFilled.Equalizer,
+              stringResource(R.string.btn_label_equalizer),
+              onOpenEqualizerSheet,
+              enabled = equalizerControlEnabled,
+            )
+          }
+        }
+      }
+      if (advancedExpanded) item(key = "audio_advanced_options") {
         Column(modifier = Modifier.fillMaxWidth()) {
           TrackSectionTitle(stringResource(R.string.pref_audio_channels))
           FlowRow(

@@ -18,11 +18,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -46,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -54,6 +59,7 @@ import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
 import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import java.util.Locale
 
 /**
  * Shared Material 3 Expressive state colors for player selection sheets.
@@ -171,10 +177,72 @@ fun TrackBadgeFlow(
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     badges.forEachIndexed { index, badge ->
-      Text(
-        text = if (index == 0) badge.text else "· " + badge.text,
-        style = MaterialTheme.typography.bodySmall,
-        color = trackInk(selected).copy(alpha = if (badge.emphasized) 1f else 0.76f),
+      if (badge.emphasized) {
+        Surface(
+          shape = TrackShape,
+          color = trackInk(selected).copy(alpha = 0.14f),
+          contentColor = trackInk(selected),
+        ) {
+          Text(
+            badge.text,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+          )
+        }
+      } else {
+        Text(
+          text = if (index == 0 || badges[index - 1].emphasized) badge.text else "· " + badge.text,
+          style = MaterialTheme.typography.bodySmall,
+          color = trackInk(selected).copy(alpha = 0.76f),
+        )
+      }
+    }
+  }
+}
+
+/** A compact, scrollable language filter does not steal a column from the tracks. */
+@Composable
+internal fun TrackLanguageFilter(languages: List<String>, selected: String?, onSelect: (String?) -> Unit) {
+  LazyRow(
+    modifier = Modifier.fillMaxWidth(),
+    contentPadding = PaddingValues(horizontal = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    items(listOf<String?>(null) + languages, key = { "language:" + it.orEmpty() }) { code ->
+      val label = if (code == null) stringResource(R.string.track_all_languages)
+        else Locale.forLanguageTag(code).displayLanguage.takeIf { it.isNotBlank() } ?: code
+      FilterChip(
+        selected = selected == code,
+        onClick = { onSelect(code) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        shape = TrackShape,
+        colors = playbackChipColors(),
+        modifier = Modifier.tvFocusHighlight(TrackShape),
+      )
+    }
+  }
+}
+
+/** Keeps secondary controls accessible without crowding the track picker. */
+@Composable
+internal fun TrackDisclosure(label: String, expanded: Boolean, onToggle: () -> Unit) {
+  Surface(
+    onClick = onToggle,
+    shape = TrackShape,
+    color = playbackRowColor(),
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    modifier = Modifier.fillMaxWidth().tvFocusHighlight(TrackShape),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+      Icon(
+        if (expanded) Icons.RoundedFilled.ExpandLess else Icons.RoundedFilled.ExpandMore,
+        contentDescription = stringResource(if (expanded) R.string.generic_collapse else R.string.generic_expand),
       )
     }
   }

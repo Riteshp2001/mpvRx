@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlaybackOverlay
+import app.gyrolet.mpvrx.presentation.components.PlaybackPanelStyle
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.ui.icons.Icons
 
@@ -40,9 +41,10 @@ internal fun PlaybackPanel(
   header: @Composable () -> Unit,
   scrollContent: Boolean = true,
   maxPanelWidth: Dp = 640.dp,
+  stableHeight: Boolean = false,
   content: @Composable () -> Unit,
 ) {
-  PlaybackOverlay(onDismissRequest, modifier, maxPanelWidth) {
+  PlaybackOverlay(onDismissRequest, modifier, maxPanelWidth, stableHeight = stableHeight) {
     header()
     if (scrollContent) {
       Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -64,39 +66,42 @@ internal fun PlaybackPanelHeader(
   showClose: Boolean = true,
   leadingContent: (@Composable () -> Unit)? = null,
 ) {
-  Row(
-    modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-  ) {
-    leadingContent?.invoke()
-    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-      Text(
-        title,
-        Modifier.semantics { heading() },
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-      )
-      if (!subtitle.isNullOrBlank()) {
+  BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = PlaybackPanelStyle.headerInset)) {
+    val actionWidth = (maxWidth * 0.40f).coerceAtMost(192.dp)
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = PlaybackPanelStyle.headerMinHeight),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(PlaybackPanelStyle.headerSpacing),
+    ) {
+      leadingContent?.invoke()
+      Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
         Text(
-          subtitle,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          style = MaterialTheme.typography.bodySmall,
-          maxLines = 1,
+          title,
+          Modifier.semantics { heading() },
+          style = MaterialTheme.typography.titleLarge,
+          fontWeight = FontWeight.SemiBold,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
+        if (!subtitle.isNullOrBlank()) {
+          Text(
+            subtitle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
+      if (actions != null) {
+        Row(
+          Modifier.widthIn(max = actionWidth).horizontalScroll(rememberScrollState()),
+          verticalAlignment = Alignment.CenterVertically,
+          content = actions,
+        )
+      }
+      if (showClose) PlayerSheetAction(Icons.RoundedFilled.Close, stringResource(R.string.ui_close), onDismissRequest)
     }
-    if (actions != null) {
-      Row(
-        Modifier.widthIn(max = 192.dp).horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        content = actions,
-      )
-    }
-    if (showClose) PlayerSheetAction(Icons.RoundedFilled.Close, stringResource(R.string.ui_close), onDismissRequest)
   }
-  HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+  HorizontalDivider(Modifier.padding(horizontal = PlaybackPanelStyle.headerInset), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
 }

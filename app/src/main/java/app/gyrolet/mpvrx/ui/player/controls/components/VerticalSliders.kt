@@ -11,13 +11,14 @@ package app.gyrolet.mpvrx.ui.player.controls.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -44,6 +45,7 @@ import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassEffects
 import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
+import app.gyrolet.mpvrx.ui.theme.AppMotion
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
@@ -54,10 +56,10 @@ fun percentage(
   range: ClosedFloatingPointRange<Float>,
 ): Float = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
 
-private val LevelPillWidth = 52.dp
+private val LevelPillWidth = 56.dp
 private val LevelPillHeight = 200.dp
 private val LevelPillInset = 16.dp
-private val LevelPillIconSize = 24.dp
+private val LevelPillIconSize = 22.dp
 private val LevelPillLabelHeight = 20.dp
 
 /**
@@ -81,27 +83,35 @@ private fun LevelPill(
   val glassBackdrop = LocalKyantPlayerBackdrop.current?.takeIf { enableLiquidGlass }
   val density = LocalDensity.current
   val shape = CircleShape
-  val fillSpring = spring<Float>(dampingRatio = 0.85f, stiffness = 380f)
-  val level by animateFloatAsState(fraction.coerceIn(0f, 1f), fillSpring, label = "level_pill_fill")
-  val overflow by animateFloatAsState(overflowFraction.coerceIn(0f, 1f), fillSpring, label = "level_pill_overflow")
+  val reducedMotion = AppMotion.playerReducedMotion()
+  val pillColor = feedbackPillColor(glassBackdrop != null)
+  val pillBorder = feedbackPillBorderColor()
+  // Keep multi-digit values legible with accessibility text scaling without shrinking the text.
+  val labelScale = density.fontScale.coerceAtLeast(1f)
+  val labelHeight = LevelPillLabelHeight * labelScale
+  val levelSpec = if (reducedMotion) snap<Float>() else tween<Float>(durationMillis = 100)
+  val level by animateFloatAsState(fraction.coerceIn(0f, 1f), levelSpec, label = "level_pill_fill")
+  val overflow by animateFloatAsState(overflowFraction.coerceIn(0f, 1f), levelSpec, label = "level_pill_overflow")
   val covered = maxOf(level, overflow)
   val iconCovered = covered >= (LevelPillInset + LevelPillIconSize / 2) / LevelPillHeight
-  val labelCovered = covered >= 1f - (LevelPillInset + LevelPillLabelHeight / 2) / LevelPillHeight
+  val labelCovered = covered >= 1f - (LevelPillInset + labelHeight / 2) / LevelPillHeight
   val overflowOnTop = overflow >= level
   val iconTint by animateColorAsState(
     when {
-      !iconCovered -> Color.White
+      !iconCovered -> colors.onSurface
       overflowOnTop -> colors.onError
       else -> colors.onPrimary
     },
+    animationSpec = if (reducedMotion) snap() else tween(100),
     label = "level_pill_icon",
   )
   val labelColor by animateColorAsState(
     when {
-      !labelCovered -> Color.White
+      !labelCovered -> colors.onSurface
       overflowOnTop -> colors.onErrorContainer
       else -> colors.onPrimaryContainer
     },
+    animationSpec = if (reducedMotion) snap() else tween(100),
     label = "level_pill_label",
   )
   // Same gradient as before: primaryContainer at the top of the fill, primary at its base.
@@ -117,7 +127,7 @@ private fun LevelPill(
   Box(
     modifier =
       modifier
-        .size(LevelPillWidth, LevelPillHeight)
+        .size(LevelPillWidth * labelScale, LevelPillHeight)
         .then(
           if (glassBackdrop != null) {
             Modifier.drawBackdrop(
@@ -126,21 +136,22 @@ private fun LevelPill(
               effects = {
                 liquidGlassEffects(
                   glassSettings,
-                  with(density) { 16.dp.toPx() },
-                  with(density) { 16.dp.toPx() },
-                  with(density) { 24.dp.toPx() },
+                  with(density) { 8.dp.toPx() },
+                  with(density) { 10.dp.toPx() },
+                  with(density) { 14.dp.toPx() },
+                  refractionEnabled = !reducedMotion,
                 )
               },
-              highlight = { glassSettings.highlight(Highlight.Default) },
-              shadow = { Shadow(color = Color.Black.copy(alpha = 0.25f), radius = 12.dp) },
+              highlight = { glassSettings.highlight(Highlight.Ambient.copy(alpha = if (reducedMotion) 0.20f else 0.40f)) },
+              shadow = { Shadow(color = Color.Black.copy(alpha = 0.16f), radius = 8.dp) },
               innerShadow = { InnerShadow(color = Color.White.copy(alpha = 0.15f), radius = 2.dp) },
             )
           } else {
             Modifier
           },
         ).clip(shape)
-        .background(Color.Black.copy(alpha = if (glassBackdrop != null) 0.25f else 0.45f))
-        .border(1.dp, Color.White.copy(alpha = 0.12f), shape),
+        .background(pillColor)
+        .border(1.dp, pillBorder, shape),
   ) {
     Box(
       Modifier
@@ -160,7 +171,7 @@ private fun LevelPill(
     }
     Text(
       text = label,
-      style = MaterialTheme.typography.labelLarge.withTabularDigits(),
+      style = feedbackValueStyle(),
       fontWeight = FontWeight.Bold,
       textAlign = TextAlign.Center,
       color = labelColor,
@@ -169,7 +180,7 @@ private fun LevelPill(
         Modifier
           .align(Alignment.TopCenter)
           .padding(top = LevelPillInset)
-          .height(LevelPillLabelHeight)
+          .heightIn(min = labelHeight)
           .stableNumericWidth(label),
     )
     Icon(

@@ -561,6 +561,11 @@ fun PlayerSheets(
       // Read here: an active sleep timer ticks every second, and collecting it in PlayerControls
       // re-ran the entire controls tree on each tick even while this sheet was closed.
       val sleepTimerTimeRemaining by viewModel.remainingTime.composeCollectAsState()
+      val hdrMode by viewModel.hdrScreenMode.composeCollectAsState()
+      val zoomValue by viewModel.videoZoom.composeCollectAsState()
+      val aspect by viewModel.videoAspect.composeCollectAsState()
+      val customAspect by viewModel.currentAspectRatio.composeCollectAsState()
+      val loop by viewModel.abLoopState.composeCollectAsState()
       MoreSheet(
         remainingTime = sleepTimerTimeRemaining,
         onOpenSleepTimerSheet = { onShowSheet(Sheets.SleepTimer) },
@@ -576,6 +581,27 @@ fun PlayerSheets(
         equalizerEnabled = "af" !in configOwnedOptions,
         anime4KEnabled = MpvConfigControlledFeatures.ANIME4K.none(configOwnedOptions::contains),
         showStatistics = statisticsAvailable,
+        onEnterHdrPanel = if (!isAudioOnly) ({ onOpenPanel(Panels.HdrScreenOutput) }) else null,
+        hdrMode = hdrMode,
+        hdrEnabled = MpvConfigControlledFeatures.HDR_OUTPUT.none(configOwnedOptions::contains),
+        onEnterZoomSheet = if (!isAudioOnly) ({ onShowSheet(Sheets.VideoZoom) }) else null,
+        zoomValue = zoomValue,
+        zoomEnabled = setOf("video-zoom", "video-pan-x", "video-pan-y").any { it !in configOwnedOptions },
+        onEnterAspectSheet = if (!isAudioOnly) ({ onShowSheet(Sheets.AspectRatios) }) else null,
+        aspect = aspect,
+        customAspect = customAspect,
+        aspectEnabled = MpvConfigControlledFeatures.VIDEO_ASPECT.none(configOwnedOptions::contains),
+        onEnterAudioTracks = { onShowSheet(Sheets.AudioTracks) },
+        audioTrack = audioTracks.firstOrNull { it.isSelected },
+        onEnterSpeedSheet = { onShowSheet(Sheets.PlaybackSpeed) },
+        speed = speed,
+        speedEnabled = setOf("speed", "audio-pitch-correction").any { it !in configOwnedOptions },
+        loopA = loop.a?.let(viewModel::formatTimestamp),
+        loopB = loop.b?.let(viewModel::formatTimestamp),
+        onSetLoopA = viewModel::setLoopA,
+        onSetLoopB = viewModel::setLoopB,
+        onClearLoop = viewModel::clearABLoop,
+        loopEnabled = setOf("ab-loop-a", "ab-loop-b").none(configOwnedOptions::contains),
       )
     }
 

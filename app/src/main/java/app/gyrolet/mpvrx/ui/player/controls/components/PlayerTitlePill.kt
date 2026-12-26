@@ -3,6 +3,8 @@
 package app.gyrolet.mpvrx.ui.player.controls.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
@@ -34,7 +37,9 @@ internal fun PlayerTitlePill(
   onOpenPlaylist: (() -> Unit)?,
   modifier: Modifier = Modifier,
 ) {
-  val height = playerTitleHeight(48.dp, MaterialTheme.typography.titleMedium.lineHeight)
+  val titleStyle = MaterialTheme.typography.titleMedium
+  val detailStyle = MaterialTheme.typography.labelSmall
+  val height = playerTitleHeight(48.dp, titleStyle.lineHeight)
   val foreground = playerButtonContentColor()
   val clickEvent = LocalPlayerButtonsClickEvent.current
   PlayerControlSurface(CircleShape, modifier) {
@@ -51,7 +56,7 @@ internal fun PlayerTitlePill(
         )
       }
       if (!title.isNullOrBlank()) {
-        Row(
+        Column(
           modifier =
             Modifier
               .weight(1f, fill = false)
@@ -65,23 +70,25 @@ internal fun PlayerTitlePill(
                 } else {
                   Modifier
                 },
-              ).padding(end = 14.dp),
-          verticalAlignment = Alignment.CenterVertically,
+              ).padding(end = 14.dp, top = 4.dp, bottom = 4.dp),
+          verticalArrangement = Arrangement.Center,
         ) {
           Text(
             text = title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
+            style = titleStyle,
+            fontWeight = FontWeight.SemiBold,
             color = foreground,
-            modifier = Modifier.weight(1f, fill = false).playerTitleMarquee(),
+            modifier = Modifier.playerTitleMarquee(),
           )
-          if (playlistInfo != null) {
+          if (!playlistInfo.isNullOrBlank()) {
             Text(
-              text = " • $playlistInfo",
+              text = playlistInfo,
               maxLines = 1,
-              style = MaterialTheme.typography.bodyMedium,
-              color = foreground.copy(alpha = 0.75f),
+              overflow = TextOverflow.Ellipsis,
+              style = detailStyle,
+              color = foreground.copy(alpha = 0.78f),
             )
           }
         }
