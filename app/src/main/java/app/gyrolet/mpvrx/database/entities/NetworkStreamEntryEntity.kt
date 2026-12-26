@@ -12,6 +12,7 @@ package app.gyrolet.mpvrx.database.entities
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /** Identifies whether a persisted Network-tab entry is a regular link or one file in a torrent. */
 enum class NetworkStreamEntryType {
@@ -26,6 +27,7 @@ enum class NetworkStreamEntryType {
  * loopback proxy URL used during playback. [stableKey] makes regular links idempotent and makes
  * every `(infoHash, fileIndex)` pair a distinct torrent entry.
  */
+@Serializable
 @Entity(
   tableName = "network_stream_entries",
   indices = [

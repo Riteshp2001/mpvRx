@@ -13,7 +13,9 @@ import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(
   indices = [
     Index(value = ["xtreamAccountKey"], unique = true),

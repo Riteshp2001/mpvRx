@@ -75,6 +75,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusGroup
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.remote.RemoteControlScreen
 import app.gyrolet.mpvrx.ui.securefolder.SecureFolderSettingsScreen
+import app.gyrolet.mpvrx.ui.sync.DeviceSyncScreen
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.LocalEmphasizedTypography
@@ -430,6 +431,12 @@ object PreferencesScreen : ScrollableSettingsScreen {
                 ),
               icon = Icons.RoundedFilled.Tv,
               screen = RemoteControlScreen,
+            ),
+            SettingsDestination(
+              title = stringResource(R.string.sync_settings_title),
+              summary = stringResource(R.string.sync_settings_summary),
+              icon = Icons.RoundedFilled.Sync,
+              screen = DeviceSyncScreen,
             ),
           ),
       ),
