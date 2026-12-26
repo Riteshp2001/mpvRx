@@ -26,10 +26,16 @@ import javax.crypto.spec.SecretKeySpec
 
 internal const val REMOTE_PROTOCOL_VERSION = 1
 internal const val REMOTE_SERVICE_TYPE = "_mpvrxremote._tcp"
+
+/** Announced by a device that accepts sync sessions; same port and protocol as remote control. */
+internal const val REMOTE_SYNC_SERVICE_TYPE = "_mpvrxsync._tcp"
 internal const val REMOTE_DEFAULT_PORT = 47821
 internal const val REMOTE_NONCE_BYTES = 32
 internal const val REMOTE_SECRET_BYTES = 32
 internal const val REMOTE_MAX_TEXT_LENGTH = 4_096
+
+/** Characters of a sync payload per frame; well under the frame limit once JSON-wrapped and sealed. */
+internal const val REMOTE_SYNC_CHUNK_CHARS = 32_000
 private const val MAX_FRAME_BYTES = 64 * 1024
 
 /** One flat envelope keeps the wire format small; each message type uses a subset of the fields. */
@@ -51,6 +57,10 @@ internal data class RemoteMessage(
   val text: String? = null,
   val ok: Boolean? = null,
   val reason: String? = null,
+  /** Device sync: merge, push or pull. */
+  val syncMode: String? = null,
+  /** Device sync: true on the final chunk of a payload. */
+  val last: Boolean? = null,
 )
 
 internal object RemoteMessageType {
@@ -62,11 +72,17 @@ internal object RemoteMessageType {
   const val KEY = "key"
   const val TEXT = "text"
   const val ACK = "ack"
+  const val SYNC_START = "sync_start"
+  const val SYNC_DATA = "sync_data"
+  const val SYNC_DONE = "sync_done"
 }
 
 internal object RemoteMode {
   const val RESUME = "resume"
   const val PAIR = "pair"
+
+  /** Sent by a client in HELLO: this connection is for device sync, not for remote control. */
+  const val SYNC = "sync"
 }
 
 internal object RemoteReason {
@@ -75,6 +91,7 @@ internal object RemoteReason {
   const val UNPAIRED = "unpaired"
   const val BACKGROUND = "background"
   const val UNSUPPORTED = "unsupported"
+  const val FAILED = "failed"
 }
 
 internal object RemoteKey {

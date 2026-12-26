@@ -22,4 +22,15 @@ interface PlaybackBookmarkDao {
 
   @Query("DELETE FROM playback_bookmarks WHERE id = :id")
   suspend fun delete(id: Long)
+
+  /** Bookmarks of plain media; audiobook-track bookmarks reference rows that exist only on this device. */
+  @Query("SELECT * FROM playback_bookmarks WHERE bookTrackId IS NULL")
+  suspend fun getAllForSync(): List<PlaybackBookmarkEntity>
+
+  @Query("SELECT COUNT(*) FROM playback_bookmarks WHERE mediaId = :mediaId AND positionMs = :positionMs AND title = :title")
+  suspend fun countMatching(
+    mediaId: String,
+    positionMs: Long,
+    title: String,
+  ): Int
 }

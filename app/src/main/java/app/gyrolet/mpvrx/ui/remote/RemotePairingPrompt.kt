@@ -19,7 +19,7 @@ import app.gyrolet.mpvrx.remote.TvRemoteServer
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 
-/** Shown on Android TV when a phone asks to pair; approve only when the phone shows the same code. */
+/** Shown when another device asks to pair for remote control or sync; approve only if it shows the same code. */
 @Composable
 fun RemotePairingPrompt() {
   val request by TvRemoteServer.pairingRequest.collectAsState()
@@ -28,10 +28,10 @@ fun RemotePairingPrompt() {
 
   AppAlertDialog(
     onDismissRequest = { TvRemoteServer.respondToPairing(pending.id, allow = false) },
-    title = { Text(stringResource(R.string.remote_pair_title)) },
+    title = { Text(stringResource(if (pending.sync) R.string.sync_pair_title else R.string.remote_pair_title)) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.remote_pair_message, pending.deviceName))
+        Text(stringResource(if (pending.sync) R.string.sync_pair_message else R.string.remote_pair_message, pending.deviceName))
         Text(
           pending.code.chunked(3).joinToString(" "),
           style = MaterialTheme.typography.displaySmall,

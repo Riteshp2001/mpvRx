@@ -383,6 +383,7 @@ class App :
       mediaStoreLiveMonitor.start()
       getKoin().get<app.gyrolet.mpvrx.domain.syncplay.SyncplayManager>().onAppForegrounded()
       TvRemoteServer.onAppForeground(this)
+      getKoin().get<app.gyrolet.mpvrx.sync.DeviceSyncManager>().onAppForeground()
       scheduleFastThumbnailWarmupOnce()
       scheduleMetadataMaintenanceOnce()
       scheduleImageCacheCleanupOnce()
@@ -397,6 +398,7 @@ class App :
       isInForeground = false
       mediaStoreLiveMonitor.stop()
       TvRemoteServer.onAppBackground(this)
+      getKoin().get<app.gyrolet.mpvrx.sync.DeviceSyncManager>().onAppBackground()
       pauseVideoWhenBackgroundPlaybackDisabled(activity)
       getKoin().get<app.gyrolet.mpvrx.domain.syncplay.SyncplayManager>().onAppBackgrounded()
       scheduleSettingsAutoBackup()

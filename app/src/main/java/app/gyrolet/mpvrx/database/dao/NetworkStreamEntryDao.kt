@@ -114,4 +114,10 @@ interface NetworkStreamEntryDao {
     deleteTorrentFiles(infoHash)
     if (entries.isNotEmpty()) upsertAll(entries)
   }
+
+  @Query("SELECT * FROM network_stream_entries ORDER BY updatedAt DESC LIMIT :limit")
+  suspend fun getForSync(limit: Int): List<NetworkStreamEntryEntity>
+
+  @Query("SELECT * FROM network_stream_entries WHERE stableKey IN (:stableKeys)")
+  suspend fun getByStableKeys(stableKeys: List<String>): List<NetworkStreamEntryEntity>
 }

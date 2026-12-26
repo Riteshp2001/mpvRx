@@ -134,4 +134,11 @@ interface RecentlyPlayedDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertAll(items: List<RecentlyPlayedEntity>)
+
+  /** Newest-first history rows for device sync, capped so a huge history cannot flood the link. */
+  @Query("SELECT * FROM RecentlyPlayedEntity ORDER BY timestamp DESC, id DESC LIMIT :limit")
+  suspend fun getForSync(limit: Int): List<RecentlyPlayedEntity>
+
+  @Query("SELECT * FROM RecentlyPlayedEntity WHERE fileName = :fileName ORDER BY timestamp DESC, id DESC LIMIT 1")
+  suspend fun getNewestByFileName(fileName: String): RecentlyPlayedEntity?
 }

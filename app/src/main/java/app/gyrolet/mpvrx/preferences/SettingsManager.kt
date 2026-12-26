@@ -22,6 +22,7 @@ import app.gyrolet.mpvrx.domain.network.NetworkProtocol
 import app.gyrolet.mpvrx.preferences.preference.PreferenceKind
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.defaultSharedPreferences
+import app.gyrolet.mpvrx.sync.SyncSettingsFilter
 import app.gyrolet.mpvrx.ui.theme.saveWallpaperCopy
 import app.gyrolet.mpvrx.utils.media.findChildIgnoreCase
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,8 @@ import org.json.JSONArray
 import org.koin.core.context.GlobalContext
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlSerializer
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -123,6 +126,43 @@ class SettingsManager(
         Result.failure(IllegalStateException("Settings backup is too large or damaged", e))
       } catch (e: StackOverflowError) {
         Result.failure(IllegalStateException("Settings backup is damaged", e))
+      }
+    }
+
+  /**
+   * XML snapshot of the preferences that make sense on another device, for device sync. Storage
+   * locations are always left out; API keys and cookies only when [includeSecrets] is set. Network
+   * connections are not part of it: sync sends them as their own section.
+   */
+  suspend fun exportForSync(includeSecrets: Boolean): ByteArray =
+    withContext(Dispatchers.IO) {
+      ByteArrayOutputStream().use { output ->
+        writeSettingsToXml(
+          output,
+          keyFilter = { key -> SyncSettingsFilter.isSyncable(key, includeSecrets) },
+          includeDatabase = false,
+        )
+        output.toByteArray()
+      }
+    }
+
+  /** Applies a snapshot made by [exportForSync]; keys this device must not take are ignored. */
+  suspend fun importFromSync(
+    xml: ByteArray,
+    includeSecrets: Boolean,
+  ): Result<ImportStats> =
+    withContext(Dispatchers.IO) {
+      try {
+        Result.success(
+          readSettingsFromXml(
+            ByteArrayInputStream(xml),
+            acceptKey = { key -> SyncSettingsFilter.isSyncable(key, includeSecrets) },
+          ),
+        )
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (e: Exception) {
+        Result.failure(e)
       }
     }
 
@@ -245,10 +285,14 @@ class SettingsManager(
     return digest.digest().joinToString("") { byte -> "%02x".format(byte) }
   }
 
-  private suspend fun writeSettingsToXml(outputStream: OutputStream): ExportStats {
+  private suspend fun writeSettingsToXml(
+    outputStream: OutputStream,
+    keyFilter: (String) -> Boolean = { true },
+    includeDatabase: Boolean = true,
+  ): ExportStats {
     val allPreferences: MutableMap<String, Any?> = preferenceStore.getAll().toMutableMap()
     val wallpaper = allPreferences[AppearancePreferences.CUSTOM_WALLPAPER_URI_KEY] as? String
-    if (!wallpaper.isNullOrBlank()) {
+    if (!wallpaper.isNullOrBlank() && keyFilter(AppearancePreferences.CUSTOM_WALLPAPER_URI_KEY)) {
       allPreferences[AppearancePreferences.CUSTOM_WALLPAPER_URI_KEY] = saveWallpaperCopy(context, wallpaper)
     }
     val serializer: XmlSerializer = Xml.newSerializer()
@@ -279,6 +323,7 @@ class SettingsManager(
         key != AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY &&
         key != AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY &&
         key != LEGACY_MEASURE_ENABLED_KEY &&
+        keyFilter(key) &&
         value != null
       ) {
         writePreference(serializer, key, value)
@@ -288,18 +333,20 @@ class SettingsManager(
     }
     serializer.endTag(null, TAG_PREFERENCES)
 
-    serializer.startTag(null, TAG_DATABASE)
+    if (includeDatabase) {
+      serializer.startTag(null, TAG_DATABASE)
 
-    val networkConnections = database.networkConnectionDao().getAllConnectionsList()
-    serializer.startTag(null, TAG_NETWORK_CONNECTIONS)
-    networkConnections.forEach { connection ->
-      writeNetworkConnection(serializer, connection)
-      exportedCount++
-      exportedKeys.add("network:${connection.name}")
+      val networkConnections = database.networkConnectionDao().getAllConnectionsList()
+      serializer.startTag(null, TAG_NETWORK_CONNECTIONS)
+      networkConnections.forEach { connection ->
+        writeNetworkConnection(serializer, connection)
+        exportedCount++
+        exportedKeys.add("network:${connection.name}")
+      }
+      serializer.endTag(null, TAG_NETWORK_CONNECTIONS)
+
+      serializer.endTag(null, TAG_DATABASE)
     }
-    serializer.endTag(null, TAG_NETWORK_CONNECTIONS)
-
-    serializer.endTag(null, TAG_DATABASE)
 
     serializer.endTag(null, TAG_ROOT)
     serializer.endDocument()
@@ -410,7 +457,10 @@ class SettingsManager(
     serializer.endTag(null, TAG_NETWORK_CONNECTION)
   }
 
-  private suspend fun readSettingsFromXml(inputStream: InputStream): ImportStats {
+  private suspend fun readSettingsFromXml(
+    inputStream: InputStream,
+    acceptKey: (String) -> Boolean = { true },
+  ): ImportStats {
     declareAllPreferences()
     val parser: XmlPullParser = Xml.newPullParser()
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
@@ -448,7 +498,8 @@ class SettingsManager(
                   key != BrowserPreferences.ONBOARDING_COMPLETED_KEY &&
                   key != AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY &&
                   key != AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY &&
-                  key != LEGACY_MEASURE_ENABLED_KEY
+                  key != LEGACY_MEASURE_ENABLED_KEY &&
+                  (key == null || acceptKey(key))
                 ) {
                   try {
                     val (validKey, value) = readPreference(parser)

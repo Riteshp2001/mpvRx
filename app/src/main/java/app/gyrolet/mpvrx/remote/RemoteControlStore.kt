@@ -25,6 +25,20 @@ internal data class PairedTv(
   val port: Int,
 )
 
+/**
+ * A device paired for sync. Both sides keep the same pairing id and secret, so either one can
+ * start a session later; [host] and [port] are only the last address seen, discovery refreshes them.
+ */
+@Serializable
+internal data class SyncPeer(
+  val deviceId: String,
+  val name: String,
+  val pairId: String,
+  val secret: String,
+  val host: String = "",
+  val port: Int = 0,
+)
+
 /** Pairing secrets live in their own file, so settings exports and backups never include them. */
 internal class RemoteControlStore(
   context: Context,
@@ -38,6 +52,7 @@ internal class RemoteControlStore(
       prefs.edit().putBoolean(KEY_SERVER_ENABLED, value).apply()
     }
 
+  /** Stable id of this device; the TV id for remote control and the device id for sync. */
   val tvId: String
     get() =
       synchronized(lock) {
@@ -63,6 +78,20 @@ internal class RemoteControlStore(
     update(KEY_TVS, PairedTv.serializer()) { tvs -> (tvs.filterNot { it.tvId == tv.tvId } + tv).takeLast(MAX_PAIRED) }
 
   fun removePairedTv(tvId: String) = update(KEY_TVS, PairedTv.serializer()) { tvs -> tvs.filterNot { it.tvId == tvId } }
+
+  fun syncPeers(): List<SyncPeer> = read(KEY_SYNC_PEERS, SyncPeer.serializer())
+
+  fun syncPeer(deviceId: String): SyncPeer? = syncPeers().firstOrNull { it.deviceId == deviceId }
+
+  fun syncPeerByPairId(pairId: String): SyncPeer? = syncPeers().firstOrNull { it.pairId == pairId }
+
+  fun saveSyncPeer(peer: SyncPeer) =
+    update(KEY_SYNC_PEERS, SyncPeer.serializer()) { peers ->
+      (peers.filterNot { it.deviceId == peer.deviceId } + peer).takeLast(MAX_PAIRED)
+    }
+
+  fun removeSyncPeer(deviceId: String) =
+    update(KEY_SYNC_PEERS, SyncPeer.serializer()) { peers -> peers.filterNot { it.deviceId == deviceId } }
 
   private fun <T> read(
     key: String,
@@ -90,6 +119,7 @@ internal class RemoteControlStore(
     const val KEY_TV_ID = "tv_id"
     const val KEY_PHONES = "paired_phones"
     const val KEY_TVS = "paired_tvs"
+    const val KEY_SYNC_PEERS = "sync_peers"
     const val MAX_PAIRED = 16
     val lock = Any()
   }
