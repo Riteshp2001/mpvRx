@@ -25,27 +25,33 @@ class PlaybackStateRepositoryImpl(
   // it incrementally on writes instead of allocating/querying the full table on every request.
   private val stateCache = ConcurrentHashMap<String, PlaybackStateEntity>()
   private val allStatesLoaded = AtomicBoolean(false)
-  private val fullLoadMutex = Mutex()
+  private val cacheMutex = Mutex()
 
   override suspend fun upsert(playbackState: PlaybackStateEntity) {
-    database.videoDataDao().upsert(playbackState)
-    stateCache[playbackState.mediaTitle] = playbackState
+    // A library refresh must not refill the cache with a pre-EOF row after this write.
+    cacheMutex.withLock {
+      database.videoDataDao().upsert(playbackState)
+      stateCache[playbackState.mediaTitle] = playbackState
+    }
   }
 
   override suspend fun getVideoDataByTitle(mediaTitle: String): PlaybackStateEntity? {
     stateCache[mediaTitle]?.let { return it }
-    // Every write goes through this repository, so once the full table is cached a miss is
-    // authoritative. Never-played media would otherwise cost one Room query per lookup.
-    if (allStatesLoaded.get()) return null
-    return database.videoDataDao().getVideoDataByTitle(mediaTitle)?.also { state ->
-      stateCache[state.mediaTitle] = state
+    return cacheMutex.withLock {
+      stateCache[mediaTitle]?.let { return@withLock it }
+      // Once the full table is cached a miss is authoritative. Recheck under the lock
+      // because a concurrent initial library refresh may just have populated this key.
+      if (allStatesLoaded.get()) return@withLock null
+      database.videoDataDao().getVideoDataByTitle(mediaTitle)?.also { state ->
+        stateCache[state.mediaTitle] = state
+      }
     }
   }
 
   override suspend fun getAllPlaybackStates(): List<PlaybackStateEntity> {
     if (allStatesLoaded.get()) return stateCache.values.toList()
 
-    return fullLoadMutex.withLock {
+    return cacheMutex.withLock {
       if (!allStatesLoaded.get()) {
         val loaded = database.videoDataDao().getAllPlaybackStates()
         stateCache.clear()
@@ -57,23 +63,29 @@ class PlaybackStateRepositoryImpl(
   }
 
   override suspend fun clearAllPlaybackStates() {
-    database.videoDataDao().clearAllPlaybackStates()
-    stateCache.clear()
-    allStatesLoaded.set(true)
+    cacheMutex.withLock {
+      database.videoDataDao().clearAllPlaybackStates()
+      stateCache.clear()
+      allStatesLoaded.set(true)
+    }
   }
 
   override suspend fun deleteByTitle(mediaTitle: String) {
-    database.videoDataDao().deleteByTitle(mediaTitle)
-    stateCache.remove(mediaTitle)
+    cacheMutex.withLock {
+      database.videoDataDao().deleteByTitle(mediaTitle)
+      stateCache.remove(mediaTitle)
+    }
   }
 
   override suspend fun updateMediaTitle(
     oldTitle: String,
     newTitle: String,
   ) {
-    database.videoDataDao().updateMediaTitle(oldTitle, newTitle)
-    stateCache.remove(oldTitle)?.let { state ->
-      stateCache[newTitle] = state.copy(mediaTitle = newTitle)
+    cacheMutex.withLock {
+      database.videoDataDao().updateMediaTitle(oldTitle, newTitle)
+      stateCache.remove(oldTitle)?.let { state ->
+        stateCache[newTitle] = state.copy(mediaTitle = newTitle)
+      }
     }
   }
 }

@@ -4,6 +4,12 @@
 
 package app.gyrolet.mpvrx.ui.player
 
+import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,5 +76,60 @@ class PlaybackStatePersistenceTest {
     val completed = PlaybackStatePersistence.buildEntity(null, snapshot(true), true, 100)
     val partial = PlaybackStatePersistence.buildEntity(completed, snapshot().copy(currentPosition = 100), true, 100)
     assertEquals(100, partial.lastPosition)
+  }
+
+  @Test
+  fun reopeningCompletedVideoWaitsForOlderSaveAndCompletion() = runBlocking {
+    withTimeout(5_000) {
+      val coordinator = PlaybackStateWriteCoordinator(this)
+      val partial = snapshot()
+      val completed = snapshot(true)
+      val olderWriteStarted = CompletableDeferred<Unit>()
+      val releaseOlderWrite = CompletableDeferred<Unit>()
+      var stored: PlaybackStateEntity? = null
+
+      coordinator.enqueue(partial) {
+        olderWriteStarted.complete(Unit)
+        releaseOlderWrite.await()
+        stored = PlaybackStatePersistence.buildEntity(stored, partial, true, 100)
+      }
+      olderWriteStarted.await()
+      coordinator.enqueue(completed) {
+        stored = PlaybackStatePersistence.buildEntity(stored, completed, true, 100)
+      }
+
+      // Start video B, then immediately reopen video A before its EOF save has committed.
+      val reopenedPosition = async(start = CoroutineStart.UNDISPATCHED) {
+        coordinator.awaitPending(completed.mediaIdentifier)
+        stored?.lastPosition
+      }
+      assertFalse(reopenedPosition.isCompleted)
+      releaseOlderWrite.complete(Unit)
+      assertEquals(0, reopenedPosition.await())
+    }
+  }
+
+  @Test
+  fun delayedOlderCaptureCannotOverwriteCompletedVideoButFreshPlaybackCan() = runBlocking {
+    withTimeout(5_000) {
+      val coordinator = PlaybackStateWriteCoordinator(this)
+      val staleServiceCapture = snapshot()
+      val completed = snapshot(true)
+      var stored: PlaybackStateEntity? = null
+
+      coordinator.enqueue(completed) {
+        stored = PlaybackStatePersistence.buildEntity(stored, completed, true, 100)
+      }?.join()
+      coordinator.enqueue(staleServiceCapture) {
+        stored = PlaybackStatePersistence.buildEntity(stored, staleServiceCapture, true, 100)
+      }?.join()
+      assertEquals(0, stored?.lastPosition)
+
+      val newPlayback = snapshot().copy(currentPosition = 100)
+      coordinator.enqueue(newPlayback) {
+        stored = PlaybackStatePersistence.buildEntity(stored, newPlayback, true, 100)
+      }?.join()
+      assertEquals(100, stored?.lastPosition)
+    }
   }
 }

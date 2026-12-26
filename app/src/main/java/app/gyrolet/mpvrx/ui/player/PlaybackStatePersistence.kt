@@ -10,10 +10,13 @@
 package app.gyrolet.mpvrx.ui.player
 
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
+import java.util.concurrent.atomic.AtomicLong
 
 internal const val PLAYBACK_STATE_MILLISECONDS_TO_SECONDS = 1000
 internal const val DEFAULT_PLAYBACK_STATE_SPEED = 1.0
 internal const val DEFAULT_PLAYBACK_STATE_SUB_SPEED = 1.0
+
+private val playbackStateCaptureOrder = AtomicLong()
 
 internal data class PlaybackStateSnapshot(
   val mediaIdentifier: String,
@@ -50,6 +53,8 @@ internal data class PlaybackStateSnapshot(
   val isAudio: Boolean = false,
   /** A validated EOF, independent of the last decoded frame's timestamp. */
   val reachedEnd: Boolean = false,
+  /** Assigned while the native file is still locked, before any asynchronous database work. */
+  val captureOrder: Long = playbackStateCaptureOrder.incrementAndGet(),
 )
 
 internal object PlaybackStatePersistence {

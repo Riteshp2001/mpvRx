@@ -127,8 +127,6 @@ class MediaPlaybackService :
   companion object {
     private const val TAG = "MediaPlaybackService"
 
-    // Final state saves must outlive serviceScope, which is cancelled during teardown.
-    private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val NOTIFICATION_ID = 1
 
     // mpv-android's minimum-importance background playback channel.
@@ -1239,10 +1237,14 @@ class MediaPlaybackService :
     }
     val saved =
       try {
+        PlaybackStateWriteCoordinator.shared.awaitPending(item.stableId)
         playbackStateRepository.getVideoDataByTitle(item.stableId)
           ?: PlaybackIdentity.forUri(item.originalUri)
             .takeUnless { it == item.stableId }
-            ?.let { playbackStateRepository.getVideoDataByTitle(it) }
+            ?.let {
+              PlaybackStateWriteCoordinator.shared.awaitPending(it)
+              playbackStateRepository.getVideoDataByTitle(it)
+            }
       } catch (error: SQLException) {
         Log.w(TAG, "Could not read the popup video's saved position", error)
         return null
@@ -3075,13 +3077,7 @@ class MediaPlaybackService :
     val snapshot = capturePlaybackStateSnapshot(identifier, oldState = null) ?: return
 
     playbackStateSaveJob?.cancel()
-    persistenceScope.launch {
-      runCatching {
-        persistPlaybackState(identifier, snapshot)
-      }.onFailure { error ->
-        Log.e(TAG, "Error force-saving playback state", error)
-      }
-    }
+    enqueuePlaybackState(identifier, snapshot)
   }
 
   private fun savePlaybackStateBeforeTaskRemoval() {
@@ -3100,27 +3096,36 @@ class MediaPlaybackService :
     identifier: String,
     capturedSnapshot: PlaybackStateSnapshot,
   ) {
-    if (identifier.isBlank() || capturedSnapshot.mediaIdentifier != identifier) return
+    enqueuePlaybackState(identifier, capturedSnapshot)?.join()
+  }
 
-    runCatching {
-      val oldState = playbackStateRepository.getVideoDataByTitle(identifier)
-      val snapshot =
-        if (capturedSnapshot.externalSubtitles.isBlank() && !oldState?.externalSubtitles.isNullOrBlank()) {
-          capturedSnapshot.copy(externalSubtitles = oldState.externalSubtitles.orEmpty())
-        } else {
-          capturedSnapshot
-        }
-      val playbackState =
-        PlaybackStatePersistence.buildEntity(
-          oldState = oldState,
-          snapshot = snapshot,
-          savePositionOnQuit = playerPreferences.savePositionOnQuit.get(),
-          watchedThreshold = browserPreferences.watchedThreshold.get(),
-        )
-      playbackStateRepository.upsert(playbackState)
-      PlaybackStateEvents.notifyChanged(identifier)
-    }.onFailure { error ->
-      Log.e(TAG, "Error saving playback state from service", error)
+  private fun enqueuePlaybackState(
+    identifier: String,
+    capturedSnapshot: PlaybackStateSnapshot,
+  ): Job? {
+    if (identifier.isBlank() || capturedSnapshot.mediaIdentifier != identifier) return null
+
+    return PlaybackStateWriteCoordinator.shared.enqueue(capturedSnapshot) {
+      runCatching {
+        val oldState = playbackStateRepository.getVideoDataByTitle(identifier)
+        val snapshot =
+          if (capturedSnapshot.externalSubtitles.isBlank() && !oldState?.externalSubtitles.isNullOrBlank()) {
+            capturedSnapshot.copy(externalSubtitles = oldState.externalSubtitles.orEmpty())
+          } else {
+            capturedSnapshot
+          }
+        val playbackState =
+          PlaybackStatePersistence.buildEntity(
+            oldState = oldState,
+            snapshot = snapshot,
+            savePositionOnQuit = playerPreferences.savePositionOnQuit.get(),
+            watchedThreshold = browserPreferences.watchedThreshold.get(),
+          )
+        playbackStateRepository.upsert(playbackState)
+        PlaybackStateEvents.notifyChanged(identifier)
+      }.onFailure { error ->
+        Log.e(TAG, "Error saving playback state from service", error)
+      }
     }
   }
 

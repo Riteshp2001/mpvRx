@@ -150,7 +150,6 @@ import `is`.xyz.mpv.MPVNode
 import `is`.xyz.mpv.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -505,8 +504,6 @@ class PlayerActivity :
   private var mpvInitialized = false // Track MPV initialization state
   private var viewModelHostAttached = false
   private var torrentPickerHandoff = false
-  private var savePlaybackStateJob: Job? = null // Track ongoing save job
-  private var lastImmediatePlaybackStateSnapshot: PlaybackStateSnapshot? = null
   private var wasPlayingBeforePause = false // Track if video was playing before pause
   private var resumeAfterUnlockJob: Job? = null
   private var rendererAfterUnlockJob: Job? = null
@@ -2208,7 +2205,7 @@ class PlayerActivity :
         ownsPlaybackSession &&
         !scriptRuntimeRestartPending
       ) {
-        saveVideoPlaybackState(fileName, immediate = true)
+        saveVideoPlaybackState(fileName)
       }
       if (playbackWasInitialized && ownsPlaybackSession && !keepBackgroundPlaybackAlive) {
         reportJellyfinStop()
@@ -2493,7 +2490,7 @@ class PlayerActivity :
         restoreSystemUI()
       }
 
-      saveVideoPlaybackState(fileName, immediate = true)
+      saveVideoPlaybackState(fileName)
       startBackgroundOnPause()
     }.onFailure { e ->
       Log.e(TAG, "Error during onPause", e)
@@ -2753,7 +2750,7 @@ class PlayerActivity :
         // silenceAudioOnClose() uses on close; viewModel.pause() still runs for its syncplay
         // update and audio-focus abandon, and setting pause again is idempotent.
         PlaybackSession.setPropertyBoolean("pause", true)
-        saveVideoPlaybackState(fileName, immediate = true)
+        saveVideoPlaybackState(fileName)
         viewModel.pause()
       } else if (!isBackgroundPlaybackSessionActive && (isUserFinishing || isFinishing)) {
         viewModel.pause()
@@ -4302,7 +4299,7 @@ class PlayerActivity :
       return false
     }
     val nextIntent = replacementIntent?.let(::Intent) ?: currentPlaybackIntentForScriptReload() ?: return false
-    saveVideoPlaybackState(fileName, immediate = true)
+    saveVideoPlaybackState(fileName)
     if (!beginMediaRequest()) return false
     mediaLoadJob?.cancel()
     cancelPlaybackLoadRecovery()
@@ -5263,7 +5260,7 @@ class PlayerActivity :
     }
     val generation = PlaybackSession.state.value.generation
     PlaybackSession.markPlaybackCompleted(generation)
-    if (fileName.isNotBlank()) saveVideoPlaybackState(fileName, immediate = true)
+    if (fileName.isNotBlank()) saveVideoPlaybackState(fileName)
     eofHandledGeneration = generation
 
     if (PlaybackSession.handleSleepTimerEndOfSong(PlaybackSession.state.value.generation)) return
@@ -6064,31 +6061,14 @@ class PlayerActivity :
    * Saves the current playback state to the database.
    *
    * Captures MPV state synchronously, then persists on a background dispatcher.
-   * This avoids shutdown races with MPV destruction and collapses duplicate writes.
+   * The shared writer orders saves from both owners and outlives this Activity.
    *
    * @param mediaTitle The title of the media being played
    */
-  @OptIn(DelicateCoroutinesApi::class)
-  private fun saveVideoPlaybackState(
-    mediaTitle: String,
-    immediate: Boolean = false,
-  ) {
+  private fun saveVideoPlaybackState(mediaTitle: String) {
     val snapshot = capturePlaybackStateSnapshot(mediaTitle) ?: return
-    if (immediate && snapshot == lastImmediatePlaybackStateSnapshot) {
-      Log.d(TAG, "Skipping duplicate immediate playback-state save for: ${snapshot.mediaTitle}")
-      return
-    }
-    if (immediate) lastImmediatePlaybackStateSnapshot = snapshot
-
-    // Cancel any previous pending save operation
-    savePlaybackStateJob?.cancel()
-
-    val saveBlock: suspend kotlinx.coroutines.CoroutineScope.() -> Unit = {
+    PlaybackStateWriteCoordinator.shared.enqueue(snapshot) {
       runCatching {
-        if (!immediate) {
-          delay(250)
-        }
-
         val oldState = playbackStateRepository.getVideoDataByTitle(snapshot.mediaIdentifier)
         Log.d(TAG, "Saving playback state for: ${snapshot.mediaTitle} (identifier: ${snapshot.mediaIdentifier})")
 
@@ -6102,18 +6082,8 @@ class PlayerActivity :
         playbackStateRepository.upsert(playbackState)
         PlaybackStateEvents.notifyChanged(snapshot.mediaIdentifier)
       }.onFailure { e ->
-        if (immediate && lastImmediatePlaybackStateSnapshot == snapshot) {
-          lastImmediatePlaybackStateSnapshot = null
-        }
         Log.e(TAG, "Error saving playback state", e)
       }
-    }
-
-    if (immediate) {
-      lifecycleScope.launch(Dispatchers.IO + kotlinx.coroutines.NonCancellable, block = saveBlock)
-    } else {
-      // Launch new save job and track it
-      savePlaybackStateJob = lifecycleScope.launch(Dispatchers.IO, block = saveBlock)
     }
   }
 
@@ -6235,6 +6205,7 @@ class PlayerActivity :
     identifier: String,
     legacyIdentifier: String?,
   ): PlaybackStateEntity? {
+    PlaybackStateWriteCoordinator.shared.awaitPending(identifier)
     var state = playbackStateRepository.getVideoDataByTitle(identifier)
     if (state != null) return state
 
@@ -6245,7 +6216,10 @@ class PlayerActivity :
     val legacyState =
       legacyKey
         ?.takeIf { isCollisionResistant }
-        ?.let { playbackStateRepository.getVideoDataByTitle(it) }
+        ?.let {
+          PlaybackStateWriteCoordinator.shared.awaitPending(it)
+          playbackStateRepository.getVideoDataByTitle(it)
+        }
     if (legacyState != null) {
       state = legacyState.copy(mediaTitle = identifier)
       playbackStateRepository.upsert(state)
@@ -8921,7 +8895,7 @@ class PlayerActivity :
     // Save current video's playback state before switching
     if (saveCurrentPlaybackState && fileName.isNotBlank()) {
       // A later lifecycle save for the incoming item must not cancel this outgoing-item write.
-      saveVideoPlaybackState(fileName, immediate = true)
+      saveVideoPlaybackState(fileName)
       reportJellyfinStop()
     }
 
