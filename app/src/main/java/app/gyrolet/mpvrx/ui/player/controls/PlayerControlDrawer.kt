@@ -303,13 +303,13 @@ private fun PlayerControlPanelContent(
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val columnCount = if (maxWidth >= 480.dp) 4 else PANEL_COLUMN_COUNT
     val rowCount = ((buttons.size + columnCount - 1) / columnCount).coerceAtLeast(1)
-    val tileHeight = ((screenHeight - 148.dp) / rowCount.toFloat()).coerceIn(64.dp, 104.dp)
+    val tileHeight = ((screenHeight - 160.dp) / rowCount.toFloat()).coerceIn(64.dp, 104.dp)
 
     Column(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+          .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp)
           .tvFocusGroup(),
       verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
     ) {

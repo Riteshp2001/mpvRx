@@ -12,6 +12,7 @@ package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -89,16 +90,8 @@ fun AudioTracksSheet(
     modifier = modifier,
     tracks = {
       item(key = "add_audio_track") {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
           PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_audio), onAddAudioTrack)
-          if (onOpenEqualizerSheet != null) {
-            PlaybackActionRow(
-              Icons.RoundedFilled.Equalizer,
-              stringResource(R.string.btn_label_equalizer),
-              onOpenEqualizerSheet,
-              enabled = equalizerControlEnabled,
-            )
-          }
         }
       }
       if (embeddedTracks.isNotEmpty()) {
@@ -129,6 +122,18 @@ fun AudioTracksSheet(
       }
     },
     adjustments = {
+      if (onOpenEqualizerSheet != null) {
+        item(key = "equalizer") {
+          Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
+            PlaybackActionRow(
+              Icons.RoundedFilled.Equalizer,
+              stringResource(R.string.btn_label_equalizer),
+              onOpenEqualizerSheet,
+              enabled = equalizerControlEnabled,
+            )
+          }
+        }
+      }
       item(key = "track_sync") { TrackSyncRow(DelayType.Audio) }
       item {
         Column(modifier = Modifier.fillMaxWidth()) {
