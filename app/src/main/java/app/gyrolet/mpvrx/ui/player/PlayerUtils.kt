@@ -118,8 +118,6 @@ private fun Uri.tryMediaStoreQuery(context: Context): String? =
               .getString(columnIndex)
               ?.takeIf { path ->
                 path.isNotBlank() && File(path).canRead()
-              }?.also {
-                Log.d(TAG, "Resolved via MediaStore: $it")
               }
           } else {
             null

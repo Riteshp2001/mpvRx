@@ -118,11 +118,15 @@ fun PlayerSheets(
   // Statistics pages belong to the video layout only.
   statisticsAvailable: Boolean = true,
 ) {
+  val qualityDownloadAction = rememberQualityDownloadAction(viewModel, sheetShown == Sheets.VideoQuality)
+  if (sheetShown == Sheets.None) return
+
   val context = LocalContext.current
   val isTelevision = DeviceFormFactor.isTelevision(context)
-  val playbackQueue by PlaybackSession.queue.composeCollectAsState()
-  val networkSource = playbackQueue.currentItem?.networkSource
-  val qualityDownloadAction = rememberQualityDownloadAction(viewModel)
+  val networkSource =
+    if (sheetShown == Sheets.AudioTracks || sheetShown == Sheets.SubtitleTracks) {
+      PlaybackSession.queue.composeCollectAsState().value.currentItem?.networkSource
+    } else null
   val advancedPreferences = koinInject<AdvancedPreferences>()
   val storedConfigOverrides by advancedPreferences.mpvConfOverrides.collectAsState()
   val configOwnedOptions =
@@ -901,11 +905,16 @@ private fun rememberTrackFilePicker(
 }
 
 @Composable
-private fun rememberQualityDownloadAction(viewModel: PlayerViewModel): ((TrackNode) -> Unit)? {
+private fun rememberQualityDownloadAction(
+  viewModel: PlayerViewModel,
+  visible: Boolean,
+): ((TrackNode) -> Unit)? {
+  var pendingRequest by remember { mutableStateOf<PlayerViewModel.QualityDownloadRequest?>(null) }
+  // The directory picker may return after the quality sheet closes.
+  if (!visible && pendingRequest == null) return null
   val context = LocalContext.current
   val downloadManager = koinInject<AppDownloadManager>()
   val ytdlpEngine = koinInject<YtdlpDownloadEngine>()
-  var pendingRequest by remember { mutableStateOf<PlayerViewModel.QualityDownloadRequest?>(null) }
 
   val enqueueRequest: (PlayerViewModel.QualityDownloadRequest) -> Unit = enqueue@{ request ->
     if (request.jellyfinItemId != null) {

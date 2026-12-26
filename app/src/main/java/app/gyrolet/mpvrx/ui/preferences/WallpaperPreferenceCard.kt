@@ -12,7 +12,6 @@ package app.gyrolet.mpvrx.ui.preferences
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,7 +42,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.WallpaperPreset
-import app.gyrolet.mpvrx.ui.theme.drawWallpaperPreset
+import app.gyrolet.mpvrx.ui.theme.createWallpaperPresetBitmap
 import app.gyrolet.mpvrx.ui.theme.loadWallpaperBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -110,7 +109,7 @@ internal fun WallpaperPreferenceCard(
               modifier = Modifier.size(24.dp),
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-          preset != null -> Canvas(modifier = Modifier.fillMaxSize()) { drawWallpaperPreset(preset) }
+          preset != null -> WallpaperPresetThumbnail(preset)
           customThumbnail != null ->
             Image(
               bitmap = customThumbnail,
@@ -192,4 +191,24 @@ private fun loadWallpaperThumbnail(
   val scaled = Bitmap.createScaledBitmap(full, targetWidth, targetHeight, true)
   if (scaled !== full) full.recycle()
   return scaled
+}
+
+private val presetThumbnails = LruCache<WallpaperPreset, ImageBitmap>(8)
+private val presetRenderer = Dispatchers.Default.limitedParallelism(1)
+
+@Composable
+internal fun WallpaperPresetThumbnail(preset: WallpaperPreset) {
+  androidx.compose.runtime.key(preset) {
+    val thumbnail = produceState<ImageBitmap?>(presetThumbnails.get(preset)) {
+      if (value == null) {
+        value = withContext(presetRenderer) {
+          presetThumbnails.get(preset) ?: createWallpaperPresetBitmap(preset, 216, 336)
+            .apply { prepareToDraw() }.asImageBitmap().also { presetThumbnails.put(preset, it) }
+        }
+      }
+    }
+    thumbnail.value?.let {
+      Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
+  }
 }

@@ -35,12 +35,13 @@ object UiDiagnostics {
   private var startedActivities = 0
   private var lastBackgroundElapsedMs: Long? = null
   private var lastFrameNanos = 0L
-  private val window = FrameStats()
+  private val windows = linkedMapOf<String, FrameStats>()
   private val screen = FrameStats()
   private var lastSummaryElapsedMs = 0L
   private var lastStallLogElapsedMs = 0L
   private var currentScreen: String? = null
   private var screenActivity: String? = null
+  private var sheetActivity: String? = null
   private var currentSheet: String? = null
   private var currentActivity: String? = null
   private var screenEnteredElapsedMs = 0L
@@ -91,7 +92,10 @@ object UiDiagnostics {
     startedActivities = (startedActivities - 1).coerceAtLeast(0)
     if (startedActivities == 0) lastBackgroundElapsedMs = SystemClock.elapsedRealtime()
     if (!enabled) return
-    if (startedActivities == 0) Choreographer.getInstance().removeFrameCallback(frameCallback)
+    if (startedActivities == 0) {
+      Choreographer.getInstance().removeFrameCallback(frameCallback)
+      flushSummaries()
+    }
     logEvent("ACTIVITY_STOP name=$name")
   }
 
@@ -125,6 +129,7 @@ object UiDiagnostics {
   }
 
   fun onSheetEntered(name: String) {
+    sheetActivity = currentActivity
     currentSheet = name
     if (!enabled) return
     sheetEnteredElapsedMs = SystemClock.elapsedRealtime()
@@ -143,7 +148,7 @@ object UiDiagnostics {
     if (on == enabled) return
     enabled = on
     if (on) {
-      window.reset()
+      windows.clear()
       screen.reset()
       screenEnteredElapsedMs = SystemClock.elapsedRealtime()
       sheetEnteredElapsedMs = screenEnteredElapsedMs
@@ -154,12 +159,13 @@ object UiDiagnostics {
       )
     } else {
       Choreographer.getInstance().removeFrameCallback(frameCallback)
-      logEvent("DIAG_STOP ${summaryLine("summary")}")
+      flushSummaries()
+      logEvent("DIAG_STOP")
     }
   }
 
   private fun startFrames() {
-    window.reset()
+    windows.clear()
     screen.reset()
     lastFrameNanos = 0L
     lastStallLogElapsedMs = 0L
@@ -176,8 +182,10 @@ object UiDiagnostics {
     val vsyncMs = 1000.0 / refreshRateHz
     val jank = frameMs > vsyncMs * 2
     val stall = frameMs > maxOf(50.0, vsyncMs * 4)
-    window.record(frameMs, jank, stall)
-    if (currentScreen != null && screenActivity == currentActivity) screen.record(frameMs, jank, stall)
+    windows.getOrPut(where()) { FrameStats() }.record(frameMs, jank, stall)
+    if (currentScreen != null && screenActivity == currentActivity && where() == currentScreen) {
+      screen.record(frameMs, jank, stall)
+    }
     val now = SystemClock.elapsedRealtime()
     if (stall) {
       if (now - lastStallLogElapsedMs >= STALL_LOG_INTERVAL_MS) {
@@ -187,16 +195,19 @@ object UiDiagnostics {
     }
     if (now - lastSummaryElapsedMs >= SUMMARY_INTERVAL_MS) {
       lastSummaryElapsedMs = now
-      logEvent(summaryLine("summary"))
-      window.reset()
+      flushSummaries()
     }
   }
 
   private fun where(): String =
-    currentSheet ?: (currentScreen.takeIf { screenActivity == currentActivity }) ?: currentActivity ?: "unknown"
+    currentSheet.takeIf { sheetActivity == currentActivity } ?: (currentScreen.takeIf { screenActivity == currentActivity }) ?: currentActivity ?: "unknown"
 
-  private fun summaryLine(kind: String): String =
-    "$kind where=${where()} $window refreshHz=$refreshRateHz"
+  private fun flushSummaries() {
+    for ((name, stats) in windows) {
+      logEvent("summary where=$name $stats refreshHz=$refreshRateHz")
+    }
+    windows.clear()
+  }
 
   private class FrameStats {
     private var frames = 0L

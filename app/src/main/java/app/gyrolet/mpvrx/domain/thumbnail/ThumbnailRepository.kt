@@ -185,7 +185,7 @@ class ThumbnailRepository(
           cacheRevision.value to
             browserPreferences.thumbnailGenerator.get()
         }
-      val key = thumbnailKey(video, widthPx, heightPx, generator)
+      val key = workLimits.cachedReads.withPermit { thumbnailKey(video, widthPx, heightPx, generator) }
       val operationKey = "$key|revision:$revision"
 
       if (isNetworkUrl(video.path) && !isNetworkThumbnailAllowed(video.path)) {
@@ -201,7 +201,7 @@ class ThumbnailRepository(
       val candidate =
         async(start = CoroutineStart.LAZY) {
           if (revision != cacheRevision.value) return@async null
-          getCachedThumbnail(video, widthPx, heightPx, generator)?.let { cached ->
+          readCachedThumbnail(video, widthPx, heightPx, generator, key)?.let { cached ->
             diskCacheLock.read {
               if (revision != cacheRevision.value) return@async null
               synchronized(memoryCache) { memoryCache.put(key, cached) }
@@ -283,6 +283,14 @@ class ThumbnailRepository(
     widthPx: Int,
     heightPx: Int,
     generator: ThumbnailGenerator = browserPreferences.thumbnailGenerator.get(),
+  ): Bitmap? = readCachedThumbnail(video, widthPx, heightPx, generator, null)
+
+  private suspend fun readCachedThumbnail(
+    video: Video,
+    widthPx: Int,
+    heightPx: Int,
+    generator: ThumbnailGenerator,
+    resolvedKey: String?,
   ): Bitmap? =
     withContext(Dispatchers.IO) {
       val revision = diskCacheLock.read { cacheRevision.value }
@@ -292,7 +300,7 @@ class ThumbnailRepository(
         }
 
         // Recheck after acquiring a permit: another request may have populated memory meanwhile.
-        val key = thumbnailKey(video, widthPx, heightPx, generator)
+        val key = resolvedKey ?: thumbnailKey(video, widthPx, heightPx, generator)
         synchronized(memoryCache) {
           memoryCache.get(key)
         }?.let { return@withPermit it }

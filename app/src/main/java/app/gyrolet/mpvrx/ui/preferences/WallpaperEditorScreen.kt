@@ -18,7 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,7 +98,6 @@ import app.gyrolet.mpvrx.ui.theme.WallpaperImage
 import app.gyrolet.mpvrx.ui.theme.WallpaperPreset
 import app.gyrolet.mpvrx.ui.theme.WallpaperScaleMode
 import app.gyrolet.mpvrx.ui.theme.downloadWallpaperFromLink
-import app.gyrolet.mpvrx.ui.theme.drawWallpaperPreset
 import app.gyrolet.mpvrx.ui.theme.extractThemeFromWallpaper
 import app.gyrolet.mpvrx.ui.theme.isWallpaperLink
 import app.gyrolet.mpvrx.ui.theme.loadWallpaperBitmap
@@ -537,7 +535,7 @@ data class WallpaperEditorScreen(
                     scaleMode = WallpaperScaleMode.Fit
                   },
                 ) {
-                  Canvas(modifier = Modifier.fillMaxSize()) { drawWallpaperPreset(wallpaperPreset) }
+                  WallpaperPresetThumbnail(wallpaperPreset)
                 }
               }
               item(key = "wallpaper_custom") {
