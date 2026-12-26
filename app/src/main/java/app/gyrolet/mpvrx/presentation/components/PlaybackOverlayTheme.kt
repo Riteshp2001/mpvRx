@@ -36,7 +36,10 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
+import app.gyrolet.mpvrx.ui.liquidglass.playerGlassSurface
+import app.gyrolet.mpvrx.ui.liquidglass.playerGlassSurfaceEnabled
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanelHeader
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusGroup
@@ -49,7 +52,7 @@ internal val LocalOverlayStyle = staticCompositionLocalOf { false }
 internal val TrackShape = RoundedCornerShape(12.dp)
 
 @Composable
-internal fun PlaybackOverlayTheme(content: @Composable () -> Unit) {
+internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), content: @Composable () -> Unit) {
   val primary = MaterialTheme.colorScheme.primary
   val scheme = remember(primary) {
     val accent = if (primary.luminance() < 0.36f) lerp(primary, Color.White, 0.54f) else primary
@@ -76,7 +79,7 @@ internal fun PlaybackOverlayTheme(content: @Composable () -> Unit) {
     LocalOverlayStyle provides true,
     LocalCompactSheetControls provides true,
     LocalContentColor provides Color.White,
-    LocalPlayerGlassSurfaceActive provides false,
+    LocalPlayerGlassSurfaceActive provides glass,
   ) {
     MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
   }
@@ -88,10 +91,12 @@ internal fun PlaybackOverlay(
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
   railWidth: Dp = 444.dp,
+  useFrostedGlass: Boolean = true,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val focus = rememberTvInitialFocusRequester()
-  PlaybackOverlayTheme {
+  val glass = useFrostedGlass && playerGlassSurfaceEnabled()
+  PlaybackOverlayTheme(glass) {
     Box(modifier.fillMaxSize()) {
       Box(
         Modifier.matchParentSize()
@@ -111,6 +116,16 @@ internal fun PlaybackOverlay(
         val horizontal = if (maxWidth >= 840.dp) 32.dp else 16.dp
         val vertical = if (maxHeight >= 420.dp) 20.dp else 8.dp
         val reducedMotion = AppMotion.playerReducedMotion()
+        // Sample the player once for the whole panel. Native HDR can supply a
+        // null backdrop, in which case the shared surface uses a translucent tint.
+        val material =
+          if (glass) {
+            Modifier.playerGlassSurface(
+              backdrop = LocalKyantPlayerBackdrop.current,
+              shape = RoundedCornerShape(24.dp),
+              containerColor = MaterialTheme.colorScheme.surface,
+            ).padding(horizontal = 10.dp, vertical = 6.dp)
+          } else Modifier
         Column(
           Modifier.align(AbsoluteAlignment.BottomRight)
             .padding(horizontal = horizontal, vertical = vertical)
@@ -125,6 +140,7 @@ internal fun PlaybackOverlay(
               animationSpec =
                 if (reducedMotion) androidx.compose.animation.core.snap() else AppMotion.Spatial.StandardSize,
             )
+            .then(material)
             .tvFocusGroup().tvInitialFocus(focus)
             .pointerInput(Unit) {}
             .semantics { dismiss { onDismissRequest(); true } },
@@ -192,6 +208,7 @@ internal fun PlaybackOptions(
   preferredWidth: Dp?,
   actions: @Composable RowScope.() -> Unit,
   showClose: Boolean,
+  useFrostedGlass: Boolean,
   content: @Composable () -> Unit,
 ) {
   val close: () -> Unit = { if (confirmDismiss()) onDismissRequest() }
@@ -201,6 +218,7 @@ internal fun PlaybackOptions(
   LaunchedEffect(Unit) { if (!reduced) opacity.animateTo(1f, tween(200)) }
   PlaybackOverlay(
     onDismissRequest = close,
+    useFrostedGlass = useFrostedGlass,
     modifier = Modifier.graphicsLayer { alpha = opacity.value }.semantics { if (title != null) paneTitle = title },
     railWidth = preferredWidth ?: if (title == null) 760.dp else 640.dp,
   ) {

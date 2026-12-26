@@ -457,47 +457,42 @@ fun SubtitlesSheet(
     },
     adjustments = {
       item(key = "subtitle_actions") {
-        AddTrackRow(
-          stringResource(R.string.player_sheets_add_ext_sub),
-          onAddSubtitle,
-          modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-          shape = TrackShape,
-          actions = {
-            PlayerSheetAction(
-              Icons.RoundedFilled.Search,
-              stringResource(R.string.settings_search_title),
-              onOpenOnlineSearch,
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          PlaybackActionRow(
+            Icons.RoundedFilled.Search,
+            stringResource(R.string.pref_subtitle_search_title),
+            onOpenOnlineSearch,
+          )
+          PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_sub), onAddSubtitle)
+          PlaybackActionRow(
+            Icons.RoundedFilled.Palette,
+            stringResource(R.string.player_sheets_subtitles_settings_title),
+            onOpenSubtitleSettings,
+          )
+          if (aiEnabled && realtimeSubsEnabled) {
+            PlaybackActionRow(
+              icon = if (isRealtimeSubsActive) Icons.RoundedFilled.Close else Icons.RoundedFilled.Translate,
+              label = stringResource(R.string.pref_stt_title),
+              onClick = {
+                if (isRealtimeSubsActive) {
+                  onStopRealtimeSubtitle()
+                } else if (configuredLanguages.isEmpty()) {
+                  onStartRealtimeSubtitle("")
+                } else if (configuredLanguages.size == 1) {
+                  onStartRealtimeSubtitle(codeToName[configuredLanguages.first()] ?: configuredLanguages.first())
+                } else {
+                  showRealtimeLanguagePicker = true
+                }
+              },
             )
-            if (aiEnabled && realtimeSubsEnabled) {
-              PlayerSheetAction(
-                icon = if (isRealtimeSubsActive) Icons.RoundedFilled.Close else Icons.RoundedFilled.Translate,
-                label = stringResource(R.string.pref_stt_title),
-                onClick = {
-                  if (isRealtimeSubsActive) {
-                    onStopRealtimeSubtitle()
-                  } else if (configuredLanguages.isEmpty()) {
-                    onStartRealtimeSubtitle("")
-                  } else if (configuredLanguages.size == 1) {
-                    onStartRealtimeSubtitle(codeToName[configuredLanguages.first()] ?: configuredLanguages.first())
-                  } else {
-                    showRealtimeLanguagePicker = true
-                  }
-                },
-              )
-              PlayerSheetAction(
-                icon = Icons.RoundedFilled.Subtitles,
-                label = stringResource(R.string.ui_include_auto_generated_subtitles),
-                onClick = onGenerateSubtitle,
-                enabled = !isGeneratingSubtitles,
-              )
-            }
-            PlayerSheetAction(
-              icon = Icons.RoundedFilled.Palette,
-              label = stringResource(R.string.player_sheets_subtitles_settings_title),
-              onClick = onOpenSubtitleSettings,
+            PlaybackActionRow(
+              icon = Icons.RoundedFilled.Subtitles,
+              label = stringResource(R.string.ui_include_auto_generated_subtitles),
+              onClick = onGenerateSubtitle,
+              enabled = !isGeneratingSubtitles,
             )
-          },
-        )
+          }
+        }
       }
       item(key = "track_sync") {
         TrackSyncRow(DelayType.Subtitle)

@@ -9,7 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -40,6 +41,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +50,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,12 +71,15 @@ import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AiPreferences
 import app.gyrolet.mpvrx.presentation.components.AppComboBoxChip
+import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.repository.ai.AiService
 import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitle
 import app.gyrolet.mpvrx.repository.subtitle.subdlGroupEpisodeRange
 import app.gyrolet.mpvrx.repository.subtitle.withSelectedSubdlGroupEpisode
+import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.FormatBadge
@@ -84,8 +90,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
-import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
 sealed class OnlineSubtitleItem {
   data class OnlineTrack(
@@ -152,13 +156,19 @@ fun OnlineSubtitleSearchSheet(
       list.toImmutableList()
     }
 
-  PlayerSheet(onDismissRequest) {
-    Column(modifier) {
+  val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+  PlayerSheet(
+    onDismissRequest = onDismissRequest,
+    title = if (isImeVisible) null else stringResource(R.string.pref_subtitle_search_title),
+    customMaxWidth = 720.dp,
+  ) {
+    // Keep the query stationary as provider results arrive and the list grows.
+    Column(modifier.fillMaxHeight()) {
       val keyboardController = LocalSoftwareKeyboardController.current
       val context = LocalContext.current
-      val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
       val mediaInfo = remember(mediaTitle) { MediaInfoParser.parse(mediaTitle) }
-      var searchQuery by remember { mutableStateOf(mediaInfo.title) }
+      var searchQuery by rememberSaveable(mediaTitle) { mutableStateOf(mediaInfo.title) }
+      var submittedQuery by rememberSaveable(mediaTitle) { mutableStateOf(mediaInfo.title) }
       val aiPreferences = koinInject<AiPreferences>()
       val aiService = koinInject<AiService>()
       val scope = rememberCoroutineScope()
@@ -180,14 +190,15 @@ fun OnlineSubtitleSearchSheet(
 
       // Auto-trigger search on open
       LaunchedEffect(mediaInfo) {
-        if (mediaInfo.title.isNotBlank()) {
-          onSearchMedia(mediaInfo.title)
+        if (submittedQuery.isNotBlank()) {
+          onSearchMedia(submittedQuery)
         }
       }
 
       fun runSearch() {
         val q = if (searchQuery.isNotBlank()) searchQuery else mediaInfo.title
         searchQuery = q
+        submittedQuery = q
         onSearchMedia(q)
         keyboardController?.hide()
       }
@@ -209,6 +220,7 @@ fun OnlineSubtitleSearchSheet(
             .formatTitleForSubtitleSearch(input)
             .onSuccess { formatted ->
               searchQuery = formatted
+              submittedQuery = formatted
               onSearchMedia(formatted)
               keyboardController?.hide()
             }.onFailure { e ->
@@ -226,102 +238,85 @@ fun OnlineSubtitleSearchSheet(
         }
       }
 
-      Column(
-        modifier = Modifier.padding(top = if (isImeVisible) 0.dp else 8.dp),
+      val busy = isSearching || isDownloading || isSearchingMedia || isAiFormatting
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isImeVisible) 0.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        // Detected info chip; dropped while typing so the field stays above the keyboard.
-        if (!isImeVisible && detectedInfo.isNotBlank() && mediaInfo.title.isNotBlank()) {
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(
-              Icons.RoundedFilled.AutoFixHigh,
-              contentDescription = null,
-              modifier = Modifier.size(14.dp),
-              tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-              text = detectedInfo,
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-              maxLines = 1,
-              modifier = Modifier.basicMarquee(),
-            )
+        OutlinedTextField(
+          value = searchQuery,
+          onValueChange = { searchQuery = it },
+          modifier = Modifier.weight(1f),
+          placeholder = { Text(stringResource(R.string.pref_subtitles_search_online), maxLines = 1) },
+          trailingIcon = {
+            if (searchQuery.isNotEmpty()) {
+              IconButton(onClick = {
+                searchQuery = ""
+                submittedQuery = ""
+                onClearMediaSelection()
+              }) {
+                Icon(Icons.RoundedFilled.Close, stringResource(R.string.player_settings_clear_search))
+              }
+            }
+          },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+          keyboardActions = KeyboardActions(onSearch = { runSearch() }),
+          shape = TrackShape,
+          colors =
+            TextFieldDefaults.colors(
+              focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+              unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+              focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+              unfocusedIndicatorColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+            ),
+        )
+
+        Button(
+          onClick = { runSearch() },
+          enabled = !busy && (searchQuery.isNotBlank() || mediaInfo.title.isNotBlank()),
+          shape = TrackShape,
+        ) {
+          Text(stringResource(R.string.generic_search))
+        }
+      }
+      if (busy) {
+        LinearProgressIndicator(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(2.dp),
+          color = MaterialTheme.colorScheme.primary,
+        )
+      }
+
+      LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
+        if (!isImeVisible) {
+          item(key = "search_actions") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+              if (mediaInfo.title.isNotBlank()) {
+                TextButton(
+                  onClick = {
+                    searchQuery = mediaInfo.title
+                    submittedQuery = mediaInfo.title
+                    onSearchMedia(mediaInfo.title)
+                  },
+                  modifier = Modifier.weight(1f),
+                  enabled = !busy,
+                ) {
+                  Icon(Icons.RoundedFilled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                  Spacer(Modifier.width(6.dp))
+                  Text(detectedInfo, maxLines = 1, modifier = Modifier.basicMarquee())
+                }
+              }
+              if (aiPreferences.enabled.get() && aiPreferences.subtitleFormatWithAi.get()) {
+                TextButton(onClick = { formatWithAi() }, enabled = !busy) {
+                  Text(stringResource(R.string.pref_ai_search_title))
+                }
+              }
+            }
           }
         }
-
-        Row(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 20.dp, vertical = 8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-        ) {
-          OutlinedTextField(
-            value = searchQuery,
-            onValueChange = {
-              searchQuery = it
-            },
-            modifier = Modifier.weight(1f),
-            placeholder = { Text(stringResource(R.string.pref_subtitles_search_online)) },
-            leadingIcon = {
-              IconButton(onClick = {
-                searchQuery = mediaInfo.title
-                onSearchMedia(mediaInfo.title)
-              }) {
-                Icon(Icons.RoundedFilled.AutoFixHigh, null, tint = MaterialTheme.colorScheme.primary)
-              }
-            },
-            trailingIcon = {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                if (searchQuery.isNotEmpty()) {
-                  IconButton(onClick = {
-                    searchQuery = ""
-                    onClearMediaSelection()
-                  }) {
-                    Icon(Icons.RoundedFilled.Close, null)
-                  }
-                }
-                if (aiPreferences.enabled.get() && aiPreferences.subtitleFormatWithAi.get()) {
-                  if (isAiFormatting) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(4.dp))
-                  } else {
-                    IconButton(onClick = { formatWithAi() }) {
-                      Icon(Icons.RoundedFilled.AutoAwesome, "Format with AI", tint = MaterialTheme.colorScheme.tertiary)
-                    }
-                  }
-                }
-                if (isSearching || isDownloading || isSearchingMedia) {
-                  CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                  Spacer(Modifier.width(8.dp))
-                }
-                IconButton(onClick = { runSearch() }) {
-                  Icon(Icons.RoundedFilled.Search, null, tint = MaterialTheme.colorScheme.primary)
-                }
-              }
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { runSearch() }),
-            shape = TrackShape,
-            colors =
-              TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                unfocusedIndicatorColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-              ),
-          )
-
-          if (showWyzieSelection && selectedTvShow != null) {
+        if (showWyzieSelection && selectedTvShow != null) {
+          item(key = "series_selection") {
             SeriesSelectionControls(
               tvShow = selectedTvShow,
               selectedSeason = selectedSeason,
@@ -334,15 +329,17 @@ fun OnlineSubtitleSearchSheet(
             )
           }
         }
-      }
-      if (isSearching) {
-        LinearProgressIndicator(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.medium).height(2.dp),
-          color = MaterialTheme.colorScheme.primary,
-        )
-      }
-
-      LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
+        if (!busy && searchResults.isEmpty() && mediaSearchResults.isEmpty() && selectedTvShow == null &&
+          searchQuery.isNotBlank() && submittedQuery == searchQuery
+        ) {
+          item(key = "empty_results") {
+            Text(
+              stringResource(R.string.ui_no_results_found),
+              modifier = Modifier.padding(16.dp),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
         // Autocomplete Results - Horizontal Scrollable
         if (showWyzieSelection && mediaSearchResults.isNotEmpty()) {
           item(key = "tmdb_results") {
@@ -475,9 +472,9 @@ fun OnlineSubtitleRow(
     shape = MaterialTheme.shapes.medium,
     color =
       if (subtitle.isHashMatch) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
+        MaterialTheme.colorScheme.primaryContainer
       } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        playbackRowColor()
       },
   ) {
     Row(
@@ -833,7 +830,7 @@ private fun SeriesSelectionControls(
       onClick = onClose,
       modifier = Modifier.size(40.dp),
     ) {
-      Icon(Icons.RoundedFilled.Close, null, modifier = Modifier.size(18.dp))
+      Icon(Icons.RoundedFilled.Close, stringResource(R.string.ui_close), modifier = Modifier.size(18.dp))
     }
   }
 }

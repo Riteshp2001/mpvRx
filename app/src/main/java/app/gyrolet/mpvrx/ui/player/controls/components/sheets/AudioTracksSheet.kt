@@ -41,7 +41,6 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AudioChannels
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.TrackSheet
 import app.gyrolet.mpvrx.presentation.components.playbackChipColors
@@ -90,21 +89,17 @@ fun AudioTracksSheet(
     modifier = modifier,
     tracks = {
       item(key = "add_audio_track") {
-        AddTrackRow(
-          title = stringResource(R.string.player_sheets_add_ext_audio),
-          onClick = onAddAudioTrack,
-          modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-          actions = {
-            if (onOpenEqualizerSheet != null) {
-              PlayerSheetAction(
-                icon = Icons.RoundedFilled.Equalizer,
-                label = stringResource(R.string.btn_label_equalizer),
-                onClick = onOpenEqualizerSheet,
-                enabled = equalizerControlEnabled,
-              )
-            }
-          },
-        )
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_audio), onAddAudioTrack)
+          if (onOpenEqualizerSheet != null) {
+            PlaybackActionRow(
+              Icons.RoundedFilled.Equalizer,
+              stringResource(R.string.btn_label_equalizer),
+              onOpenEqualizerSheet,
+              enabled = equalizerControlEnabled,
+            )
+          }
+        }
       }
       if (embeddedTracks.isNotEmpty()) {
         item(key = "embedded_audio_tracks_header") {

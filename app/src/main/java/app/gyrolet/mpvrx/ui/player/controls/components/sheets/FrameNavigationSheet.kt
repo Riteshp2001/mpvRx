@@ -10,6 +10,9 @@
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
 import app.gyrolet.mpvrx.presentation.components.PlaybackOverlayTheme
+import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
+import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
+import app.gyrolet.mpvrx.ui.liquidglass.playerGlassSurface
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
@@ -635,10 +638,13 @@ private fun FrameReviewOverlay(
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
+        val glass = LocalPlayerGlassSurfaceActive.current
         Surface(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().playerGlassSurface(
+            LocalKyantPlayerBackdrop.current, TrackShape, MaterialTheme.colorScheme.surface, enabled = glass,
+          ),
           shape = TrackShape,
-          color = Color.Black.copy(alpha = 0.52f),
+          color = if (glass) Color.Transparent else Color.Black.copy(alpha = 0.52f),
           contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
           if (isLandscape) {

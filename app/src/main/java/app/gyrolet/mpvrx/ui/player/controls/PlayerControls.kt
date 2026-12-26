@@ -975,8 +975,9 @@ fun PlayerControls(
     CompositionLocalProvider(
       LocalPlayerHdrOutputEnabled provides isHdrOutputEnabled,
       LocalPlaybackSheets provides true,
+      LocalKyantPlayerBackdrop provides playerKyantBackdrop,
       LocalPlayerLiquidGlassActive provides enableLiquidGlass,
-      LocalLiquidGlassPlayerKind provides LiquidGlassPlayerKind.Video,
+      LocalLiquidGlassPlayerKind provides (if (defaultAudioPlayer) LiquidGlassPlayerKind.Audio else LiquidGlassPlayerKind.Video),
       LocalForceDarkPlayerButtonsBackground provides forceDarkButtonBackground,
     ) {
       PlayerControlsContentTheme {
@@ -1134,7 +1135,7 @@ fun PlayerControls(
     LocalPlayerHdrOutputEnabled provides isHdrOutputEnabled,
     LocalPlaybackSheets provides true,
     LocalPlayerLiquidGlassActive provides enableLiquidGlass,
-    LocalLiquidGlassPlayerKind provides LiquidGlassPlayerKind.Video,
+    LocalLiquidGlassPlayerKind provides (if (defaultAudioPlayer) LiquidGlassPlayerKind.Audio else LiquidGlassPlayerKind.Video),
     LocalForceDarkPlayerButtonsBackground provides forceDarkButtonBackground,
     LocalPlayerButtonsOpacity provides playerButtonsBackgroundOpacity.coerceIn(0f, 1f),
   ) {

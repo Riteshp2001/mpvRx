@@ -14,21 +14,19 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -43,8 +41,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
@@ -179,38 +181,53 @@ fun TrackBadgeFlow(
 }
 
 @Composable
-fun AddTrackRow(
-  title: String,
+internal fun playbackRowColor() =
+  if (LocalPlayerGlassSurfaceActive.current) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+  else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
+
+@Composable
+internal fun PlaybackActionRow(
+  icon: AppIcon,
+  label: String,
   onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  shape: Shape = MaterialTheme.shapes.medium,
-  actions: @Composable RowScope.() -> Unit = {},
+  enabled: Boolean = true,
+  highlighted: Boolean = false,
 ) {
-  Row(
-    modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-    verticalAlignment = Alignment.CenterVertically,
+  Surface(
+    onClick = onClick,
+    enabled = enabled,
+    shape = TrackShape,
+    color = if (highlighted) trackSurface(true) else playbackRowColor(),
+    contentColor = trackInk(highlighted).copy(alpha = if (enabled) 1f else 0.42f),
+    modifier = Modifier.fillMaxWidth().tvFocusHighlight(TrackShape, enabled = enabled),
   ) {
     Row(
-      modifier = Modifier.weight(1f)
-        .heightIn(min = 48.dp)
-        .tvFocusHighlight(shape, focusedScale = 1.01f)
-        .clip(shape)
-        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-        .clickable(role = Role.Button, onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 8.dp),
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Icon(Icons.RoundedFilled.Add, contentDescription = null, modifier = Modifier.size(22.dp))
-      Text(text = title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+      val tint =
+        if (highlighted) {
+          MaterialTheme.colorScheme.onPrimary
+        } else {
+          MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.42f)
+        }
+      Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+      Text(
+        label,
+        Modifier.weight(1f),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Icon(
+        Icons.RoundedFilled.ChevronRight,
+        contentDescription = null,
+        modifier = Modifier.size(18.dp),
+        tint = LocalContentColor.current.copy(alpha = 0.6f),
+      )
     }
-    Row(
-      modifier = Modifier.widthIn(max = 144.dp).horizontalScroll(rememberScrollState()),
-      horizontalArrangement = Arrangement.spacedBy(4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      content = actions,
-    )
   }
 }
 
