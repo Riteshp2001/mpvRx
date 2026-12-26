@@ -64,7 +64,8 @@ fun ScopesSheet(
   val tabs = MediaScopeTab.entries
 
   PlayerSheet(
-    onDismissRequest,
+    overlayCloseButton = false,
+    onDismissRequest = onDismissRequest,
     title = stringResource(R.string.scopes_title),
     actions = {
       PlayerSheetAction(Icons.RoundedFilled.ZoomOutMap, stringResource(R.string.scopes_expand), {

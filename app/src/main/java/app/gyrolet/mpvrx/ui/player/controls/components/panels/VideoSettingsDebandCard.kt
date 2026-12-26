@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,6 @@ import app.gyrolet.mpvrx.ui.player.HwPlusGuard
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
@@ -81,7 +81,7 @@ fun VideoSettingsDebandCard(
     shape = shape,
   ) {
     ProvidePreferenceLocals {
-      Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
           Modifier
             .fillMaxWidth()
@@ -134,9 +134,9 @@ fun VideoSettingsDebandCard(
           }
         }
 
-        DebandSettings.entries.forEachIndexed { index, debandSettings ->
+        DebandSettings.entries.forEach { debandSettings ->
           val value by debandSettings.preference(decoderPreferences).collectAsState()
-          PanelConnectedTile(index = index, itemCount = DebandSettings.entries.size) {
+          PanelControl {
             SliderItem(
               label = stringResource(debandSettings.titleRes),
               value = value,

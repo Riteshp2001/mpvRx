@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,9 +42,6 @@ import app.gyrolet.mpvrx.presentation.components.OutlinedNumericChooser
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
-import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import kotlinx.coroutines.delay
@@ -72,10 +70,11 @@ fun SubtitleDelayPanel(
     if (secondaryDelayEnabled) PlaybackSession.setPropertyDouble(SECONDARY_SUB_DELAY_PROPERTY, seconds.toDouble())
   }
 
-  DraggablePanel(
+  PlaybackPanel(
+    onDismissRequest = onDismissRequest,
     modifier = modifier,
     header = {
-      DraggablePanelHeader(
+      PlaybackPanelHeader(
         title = stringResource(R.string.player_sheets_sub_delay_card_title),
         onDismissRequest = onDismissRequest,
       )
@@ -86,7 +85,6 @@ fun SubtitleDelayPanel(
     val speed by PlaybackSession.propDouble["sub-speed"].collectAsState()
     val speedFloat by remember { derivedStateOf { (speed ?: 1.0).toFloat() } }
 
-    // We unwrap the card content here because DraggablePanel already provides the card
     SubtitleDelayCardContent(
       delay = delayFloat,
       onDelayChange = ::setSubtitleDelay,
@@ -110,7 +108,6 @@ fun SubtitleDelayPanel(
 private const val SUB_DELAY_PROPERTY = "sub-delay"
 private const val SECONDARY_SUB_DELAY_PROPERTY = "secondary-sub-delay"
 
-// Extracted content to avoid nested cards since DraggablePanel has a Card
 @Composable
 private fun SubtitleDelayCardContent(
   delay: Float,
@@ -159,7 +156,6 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
   actionsEnabled: Boolean = true,
   extraSettings: @Composable ColumnScope.() -> Unit = {},
 ) {
-  // Note: verticalScroll is now handled by DraggablePanel
   Column(
     Modifier.padding(MaterialTheme.spacing.medium),
     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
@@ -189,7 +185,7 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
     var isDirectionPositive by remember { mutableStateOf<Boolean?>(null) }
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       var timerStart by remember { mutableStateOf<Long?>(null) }
       var finalDelay by remember { mutableStateOf(delay) }
@@ -215,7 +211,7 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
           isDirectionPositive = if (isDirectionPositive == null) delayType == DelayType.Audio else null
         },
         modifier = Modifier.weight(1f).heightIn(min = 64.dp),
-        shape = rememberConnectedShape(0, 2, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
+        shape = TrackShape,
         enabled = delayControlEnabled && isDirectionPositive != (delayType == DelayType.Audio),
       ) {
         Text(
@@ -233,7 +229,7 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
           isDirectionPositive = if (isDirectionPositive == null) delayType != DelayType.Audio else null
         },
         modifier = Modifier.weight(1f).heightIn(min = 64.dp),
-        shape = rememberConnectedShape(1, 2, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
+        shape = TrackShape,
         enabled = delayControlEnabled && isDirectionPositive != (delayType == DelayType.Subtitle),
       ) {
         Text(
@@ -249,13 +245,13 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
     }
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Button(
         onClick = onApply,
         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-        shape = rememberConnectedShape(0, 2, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
+        shape = TrackShape,
         enabled = actionsEnabled && isDirectionPositive == null,
       ) {
         Text(stringResource(R.string.player_sheets_delay_set_as_default))
@@ -263,7 +259,7 @@ fun DelayCardContent( // Renamed from DelayCard and removed the Card wrapper
       FilledIconButton(
         onClick = onReset,
         modifier = Modifier.size(48.dp),
-        shape = rememberConnectedShape(1, 2, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
+        shape = TrackShape,
         enabled = actionsEnabled && isDirectionPositive == null,
       ) {
         Icon(Icons.RoundedFilled.Refresh, contentDescription = stringResource(R.string.generic_reset))

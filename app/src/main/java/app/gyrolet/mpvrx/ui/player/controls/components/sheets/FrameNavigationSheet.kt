@@ -9,6 +9,10 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.presentation.components.PlaybackOverlayTheme
+import app.gyrolet.mpvrx.presentation.components.TrackShape
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -77,9 +81,6 @@ import app.gyrolet.mpvrx.ui.framecapture.dialogs.SnapshotFolderNameDialog
 import app.gyrolet.mpvrx.ui.framecapture.dialogs.SnapshotMoveTargetDialog
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
-import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
-import app.gyrolet.mpvrx.ui.liquidglass.playerGlassSurface
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.screenshot.FrameCaptureUnavailableException
@@ -306,90 +307,92 @@ fun FrameNavigationSheet(
       }
   }
 
-  FrameReviewOverlay(
-    currentFrame = currentFrame,
-    totalFrames = totalFrames,
-    timestamp = timestamp,
-    duration = dur.toFloat(),
-    position = pos.toFloat(),
-    isPaused = isPaused,
-    isSnapshotLoading = isSnapshotLoading,
-    isFrameStepping = isFrameStepping,
-    includeSubtitles = includeSubtitlesInSnapshot,
-    onFrameSteps = ::enqueueFrameSteps,
-    onPlayPause = {
-      frameStepJob?.cancel()
-      onCancelFrameSeek()
-      pendingFrameSteps = 0
-      isFrameStepping = false
-      onPauseUnpause()
-    },
-    onSnapshot = {
-      coroutineScope.launch {
-        isSnapshotLoading = true
-        try {
-          val result =
-            withContext(Dispatchers.IO) {
-              ScreenshotSaver.save(
-                context = context,
-                settings = ScreenshotSettings.fromPreferences(playerPreferences),
-                includeSubtitles = includeSubtitlesInSnapshot,
-              )
-            }
-          result
-            .onSuccess {
-              Toast
-                .makeText(
-                  context,
-                  context.getString(R.string.player_sheets_frame_navigation_snapshot_saved),
-                  Toast.LENGTH_SHORT,
-                ).show()
-            }.onFailure { error ->
-              Toast
-                .makeText(
-                  context,
-                  context.getString(
-                    R.string.toast_failed_to_save_snapshot,
-                    error.message ?: context.getString(R.string.generic_unknown_error),
-                  ),
-                  Toast.LENGTH_LONG,
-                ).show()
-            }
-        } finally {
-          isSnapshotLoading = false
-        }
-      }
-    },
-    onSaveSnapshot = {
-      coroutineScope.launch {
-        // Read the folder list once, before the dialog opens: this is a one-shot choice, not a view
-        // that has to stay live. The picker shows names only, so the count is a placeholder rather
-        // than something worth joining the whole capture list for.
-        snapshotFolders =
-          withContext(Dispatchers.IO) {
-            frameCaptureRepository.observeFolders().first().map { folder ->
-              SnapshotFolderRow(id = folder.id, name = folder.name, captureCount = 0)
-            }
+  PlaybackOverlayTheme {
+    FrameReviewOverlay(
+      currentFrame = currentFrame,
+      totalFrames = totalFrames,
+      timestamp = timestamp,
+      duration = dur.toFloat(),
+      position = pos.toFloat(),
+      isPaused = isPaused,
+      isSnapshotLoading = isSnapshotLoading,
+      isFrameStepping = isFrameStepping,
+      includeSubtitles = includeSubtitlesInSnapshot,
+      onFrameSteps = ::enqueueFrameSteps,
+      onPlayPause = {
+        frameStepJob?.cancel()
+        onCancelFrameSeek()
+        pendingFrameSteps = 0
+        isFrameStepping = false
+        onPauseUnpause()
+      },
+      onSnapshot = {
+        coroutineScope.launch {
+          isSnapshotLoading = true
+          try {
+            val result =
+              withContext(Dispatchers.IO) {
+                ScreenshotSaver.save(
+                  context = context,
+                  settings = ScreenshotSettings.fromPreferences(playerPreferences),
+                  includeSubtitles = includeSubtitlesInSnapshot,
+                )
+              }
+            result
+              .onSuccess {
+                Toast
+                  .makeText(
+                    context,
+                    context.getString(R.string.player_sheets_frame_navigation_snapshot_saved),
+                    Toast.LENGTH_SHORT,
+                  ).show()
+              }.onFailure { error ->
+                Toast
+                  .makeText(
+                    context,
+                    context.getString(
+                      R.string.toast_failed_to_save_snapshot,
+                      error.message ?: context.getString(R.string.generic_unknown_error),
+                    ),
+                    Toast.LENGTH_LONG,
+                  ).show()
+              }
+          } finally {
+            isSnapshotLoading = false
           }
-        saveFolderDialogOpen = true
-      }
-    },
-    isSaveSnapshotLoading = isSaveSnapshotLoading,
-    onSeekToFrame = { targetFrame, finished ->
-      frameStepJob?.cancel()
-      pendingFrameSteps = 0
-      isFrameStepping = false
-      onSeekToFrame(targetFrame, finished)
-    },
-    onIncludeSubtitlesChanged = { checked ->
-      includeSubtitlesInSnapshot = checked
-      coroutineScope.launch {
-        playerPreferences.includeSubtitlesInSnapshot.set(checked)
-      }
-    },
-    onDismissRequest = onDismissRequest,
-    modifier = modifier,
-  )
+        }
+      },
+      onSaveSnapshot = {
+        coroutineScope.launch {
+          // Read the folder list once, before the dialog opens: this is a one-shot choice, not a view
+          // that has to stay live. The picker shows names only, so the count is a placeholder rather
+          // than something worth joining the whole capture list for.
+          snapshotFolders =
+            withContext(Dispatchers.IO) {
+              frameCaptureRepository.observeFolders().first().map { folder ->
+                SnapshotFolderRow(id = folder.id, name = folder.name, captureCount = 0)
+              }
+            }
+          saveFolderDialogOpen = true
+        }
+      },
+      isSaveSnapshotLoading = isSaveSnapshotLoading,
+      onSeekToFrame = { targetFrame, finished ->
+        frameStepJob?.cancel()
+        pendingFrameSteps = 0
+        isFrameStepping = false
+        onSeekToFrame(targetFrame, finished)
+      },
+      onIncludeSubtitlesChanged = { checked ->
+        includeSubtitlesInSnapshot = checked
+        coroutineScope.launch {
+          playerPreferences.includeSubtitlesInSnapshot.set(checked)
+        }
+      },
+      onDismissRequest = onDismissRequest,
+      modifier = modifier,
+    )
+  }
 
   if (saveFolderDialogOpen) {
     SnapshotMoveTargetDialog(
@@ -468,17 +471,7 @@ private fun FrameReviewOverlay(
 ) {
   val configuration = LocalConfiguration.current
   val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
-  val glassEnabled = liquidGlassActive()
-  val backdrop = LocalKyantPlayerBackdrop.current
-  val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-  val headerGlassModifier =
-    Modifier.playerGlassSurface(
-      backdrop = backdrop,
-      shape = CircleShape,
-      containerColor = containerColor,
-      enabled = glassEnabled,
-    )
-  val headerColor = if (glassEnabled) Color.Transparent else containerColor.copy(alpha = 0.72f)
+  val headerColor = Color.White.copy(alpha = 0.10f)
   val density = LocalDensity.current
   val haptic = rememberAppHaptics()
   val pixelsPerFrame = with(density) { FrameSwipeDistancePerFrame.toPx() }
@@ -534,7 +527,16 @@ private fun FrameReviewOverlay(
   BackHandler(onBack = onDismissRequest)
 
   Box(
-    modifier = modifier.fillMaxSize(),
+    modifier = modifier.fillMaxSize().drawWithCache {
+      // Keep the middle of the video unobscured for frame inspection.
+      val shade = Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0.72f),
+        0.3f to Color.Transparent,
+        0.55f to Color.Transparent,
+        1f to Color.Black.copy(alpha = 0.9f),
+      )
+      onDrawBehind { drawRect(shade) }
+    },
   ) {
     Box(
       modifier =
@@ -583,8 +585,7 @@ private fun FrameReviewOverlay(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Surface(
-        modifier = headerGlassModifier,
-        shape = CircleShape,
+        shape = TrackShape,
         color = headerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
       ) {
@@ -597,7 +598,7 @@ private fun FrameReviewOverlay(
       Spacer(Modifier.weight(1f))
       Surface(
         onClick = onDismissRequest,
-        modifier = Modifier.size(48.dp).then(headerGlassModifier),
+        modifier = Modifier.size(48.dp),
         shape = CircleShape,
         color = headerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -635,17 +636,9 @@ private fun FrameReviewOverlay(
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         Surface(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .playerGlassSurface(
-                backdrop = backdrop,
-                shape = MaterialTheme.shapes.extraLarge,
-                containerColor = containerColor,
-                enabled = glassEnabled,
-              ),
-          shape = MaterialTheme.shapes.extraLarge,
-          color = if (glassEnabled) Color.Transparent else containerColor.copy(alpha = 0.68f),
+          modifier = Modifier.fillMaxWidth(),
+          shape = TrackShape,
+          color = Color.Black.copy(alpha = 0.52f),
           contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
           if (isLandscape) {

@@ -14,7 +14,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,9 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -38,6 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -47,7 +50,6 @@ import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
 import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.ui.theme.spacing
 
 /**
  * Shared Material 3 Expressive state colors for player selection sheets.
@@ -60,6 +62,9 @@ internal fun playerSheetSelectionColor(
   frosted: Boolean = LocalPlayerGlassSurfaceActive.current,
 ): Color {
   val colors = MaterialTheme.colorScheme
+  if (app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle.current) {
+    return if (selected) colors.primary.copy(alpha = 0.27f) else colors.onSurface.copy(alpha = 0.08f)
+  }
   if (frosted) {
     return colors.onSurface.copy(alpha = if (selected) 0.18f else 0.07f)
   }
@@ -129,7 +134,26 @@ data class TrackBadge(
   val emphasized: Boolean = false,
 )
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun trackInk(selected: Boolean): Color =
+  if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+
+@Composable
+internal fun trackSurface(selected: Boolean, pressed: Boolean = false): Color =
+  when {
+    selected -> MaterialTheme.colorScheme.primary
+    pressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    else -> Color.Transparent
+  }
+
+@Composable
+internal fun TrackCheck(selected: Boolean) {
+  if (selected) {
+    Icon(Icons.RoundedFilled.Check, contentDescription = null, modifier = Modifier.size(20.dp), tint = trackInk(true))
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrackBadgeFlow(
   badges: List<TrackBadge>,
@@ -142,35 +166,16 @@ fun TrackBadgeFlow(
     horizontalArrangement = Arrangement.spacedBy(4.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    badges.forEach { badge ->
-      val containerColor =
-        when {
-          badge.emphasized -> MaterialTheme.colorScheme.primary
-          selected -> MaterialTheme.colorScheme.primaryContainer
-          else -> MaterialTheme.colorScheme.surfaceContainerHighest
-        }
-      val contentColor =
-        when {
-          badge.emphasized -> MaterialTheme.colorScheme.onPrimary
-          selected -> MaterialTheme.colorScheme.onPrimaryContainer
-          else -> MaterialTheme.colorScheme.onSurfaceVariant
-        }
-      Surface(
-        shape = MaterialTheme.shapes.small,
-        color = containerColor,
-        contentColor = contentColor,
-      ) {
-        Text(
-          text = badge.text,
-          style = MaterialTheme.typography.labelSmallEmphasized,
-          modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-        )
-      }
+    badges.forEachIndexed { index, badge ->
+      Text(
+        text = if (index == 0) badge.text else "· " + badge.text,
+        style = MaterialTheme.typography.bodySmall,
+        color = trackInk(selected).copy(alpha = if (badge.emphasized) 1f else 0.76f),
+      )
     }
   }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AddTrackRow(
   title: String,
@@ -179,46 +184,27 @@ fun AddTrackRow(
   shape: Shape = MaterialTheme.shapes.medium,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
-  Row(
-    modifier =
-      modifier
-        .fillMaxWidth()
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .tvFocusHighlight(shape, focusedScale = 1.01f)
         .clip(shape)
-        .background(playerSheetSelectionColor(false))
-        .heightIn(min = 56.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    // Keep the clickable row separate from trailing actions so TV D-Pad navigation can move right to them.
-    Row(
-      modifier =
-        Modifier
-          .weight(1f)
-          .heightIn(min = 56.dp)
-          .tvFocusHighlight(shape, focusedScale = 1.01f)
-          .clip(shape)
-          .clickable(role = Role.Button, onClick = onClick)
-          .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        .clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Icon(
-        Icons.RoundedFilled.Add,
-        contentDescription = null,
-        modifier = Modifier.size(24.dp),
-      )
-      Text(
-        text = title,
-        style = MaterialTheme.typography.bodyLargeEmphasized,
-        modifier = Modifier.weight(1f),
-      )
+      Icon(Icons.RoundedFilled.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+      Text(text = title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
     }
     Row(
-      modifier = Modifier.padding(end = 12.dp),
-      horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+      modifier = Modifier.horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
       verticalAlignment = Alignment.CenterVertically,
-    ) {
-      actions()
-    }
+      content = actions,
+    )
   }
 }
 
@@ -261,4 +247,14 @@ fun getTrackTitle(track: TrackNode): String {
     track.isAudio -> stringResource(R.string.player_sheets_chapter_title_substitute_audio, track.id)
     else -> ""
   }
+}
+
+@Composable
+internal fun TrackSectionTitle(title: String) {
+  Text(
+    title,
+    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).semantics { heading() },
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.labelLarge,
+  )
 }

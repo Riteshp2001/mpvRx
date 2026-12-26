@@ -58,7 +58,6 @@ import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
@@ -88,7 +87,7 @@ fun SubtitleSettingsColorsCard(
     colors = panelCardsColors(),
     shape = shape,
   ) {
-    Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       AssOverrideWarningBanner(viewModel = viewModel, preferences = preferences)
 
       val colorTypes =
@@ -103,7 +102,7 @@ fun SubtitleSettingsColorsCard(
           currentColorType.property,
         )
       val colorEditingEnabled = currentColorOptions.none(configOwnedOptions::contains)
-      PanelConnectedTile(index = 0, itemCount = 5) {
+      PanelControl {
         Row(
           horizontalArrangement = Arrangement.Center,
           verticalAlignment = Alignment.CenterVertically,
@@ -193,7 +192,7 @@ private fun ImageSubtitleControls(
       title = { Text(stringResource(R.string.player_sheets_sub_image_recolor)) },
     )
   }
-  PanelConnectedTile(index = 1, itemCount = 2) {
+  PanelControl {
     SliderItem(
       label = stringResource(R.string.player_sheets_sub_image_brightness),
       value = brightness,

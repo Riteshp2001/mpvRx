@@ -15,18 +15,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,10 +44,7 @@ import app.gyrolet.mpvrx.ui.player.DolbyVisionFelInfo
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.dolbyVisionFelInfo
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 
 @Composable
@@ -74,25 +68,21 @@ fun VideoQualitySheet(
     Column(modifier = Modifier.fillMaxWidth()) {
       LazyColumn(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+        items(tracks, key = { track -> track.id }) { track ->
           val containerColor by animateColorAsState(
             targetValue =
-              playerSheetSelectionColor(track.isSelected),
+              trackSurface(track.isSelected),
             animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
             label = "videoQualitySelection",
           )
-          val shape =
-            rememberConnectedShape(
-              index = index,
-              itemCount = tracks.size,
-              layout = ConnectedLayout.Vertical,
-            )
+          val shape = app.gyrolet.mpvrx.presentation.components.TrackShape
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
             color = containerColor,
+            contentColor = trackInk(track.isSelected),
             tonalElevation = if (track.isSelected) 1.dp else 0.dp,
           ) {
             Row(
@@ -107,11 +97,6 @@ fun VideoQualitySheet(
                     onDismissRequest()
                   }.padding(start = 16.dp, end = if (onDownload == null) 16.dp else 4.dp, top = 10.dp, bottom = 10.dp),
             ) {
-              RadioButton(
-                selected = track.isSelected,
-                onClick = null,
-              )
-              Spacer(Modifier.width(12.dp))
               Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                   text = qualityLabel(track),
@@ -134,10 +119,11 @@ fun VideoQualitySheet(
                   Text(
                     text = details,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = trackInk(track.isSelected).copy(alpha = 0.76f),
                   )
                 }
               }
+              TrackCheck(track.isSelected)
               if (onDownload != null) {
                 PlayerSheetAction(
                   Icons.RoundedFilled.Download,

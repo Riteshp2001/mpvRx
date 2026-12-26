@@ -26,8 +26,8 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.player.controls.components.panels.DraggablePanel
-import app.gyrolet.mpvrx.ui.player.controls.components.panels.DraggablePanelHeader
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanel
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanelHeader
 import app.gyrolet.mpvrx.ui.theme.spacing
 
 @Composable
@@ -53,10 +53,11 @@ fun MpvConfigOwnedPanel(
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  DraggablePanel(
+  PlaybackPanel(
+    onDismissRequest = onDismissRequest,
     modifier = modifier,
     header = {
-      DraggablePanelHeader(
+      PlaybackPanelHeader(
         title = stringResource(R.string.mpv_config_owned_title),
         onDismissRequest = onDismissRequest,
       )

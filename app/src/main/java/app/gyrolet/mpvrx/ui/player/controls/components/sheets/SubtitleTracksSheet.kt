@@ -9,12 +9,12 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,12 +25,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,29 +39,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.AppPickerSheet
-import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetSearchField
-import app.gyrolet.mpvrx.presentation.components.PlayerSheetSectionHeader
+import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.presentation.components.TrackSheet
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
 import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
-import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.util.Locale
@@ -71,8 +64,6 @@ import java.util.Locale
 sealed class SubtitleItem {
   data class Track(
     val node: TrackNode,
-    val groupIndex: Int,
-    val groupSize: Int,
   ) : SubtitleItem()
 
   data class Header(
@@ -122,25 +113,28 @@ fun SubtitlesSheet(
   delayControlEnabled: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
-  val isTelevision = DeviceFormFactor.isTelevision(LocalContext.current)
   val initialFocusRequester = rememberTvInitialFocusRequester()
+  val languages = remember(tracks) {
+    tracks.mapNotNull { it.effectiveLang?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty) }.distinct().sorted()
+  }
+  var filter by remember(languages) { mutableStateOf<String?>(null) }
   val items =
-    remember(tracks, subtitlesOff) {
+    remember(tracks, filter) {
       val list = mutableListOf<SubtitleItem>()
       list.add(SubtitleItem.Off)
-      val internal = tracks.filter { it.external != true }
-      val external = tracks.filter { it.external == true }
+      val visible = tracks.filter { filter == null || it.effectiveLang?.trim().equals(filter, ignoreCase = true) }
+      val (external, internal) = visible.partition { it.external == true }
 
       if (internal.isNotEmpty() || external.isNotEmpty()) {
         list.add(SubtitleItem.Header(if (internal.isNotEmpty()) "Embedded Subtitles" else "Local Subtitles"))
-        internal.forEachIndexed { index, track ->
-          list.add(SubtitleItem.Track(track, groupIndex = index, groupSize = internal.size))
+        internal.forEach { track ->
+          list.add(SubtitleItem.Track(track))
         }
         if (internal.isNotEmpty() && external.isNotEmpty()) {
           list.add(SubtitleItem.Header("External Subtitles"))
         }
-        external.forEachIndexed { index, track ->
-          list.add(SubtitleItem.Track(track, groupIndex = index, groupSize = external.size))
+        external.forEach { track ->
+          list.add(SubtitleItem.Track(track))
         }
       }
 
@@ -343,20 +337,131 @@ fun SubtitlesSheet(
     }
   }
 
-  PlayerSheet(
+  TrackSheet(
     onDismissRequest = onDismissRequest,
     title = stringResource(R.string.btn_label_subtitles),
-  ) {
-    LazyColumn(
-      modifier = modifier.fillMaxWidth(),
-      contentPadding = PaddingValues(vertical = 8.dp),
-    ) {
+    modifier = modifier,
+    adjustmentsFirst = true,
+    hasLanguages = languages.size > 1,
+    languages = {
+      item { TrackSectionTitle(stringResource(R.string.pref_subtitles_search_languages)) }
+      items(listOf<String?>(null) + languages, key = { "lang:" + it.orEmpty() }) { code ->
+        val active = code == filter
+        val label = if (code == null) stringResource(R.string.track_all_languages) else {
+          remember(code, Locale.getDefault()) {
+            Locale.forLanguageTag(code).displayLanguage.takeIf { it.isNotBlank() } ?: code
+          }
+        }
+        Text(
+          text = label,
+          color = trackInk(active),
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+            .tvFocusHighlight(TrackShape).clip(TrackShape)
+            .background(trackSurface(active))
+            .selectable(selected = active, role = Role.RadioButton) { filter = code }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        )
+      }
+    },
+    tracks = {
+      items(
+        items,
+        key = { item ->
+          when (item) {
+            is SubtitleItem.Track -> item.node.id
+            is SubtitleItem.Header -> item.title
+            is SubtitleItem.Off -> "off"
+            is SubtitleItem.Divider -> "divider"
+          }
+        },
+        contentType = { item -> item.javaClass.simpleName },
+      ) { item ->
+        when (item) {
+          is SubtitleItem.Track -> {
+            val track = item.node
+            SubtitleTrackRow(
+              track = track,
+              isSelected = isSubtitleSelected(track.id),
+              selectionIndicator = subtitleSelectionIndicator(track.id),
+              isExternal = track.external == true,
+              onToggle = { onToggleSubtitle(track.id) },
+              onRemove = { onRemoveSubtitle(track.id) },
+              onTranslate = {
+                if (translationEnabled) {
+                  if (configuredLanguages.size == 1) {
+                    val langName = codeToName[configuredLanguages.first()] ?: configuredLanguages.first()
+                    onTranslateSubtitle(track, langName)
+                  } else {
+                    showLanguagePicker = track
+                  }
+                }
+              },
+              translationEnabled = translationEnabled,
+              isCurrentlyTranslating = track.id == translatingTrackId,
+            )
+          }
+          is SubtitleItem.Header -> {
+            TrackSectionTitle(item.title)
+          }
+          is SubtitleItem.Off -> {
+            val haptics = rememberAppHaptics()
+            val shape = TrackShape
+            Surface(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = 8.dp, vertical = 2.dp)
+                  .tvInitialFocus(initialFocusRequester)
+                  .tvFocusHighlight(shape)
+                  .clip(shape)
+                  .selectable(selected = subtitlesOff, role = Role.RadioButton) {
+                    onDisableSubtitles()
+                    if (!subtitlesOff) haptics.selection(false)
+                  },
+              shape = shape,
+              color = trackSurface(subtitlesOff),
+            ) {
+              Row(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .heightIn(
+                      min = 56.dp,
+                    ).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                Text(
+                  stringResource(R.string.player_sheets_off),
+                  style = MaterialTheme.typography.titleMedium,
+                  color = trackInk(subtitlesOff),
+                  modifier = Modifier.weight(1f),
+                )
+                TrackCheck(subtitlesOff)
+              }
+            }
+          }
+          SubtitleItem.Divider -> {
+            HorizontalDivider(
+              modifier =
+                Modifier.padding(
+                  horizontal = MaterialTheme.spacing.medium,
+                  vertical = MaterialTheme.spacing.small,
+                ),
+              color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+          }
+        }
+      }
+    },
+    adjustments = {
       item(key = "subtitle_actions") {
         AddTrackRow(
           stringResource(R.string.player_sheets_add_ext_sub),
           onAddSubtitle,
           modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-          shape = rememberConnectedShape(index = 0, itemCount = 2, layout = ConnectedLayout.Vertical),
+          shape = TrackShape,
           actions = {
             PlayerSheetAction(
               Icons.RoundedFilled.Search,
@@ -476,120 +581,8 @@ fun SubtitlesSheet(
           }
         }
       }
-
-      items(
-        items,
-        key = { item ->
-          when (item) {
-            is SubtitleItem.Track -> item.node.id
-            is SubtitleItem.Header -> item.title
-            is SubtitleItem.Off -> "off"
-            is SubtitleItem.Divider -> "divider"
-          }
-        },
-        contentType = { item -> item.javaClass.simpleName },
-      ) { item ->
-        when (item) {
-          is SubtitleItem.Track -> {
-            val track = item.node
-            SubtitleTrackRow(
-              track = track,
-              isSelected = isSubtitleSelected(track.id),
-              selectionIndicator = subtitleSelectionIndicator(track.id),
-              isExternal = track.external == true,
-              onToggle = { onToggleSubtitle(track.id) },
-              onRemove = { onRemoveSubtitle(track.id) },
-              onTranslate = {
-                if (translationEnabled) {
-                  if (configuredLanguages.size == 1) {
-                    val langName = codeToName[configuredLanguages.first()] ?: configuredLanguages.first()
-                    onTranslateSubtitle(track, langName)
-                  } else {
-                    showLanguagePicker = track
-                  }
-                }
-              },
-              translationEnabled = translationEnabled,
-              isCurrentlyTranslating = track.id == translatingTrackId,
-              groupIndex = item.groupIndex,
-              groupSize = item.groupSize,
-            )
-          }
-          is SubtitleItem.Header -> {
-            PlayerSheetSectionHeader(item.title)
-          }
-          is SubtitleItem.Off -> {
-            val haptics = rememberAppHaptics()
-            val shape = rememberConnectedShape(index = 1, itemCount = 2, layout = ConnectedLayout.Vertical)
-            val isFrostedOff = LocalPlayerGlassSurfaceActive.current
-            Surface(
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .padding(horizontal = 8.dp, vertical = 2.dp)
-                  .tvInitialFocus(initialFocusRequester)
-                  .tvFocusHighlight(shape)
-                  .clip(shape)
-                  .selectable(selected = subtitlesOff, role = Role.RadioButton) {
-                    onDisableSubtitles()
-                    if (!subtitlesOff) haptics.selection(false)
-                  },
-              shape = shape,
-              color =
-                animatedPlayerSheetSelectionColor(
-                  subtitlesOff,
-                  frosted = isFrostedOff,
-                  label = "subtitlesOffSelection",
-                ),
-            ) {
-              Row(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .heightIn(
-                      min = 56.dp,
-                    ).padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-              ) {
-                if (isTelevision) {
-                  RadioButton(selected = subtitlesOff, onClick = null)
-                } else {
-                  Checkbox(checked = subtitlesOff, onCheckedChange = null)
-                }
-                Text(
-                  stringResource(R.string.player_sheets_off),
-                  style =
-                    if (subtitlesOff) {
-                      MaterialTheme.typography.bodyLargeEmphasized
-                    } else {
-                      MaterialTheme.typography.bodyLarge
-                    },
-                  color =
-                    if (subtitlesOff) {
-                      MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                      MaterialTheme.colorScheme.onSurface
-                    },
-                  modifier = Modifier.weight(1f),
-                )
-              }
-            }
-          }
-          SubtitleItem.Divider -> {
-            HorizontalDivider(
-              modifier =
-                Modifier.padding(
-                  horizontal = MaterialTheme.spacing.medium,
-                  vertical = MaterialTheme.spacing.small,
-                ),
-              color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-            )
-          }
-        }
-      }
-    }
-  }
+    },
+  )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -604,34 +597,13 @@ fun SubtitleTrackRow(
   onTranslate: () -> Unit,
   translationEnabled: Boolean,
   isCurrentlyTranslating: Boolean = false,
-  groupIndex: Int? = null,
-  groupSize: Int? = null,
   modifier: Modifier = Modifier,
 ) {
-  val isTelevision = DeviceFormFactor.isTelevision(LocalContext.current)
   val haptics = rememberAppHaptics()
   val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
-  val shape =
-    if (groupIndex != null && groupSize != null && groupSize > 0) {
-      rememberConnectedShape(
-        index = groupIndex,
-        itemCount = groupSize,
-        layout = ConnectedLayout.Vertical,
-        pressed = pressed,
-        selected = isSelected,
-      )
-    } else {
-      MaterialTheme.shapes.medium
-    }
-  val isFrosted = LocalPlayerGlassSurfaceActive.current
-  val containerColor =
-    animatedPlayerSheetSelectionColor(
-      selected = isSelected,
-      frosted = isFrosted,
-      label = "subtitleTrackSelection",
-      pressed = pressed,
-    )
+  val shape = TrackShape
+  val containerColor = trackSurface(isSelected, pressed)
   val badges = subtitleTrackBadges(track, selectionIndicator, isExternal)
   val toggleModifier =
     Modifier
@@ -656,6 +628,7 @@ fun SubtitleTrackRow(
         .then(if (isExternal) Modifier.clip(shape) else toggleModifier),
     shape = shape,
     color = containerColor,
+    contentColor = trackInk(isSelected),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -666,33 +639,19 @@ fun SubtitleTrackRow(
           Modifier
             .weight(1f)
             .then(if (isExternal) toggleModifier else Modifier)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        if (isTelevision) {
-          RadioButton(selected = isSelected, onClick = null)
-        } else {
-          Checkbox(checked = isSelected, onCheckedChange = null)
-        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
           Text(
             text = getTrackTitle(track),
-            style =
-              if (isSelected) {
-                MaterialTheme.typography.bodyLargeEmphasized
-              } else {
-                MaterialTheme.typography.bodyLarge
-              },
-            color =
-              if (isSelected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-              } else {
-                MaterialTheme.colorScheme.onSurface
-              },
+            style = MaterialTheme.typography.titleMedium,
+            color = trackInk(isSelected),
           )
           TrackBadgeFlow(badges = badges, selected = isSelected)
         }
+        TrackCheck(isSelected)
         if (isCurrentlyTranslating) {
           androidx.compose.material3.CircularProgressIndicator(
             modifier = Modifier.size(MaterialTheme.spacing.large),

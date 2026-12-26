@@ -18,6 +18,7 @@ import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
 import app.gyrolet.mpvrx.ui.player.Debanding
 import app.gyrolet.mpvrx.ui.player.HdrScreenMode
+import app.gyrolet.mpvrx.ui.player.LinearToneMap
 
 class DecoderPreferences(
   preferenceStore: PreferenceStore,
@@ -30,6 +31,7 @@ class DecoderPreferences(
   val gpuNext = preferenceStore.getBoolean("gpu_next", false)
   val useVulkan = preferenceStore.getBoolean("use_vulkan", false)
   val hdrScreenOutput = preferenceStore.getBoolean("hdr_screen_output", false)
+  internal val linearToneMap = preferenceStore.getEnum("linear_hdr_tone_map", LinearToneMap.Clip)
   val hdrScreenMode = preferenceStore.getEnum("hdr_screen_mode", HdrScreenMode.defaultMode)
   val lastHdrMode = preferenceStore.getEnum("hdr_last_selected_mode", HdrScreenMode.defaultMode)
 

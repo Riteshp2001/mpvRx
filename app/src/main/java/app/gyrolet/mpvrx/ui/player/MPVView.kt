@@ -336,6 +336,7 @@ class MPVView(
     val hdrScreenOutputEnabled: Boolean,
     val hdrScreenModePreference: HdrScreenMode,
     val boostSdrToHdr: Boolean,
+    val linearToneMap: LinearToneMap,
     val hardwareDecoderCodecs: List<String>,
     val useYuv420p: Boolean,
     val logLevel: String,
@@ -390,6 +391,7 @@ class MPVView(
       hdrScreenOutputEnabled = decoderPreferences.hdrScreenOutput.get(),
       hdrScreenModePreference = decoderPreferences.hdrScreenMode.get(),
       boostSdrToHdr = decoderPreferences.boostSdrToHdr.get(),
+      linearToneMap = decoderPreferences.linearToneMap.get(),
       hardwareDecoderCodecs = VideoCodecSupportInspector.hardwareDecoderCodecIds(),
       useYuv420p = decoderPreferences.useYUV420P.get(),
       logLevel = if (advancedPreferences.verboseLogging.get()) "v" else "warn",
@@ -515,6 +517,7 @@ class MPVView(
         mode = hdrScreenMode,
         displayPeakNits = hdrToysDisplayPeakNits(context),
         boostSdrToHdr = inputs.boostSdrToHdr,
+        algorithm = inputs.linearToneMap,
       )
     }
 
@@ -676,6 +679,7 @@ class MPVView(
             mode = hdrMode,
             displayPeakNits = hdrToysDisplayPeakNits(context),
             boostSdrToHdr = awaitInitInputs().boostSdrToHdr,
+            preview = HdrPreview(algorithm = awaitInitInputs().linearToneMap),
           )
         }
         applyHdrToysMode(hdrMode)

@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
+import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,9 +32,6 @@ import app.gyrolet.mpvrx.ui.lua.LuaScriptsLoadingState
 import app.gyrolet.mpvrx.ui.lua.LuaSelectionFootnote
 import app.gyrolet.mpvrx.ui.lua.rememberLuaScriptsCatalog
 import app.gyrolet.mpvrx.ui.lua.toggleLuaScriptSelection
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import org.koin.compose.koinInject
 
@@ -54,13 +53,12 @@ fun LuaScriptsPanel(
     )
   val enabledScriptsCount = selectedScripts.count { it in catalog.availableScripts }
   val scriptsListEnabled = enableLuaScripts && mpvConfStorageLocation.isNotBlank()
-  val connectedItemCount =
-    if (catalog.isLoading || mpvConfStorageLocation.isBlank()) 1 else catalog.availableScripts.size + 1
 
-  DraggablePanel(
+  PlaybackPanel(
+    onDismissRequest = onDismissRequest,
     modifier = modifier,
     header = {
-      DraggablePanelHeader(
+      PlaybackPanelHeader(
         title = stringResource(R.string.pref_section_scripts),
         onDismissRequest = onDismissRequest,
       )
@@ -71,7 +69,7 @@ fun LuaScriptsPanel(
         Modifier
           .padding(MaterialTheme.spacing.medium)
           .imePadding(),
-      verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       LuaRuntimeStatusCard(
         enabled = enableLuaScripts,
@@ -79,7 +77,7 @@ fun LuaScriptsPanel(
         enabledScriptsCount = enabledScriptsCount,
         availableScriptsCount = catalog.availableScripts.size,
         onEnabledChange = preferences.enableLuaScripts::set,
-        shape = rememberConnectedShape(0, connectedItemCount, ConnectedLayout.Vertical),
+        shape = TrackShape,
       )
 
       when {
@@ -99,10 +97,10 @@ fun LuaScriptsPanel(
           )
         }
         else -> {
-          catalog.availableScripts.forEachIndexed { index, scriptName ->
+          catalog.availableScripts.forEach { scriptName ->
             LuaScriptToggleCard(
               scriptName = scriptName,
-              shape = rememberConnectedShape(index + 1, connectedItemCount, ConnectedLayout.Vertical),
+              shape = TrackShape,
               selected = selectedScripts.contains(scriptName),
               controlsEnabled = scriptsListEnabled,
               onToggle = { toggleLuaScriptSelection(preferences, scriptName) },

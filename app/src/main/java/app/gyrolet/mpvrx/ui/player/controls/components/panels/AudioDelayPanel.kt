@@ -31,10 +31,11 @@ fun AudioDelayPanel(
 ) {
   val preferences = koinInject<AudioPreferences>()
 
-  DraggablePanel(
+  PlaybackPanel(
+    onDismissRequest = onDismissRequest,
     modifier = modifier,
     header = {
-      DraggablePanelHeader(
+      PlaybackPanelHeader(
         title = stringResource(R.string.player_sheets_audio_delay_card_title),
         onDismissRequest = onDismissRequest,
       )
@@ -56,7 +57,7 @@ fun AudioDelayPanel(
   }
 }
 
-// Ensure the AudioDelayPanel also uses the content version as DraggablePanel wraps it
+// Ensure the AudioDelayPanel also uses the content version as PlaybackPanel wraps it
 @Composable
 fun DelayCard(
   delay: Float,

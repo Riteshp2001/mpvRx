@@ -12,7 +12,7 @@ package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,7 +27,6 @@ import app.gyrolet.mpvrx.ui.player.Decoder
 import app.gyrolet.mpvrx.ui.player.MediaCodecEmbed
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.RendererBackendPolicy
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 
 @Composable
 fun DecodersSheet(
@@ -50,9 +49,9 @@ fun DecodersSheet(
     val decoders = Decoder.entries.minusElement(Decoder.Auto)
     LazyColumn(
       contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      itemsIndexed(decoders, key = { _, decoder -> decoder.name }) { index, decoder ->
+      items(decoders, key = { decoder -> decoder.name }) { decoder ->
         AudioTrackRow(
           title = stringResource(R.string.player_sheets_decoder_formatted, decoder.title, decoder.value),
           isSelected = selectedDecoder == decoder,
@@ -72,8 +71,6 @@ fun DecodersSheet(
               onSelect(decoder)
             }
           },
-          groupIndex = index,
-          groupSize = decoders.size,
         )
       }
     }

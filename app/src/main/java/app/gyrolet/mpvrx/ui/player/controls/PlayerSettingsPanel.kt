@@ -3,8 +3,6 @@ package app.gyrolet.mpvrx.ui.player.controls
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +60,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
-import app.gyrolet.mpvrx.ui.player.controls.components.panels.DraggablePanel
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanel
 import app.gyrolet.mpvrx.ui.preferences.AudioPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.ControlLayoutEditorScreen
 import app.gyrolet.mpvrx.ui.preferences.ControlRegion
@@ -184,21 +182,11 @@ internal fun PlayerSettingsPanel(
   }
 
   Box(Modifier.fillMaxSize().imePadding()) {
-    // The exit animation keeps this panel composed; only an active panel may swallow player taps.
-    if (active) {
-      Box(
-        Modifier.fillMaxSize().clickable(
-          interactionSource = remember { MutableInteractionSource() },
-          indication = null,
-          onClick = close,
-        ),
-      )
-    }
     savedContent.SaveableStateProvider("player-settings-panel") {
-      DraggablePanel(
+      PlaybackPanel(
+        onDismissRequest = close,
         modifier = Modifier.semantics { paneTitle = resources.getString(R.string.player_settings_title) },
         scrollContent = false,
-        portraitHeightFraction = if (searchMode || backStack.lastOrNull() != PlayerSettingsHome) 0.94f else 0.80f,
         maxPanelWidth = 520.dp,
         header = {
           val current = backStack.lastOrNull()

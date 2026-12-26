@@ -59,7 +59,6 @@ import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
 import app.gyrolet.mpvrx.ui.player.defaultSubtitleFontDisplayName
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import app.gyrolet.mpvrx.utils.media.SubtitleFontChoice
@@ -141,7 +140,7 @@ fun SubtitleSettingsTypographyCard(
     colors = panelCardsColors(),
     shape = shape,
   ) {
-    Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       AssOverrideWarningBanner(viewModel = viewModel, preferences = preferences)
 
       val isBold by PlaybackSession.propBoolean["sub-bold"].collectAsState()
@@ -167,8 +166,7 @@ fun SubtitleSettingsTypographyCard(
       val backgroundRadius by PlaybackSession.propInt["sub-back-radius"].collectAsState()
       // The radius only shapes the background box, so it shows with that style alone.
       val showBackgroundRadius = borderStyle == SubtitlesBorderStyle.BackgroundBox
-      val tileCount = if (showBackgroundRadius) 7 else 6
-      PanelConnectedTile(index = 0, itemCount = tileCount) {
+      PanelControl {
         Row(
           Modifier
             .fillMaxWidth()
@@ -237,7 +235,7 @@ fun SubtitleSettingsTypographyCard(
           }
         }
       }
-      PanelConnectedTile(index = 1, itemCount = tileCount) {
+      PanelControl {
         Row(
           modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
           horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
@@ -282,7 +280,7 @@ fun SubtitleSettingsTypographyCard(
           )
         }
       }
-      PanelConnectedTile(index = 2, itemCount = tileCount) {
+      PanelControl {
         SliderItem(
           label = stringResource(R.string.player_sheets_sub_typography_font_size),
           max = 100,
@@ -298,7 +296,7 @@ fun SubtitleSettingsTypographyCard(
           Icon(Icons.RoundedFilled.FormatSize, null)
         }
       }
-      PanelConnectedTile(index = 3, itemCount = tileCount) {
+      PanelControl {
         Row(
           modifier =
             Modifier.padding(
@@ -326,7 +324,7 @@ fun SubtitleSettingsTypographyCard(
           )
         }
       }
-      PanelConnectedTile(index = 4, itemCount = tileCount) {
+      PanelControl {
         SliderItem(
           stringResource(R.string.player_sheets_sub_typography_border_size),
           value = borderSize ?: preferences.borderSize.get(),
@@ -341,7 +339,7 @@ fun SubtitleSettingsTypographyCard(
           icon = { Icon(Icons.RoundedFilled.BorderColor, null) },
         )
       }
-      PanelConnectedTile(index = 5, itemCount = tileCount) {
+      PanelControl {
         SliderItem(
           stringResource(R.string.player_sheets_subtitles_shadow_offset),
           value = localShadowOffset.coerceIn(-20, 20),
@@ -361,7 +359,7 @@ fun SubtitleSettingsTypographyCard(
         )
       }
       if (showBackgroundRadius) {
-        PanelConnectedTile(index = 6, itemCount = tileCount) {
+        PanelControl {
           val radius = (backgroundRadius ?: preferences.backgroundRadius.get()).coerceIn(0, 40)
           SliderItem(
             stringResource(R.string.player_sheets_subtitles_background_radius),

@@ -129,6 +129,7 @@ internal fun AudioPropertiesSheet(
   val copied = copyCount > 0
   val copyLabel = stringResource(if (copied) R.string.audio_info_report_copied else R.string.audio_info_copy_report)
   PlayerSheet(
+    overlayCloseButton = false,
     onDismissRequest = onDismissRequest,
     title = sheetTitle,
     subtitle = subtitle,

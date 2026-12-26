@@ -395,6 +395,7 @@
   <string name="pref_subtitles_remove_hi_title">Remove HI</string>
   <string name="pref_subtitles_remove_hi_summary">Remove hearing impaired (SDH) cues while rendering regular subtitles</string>
   <string name="pref_subtitles_search_online">Online Subtitle Search…</string>
+  <string name="track_all_languages">All languages</string>
   <string name="pref_subtitles_search_languages">Subtitle Languages</string>
   <string name="all_languages">All (Selective Filtering)</string>
   <string name="pref_subtitles_clear_downloads">Clear Subtitle Downloads</string>

@@ -113,6 +113,7 @@ internal fun AudioOutputSheet(
   }
 
   PlayerSheet(
+    overlayCloseButton = false,
     title = stringResource(R.string.pref_audio_output_title),
     onDismissRequest = onDismissRequest,
     actions = { PlayerSheetAction(Icons.RoundedFilled.Close, stringResource(R.string.ui_close), onDismissRequest) },

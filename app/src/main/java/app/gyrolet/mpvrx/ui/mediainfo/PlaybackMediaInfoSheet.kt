@@ -88,6 +88,7 @@ internal fun PlaybackMediaInfoSheet(onDismissRequest: () -> Unit) {
     val report = fileReport ?: snapshot?.data
 
     PlayerSheet(
+      overlayCloseButton = false,
       onDismissRequest = onDismissRequest,
       title = title,
       actions = {

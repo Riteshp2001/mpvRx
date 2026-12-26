@@ -11,12 +11,9 @@ package app.gyrolet.mpvrx.ui.player.controls
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -63,13 +60,7 @@ fun PlayerPanels(
       if (reducedMotion) {
         fadeIn(tween(90)) togetherWith fadeOut(tween(70))
       } else {
-        val spatial =
-          spring<androidx.compose.ui.unit.IntOffset>(
-            dampingRatio = AppMotion.Spatial.Expressive.dampingRatio,
-            stiffness = AppMotion.Spatial.Expressive.stiffness,
-          )
-        fadeIn(AppMotion.Effect.Alpha) + slideInHorizontally(spatial) { it / 3 } togetherWith
-          fadeOut(AppMotion.Effect.Alpha) + slideOutHorizontally(spatial) { it / 2 }
+        fadeIn(tween(250)) togetherWith fadeOut(tween(200))
       }
     },
     modifier = modifier,
@@ -133,13 +124,11 @@ fun PlayerPanels(
 
 val CARDS_MAX_WIDTH = 420.dp
 val panelCardsColors: @Composable () -> CardColors = {
-  // Higher alpha for better readability in panels (less transparent)
-  val alpha = 0.85f
-
+  val ink = MaterialTheme.colorScheme.onSurface
   CardDefaults.cardColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = alpha),
-    contentColor = MaterialTheme.colorScheme.onSurface,
-    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = alpha),
-    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    containerColor = ink.copy(alpha = 0.08f),
+    contentColor = ink,
+    disabledContainerColor = ink.copy(alpha = 0.04f),
+    disabledContentColor = ink.copy(alpha = 0.48f),
   )
 }

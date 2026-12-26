@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +49,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
 import app.gyrolet.mpvrx.ui.player.subtitleBlendMode
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
@@ -86,7 +86,7 @@ fun SubtitlesMiscellaneousCard(
     shape = shape,
   ) {
     ProvidePreferenceLocals {
-      Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         var overrideAssSubs by remember {
           mutableStateOf(preferences.overrideAssSubs.get())
         }
@@ -97,13 +97,8 @@ fun SubtitlesMiscellaneousCard(
         val isSecondaryActive =
           (secondarySid ?: PlaybackSession.getPropertyString("secondary-sid")?.toIntOrNull() ?: 0) > 0
         // Scale, position and (FongMi) vertical shift per track, after five switches and before reset.
-        val tilesPerTrack = if (showShift) 3 else 2
-        val secondaryFirstIndex = 5 + tilesPerTrack
-        val connectedItemCount = secondaryFirstIndex + (if (isSecondaryActive) tilesPerTrack else 0) + 1
         SwitchPreference(
           overrideAssSubs,
-          groupIndex = 0,
-          groupSize = connectedItemCount,
           enabled = layoutOptions.none(configOwnedOptions::contains),
           onValueChange = {
             overrideAssSubs = it
@@ -120,8 +115,6 @@ fun SubtitlesMiscellaneousCard(
         }
         SwitchPreference(
           secondaryPinchZoom,
-          groupIndex = 1,
-          groupSize = connectedItemCount,
           enabled = scaleOptions.none(configOwnedOptions::contains),
           onValueChange = {
             secondaryPinchZoom = it
@@ -135,8 +128,6 @@ fun SubtitlesMiscellaneousCard(
         }
         SwitchPreference(
           blendSubtitlesWithVideo,
-          groupIndex = 2,
-          groupSize = connectedItemCount,
           enabled = blendOptions.none(configOwnedOptions::contains),
           onValueChange = {
             blendSubtitlesWithVideo = it
@@ -152,8 +143,6 @@ fun SubtitlesMiscellaneousCard(
         }
         SwitchPreference(
           forceRtlSubtitles,
-          groupIndex = 3,
-          groupSize = connectedItemCount,
           enabled = bidiOptions.none(configOwnedOptions::contains),
           onValueChange = {
             forceRtlSubtitles = it
@@ -172,8 +161,6 @@ fun SubtitlesMiscellaneousCard(
         }
         SwitchPreference(
           removeHI,
-          groupIndex = 4,
-          groupSize = connectedItemCount,
           enabled = sdhFilterOptions.none(configOwnedOptions::contains),
           onValueChange = {
             removeHI = it
@@ -189,7 +176,7 @@ fun SubtitlesMiscellaneousCard(
         val secondarySubPos by PlaybackSession.propInt["secondary-sub-pos"].collectAsState()
         val subShift by preferences.subOffsetY.collectAsState()
         val secondarySubShift by preferences.secondarySubOffsetY.collectAsState()
-        PanelConnectedTile(index = 5, itemCount = connectedItemCount) {
+        PanelControl {
           SliderItem(
             label =
               stringResource(
@@ -211,7 +198,7 @@ fun SubtitlesMiscellaneousCard(
             },
           )
         }
-        PanelConnectedTile(index = 6, itemCount = connectedItemCount) {
+        PanelControl {
           SliderItem(
             label =
               stringResource(
@@ -238,7 +225,7 @@ fun SubtitlesMiscellaneousCard(
           )
         }
         if (showShift) {
-          PanelConnectedTile(index = 7, itemCount = connectedItemCount) {
+          PanelControl {
             SubtitleShiftSlider(
               label =
                 stringResource(
@@ -254,7 +241,7 @@ fun SubtitlesMiscellaneousCard(
           }
         }
         if (isSecondaryActive) {
-          PanelConnectedTile(index = secondaryFirstIndex, itemCount = connectedItemCount) {
+          PanelControl {
             SliderItem(
               label = stringResource(R.string.player_sheets_secondary_sub_scale),
               value = secondarySubScale,
@@ -270,7 +257,7 @@ fun SubtitlesMiscellaneousCard(
               },
             )
           }
-          PanelConnectedTile(index = secondaryFirstIndex + 1, itemCount = connectedItemCount) {
+          PanelControl {
             SliderItem(
               label = stringResource(R.string.player_sheets_secondary_sub_position),
               value = secondarySubPos ?: preferences.secondarySubPos.get(),
@@ -287,7 +274,7 @@ fun SubtitlesMiscellaneousCard(
             )
           }
           if (showShift) {
-            PanelConnectedTile(index = secondaryFirstIndex + 2, itemCount = connectedItemCount) {
+            PanelControl {
               SubtitleShiftSlider(
                 label = stringResource(R.string.player_sheets_secondary_sub_shift),
                 value = secondarySubShift,
@@ -300,7 +287,7 @@ fun SubtitlesMiscellaneousCard(
             }
           }
         }
-        PanelConnectedTile(index = connectedItemCount - 1, itemCount = connectedItemCount) {
+        PanelControl {
           Row(
             modifier =
               Modifier

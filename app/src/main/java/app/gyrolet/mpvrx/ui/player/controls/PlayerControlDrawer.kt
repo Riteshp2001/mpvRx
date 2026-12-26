@@ -68,8 +68,8 @@ import app.gyrolet.mpvrx.preferences.getPlayerButtonLabel
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.LocalBorderlessPlayerControls
-import app.gyrolet.mpvrx.ui.player.controls.components.panels.DraggablePanel
-import app.gyrolet.mpvrx.ui.player.controls.components.panels.DraggablePanelHeader
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanel
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanelHeader
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusGroup
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
@@ -145,32 +145,8 @@ internal fun PlayerControlDrawer(
     AnimatedVisibility(
       visible = panelVisible,
       modifier = Modifier.fillMaxSize(),
-      enter =
-        if (reducedMotion) {
-          fadeIn(animationSpec = tween(90))
-        } else {
-          fadeIn(animationSpec = AppMotion.Effect.Alpha) +
-            slideInHorizontally(
-              animationSpec =
-                spring(
-                  dampingRatio = AppMotion.Spatial.Expressive.dampingRatio,
-                  stiffness = AppMotion.Spatial.Expressive.stiffness,
-                ),
-            ) { it / 3 }
-        },
-      exit =
-        if (reducedMotion) {
-          fadeOut(animationSpec = tween(70))
-        } else {
-          fadeOut(animationSpec = AppMotion.Effect.Alpha) +
-            slideOutHorizontally(
-              animationSpec =
-                spring(
-                  dampingRatio = AppMotion.Spatial.Standard.dampingRatio,
-                  stiffness = AppMotion.Spatial.Standard.stiffness,
-                ),
-            ) { it / 3 }
-        },
+      enter = fadeIn(tween(if (reducedMotion) 90 else 250)),
+      exit = fadeOut(tween(if (reducedMotion) 70 else 200)),
     ) {
       PlayerControlPanel(
         buttons = buttons,
@@ -282,7 +258,8 @@ private fun PlayerControlPanel(
   val parentClickEvent = LocalPlayerButtonsClickEvent.current
   val parentClickEventCurrent by rememberUpdatedState(parentClickEvent)
 
-  DraggablePanel(
+  PlaybackPanel(
+    onDismissRequest = onDismissRequest,
     modifier = Modifier.fillMaxSize(),
     header = { PlayerControlPanelHeader(onDismissRequest) },
   ) {
@@ -304,7 +281,7 @@ private fun PlayerControlPanel(
 
 @Composable
 private fun PlayerControlPanelHeader(onDismissRequest: () -> Unit) {
-  DraggablePanelHeader(
+  PlaybackPanelHeader(
     title = stringResource(R.string.pref_player_controls_drawer_title),
     onDismissRequest = onDismissRequest,
   )
