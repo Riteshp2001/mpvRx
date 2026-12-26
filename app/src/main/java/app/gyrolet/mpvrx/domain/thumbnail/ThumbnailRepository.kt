@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.LruCache
+import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.data.network.client.NetworkMimeTypes
 import app.gyrolet.mpvrx.data.network.proxy.NetworkStreamingProxy
 import app.gyrolet.mpvrx.domain.archive.ZipArchiveMedia
@@ -55,6 +56,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.koin.java.KoinJavaComponent
+import java.nio.file.Files
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -350,7 +352,14 @@ class ThumbnailRepository(
 
   /** Cheap cold-start gate for Folder/Tree roots: do not enumerate folder contents
    * when there are no cached thumbnails to display. Call from a worker thread. */
-  fun hasLocalCachedThumbnails(): Boolean = !localDiskDir.list().isNullOrEmpty()
+  fun hasLocalCachedThumbnails(): Boolean =
+    try {
+      Files.newDirectoryStream(localDiskDir.toPath()).use { it.iterator().hasNext() }
+    } catch (_: java.io.IOException) {
+      false
+    } catch (_: java.nio.file.DirectoryIteratorException) {
+      false
+    }
 
   fun getThumbnailFromMemory(
     video: Video,
@@ -811,8 +820,12 @@ class ThumbnailRepository(
       }
     }
 
-    generateWithFastThumbnails(video, mode, dimension)?.let {
-      return scaleBitmap(it, widthPx, heightPx)
+    // Play Console reports a process abort inside FFmpeg's format probe. Use
+    // Android's thumbnail paths in the Play build while that native path is investigated.
+    if (!BuildConfig.IS_PLAY_STORE_BUILD) {
+      generateWithFastThumbnails(video, mode, dimension)?.let {
+        return scaleBitmap(it, widthPx, heightPx)
+      }
     }
 
     return extractLocalVideoFrame(video, widthPx, heightPx)
@@ -1680,8 +1693,9 @@ class ThumbnailRepository(
     path: String,
     widthPx: Int,
     heightPx: Int,
-  ): Bitmap? =
-    try {
+  ): Bitmap? {
+    if (BuildConfig.IS_PLAY_STORE_BUILD) return null
+    return try {
       FastThumbnails.generateAsync(
         path,
         10.0,
@@ -1693,6 +1707,7 @@ class ThumbnailRepository(
     } catch (_: Exception) {
       null
     }
+  }
 
   init {
     // Thumbnails cached under the retired quality setting were capped at its size. Replace them

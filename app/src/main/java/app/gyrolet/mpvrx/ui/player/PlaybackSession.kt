@@ -555,6 +555,9 @@ object PlaybackSession : MPVLib.EventObserver {
   private var startWhenLoadedGeneration: Long? = null
   private var loadedGeneration = 0L
   private var loadedPlaybackItem: PlaybackItem? = null
+
+  @Volatile
+  private var cachedTimelinePositionSeconds: Double? = null
   private var loadedAudiobookDurationMs = 0L
   private var loadedAudiobookEnded = false
   private var speedBeforeAudiobook: Float? = null
@@ -3045,6 +3048,24 @@ object PlaybackSession : MPVLib.EventObserver {
       item to (position * 1000).toLong()
     }
 
+  /** Position for UI and MediaSession updates. Native reads can wait on the mpv dispatch lock. */
+  internal fun cachedLoadedPositionSeconds(mediaIdentifier: String): Double? {
+    val snapshot = _state.value
+    if (snapshot.currentItem?.stableId != mediaIdentifier ||
+      snapshot.activeGeneration != snapshot.generation ||
+      (snapshot.phase != PlaybackPhase.READY && snapshot.phase != PlaybackPhase.BACKGROUND)
+    ) {
+      return null
+    }
+    val position = cachedTimelinePositionSeconds?.takeIf { it.isFinite() && it >= 0.0 }
+    val current = _state.value
+    return position.takeIf {
+      snapshot.generation == current.generation &&
+        snapshot.activeGeneration == current.activeGeneration &&
+        snapshot.phase == current.phase
+    }
+  }
+
   internal fun <T> readLoadedPlaybackState(
     mediaIdentifier: String,
     capture: (positionSeconds: Double, durationSeconds: Double, item: PlaybackItem) -> T,
@@ -3700,6 +3721,7 @@ object PlaybackSession : MPVLib.EventObserver {
   override fun eventProperty(property: String) {
     propBoolean.emit(property, null)
     propString.emit(property, null)
+    if (property == "time-pos") cachedTimelinePositionSeconds = null
     propDouble.emit(property, null)
     propFloat.emit(property, null)
     propLong.emit(property, null)
@@ -3768,6 +3790,7 @@ object PlaybackSession : MPVLib.EventObserver {
       propFloat.emit(property, null)
       return
     }
+    if (property == "time-pos") cachedTimelinePositionSeconds = value
     propDouble.emit(property, value)
     propFloat.emit(property, value.toFloat())
     observerSnapshot().forEach { observer -> val _ = runCatching { observer.eventProperty(property, value) } }
@@ -4098,6 +4121,7 @@ object PlaybackSession : MPVLib.EventObserver {
     property in TIMELINE_PROPERTIES && _state.value.phase == PlaybackPhase.LOADING
 
   private fun clearTimelinePropertiesLocked() {
+    cachedTimelinePositionSeconds = null
     TIMELINE_PROPERTIES.forEach { property ->
       propInt.emit(property, null)
       propLong.emit(property, null)
@@ -4109,6 +4133,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private fun publishTimelinePropertiesLocked() {
     TIMELINE_PROPERTIES.forEach { property ->
       val value = MPVLib.getPropertyDouble(property)
+      if (property == "time-pos") cachedTimelinePositionSeconds = value
       propInt.emit(property, value?.toInt())
       propLong.emit(property, value?.toLong())
       propDouble.emit(property, value)

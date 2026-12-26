@@ -2411,9 +2411,9 @@ class MediaPlaybackService :
 
   private fun sanitizedPositionMs(): Long {
     // Queue selection publishes the incoming title before native loadfile replaces the old file.
-    // Never put the outgoing position (or a cached position) under the incoming notification.
+    // Only a position scoped to the loaded generation belongs in the incoming notification.
     currentPositionSeconds =
-      PlaybackSession.readLoadedPlaybackState(mediaIdentifier) { position, _, _ -> position } ?: 0.0
+      PlaybackSession.cachedLoadedPositionSeconds(mediaIdentifier) ?: 0.0
     val seconds = currentPositionSeconds.takeIf { it.isFinite() && it > 0.0 } ?: return 0L
     return (seconds * 1000.0)
       .coerceAtMost(Long.MAX_VALUE.toDouble())

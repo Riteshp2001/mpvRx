@@ -235,7 +235,7 @@ fun FolderCard(
             ZipArchiveMedia.allMedia(context, folder.bucketId, includeAudio).getOrDefault(emptyList())
           } else {
             app.gyrolet.mpvrx.repository.MediaFileRepository
-              .getVideosInFolder(context, folder.bucketId)
+              .getVideosInFolder(context, folder.bucketId, deferFileMetadata = true)
           }
         if (videos.isNotEmpty()) {
           // On narrow cells keep one full cover instead of an unreadable 4-tile preview.
