@@ -256,7 +256,6 @@ internal enum class LinearToneMap(val option: String) {
 internal data class HdrPreview(
   val peakNits: Int? = null,
   val algorithm: LinearToneMap = LinearToneMap.Clip,
-  val visualize: Boolean = false,
 )
 
 /** Apply HDR settings as mpv init-time options (before playback starts). */
@@ -295,7 +294,6 @@ internal fun applyHdrScreenOutputProperties(
             preview.peakNits.coerceIn(100, 1000).toString()
           mode != HdrScreenMode.LINEAR -> value
           property == "tone-mapping" -> preview.algorithm.option
-          property == "tone-mapping-visualize" && preview.visualize -> "yes"
           else -> value
         }
       }

@@ -1362,7 +1362,6 @@
   <string name="hdr_preview_nits">%1$d nits</string>
   <string name="hdr_preview_default">Default</string>
   <string name="hdr_preview_reset">Reset</string>
-  <string name="hdr_preview_visualize">Visualize</string>
   <string name="hdr_mode_linear_description">Native HDR with inverse tone mapping.</string>
   <string name="hdr_linear_inverse_ownership">The app locks this to yes for Linear HDR. Assign it to mpv.conf to control it yourself.</string>
   <string name="hdr_linear_tone_ownership">The app locks this to clip for Linear HDR. Assign it to mpv.conf to control it yourself.</string>
