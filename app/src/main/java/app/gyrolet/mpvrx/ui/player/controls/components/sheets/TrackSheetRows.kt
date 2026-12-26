@@ -25,8 +25,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -184,9 +186,13 @@ fun AddTrackRow(
   shape: Shape = MaterialTheme.shapes.medium,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
-  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  Row(
+    modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     Row(
-      modifier = Modifier.fillMaxWidth()
+      modifier = Modifier.weight(1f)
         .heightIn(min = 48.dp)
         .tvFocusHighlight(shape, focusedScale = 1.01f)
         .clip(shape)
@@ -200,7 +206,7 @@ fun AddTrackRow(
       Text(text = title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
     }
     Row(
-      modifier = Modifier.horizontalScroll(rememberScrollState()),
+      modifier = Modifier.widthIn(max = 144.dp).horizontalScroll(rememberScrollState()),
       horizontalArrangement = Arrangement.spacedBy(4.dp),
       verticalAlignment = Alignment.CenterVertically,
       content = actions,
@@ -256,5 +262,17 @@ internal fun TrackSectionTitle(title: String) {
     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).semantics { heading() },
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     style = MaterialTheme.typography.labelLarge,
+  )
+}
+
+@Composable
+internal fun playbackSegmentColors() = with(MaterialTheme.colorScheme) {
+  SegmentedButtonDefaults.colors(
+    activeContainerColor = primary,
+    activeContentColor = onPrimary,
+    activeBorderColor = primary,
+    inactiveContainerColor = onSurface.copy(alpha = 0.08f),
+    inactiveContentColor = onSurfaceVariant,
+    inactiveBorderColor = onSurface.copy(alpha = 0.16f),
   )
 }

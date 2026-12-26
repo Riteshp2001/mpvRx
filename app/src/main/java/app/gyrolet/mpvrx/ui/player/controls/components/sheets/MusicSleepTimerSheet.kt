@@ -31,6 +31,8 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
+import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 
 private val musicSleepTimerPresets = listOf(5, 15, 30, 60)
@@ -66,6 +68,8 @@ internal fun MusicSleepTimerSheet(onDismissRequest: () -> Unit) {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         musicSleepTimerPresets.forEach { minutes ->
           FilterChip(
+            colors = playbackChipColors(),
+            shape = TrackShape,
             selected = false,
             onClick = { selectDuration(minutes * 60) },
             label = {
@@ -80,11 +84,15 @@ internal fun MusicSleepTimerSheet(onDismissRequest: () -> Unit) {
           )
         }
         FilterChip(
+          colors = playbackChipColors(),
+          shape = TrackShape,
           selected = false,
           onClick = { showCustom = true },
           label = { Text(stringResource(R.string.timer_custom)) },
         )
         FilterChip(
+          colors = playbackChipColors(),
+          shape = TrackShape,
           selected = endOfSong,
           onClick = { PlaybackSession.startSleepTimerAtSongEnd() },
           label = { Text(stringResource(R.string.timer_end_of_song)) },

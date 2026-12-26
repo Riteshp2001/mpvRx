@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import android.net.Uri
 import android.view.ViewConfiguration
 import androidx.compose.animation.core.LinearEasing
@@ -922,7 +923,7 @@ fun PlaylistTrackListItem(
           val isPlaybackActive = paused != true
           Surface(
             color = accentColor.copy(alpha = 0.15f),
-            shape = RoundedCornerShape(16.dp),
+            shape = TrackShape,
           ) {
             Box(
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

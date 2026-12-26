@@ -152,7 +152,7 @@ fun PlayerSheet(
   content: @Composable () -> Unit,
 ) {
   if (LocalPlaybackSheets.current) {
-    PlaybackOptions(onDismissRequest, confirmDismiss, title, subtitle, modifier, customMaxWidth, actions, overlayCloseButton, content)
+    PlaybackOptions(onDismissRequest, confirmDismiss, title, subtitle, leadingIcon, modifier, customMaxWidth, actions, overlayCloseButton, content)
     return
   }
   val window = sheetWindow()

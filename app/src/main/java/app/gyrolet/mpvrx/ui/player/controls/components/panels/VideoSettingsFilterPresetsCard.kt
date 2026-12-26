@@ -39,8 +39,15 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.CustomFilterPreset
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
+import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.presentation.components.ConfirmDialog
 import app.gyrolet.mpvrx.presentation.components.ExpandableCard
+import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.FilterPreset
@@ -50,11 +57,6 @@ import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import org.koin.compose.koinInject
-import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
-import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
-import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
-import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
-import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 
 /** The six adjustable filter values a preset stores. */
 private data class FilterValues(
@@ -225,6 +227,8 @@ fun VideoSettingsFilterPresetsCard(
       ) {
         FilterPreset.entries.forEach { preset ->
           FilterChip(
+            colors = playbackChipColors(),
+            shape = TrackShape,
             selected = activeBuiltInPreset == preset,
             enabled = presetsEnabled,
             onClick = { applyFilterValues(decoderPreferences, preset.filterValues) },

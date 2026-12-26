@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.ui.components.themedSegmentedButtonColors
 import app.gyrolet.mpvrx.ui.player.AutoEq
 import app.gyrolet.mpvrx.ui.player.EQ_TARGET_REFERENCE_HZ
 import app.gyrolet.mpvrx.ui.player.EqTargetPoint
@@ -59,7 +59,6 @@ import app.gyrolet.mpvrx.ui.player.audioInfoKhz
 import app.gyrolet.mpvrx.ui.player.audioInfoNumber
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.eqTargetResponseAt
-import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.utils.logging.Log
 import org.koin.compose.koinInject
@@ -91,7 +90,7 @@ internal fun HarmanTargetReference() {
 
   Surface(
     modifier = Modifier.fillMaxWidth(),
-    shape = AppShapeScale.largeIncreased,
+    shape = TrackShape,
     color = playerSheetSelectionColor(false),
   ) {
     Column(
@@ -102,13 +101,13 @@ internal fun HarmanTargetReference() {
       SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         listOf(R.string.autoeq_harman_over_ear, R.string.autoeq_harman_in_ear).forEachIndexed { index, target ->
           val targetInEar = index == 1
-          val shape = SegmentedButtonDefaults.itemShape(index, 2)
+          val shape = SegmentedButtonDefaults.itemShape(index, 2, TrackShape)
           SegmentedButton(
             selected = inEar == targetInEar,
             onClick = { preferences.eqTargetInEar.set(targetInEar) },
             shape = shape,
             modifier = Modifier.tvFocusHighlight(shape, clipToShape = false),
-            colors = themedSegmentedButtonColors(),
+            colors = playbackSegmentColors(),
           ) {
             Text(stringResource(target), textAlign = TextAlign.Center)
           }

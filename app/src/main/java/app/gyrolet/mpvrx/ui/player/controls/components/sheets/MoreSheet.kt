@@ -47,9 +47,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +60,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
@@ -72,7 +73,6 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.anime4k.Anime4KUiState
 import app.gyrolet.mpvrx.ui.theme.spacing
 import org.koin.compose.koinInject
-import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -204,6 +204,7 @@ fun MoreSheet(
         ) {
           items(9, key = { it }) { page ->
             FilterChip(
+              shape = TrackShape,
               label = {
                 Text(
                   when (page) {
@@ -256,6 +257,7 @@ fun MoreSheet(
         ) {
           items(Anime4KManager.Mode.entries, key = { it.name }) { mode ->
             FilterChip(
+              shape = TrackShape,
               label = { Text(stringResource(mode.titleRes)) },
               selected = anime4KUiState.selectedMode == mode.name,
               enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
@@ -638,6 +640,7 @@ fun SleepTimerSheet(
         ) {
           sleepTimerPresets.forEach { presetMinutes ->
             FilterChip(
+              shape = TrackShape,
               selected = false,
               onClick = {
                 minutes = presetMinutes
@@ -654,6 +657,7 @@ fun SleepTimerSheet(
             )
           }
           FilterChip(
+            shape = TrackShape,
             selected = endOfCurrentVideo,
             onClick = { onEndOfCurrentVideo() },
             label = { Text(stringResource(R.string.timer_end_of_video)) },

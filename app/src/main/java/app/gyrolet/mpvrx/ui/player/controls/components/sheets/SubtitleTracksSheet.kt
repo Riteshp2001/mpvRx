@@ -51,15 +51,17 @@ import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.TrackSheet
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.TrackNode
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.DelayType
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.TrackSyncRow
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
+import java.util.Locale
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import java.util.Locale
 
 sealed class SubtitleItem {
   data class Track(
@@ -84,7 +86,6 @@ fun SubtitlesSheet(
   subtitleSelectionIndicator: (Int) -> String?,
   onAddSubtitle: () -> Unit,
   onOpenSubtitleSettings: () -> Unit,
-  onOpenSubtitleDelay: () -> Unit,
   onRemoveSubtitle: (Int) -> Unit,
   onOpenOnlineSearch: () -> Unit,
   onDismissRequest: () -> Unit,
@@ -110,7 +111,6 @@ fun SubtitlesSheet(
   realtimeSubsEnabled: Boolean = true,
   subtitlesOff: Boolean = false,
   onDisableSubtitles: () -> Unit = {},
-  delayControlEnabled: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
   val initialFocusRequester = rememberTvInitialFocusRequester()
@@ -496,14 +496,11 @@ fun SubtitlesSheet(
               label = stringResource(R.string.player_sheets_subtitles_settings_title),
               onClick = onOpenSubtitleSettings,
             )
-            PlayerSheetAction(
-              icon = Icons.RoundedFilled.AvTimer,
-              label = stringResource(R.string.player_sheets_sub_delay_card_title),
-              onClick = onOpenSubtitleDelay,
-              enabled = delayControlEnabled,
-            )
           },
         )
+      }
+      item(key = "track_sync") {
+        TrackSyncRow(DelayType.Subtitle)
       }
 
       if (aiEnabled && isTranslating) {

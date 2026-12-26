@@ -21,21 +21,23 @@ import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
+import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
 import app.gyrolet.mpvrx.ui.player.Panels
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.clip.ClipOverlayView
 import app.gyrolet.mpvrx.ui.player.controls.components.MpvConfigOwnedPanel
-import app.gyrolet.mpvrx.ui.player.controls.components.panels.AudioDelayPanel
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.DelayPanel
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.DelayType
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.HdrScreenOutputPanel
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.LuaScriptsPanel
-import app.gyrolet.mpvrx.ui.player.controls.components.panels.SubtitleDelayPanel
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.SubtitleSettingsPanel
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.VideoSettingsPanel
 import app.gyrolet.mpvrx.ui.theme.AppMotion
@@ -51,6 +53,13 @@ fun PlayerPanels(
 ) {
   val reducedMotion = AppMotion.playerReducedMotion()
   val settingsState = rememberSaveableStateHolder()
+  if (panelShown != Panels.None) {
+    DisposableEffect(panelShown) {
+      val name = panelShown.name
+      UiDiagnostics.onSheetEntered(name)
+      onDispose { UiDiagnostics.onSheetExited(name) }
+    }
+  }
   AnimatedContent(
     targetState = panelShown,
     label = "panels",
@@ -92,12 +101,8 @@ fun PlayerPanels(
           onDismissRequest = onDismissRequest,
         )
       }
-      Panels.SubtitleDelay -> {
-        SubtitleDelayPanel(onDismissRequest)
-      }
-      Panels.AudioDelay -> {
-        AudioDelayPanel(onDismissRequest)
-      }
+      Panels.SubtitleDelay -> DelayPanel(DelayType.Subtitle, onDismissRequest)
+      Panels.AudioDelay -> DelayPanel(DelayType.Audio, onDismissRequest)
       Panels.VideoFilters -> {
         VideoSettingsPanel(onDismissRequest)
       }

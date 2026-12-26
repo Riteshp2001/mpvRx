@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
@@ -194,6 +195,7 @@ fun LyricsSheet(
         val hasOnline = state.onlineLyrics != null && state.onlineLyrics?.isValid() == true
 
         FilterChip(
+          shape = TrackShape,
           selected =
             state.selectedSource == LyricsSourceType.EMBEDDED || state.selectedSource == LyricsSourceType.LOCAL,
           onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) },
@@ -217,6 +219,7 @@ fun LyricsSheet(
         )
 
         FilterChip(
+          shape = TrackShape,
           selected = state.selectedSource == LyricsSourceType.ONLINE,
           onClick = { viewModel.switchLyricsSource(LyricsSourceType.ONLINE) },
           label = {
@@ -477,7 +480,7 @@ private fun JumpToActiveLineButton(
   val activeAbove = activeLineIndex >= 0 && activeLineIndex < listState.firstVisibleItemIndex
   Surface(
     onClick = onClick,
-    shape = RoundedCornerShape(50),
+    shape = TrackShape,
     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
     shadowElevation = 6.dp,
   ) {

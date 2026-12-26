@@ -49,7 +49,6 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.HdrScreenMode
 import app.gyrolet.mpvrx.ui.player.LinearToneMap
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
-import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.spacing
 import kotlin.math.roundToInt
 
@@ -125,7 +124,7 @@ private fun HdrPipelineUnavailableStatus(modifier: Modifier = Modifier) {
 
   Surface(
     modifier = modifier.fillMaxWidth(),
-    shape = AppShapeScale.largeIncreased,
+    shape = TrackShape,
     color = containerColor,
     contentColor = contentColor,
     border = BorderStroke(1.dp, contentColor.copy(alpha = 0.16f)),

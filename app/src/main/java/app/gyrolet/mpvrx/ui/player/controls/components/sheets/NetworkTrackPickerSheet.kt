@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.basicMarquee
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -173,7 +173,7 @@ internal fun NetworkTrackPickerSheet(
       LazyColumn(modifier = Modifier.fillMaxWidth()) {
         items(entries, key = { it.path }) { entry ->
           Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = TrackShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable {
               if (entry.isDirectory) {

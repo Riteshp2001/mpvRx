@@ -48,6 +48,7 @@ import app.gyrolet.mpvrx.preferences.LyricsTranslationDisplayMode
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetSearchField
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
@@ -173,6 +174,7 @@ fun LyricsTranslateDialog(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         FilterChip(
+          shape = TrackShape,
           selected = displayMode == LyricsTranslationDisplayMode.DualLine,
           onClick = { audioPreferences.lyricsTranslationDisplayMode.set(LyricsTranslationDisplayMode.DualLine) },
           label = {
@@ -186,6 +188,7 @@ fun LyricsTranslateDialog(
           colors = displayModeChipColors(),
         )
         FilterChip(
+          shape = TrackShape,
           selected = displayMode == LyricsTranslationDisplayMode.Replace,
           onClick = { audioPreferences.lyricsTranslationDisplayMode.set(LyricsTranslationDisplayMode.Replace) },
           label = {

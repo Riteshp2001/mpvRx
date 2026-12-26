@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -55,15 +57,14 @@ import app.gyrolet.mpvrx.ui.player.scopes.AudioScanAccumulator.Companion.SPECTRU
 import app.gyrolet.mpvrx.ui.player.scopes.AudioScanAccumulator.Companion.SPECTRUM_ROWS
 import app.gyrolet.mpvrx.ui.player.scopes.analyzeAudioFile
 import app.gyrolet.mpvrx.ui.player.scopes.encodingLabel
-import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.utils.logging.Log
+import java.io.IOException
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import kotlin.math.abs
 
 private const val TAG = "AudioInfoAnalysis"
 
@@ -158,8 +159,8 @@ internal fun AudioInfoAnalysis(input: AudioAnalysisInput) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           FilledTonalButton(
             onClick = { scan() },
-            modifier = Modifier.tvFocusHighlight(AppShapeScale.large),
-            shape = AppShapeScale.large,
+            modifier = Modifier.tvFocusHighlight(TrackShape),
+            shape = TrackShape,
           ) {
             val label = if (result == null) R.string.audio_info_scan else R.string.audio_info_rescan
             Text(stringResource(label))
@@ -167,7 +168,7 @@ internal fun AudioInfoAnalysis(input: AudioAnalysisInput) {
           if (result != null) {
             TextButton(
               onClick = { comparePicker.launch(arrayOf("audio/*", "application/ogg")) },
-              modifier = Modifier.tvFocusHighlight(AppShapeScale.large),
+              modifier = Modifier.tvFocusHighlight(TrackShape),
             ) {
               Text(stringResource(R.string.audio_info_compare))
             }
@@ -223,8 +224,8 @@ internal fun AudioInfoAnalysis(input: AudioAnalysisInput) {
             if (analyzed == null) scan()
           },
           enabled = analysisJob == null,
-          modifier = Modifier.tvFocusHighlight(AppShapeScale.large, enabled = analysisJob == null),
-          shape = AppShapeScale.large,
+          modifier = Modifier.tvFocusHighlight(TrackShape, enabled = analysisJob == null),
+          shape = TrackShape,
         ) {
           Text(stringResource(R.string.audio_info_hires_run))
         }
@@ -307,6 +308,8 @@ private fun AudioSpectrogramCard(result: AudioFileAnalysis) {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         result.spectrogram.indices.forEach { index ->
           FilterChip(
+            colors = playbackChipColors(),
+            shape = TrackShape,
             selected = channel == index,
             onClick = { channel = index },
             label = { Text(stringResource(R.string.audio_info_channel_index, index + 1)) },
@@ -332,7 +335,7 @@ private fun AudioSpectrogramCard(result: AudioFileAnalysis) {
     TextButton(
       onClick = { savePicture.launch("mpvRx-spectrogram.png") },
       enabled = !saving,
-      modifier = Modifier.tvFocusHighlight(AppShapeScale.large, enabled = !saving),
+      modifier = Modifier.tvFocusHighlight(TrackShape, enabled = !saving),
     ) {
       Icon(Icons.RoundedFilled.Download, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
       Text(stringResource(R.string.audio_info_save_spectrogram))

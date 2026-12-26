@@ -49,6 +49,8 @@ import app.gyrolet.mpvrx.domain.motion.MotionState
 import app.gyrolet.mpvrx.domain.motion.MotionTargetMode
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
+import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -133,11 +135,15 @@ fun MotionInterpolationSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             FilterChip(
+              colors = playbackChipColors(),
+              shape = TrackShape,
               selected = state.engine == MotionEnginePreference.FONGMI,
               onClick = { preferences.motionEngine.set(MotionEnginePreference.FONGMI) },
               label = { Text(stringResource(R.string.motion_engine_fongmi)) },
             )
             FilterChip(
+              colors = playbackChipColors(),
+              shape = TrackShape,
               selected = state.engine == MotionEnginePreference.UPSTREAM,
               onClick = { preferences.motionEngine.set(MotionEnginePreference.UPSTREAM) },
               label = { Text(stringResource(R.string.motion_engine_upstream)) },

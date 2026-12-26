@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.SliderItem
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.PostProcessingParams
 import app.gyrolet.mpvrx.ui.player.PostProcessingPreset
@@ -85,6 +86,7 @@ fun PostProcessingSheet(
       ) {
         PostProcessingPreset.entries.forEach { entry ->
           FilterChip(
+            shape = TrackShape,
             selected = preset == entry,
             onClick = { viewModel.setPostProcessingPreset(entry) },
             label = { Text(stringResource(entry.displayNameRes)) },

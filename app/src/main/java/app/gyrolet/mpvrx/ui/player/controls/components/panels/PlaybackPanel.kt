@@ -11,9 +11,11 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +59,9 @@ internal fun PlaybackPanelHeader(
   title: String,
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
+  subtitle: String? = null,
+  actions: (@Composable RowScope.() -> Unit)? = null,
+  showClose: Boolean = true,
   leadingContent: (@Composable () -> Unit)? = null,
 ) {
   Row(
@@ -65,14 +70,33 @@ internal fun PlaybackPanelHeader(
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     leadingContent?.invoke()
-    Text(
-      title,
-      Modifier.weight(1f).semantics { heading() },
-      style = MaterialTheme.typography.headlineMedium,
-      fontWeight = FontWeight.SemiBold,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-    )
-    PlayerSheetAction(Icons.RoundedFilled.Close, stringResource(R.string.ui_close), onDismissRequest)
+    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+      Text(
+        title,
+        Modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (!subtitle.isNullOrBlank()) {
+        Text(
+          subtitle,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.bodySmall,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+    if (actions != null) {
+      Row(
+        Modifier.widthIn(max = 192.dp).horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        content = actions,
+      )
+    }
+    if (showClose) PlayerSheetAction(Icons.RoundedFilled.Close, stringResource(R.string.ui_close), onDismissRequest)
   }
+  HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
 }

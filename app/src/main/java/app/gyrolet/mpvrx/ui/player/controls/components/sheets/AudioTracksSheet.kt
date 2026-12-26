@@ -44,19 +44,22 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.TrackSheet
+import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.TrackNode
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.DelayType
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.TrackSyncRow
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
+import java.util.Locale
 import kotlinx.collections.immutable.ImmutableList
 import org.koin.compose.koinInject
-import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,10 +67,8 @@ fun AudioTracksSheet(
   tracks: ImmutableList<TrackNode>,
   onSelect: (TrackNode) -> Unit,
   onAddAudioTrack: () -> Unit,
-  onOpenDelayPanel: () -> Unit,
   onOpenEqualizerSheet: (() -> Unit)? = null,
   onDismissRequest: () -> Unit,
-  delayControlEnabled: Boolean = true,
   equalizerControlEnabled: Boolean = true,
   audioChannelsEnabled: Boolean = true,
   reverseStereoEnabled: Boolean = true,
@@ -102,12 +103,6 @@ fun AudioTracksSheet(
                 enabled = equalizerControlEnabled,
               )
             }
-            PlayerSheetAction(
-              icon = Icons.RoundedFilled.AvTimer,
-              label = stringResource(R.string.player_sheets_audio_delay_card_title),
-              onClick = onOpenDelayPanel,
-              enabled = delayControlEnabled,
-            )
           },
         )
       }
@@ -139,6 +134,7 @@ fun AudioTracksSheet(
       }
     },
     adjustments = {
+      item(key = "track_sync") { TrackSyncRow(DelayType.Audio) }
       item {
         Column(modifier = Modifier.fillMaxWidth()) {
           TrackSectionTitle(stringResource(R.string.pref_audio_channels))
@@ -161,12 +157,7 @@ fun AudioTracksSheet(
                 label = { Text(text = stringResource(id = it.title)) },
                 shape = TrackShape,
                 leadingIcon = null,
-                colors =
-                  androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                  ),
+                colors = playbackChipColors(),
               )
             }
           }

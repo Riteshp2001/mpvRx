@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -50,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.SliderItem
-import app.gyrolet.mpvrx.ui.components.themedSegmentedButtonColors
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.AmbientShaderPresets
 import app.gyrolet.mpvrx.ui.player.AmbientStyle
@@ -340,8 +340,8 @@ fun AmbientSheet(
             SegmentedButton(
               selected = ambientStyle == style,
               onClick = { viewModel.setAmbientStyle(style) },
-              shape = SegmentedButtonDefaults.itemShape(index, AmbientStyle.entries.size),
-              colors = themedSegmentedButtonColors(),
+              shape = SegmentedButtonDefaults.itemShape(index, AmbientStyle.entries.size, TrackShape),
+              colors = playbackSegmentColors(),
             ) {
               Text(text = stringResource(style.titleRes))
             }

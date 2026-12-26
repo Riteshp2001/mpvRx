@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.components.IconSwitch
-import app.gyrolet.mpvrx.ui.components.themedSegmentedButtonColors
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.TrackNode
@@ -89,8 +89,8 @@ fun ScopesSheet(
           SegmentedButton(
             selected = state.tab == tab,
             onClick = { viewModel.setMediaScopeTab(tab) },
-            shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
-            colors = themedSegmentedButtonColors(),
+            shape = SegmentedButtonDefaults.itemShape(index, tabs.size, TrackShape),
+            colors = playbackSegmentColors(),
             label = {
               Text(
                 stringResource(
@@ -140,6 +140,7 @@ fun ScopesSheet(
           ) {
             audioTracks.forEach { track ->
               FilterChip(
+                shape = TrackShape,
                 selected = track.isSelected,
                 onClick = {
                   onSelectAudio(track)
@@ -173,8 +174,8 @@ fun ScopesSheet(
               SegmentedButton(
                 selected = state.videoMode == mode,
                 onClick = { viewModel.setVideoScopeMode(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                colors = themedSegmentedButtonColors(),
+                shape = SegmentedButtonDefaults.itemShape(index, modes.size, TrackShape),
+                colors = playbackSegmentColors(),
                 label = {
                   Text(
                     stringResource(
@@ -245,6 +246,7 @@ private fun ScopeOptionRow(
     ) {
     values.forEach { value ->
       FilterChip(
+        shape = TrackShape,
         selected = selected == value,
         onClick = { onSelect(value) },
         label = { Text(valueLabel(value)) },

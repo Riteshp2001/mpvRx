@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -310,7 +311,7 @@ fun OnlineSubtitleSearchSheet(
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { runSearch() }),
-            shape = RoundedCornerShape(12.dp),
+            shape = TrackShape,
             colors =
               TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
