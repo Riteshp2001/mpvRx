@@ -48,6 +48,8 @@ internal data class PlaybackStateSnapshot(
   /** A live stream's position is a moment in a broadcast that will be gone on the next visit. */
   val isLive: Boolean = false,
   val isAudio: Boolean = false,
+  /** A validated EOF, independent of the last decoded frame's timestamp. */
+  val reachedEnd: Boolean = false,
 )
 
 internal object PlaybackStatePersistence {
@@ -67,6 +69,7 @@ internal object PlaybackStatePersistence {
           duration = snapshot.duration,
           savePositionOnQuit = savePositionOnQuit,
           isPositionRestorePending = snapshot.isPositionRestorePending,
+          reachedEnd = snapshot.reachedEnd,
         )
       }
     val duration = snapshot.duration
@@ -129,6 +132,7 @@ internal object PlaybackStatePersistence {
             lastPosition = lastPosition,
             duration = duration,
             watchedThreshold = watchedThreshold,
+            reachedEnd = snapshot.reachedEnd && !snapshot.isPositionRestorePending,
           ),
     )
   }
@@ -139,6 +143,7 @@ internal object PlaybackStatePersistence {
     duration: Int,
     savePositionOnQuit: Boolean,
     isPositionRestorePending: Boolean = false,
+    reachedEnd: Boolean = false,
   ): Int {
     if (!savePositionOnQuit) {
       return oldState?.lastPosition ?: 0
@@ -146,6 +151,10 @@ internal object PlaybackStatePersistence {
     if (isPositionRestorePending) {
       return oldState?.lastPosition ?: currentPosition.coerceAtLeast(0)
     }
+
+    // EOF validation and the final time-pos can disagree by several seconds. Do not
+    // keep a bookmark in the credits of a file whose end was already accepted.
+    if (reachedEnd) return 0
 
     if (duration <= 0) return currentPosition.takeIf { it > 0 } ?: oldState?.lastPosition ?: 0
 
@@ -158,10 +167,12 @@ internal object PlaybackStatePersistence {
     lastPosition: Int,
     duration: Int,
     watchedThreshold: Int,
+    reachedEnd: Boolean,
   ): Boolean {
     // Watched threshold 0 means "Infinitely": the video is never auto-marked as
     // watched based on progress (only an explicit flag keeps it marked).
     if (watchedThreshold == 0) return oldState?.hasBeenWatched == true
+    if (reachedEnd) return true
 
     val durationSeconds = duration.toFloat()
     if (durationSeconds <= 0f) return oldState?.hasBeenWatched == true

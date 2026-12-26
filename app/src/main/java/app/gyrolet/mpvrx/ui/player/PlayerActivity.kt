@@ -5261,8 +5261,10 @@ class PlayerActivity :
       scheduleEofValidationRetry(PlaybackSession.state.value.generation)
       return
     }
+    val generation = PlaybackSession.state.value.generation
+    PlaybackSession.markPlaybackCompleted(generation)
     if (fileName.isNotBlank()) saveVideoPlaybackState(fileName, immediate = true)
-    eofHandledGeneration = PlaybackSession.state.value.generation
+    eofHandledGeneration = generation
 
     if (PlaybackSession.handleSleepTimerEndOfSong(PlaybackSession.state.value.generation)) return
     val isAudiobook =
@@ -6150,13 +6152,14 @@ class PlayerActivity :
     val saveIdentifier = activeSaveMediaIdentifier.ifBlank { mediaIdentifier }
     if (saveIdentifier.isBlank()) return null
 
-    return PlaybackSession.readLoadedPlaybackState(saveIdentifier) { position, duration, item ->
+    return PlaybackSession.readLoadedPlaybackState(saveIdentifier) { position, duration, item, reachedEnd ->
       val sessionManualSubtitles = captureSessionManualSubtitleSelection(saveIdentifier)
       PlaybackStateSnapshot(
         mediaIdentifier = saveIdentifier,
         mediaTitle = mediaTitle,
         currentPosition = position.toInt(),
         duration = duration.toInt(),
+        reachedEnd = reachedEnd,
         isPositionRestorePending =
           PlaybackSession.isPositionRestorePending(PlaybackSession.state.value.activeGeneration),
         isLive = PlaybackSession.isLiveMedia(),

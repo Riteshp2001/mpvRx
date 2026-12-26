@@ -435,6 +435,7 @@ object PlaybackSession : MPVLib.EventObserver {
 
   private val PAUSED_SURFACE_POSITION_PROPERTIES =
     setOf("time-pos", "percent-pos", "chapter", "edition", "vid", "playlist-pos", "playlist-pos-1")
+  private val PLAYBACK_POSITION_PROPERTIES = setOf("time-pos", "percent-pos", "chapter")
   private val PAUSED_SURFACE_POSITION_COMMANDS = setOf("seek", "revert-seek", "frame-step", "frame-back-step")
   private val PAUSED_SURFACE_PROPERTY_COMMANDS = setOf("set", "add", "multiply", "cycle", "cycle-values")
 
@@ -526,6 +527,9 @@ object PlaybackSession : MPVLib.EventObserver {
   private var nativeCoreReady = false
 
   private var pendingEofSeekGeneration: Long? = null
+  // The accepted EOF can precede the final native time-pos update (or be a settled
+  // scrub without an EOF edge). All saves of that generation must agree it finished.
+  private var completedPlaybackGeneration: Long? = null
   private var applicationContext: Context? = null
   private var desiredVideoOutput = "gpu"
   private var activeCoreConfigurationKey: String? = null
@@ -2853,6 +2857,7 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withCore
       }
       if (property in PAUSED_SURFACE_POSITION_PROPERTIES) pausedSurfacePosition = null
+      if (property in PLAYBACK_POSITION_PROPERTIES) completedPlaybackGeneration = null
       if (property == "vid") {
         suspendedVideoTrack = null
         deferredVideoSelectionGeneration = null
@@ -2938,6 +2943,7 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withCore
       }
       if (property in PAUSED_SURFACE_POSITION_PROPERTIES) pausedSurfacePosition = null
+      if (property in PLAYBACK_POSITION_PROPERTIES) completedPlaybackGeneration = null
       when (property) {
         "time-pos" -> {
           rememberEofSeekLocked(value, listOf("absolute"))
@@ -3066,9 +3072,21 @@ object PlaybackSession : MPVLib.EventObserver {
     }
   }
 
+  internal fun markPlaybackCompleted(generation: Long) = withCore(Unit) {
+    val current = _state.value
+    if (current.generation == generation &&
+      loadedGeneration == generation &&
+      loadedPlaybackItem != null &&
+      loadedPlaybackItem?.audiobook == null &&
+      current.phase in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
+    ) {
+      completedPlaybackGeneration = generation
+    }
+  }
+
   internal fun <T> readLoadedPlaybackState(
     mediaIdentifier: String,
-    capture: (positionSeconds: Double, durationSeconds: Double, item: PlaybackItem) -> T,
+    capture: (positionSeconds: Double, durationSeconds: Double, item: PlaybackItem, reachedEnd: Boolean) -> T,
   ): T? =
     withReadyCore(null) {
       val current = _state.value
@@ -3083,7 +3101,14 @@ object PlaybackSession : MPVLib.EventObserver {
         MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0.0 }
           ?: return@withReadyCore null
       val duration = MPVLib.getPropertyDouble("duration")?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
-      capture(position, duration, item)
+      val reachedEnd =
+        item.audiobook == null &&
+          (completedPlaybackGeneration == current.generation ||
+            (pendingEofSeekGeneration != current.generation &&
+              MPVLib.getPropertyBoolean("eof-reached") == true &&
+              MPVLib.getPropertyBoolean("seeking") != true &&
+              isAtFileEnd(duration, position)))
+      capture(position, duration, item, reachedEnd)
     }
 
   internal fun applyAudiobookSpeed(
@@ -3284,6 +3309,13 @@ object PlaybackSession : MPVLib.EventObserver {
 
   private fun prepareSeekCommandLocked(command: Array<out String>): Array<out String> {
     val action = command.firstOrNull()
+    if (completedPlaybackGeneration != null && action != null &&
+      (action in PAUSED_SURFACE_POSITION_COMMANDS ||
+        (action in PAUSED_SURFACE_PROPERTY_COMMANDS &&
+          command.getOrNull(1)?.let { it in PLAYBACK_POSITION_PROPERTIES } == true))
+    ) {
+      completedPlaybackGeneration = null
+    }
     if (pausedSurfacePosition != null && action != null &&
       (action in PAUSED_SURFACE_POSITION_COMMANDS ||
         (action in PAUSED_SURFACE_PROPERTY_COMMANDS &&
@@ -3606,6 +3638,7 @@ object PlaybackSession : MPVLib.EventObserver {
       if (deferDetachedDecoderOptionLocked(property, value)) return@withCore
       if (property == "pause" && (value == "no" || value == "false")) restorePausedSurfacePositionLocked()
       if (property in PAUSED_SURFACE_POSITION_PROPERTIES) pausedSurfacePosition = null
+      if (property in PLAYBACK_POSITION_PROPERTIES) completedPlaybackGeneration = null
       if (property == "vid") {
         // Explicit selections supersede a lifecycle suspension. In particular, a user choosing
         // no video must not have the previously suspended track silently restored on return.
@@ -3918,6 +3951,15 @@ object PlaybackSession : MPVLib.EventObserver {
           }
           MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {
             val current = _state.value
+            if (completedPlaybackGeneration == current.generation &&
+              MPVLib.getPropertyBoolean("eof-reached") != true
+            ) {
+              val duration = MPVLib.getPropertyDouble("duration")
+              val position = MPVLib.getPropertyDouble("time-pos")
+              if (duration != null && position != null && !isAtFileEnd(duration, position)) {
+                completedPlaybackGeneration = null
+              }
+            }
             if (current.playbackStartedAtMs == null &&
               current.activeGeneration == current.generation &&
               loadedGeneration == current.generation &&

@@ -2062,6 +2062,12 @@ class MediaPlaybackService :
       }
     }
     handledEofGeneration = expectedGeneration
+    if (!naturalEnd) {
+      PlaybackSession.markPlaybackCompleted(expectedGeneration)
+      // Capture while the completed generation is still loaded. An async forced save
+      // after advancing could miss it once load() replaces the native timeline.
+      savePlaybackStateNow()
+    }
     if (PlaybackSession.handleSleepTimerEndOfSong(expectedGeneration)) return
     if (AudiobookPlayback.handleEndOfFile()) return
     val queueState = PlaybackSession.queue.value
@@ -3128,13 +3134,14 @@ class MediaPlaybackService :
   ): PlaybackStateSnapshot? {
     if (identifier.isBlank()) return null
 
-    return PlaybackSession.readLoadedPlaybackState(identifier) { position, duration, item ->
+    return PlaybackSession.readLoadedPlaybackState(identifier) { position, duration, item, reachedEnd ->
       val sessionManualSubtitles = captureSessionManualSubtitleSelection(identifier)
       PlaybackStateSnapshot(
         mediaIdentifier = identifier,
         mediaTitle = mediaTitle.ifBlank { identifier },
         currentPosition = position.toInt(),
         duration = duration.toInt(),
+        reachedEnd = reachedEnd,
         isPositionRestorePending =
           PlaybackSession.isPositionRestorePending(PlaybackSession.state.value.activeGeneration),
         isLive = PlaybackSession.isLiveMedia(),
