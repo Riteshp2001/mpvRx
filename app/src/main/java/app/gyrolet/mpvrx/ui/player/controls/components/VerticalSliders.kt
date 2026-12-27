@@ -48,6 +48,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
+import kotlin.math.roundToInt
 
 fun percentage(
   value: Float,
@@ -193,7 +194,7 @@ fun BrightnessSlider(
   modifier: Modifier = Modifier,
 ) {
   val coercedBrightness = brightness.coerceIn(-negativeRange.endInclusive, positiveRange.endInclusive)
-  val percentInt = (coercedBrightness * 100).toInt()
+  val percentInt = (coercedBrightness * 100).roundToInt()
   val percentText = remember(percentInt) { "$percentInt%" }
   val level = percentage(coercedBrightness.coerceIn(0f, positiveRange.endInclusive), positiveRange)
   LevelPill(
