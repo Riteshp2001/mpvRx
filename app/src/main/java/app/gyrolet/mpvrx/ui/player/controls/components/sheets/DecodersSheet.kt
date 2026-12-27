@@ -126,9 +126,9 @@ fun DecodersSheet(
       title = title,
       onDismissRequest = onDismissRequest,
       modifier = Modifier,
-      adjustmentsFirst = true,
-      adjustments = decoderRows,
-      tracks = outputRows,
+      adjustmentsFirst = false,
+      adjustments = outputRows,
+      tracks = decoderRows,
     )
   } else {
     PlayerSheet(onDismissRequest, title = title) {
@@ -137,8 +137,8 @@ fun DecodersSheet(
         val spacing = Arrangement.spacedBy(6.dp)
         if (showOutput && maxWidth >= 536.dp) {
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LazyColumn(Modifier.weight(1f), contentPadding = padding, verticalArrangement = spacing, content = decoderRows)
             LazyColumn(Modifier.weight(1f), contentPadding = padding, verticalArrangement = spacing, content = outputRows)
+            LazyColumn(Modifier.weight(1f), contentPadding = padding, verticalArrangement = spacing, content = decoderRows)
           }
         } else {
           LazyColumn(contentPadding = padding, verticalArrangement = spacing) {
