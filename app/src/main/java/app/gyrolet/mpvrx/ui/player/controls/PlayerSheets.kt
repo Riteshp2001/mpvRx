@@ -729,7 +729,11 @@ private fun PlayerSheetContent(
           }
         }
 
+      val dynamicCrop by playerPreferences.dynamicCrop.collectAsState()
       AspectRatioSheet(
+        dynamicCrop = dynamicCrop,
+        cropAllowed = MpvConfigControlledFeatures.DYNAMIC_CROP.none(configOwnedOptions::contains),
+        onDynamicCrop = viewModel::setDynamicCrop,
         currentMode = currentMode,
         currentRatio = currentRatio,
         customRatios = customRatios,

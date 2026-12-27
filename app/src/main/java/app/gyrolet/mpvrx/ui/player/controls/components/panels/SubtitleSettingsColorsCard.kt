@@ -26,6 +26,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlaybackSwitchRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,7 +58,6 @@ import app.gyrolet.mpvrx.ui.player.applySubtitleLayout
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
-import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
@@ -180,16 +180,14 @@ private fun ImageSubtitleControls(
   val recolor by preferences.imageSubsOverride.collectAsState()
   val brightness by preferences.imageSubsBrightness.collectAsState()
   ProvidePreferenceLocals {
-    SwitchPreference(
-      recolor,
-      groupIndex = 0,
-      groupSize = 2,
+    PlaybackSwitchRow(
+      checked = recolor,
       enabled = "image-subs-override" !in configOwnedOptions,
-      onValueChange = {
+      onChange = {
         preferences.imageSubsOverride.set(it)
         PlaybackSession.setPropertyString("image-subs-override", if (it) "yes" else "no")
       },
-      title = { Text(stringResource(R.string.player_sheets_sub_image_recolor)) },
+      label = stringResource(R.string.player_sheets_sub_image_recolor),
     )
   }
   PanelControl {

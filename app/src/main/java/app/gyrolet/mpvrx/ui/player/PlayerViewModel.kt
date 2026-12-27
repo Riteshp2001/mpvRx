@@ -7171,6 +7171,15 @@ class PlayerViewModel(
 
   // ==================== Video Aspect ====================
 
+  fun setDynamicCrop(enabled: Boolean) {
+    if (enabled) {
+      if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.DYNAMIC_CROP)) return
+      if (_advancedZoomEnabled.value) setAdvancedZoomEnabled(false)
+      changeVideoAspect(VideoAspect.Fit, showUpdate = false)
+    }
+    playerPreferences.dynamicCrop.set(enabled)
+  }
+
   fun changeVideoAspect(
     aspect: VideoAspect,
     showUpdate: Boolean = true,
@@ -7222,6 +7231,7 @@ class PlayerViewModel(
     }
 
     // A selected preset replaces manual zoom and pan; internal reapplication preserves them.
+    if (resetZoom && playerPreferences.dynamicCrop.get()) playerPreferences.dynamicCrop.set(false)
     if (resetZoom) resetVideoZoom()
 
     // Update the state
@@ -7246,6 +7256,7 @@ class PlayerViewModel(
     PlaybackSession.setPropertyDouble("panscan", 0.0)
     PlaybackSession.setPropertyDouble("video-aspect-override", ratio)
     if (resetZoom) resetVideoZoom()
+    if (resetZoom && playerPreferences.dynamicCrop.get()) playerPreferences.dynamicCrop.set(false)
     playerPreferences.lastCustomAspectRatio.set(ratio.toFloat())
     _currentAspectRatio.value = ratio
     onAmbientGeometryChanged()
@@ -7255,6 +7266,7 @@ class PlayerViewModel(
   }
 
   fun setAdvancedZoomEnabled(enabled: Boolean) {
+    if (enabled) playerPreferences.dynamicCrop.set(false)
     _advancedZoomEnabled.value = enabled
     playerPreferences.advancedZoomEnabled.set(enabled)
     if (enabled) {

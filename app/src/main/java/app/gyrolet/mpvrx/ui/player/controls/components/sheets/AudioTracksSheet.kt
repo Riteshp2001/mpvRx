@@ -28,6 +28,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import app.gyrolet.mpvrx.ui.components.IconSwitch
+import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -45,7 +47,6 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.TrackSheet
 import app.gyrolet.mpvrx.presentation.components.playbackChipColors
-import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.TrackNode
@@ -167,19 +168,19 @@ fun AudioTracksSheet(
           val drcEnabled by audioPreferences.drcEnabled.collectAsState()
 
           TrackSectionTitle(stringResource(R.string.pref_audio_effects))
-          AudioEffectSwitch(
+          PlaybackSwitchRow(
             stringResource(R.string.pref_audio_volume_normalization_title),
             volumeNormalization,
             audioEffectsEnabled,
             audioPreferences.volumeNormalization::set,
           )
-          AudioEffectSwitch(
+          PlaybackSwitchRow(
             stringResource(R.string.player_audio_skip_silence),
             skipSilence,
             audioEffectsEnabled,
             audioPreferences.skipSilence::set,
           )
-          AudioEffectSwitch(
+          PlaybackSwitchRow(
             stringResource(R.string.pref_audio_drc_title),
             drcEnabled,
             audioEffectsEnabled,
@@ -192,33 +193,34 @@ fun AudioTracksSheet(
 }
 
 @Composable
-private fun AudioEffectSwitch(
+internal fun PlaybackSwitchRow(
   label: String,
   checked: Boolean,
-  enabled: Boolean,
+  enabled: Boolean = true,
   onChange: (Boolean) -> Unit,
+  summary: String? = null,
+  modifier: Modifier = Modifier,
 ) {
+  val shape = MaterialTheme.shapes.medium
   Row(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 8.dp, vertical = 2.dp)
-        .heightIn(min = 56.dp)
-        .animatedPlayerSheetBackground(checked, MaterialTheme.shapes.medium)
-        .toggleable(
-          value = checked,
-          enabled = enabled,
-          role = Role.Switch,
-          onValueChange = onChange,
-        ).padding(horizontal = 20.dp, vertical = 8.dp),
+    modifier = modifier
+      .fillMaxWidth()
+      .padding(horizontal = 8.dp, vertical = 2.dp)
+      .heightIn(min = 56.dp)
+      .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.01f)
+      .animatedPlayerSheetBackground(checked, shape)
+      .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+      .padding(horizontal = 20.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(
-      label,
-      modifier = Modifier.weight(1f),
-      style = MaterialTheme.typography.bodyLarge,
-    )
+    Column(Modifier.weight(1f)) {
+      val alpha = if (enabled) 1f else 0.38f
+      Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+      if (summary != null) {
+        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
+      }
+    }
     IconSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
   }
 }

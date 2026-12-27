@@ -11,13 +11,11 @@ package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -32,7 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -42,7 +39,6 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.TrackShape
-import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.TrackNode
@@ -102,23 +98,11 @@ fun ScopesSheet(
         }
       }
 
-      Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .clickable { viewModel.setMediaScopesOverlayVisible(!state.overlayVisible) },
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = stringResource(R.string.scopes_show_overlay),
-          style = MaterialTheme.typography.bodyLarge,
-          modifier = Modifier.weight(1f),
-        )
-        IconSwitch(
-          checked = state.overlayVisible,
-          onCheckedChange = null,
-        )
-      }
+      PlaybackSwitchRow(
+        label = stringResource(R.string.scopes_show_overlay),
+        checked = state.overlayVisible,
+        onChange = { viewModel.setMediaScopesOverlayVisible(it) },
+      )
 
       when (state.tab) {
         MediaScopeTab.Audio -> {

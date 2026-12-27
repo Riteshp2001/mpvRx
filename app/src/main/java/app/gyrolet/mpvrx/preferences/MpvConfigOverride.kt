@@ -101,6 +101,11 @@ enum class MpvConfigOverride(
         "video-pan-y",
         "video-aspect-override",
         "video-crop",
+        "keepaspect",
+        "video-unscaled",
+        "video-align-x",
+        "video-align-y",
+        "video-rotate",
         "panscan",
       ),
   ),
@@ -312,6 +317,10 @@ object MpvConfigControlledFeatures {
   val VIDEO_ZOOM = setOf("video-zoom")
 
   val VIDEO_ASPECT = setOf("video-aspect-override", "panscan")
+  val DYNAMIC_CROP = VIDEO_ASPECT + setOf(
+    "video-zoom", "video-scale-x", "video-scale-y", "video-pan-x", "video-pan-y", "video-crop", "video-rotate",
+    "keepaspect", "video-unscaled", "video-align-x", "video-align-y",
+  )
 
   val HARDWARE_DECODER = setOf("hwdec", "gpu-api", "gpu-context")
 }

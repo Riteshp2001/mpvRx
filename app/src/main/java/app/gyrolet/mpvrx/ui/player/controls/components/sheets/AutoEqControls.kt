@@ -45,7 +45,6 @@ import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppPickerSheet
 import app.gyrolet.mpvrx.presentation.components.AppTextField
-import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.AutoEq
@@ -70,42 +69,19 @@ internal fun AutoEqControls(
   val correctionEnabled by preferences.autoEqEnabled.collectAsState()
   val profile = remember(savedProfile) { AutoEq.restore(savedProfile) }
   val unavailable by PlaybackSession.autoEqUnavailable.collectAsState()
-  val title = stringResource(R.string.autoeq_title)
-
-  Row(
-    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    Column(Modifier.weight(1f)) {
-      Text(stringResource(R.string.autoeq_headphone_correction), style = MaterialTheme.typography.titleMedium)
-      Text(
-        stringResource(
-          when {
-            !correctionEnabled || profile == null -> R.string.player_sheets_off
-            !enabled -> R.string.autoeq_correction_bypassed
-            else -> R.string.autoeq_correction_enabled
-          },
-        ),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
-    IconSwitch(
-      checked = correctionEnabled && profile != null,
-      enabled = enabled,
-      onCheckedChange = { checked ->
-        if (checked && profile == null) {
-          onChooseHeadphones()
-        } else {
-          preferences.autoEqEnabled.set(checked)
-        }
-      },
-      modifier = Modifier.semantics { contentDescription = title },
-    )
-  }
+  PlaybackSwitchRow(
+    label = stringResource(R.string.autoeq_headphone_correction),
+    summary = stringResource(when {
+      !correctionEnabled || profile == null -> R.string.player_sheets_off
+      !enabled -> R.string.autoeq_correction_bypassed
+      else -> R.string.autoeq_correction_enabled
+    }),
+    checked = correctionEnabled && profile != null,
+    enabled = enabled,
+    onChange = { checked ->
+      if (checked && profile == null) onChooseHeadphones() else preferences.autoEqEnabled.set(checked)
+    },
+  )
   HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
   Row(
     modifier =

@@ -60,7 +60,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -78,7 +77,6 @@ import app.gyrolet.mpvrx.domain.framecapture.FrameCaptureRepository
 import app.gyrolet.mpvrx.domain.framecapture.SnapshotImageLoader
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.framecapture.SnapshotFolderRow
 import app.gyrolet.mpvrx.ui.framecapture.dialogs.SnapshotFolderNameDialog
 import app.gyrolet.mpvrx.ui.framecapture.dialogs.SnapshotMoveTargetDialog
@@ -990,22 +988,10 @@ private fun IncludeSubsToggle(
   setIncludeSubs: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  Row(
-    modifier =
-      modifier
-        .padding(bottom = MaterialTheme.spacing.extraSmall),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.Start,
-  ) {
-    IconSwitch(
-      checked = includeSubs,
-      onCheckedChange = setIncludeSubs,
-      modifier = Modifier.scale(0.8f),
-    )
-    Text(
-      text = stringResource(R.string.player_sheets_frame_navigation_include_subtitles),
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.padding(start = MaterialTheme.spacing.smaller),
-    )
-  }
+  PlaybackSwitchRow(
+    label = stringResource(R.string.player_sheets_frame_navigation_include_subtitles),
+    checked = includeSubs,
+    onChange = setIncludeSubs,
+    modifier = modifier,
+  )
 }

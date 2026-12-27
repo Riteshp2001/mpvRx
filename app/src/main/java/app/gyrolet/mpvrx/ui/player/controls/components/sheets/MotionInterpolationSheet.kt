@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -38,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
@@ -51,7 +49,6 @@ import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.playbackChipColors
-import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -220,7 +217,6 @@ private fun MasterSwitch(
   live: MotionLive,
   onCheckedChange: (Boolean) -> Unit,
 ) {
-  val shape = MaterialTheme.shapes.large
   // Switching off is always allowed; switching on waits for the hard requirements.
   val toggleEnabled = checked || !availability.blocksEnabling
   val unknown = stringResource(R.string.motion_rate_unknown)
@@ -238,50 +234,13 @@ private fun MasterSwitch(
           live.displayFps?.let(::formatFps) ?: unknown,
         )
     }
-  Row(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .padding(horizontal = MaterialTheme.spacing.medium)
-        .heightIn(min = 56.dp)
-        .tvFocusHighlight(shape, enabled = toggleEnabled, focusedScale = 1.01f)
-        .animatedPlayerSheetBackground(running, shape)
-        .toggleable(value = checked, enabled = toggleEnabled, role = Role.Switch, onValueChange = onCheckedChange)
-        .padding(horizontal = 12.dp, vertical = 10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    Icon(
-      imageVector = Icons.RoundedFilled.MotionInterpolation,
-      contentDescription = null,
-      tint =
-        if (running && liveState == MotionState.ACTIVE) {
-          MaterialTheme.colorScheme.primary
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant
-        },
-      modifier = Modifier.size(28.dp),
-    )
-    Column(Modifier.weight(1f)) {
-      Text(
-        stringResource(R.string.motion_title),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-      )
-      Text(
-        status,
-        style = MaterialTheme.typography.bodySmall,
-        color =
-          when {
-            running && (liveState == MotionState.ERROR || liveState == MotionState.UNSUPPORTED) ->
-              MaterialTheme.colorScheme.error
-            running -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-          },
-      )
-    }
-    IconSwitch(checked = checked, onCheckedChange = null, enabled = toggleEnabled)
-  }
+  PlaybackSwitchRow(
+    label = stringResource(R.string.motion_title),
+    checked = checked,
+    enabled = toggleEnabled,
+    summary = status,
+    onChange = onCheckedChange,
+  )
 }
 
 @Composable

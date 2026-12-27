@@ -86,6 +86,7 @@ class PlayerPreferences(
   val customAspectRatios = preferenceStore.getStringSet("custom_aspect_ratios", emptySet())
   val lastVideoAspect = preferenceStore.getEnum("last_video_aspect", VideoAspect.Fit)
   val lastCustomAspectRatio = preferenceStore.getFloat("last_custom_aspect_ratio", -1f)
+  val dynamicCrop = preferenceStore.getBoolean("dynamic_letterbox_crop", false)
   val advancedZoomEnabled = preferenceStore.getBoolean("advanced_zoom_enabled", false)
   val defaultVideoScaleX = preferenceStore.getFloat("default_video_scale_x", 1f)
   val defaultVideoScaleY = preferenceStore.getFloat("default_video_scale_y", 1f)

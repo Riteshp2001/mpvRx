@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -65,7 +64,6 @@ import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.playbackChipColors
-import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -541,25 +539,11 @@ fun SleepTimerSheet(
         valueMinutes = minutes,
         onValueChange = { minutes = it },
       )
-      Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .toggleable(
-              value = waitForCurrentVideo,
-              role = Role.Switch,
-              onValueChange = { waitForCurrentVideo = it },
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        Text(
-          text = stringResource(R.string.timer_wait_for_current_video),
-          modifier = Modifier.weight(1f),
-          style = MaterialTheme.typography.bodyLarge,
-        )
-        IconSwitch(checked = waitForCurrentVideo, onCheckedChange = null)
-      }
+      PlaybackSwitchRow(
+        label = stringResource(R.string.timer_wait_for_current_video),
+        checked = waitForCurrentVideo,
+        onChange = { waitForCurrentVideo = it },
+      )
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
           text = stringResource(R.string.ui_quick_presets),

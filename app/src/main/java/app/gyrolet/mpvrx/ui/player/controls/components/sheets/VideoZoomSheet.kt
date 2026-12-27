@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -36,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -47,13 +45,11 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
-import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.rememberAdjustmentHaptics
 import org.koin.compose.koinInject
@@ -241,63 +237,20 @@ private fun ZoomVideoSheet(
           .padding(horizontal = MaterialTheme.spacing.medium),
       verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
-      ZoomOptionSwitch(
-        title = stringResource(R.string.ui_pan_zoom),
+      PlaybackSwitchRow(
+        label = stringResource(R.string.ui_pan_zoom),
         checked = panAndZoomEnabled,
-        onCheckedChange = onPanAndZoomToggle,
+        onChange = onPanAndZoomToggle,
         enabled = panControlEnabled,
-        groupIndex = 0,
       )
 
-      ZoomOptionSwitch(
-        title = stringResource(R.string.player_zoom_overlays_follow),
+      PlaybackSwitchRow(
+        label = stringResource(R.string.player_zoom_overlays_follow),
         summary = stringResource(R.string.player_zoom_overlays_follow_summary),
         checked = overlaysFollowZoom,
-        onCheckedChange = { preferences.overlaysFollowVideoZoom.set(it) },
-        groupIndex = 1,
+        onChange = { preferences.overlaysFollowVideoZoom.set(it) },
       )
     }
     actions()
-  }
-}
-
-@Composable
-private fun ZoomOptionSwitch(
-  title: String,
-  checked: Boolean,
-  onCheckedChange: (Boolean) -> Unit,
-  groupIndex: Int,
-  summary: String? = null,
-  enabled: Boolean = true,
-) {
-  val shape = connectedShape(groupIndex, 2, ConnectedLayout.Vertical)
-  val contentAlpha = if (enabled) 1f else 0.38f
-  Row(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .heightIn(min = 48.dp)
-        .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.01f)
-        .animatedPlayerSheetBackground(checked, shape)
-        .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-        .padding(horizontal = 12.dp, vertical = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    Column(Modifier.weight(1f)) {
-      Text(
-        title,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
-      )
-      if (summary != null) {
-        Text(
-          summary,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
-        )
-      }
-    }
-    IconSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
   }
 }

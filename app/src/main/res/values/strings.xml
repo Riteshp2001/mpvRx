@@ -3618,4 +3618,7 @@
   <string name="popup_play_toggle_controls">Show or hide popup controls</string>
   <string name="popup_play_seek">Seek playback</string>
   <string name="toast_media_file_missing">This file no longer exists; the list will refresh.</string>
+  <string name="dynamic_crop">Dynamic crop</string>
+  <string name="dynamic_crop_summary">Enlarge letterboxed scenes in landscape and return to Fit for full frames.</string>
+  <string name="dynamic_crop_config">Video geometry is controlled by mpv.conf.</string>
 </resources>

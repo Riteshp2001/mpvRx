@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
-import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusGroup
@@ -171,16 +170,6 @@ fun EqualizerSheet(
     modifier = modifier.tvFocusGroup(),
     title = stringResource(R.string.btn_label_equalizer),
     leadingIcon = Icons.RoundedFilled.Equalizer,
-    actions = {
-      IconSwitch(
-        checked = state.isEnabled,
-        onCheckedChange = onEnabledChanged,
-        modifier =
-          Modifier
-            .tvInitialFocus(initialFocusRequester)
-            .tvFocusHighlight(TrackShape, focusedScale = 1.04f),
-      )
-    },
   ) {
     Column(
       modifier =
@@ -188,6 +177,12 @@ fun EqualizerSheet(
           .fillMaxWidth()
           .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
+      PlaybackSwitchRow(
+        label = stringResource(R.string.btn_label_equalizer),
+        checked = state.isEnabled,
+        onChange = onEnabledChanged,
+        modifier = Modifier.tvInitialFocus(initialFocusRequester),
+      )
       SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         listOf(R.string.equalizer_tab_tone, R.string.equalizer_tab_bands, R.string.autoeq_title).forEachIndexed {
           index,

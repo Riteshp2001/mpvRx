@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +63,9 @@ data class AspectRatio(
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AspectRatioSheet(
+  dynamicCrop: Boolean,
+  cropAllowed: Boolean,
+  onDynamicCrop: (Boolean) -> Unit,
   currentMode: VideoAspect,
   currentRatio: Double?,
   customRatios: List<AspectRatio>,
@@ -134,6 +134,14 @@ fun AspectRatioSheet(
         }
       }
 
+      PlaybackSwitchRow(
+        label = stringResource(R.string.dynamic_crop),
+        checked = dynamicCrop && cropAllowed,
+        enabled = cropAllowed,
+        summary = stringResource(if (cropAllowed) R.string.dynamic_crop_summary else R.string.dynamic_crop_config),
+        onChange = onDynamicCrop,
+      )
+
       // Preset ratios
       PlayerSheetSectionHeader(
         androidx.compose.ui.res
@@ -201,40 +209,12 @@ fun AspectRatioSheet(
         modifier = Modifier.padding(top = MaterialTheme.spacing.medium),
       )
 
-      // Advanced zoom (Rex): stretch or crop the horizontal and vertical axes
-      // independently, like MX Player's custom stretch.
-      PlayerSheetSectionHeader(
-        stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_toggle),
+      PlaybackSwitchRow(
+        label = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_toggle),
+        checked = advancedZoomEnabled,
+        summary = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_description),
+        onChange = onAdvancedZoomToggle,
       )
-
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .toggleable(value = advancedZoomEnabled, role = Role.Switch, onValueChange = onAdvancedZoomToggle)
-            .padding(horizontal = 20.dp),
-      ) {
-        Switch(checked = advancedZoomEnabled, onCheckedChange = null)
-        Spacer(modifier = Modifier.width(MaterialTheme.spacing.small))
-        Column {
-          Text(
-            text = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_toggle),
-            style = MaterialTheme.typography.bodyMedium,
-            color =
-              if (advancedZoomEnabled) {
-                MaterialTheme.colorScheme.primary
-              } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-              },
-          )
-          Text(
-            text = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
 
       if (advancedZoomEnabled) {
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
