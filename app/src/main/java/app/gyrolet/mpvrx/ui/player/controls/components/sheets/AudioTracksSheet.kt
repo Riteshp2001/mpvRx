@@ -345,14 +345,12 @@ private fun audioTrackBadges(track: TrackNode): List<TrackBadge> {
       track.effectiveLang?.takeIf(String::isNotBlank)?.let { add(TrackBadge(it.uppercase(Locale.ROOT))) }
       (track.codec?.takeIf(String::isNotBlank) ?: track.codecDesc?.takeIf(String::isNotBlank))
         ?.let { add(TrackBadge(it.uppercase(Locale.ROOT))) }
-      track.demuxChannels?.takeIf(String::isNotBlank)?.let { add(TrackBadge(it)) }
-        ?: track.audioChannels?.takeIf { it > 0 }?.let { channels ->
+      track.channelLayoutLabel()?.let { add(TrackBadge(it)) }
+        ?: track.effectiveChannelCount?.let { channels ->
           val label =
             when (channels) {
               1L -> monoLabel
               2L -> stereoLabel
-              6L -> "5.1"
-              8L -> "7.1"
               else -> "${channels}ch"
             }
           add(TrackBadge(label))

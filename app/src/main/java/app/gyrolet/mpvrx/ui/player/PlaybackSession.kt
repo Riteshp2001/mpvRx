@@ -3278,7 +3278,8 @@ object PlaybackSession : MPVLib.EventObserver {
     return current.phase != PlaybackPhase.LOADING &&
       MPVLib.getPropertyBoolean("eof-reached") == true &&
       MPVLib.getPropertyDouble("duration")?.let { duration ->
-        duration > 0 && isAtFileEnd(duration, MPVLib.getPropertyDouble("time-pos") ?: 0.0)
+        duration > 0 && (completedPlaybackGeneration == current.generation ||
+          isAtFileEnd(duration, MPVLib.getPropertyDouble("time-pos") ?: 0.0))
       } == true
   }
 
@@ -3483,7 +3484,7 @@ object PlaybackSession : MPVLib.EventObserver {
 
     val duration = MPVLib.getPropertyDouble("duration")?.takeIf { it.isFinite() && it > 0.0 } ?: return
     val position = MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() } ?: return
-    if (!isAtFileEnd(duration, position)) return
+    if (!isAtFileEnd(duration, position) && completedPlaybackGeneration != current.generation) return
     MPVLib.command(*prepareSeekCommandLocked(arrayOf("seek", "0", "absolute+exact")))
   }
 
@@ -3671,6 +3672,26 @@ object PlaybackSession : MPVLib.EventObserver {
     }
     val next = PlaybackQueueReducer.peekNext(queue) ?: return false
     return next.audiobook == null && next.isDefinitelyAudioOnly() && !next.requiresTorrentResolution()
+  }
+
+  // A container can outlast both selected tracks (e.g. a longer alternate dub).
+  // Only trust a persistent keep-open EOF after the owner's seek-settling retries.
+  internal fun hasSettledTrackEnd(generation: Long): Boolean = withReadyCore(false) {
+    val current = _state.value
+    if (current.generation != generation || current.activeGeneration != generation ||
+      loadedGeneration != generation || current.currentItem == null || current.currentItem.audiobook != null ||
+      current.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) ||
+      pendingEofSeekGeneration == generation
+    ) return@withReadyCore false
+
+    isShortTrackEnd(
+      duration = MPVLib.getPropertyDouble("duration") ?: return@withReadyCore false,
+      position = MPVLib.getPropertyDouble("time-pos") ?: return@withReadyCore false,
+      eof = MPVLib.getPropertyBoolean("eof-reached") == true,
+      paused = MPVLib.getPropertyBoolean("pause") == true,
+      seeking = MPVLib.getPropertyBoolean("seeking") != false,
+      network = activeFileUsesNetworkLocked(),
+    )
   }
 
   internal fun isAtFileEnd(
@@ -5089,3 +5110,16 @@ object PlaybackSession : MPVLib.EventObserver {
     }
   }
 }
+
+// Keep the ordinary two-second rule for seeks, interrupted streams and incomplete files.
+// Limit the alternate-track exception to the final minute and final 5% of a local file.
+internal fun isShortTrackEnd(
+  duration: Double,
+  position: Double,
+  eof: Boolean,
+  paused: Boolean,
+  seeking: Boolean,
+  network: Boolean,
+): Boolean =
+  eof && paused && !seeking && !network && duration.isFinite() && duration > 0.0 &&
+    position.isFinite() && position in (duration - minOf(60.0, duration * 0.05))..duration

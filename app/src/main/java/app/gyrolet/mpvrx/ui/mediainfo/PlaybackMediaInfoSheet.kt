@@ -246,11 +246,11 @@ private fun PlaybackSession.PropertyReader.playbackDetails(
             formatInfo = track.codecDesc.orEmpty(),
             formatProfile = track.codecProfile.orEmpty(),
             channels =
-              (track.demuxChannelCount ?: if (selected) decodedAudio["channel-count"]?.asInt() else null)
+              (track.effectiveChannelCount ?: if (selected) decodedAudio["channel-count"]?.asInt() else null)
                 ?.toString()
                 .orEmpty(),
             channelLayout =
-              (track.demuxChannels ?: if (selected) decodedAudio["channels"]?.asString() else null)
+              track.channelLayoutLabel(if (selected) decodedAudio["channels"]?.asString() else null)
                 .orEmpty(),
             samplingRate = track.demuxSampleRate?.let { "$it Hz" }.orEmpty(),
             bitRate = track.effectiveBitrate.bitRateLabel(),

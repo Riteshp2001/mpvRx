@@ -2039,6 +2039,7 @@ class MediaPlaybackService :
   private fun handleDetachedEndOfFile(
     expectedGeneration: Long,
     naturalEnd: Boolean = false,
+    allowSettledTrackEnd: Boolean = false,
   ) {
     // A retained TextureView, mini player or external display is not an Activity playback owner.
     // Only the foreground handoff decides whether the Activity or service advances the queue.
@@ -2055,7 +2056,9 @@ class MediaPlaybackService :
       // still describe the previous position when the EOF property event arrives.
       val duration = PlaybackSession.getPropertyDouble("duration") ?: mediaDurationSeconds
       val position = PlaybackSession.getPropertyDouble("time-pos") ?: currentPositionSeconds
-      if (!PlaybackSession.isAtFileEnd(duration, position)) {
+      if (!PlaybackSession.isAtFileEnd(duration, position) &&
+        (!allowSettledTrackEnd || !PlaybackSession.hasSettledTrackEnd(expectedGeneration))
+      ) {
         // Same one-shot-edge race as the foreground owner: a seek still settling can fail
         // validation here and eof-reached will not fire again once it lands. Re-check
         // boundedly instead of stranding detached playback paused on the last frame.
@@ -2125,7 +2128,7 @@ class MediaPlaybackService :
           if (PlaybackSession.state.value.generation != generation) return@launch
           if (handledEofGeneration == generation) return@launch
           if (PlaybackSession.getPropertyBoolean("eof-reached") != true) return@launch
-          handleDetachedEndOfFile(generation)
+          handleDetachedEndOfFile(generation, allowSettledTrackEnd = it >= 1)
           if (handledEofGeneration == generation) return@launch
         }
       }

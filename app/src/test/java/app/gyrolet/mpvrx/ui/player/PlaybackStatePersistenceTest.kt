@@ -18,6 +18,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackStatePersistenceTest {
+  @Test
+  fun inactiveAudioShowsAValidatedLayoutOrChannelCount() {
+    val track = TrackNode(1, "audio", title = "Hindi DDP 5.1 640Kbps", demuxChannels = "unknown6")
+    assertEquals(6L, track.effectiveChannelCount)
+    assertEquals("5.1", track.channelLayoutLabel())
+    assertEquals("5.1(side)", track.channelLayoutLabel("5.1(side)"))
+    assertEquals(null, track.copy(title = "DDP 7.1").channelLayoutLabel())
+    assertEquals("stereo", track.copy(demuxChannels = "stereo").channelLayoutLabel())
+    assertEquals(null, track.copy(demuxChannels = "unknown", title = null).channelLayoutLabel())
+  }
+
+  @Test
+  fun alternateDubCanOutlastSelectedStreamsWithoutAdvancingOnPauseOrSeek() {
+    fun ended(position: Double = 2717.111, eof: Boolean = true, paused: Boolean = true,
+      seeking: Boolean = false, network: Boolean = false) =
+      isShortTrackEnd(2739.96, position, eof, paused, seeking, network)
+    assertTrue(ended())
+    assertFalse(ended(eof = false))
+    assertFalse(ended(paused = false))
+    assertFalse(ended(seeking = true))
+    assertFalse(ended(network = true))
+    assertFalse(ended(position = 2600.0))
+    assertFalse(ended(position = Double.NaN))
+    assertFalse(isShortTrackEnd(30.0, 8.0, true, true, false, false))
+  }
+
   private fun snapshot(reachedEnd: Boolean = false) =
     PlaybackStateSnapshot(
       mediaIdentifier = "episode",

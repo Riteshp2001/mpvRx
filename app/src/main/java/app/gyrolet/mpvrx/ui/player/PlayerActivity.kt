@@ -5325,7 +5325,7 @@ class PlayerActivity :
    *
    * @param isEof true if end of file reached
    */
-  private fun handleEndOfFile(isEof: Boolean) {
+  private fun handleEndOfFile(isEof: Boolean, settledGeneration: Long? = null) {
     if (!isEof) {
       eofAdvanceJob?.cancel()
       eofAdvanceJob = null
@@ -5346,7 +5346,9 @@ class PlayerActivity :
     // fire again, so also read the session value mpv's event thread has already published.
     val durationSecs = viewModel.duration ?: 0
     val positionSecs = maxOf(viewModel.pos ?: 0, PlaybackSession.propInt["time-pos"].value ?: 0)
-    if (!PlaybackSession.isAtFileEnd(durationSecs.toDouble(), positionSecs.toDouble())) {
+    if (!PlaybackSession.isAtFileEnd(durationSecs.toDouble(), positionSecs.toDouble()) &&
+      (settledGeneration == null || !PlaybackSession.hasSettledTrackEnd(settledGeneration))
+    ) {
       // The eof-reached edge fires exactly once, but a scrub released at the end (swipe or
       // seekbar) fires it while the seek is still settling, before time-pos catches up; the
       // validation above then rejects a real end-of-file and nothing re-fires when the seek
@@ -5443,6 +5445,8 @@ class PlayerActivity :
             handleEndOfFile(true)
             return@launch
           }
+          if (it >= 1) handleEndOfFile(true, settledGeneration = generation)
+          if (eofHandledGeneration == generation) return@launch
         }
       }
   }
