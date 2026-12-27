@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.ui.player.controls.components
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import app.gyrolet.mpvrx.ui.player.SkipSegment
 import kotlin.math.round
 
@@ -34,9 +35,6 @@ internal data class ResolvedSeekbarSkipSpan(
   val unplayedColor: Color,
 )
 
-private const val SKIP_UNPLAYED_ALPHA = 0.36f
-private const val SKIP_BUFFERED_ALPHA = 0.42f
-
 internal fun buildSeekbarSkipSpans(
   skipSegments: List<SkipSegment>,
   duration: Float,
@@ -51,13 +49,14 @@ internal fun buildSeekbarSkipSpans(
       val end = (segment.endSeconds / durationDouble).toFloat().coerceIn(start, 1f)
       if (end <= start) return@mapNotNull null
       val accent = segment.type.accentColor
+      // A cache boundary inside a marker must not look like another chapter.
+      val pending = lerp(Color.Black, accent, 0.63f)
       SeekbarSkipSpan(
         startFraction = start,
         endFraction = end,
         playedColor = accent,
-        // Composited over unplayedColor (~0.36 alpha), yielding ~0.63 effective alpha.
-        bufferedColor = accent.copy(alpha = SKIP_BUFFERED_ALPHA),
-        unplayedColor = accent.copy(alpha = SKIP_UNPLAYED_ALPHA),
+        bufferedColor = pending,
+        unplayedColor = pending,
       )
     }.sortedBy(SeekbarSkipSpan::startFraction)
     .toList()
