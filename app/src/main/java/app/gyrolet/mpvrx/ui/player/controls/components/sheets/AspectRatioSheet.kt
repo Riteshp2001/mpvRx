@@ -134,14 +134,6 @@ fun AspectRatioSheet(
         }
       }
 
-      PlaybackSwitchRow(
-        label = stringResource(R.string.dynamic_crop),
-        checked = dynamicCrop && cropAllowed,
-        enabled = cropAllowed,
-        summary = stringResource(if (cropAllowed) R.string.dynamic_crop_summary else R.string.dynamic_crop_config),
-        onChange = onDynamicCrop,
-      )
-
       // Preset ratios
       PlayerSheetSectionHeader(
         androidx.compose.ui.res
@@ -208,6 +200,21 @@ fun AspectRatioSheet(
         onAdd = onAddCustomRatio,
         modifier = Modifier.padding(top = MaterialTheme.spacing.medium),
       )
+
+      PlayerSheetSectionHeader(
+        title = stringResource(R.string.pref_section_advanced),
+        modifier = Modifier.padding(top = MaterialTheme.spacing.small),
+      )
+
+      PlaybackSwitchRow(
+        label = stringResource(R.string.dynamic_crop),
+        checked = dynamicCrop && cropAllowed,
+        enabled = cropAllowed,
+        summary = stringResource(if (cropAllowed) R.string.dynamic_crop_summary else R.string.dynamic_crop_config),
+        onChange = onDynamicCrop,
+      )
+
+      Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
 
       PlaybackSwitchRow(
         label = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_toggle),
