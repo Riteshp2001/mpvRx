@@ -63,6 +63,7 @@
   <string name="stats_lua_timecode" formatted="false">Часовий код %s:</string>
   <string name="stats_lua_estimated_smpte">Оцінений SMPTE</string>
   <string name="stats_lua_bitrate">Бітрейт:</string>
+  <string name="stats_lua_gpu_load">Завантаження GPU:</string>
   <string name="stats_lua_filters">Фільтри:</string>
   <string name="stats_lua_target_fps" formatted="false">ціль: %d кадр/с</string>
   <string name="stats_lua_s_synthesis_s" formatted="false">%.1f/с, синтез %.1f/с</string>

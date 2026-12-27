@@ -1463,6 +1463,93 @@ local function append_decoder(s, track)
 end
 
 
+-- GPU utilization comes only from readable kernel counters. Render-pass time
+-- is not a utilization percentage, and unavailable data must not be shown.
+-- KGSL exposes a busy/total snapshot (the driver periodically resets it).
+local gpu_nodes = {
+    {"/sys/class/kgsl/kgsl-3d0/gpubusy", "ratio"},
+    {"/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", "percent"},
+    {"/sys/class/misc/mali0/device/utilisation", "percent"},
+    {"/sys/class/devfreq/gpufreq/load", "load"},
+    {"/sys/class/devfreq/mali/load", "load"},
+    {"/sys/kernel/gpu/gpu_busy", "percent"},
+    {"/sys/class/drm/card0/device/gpu_busy_percent", "percent"},
+}
+local gpu_node, gpu_retry_at = nil, 0
+
+local function parse_gpu_load(raw, kind)
+    if type(raw) ~= "string" then return nil end
+    if kind == "ratio" then
+        local busy, total = raw:match("^%s*(%d+)%s+(%d+)%s*$")
+        busy, total = tonumber(busy), tonumber(total)
+        if busy and total and total > 0 and total < math.huge and busy <= total then
+            return busy / total * 100
+        end
+        return nil
+    end
+    local value = raw:match("^%s*(%d+%.?%d*)%s*%%?%s*$")
+    if not value and kind == "load" then
+        -- Some devfreq drivers append the clock, e.g. 45@800000000Hz.
+        value = raw:match("^%s*(%d+%.?%d*)%s*@%s*%d+%s*Hz%s*$")
+    end
+    value = tonumber(value)
+    if value and value >= 0 and value <= 100 then return value end
+    return nil
+end
+
+local function read_gpu_load(node)
+    local file = io.open(node[1], "r")
+    if not file then return nil end
+    local raw = file:read("*l")
+    file:close()
+    return parse_gpu_load(raw, node[2])
+end
+
+local function read_gpu_usage()
+    if gpu_node then
+        local value = read_gpu_load(gpu_node)
+        if value ~= nil then return value end
+        -- Do not retain stale values if access disappears or the GPU sleeps.
+        gpu_node = nil
+        gpu_retry_at = 0
+    end
+
+    local now = mp.get_time()
+    if now < gpu_retry_at then return nil end
+    gpu_retry_at = now + 10
+
+    local function probe(node)
+        local value = read_gpu_load(node)
+        if value ~= nil then
+            gpu_node = node
+            return value
+        end
+    end
+    for _, node in ipairs(gpu_nodes) do
+        local value = probe(node)
+        if value ~= nil then return value end
+    end
+
+    -- Vendor devfreq devices often have address-prefixed GPU directory names.
+    for _, name in ipairs(utils.readdir("/sys/class/devfreq", "dirs") or {}) do
+        local lower = name:lower()
+        if lower:find("gpu", 1, true) or lower:find("mali", 1, true)
+                or lower:find("kgsl", 1, true) then
+            local value = probe({"/sys/class/devfreq/" .. name .. "/load", "load"})
+            if value ~= nil then return value end
+        end
+    end
+    return nil
+end
+
+local function append_gpu(s)
+    -- Only sample during page-one rendering; no background timer or shell calls.
+    local value = read_gpu_usage()
+    if value ~= nil then
+        append(s, format("%d%%", math.floor(value + 0.5)), {prefix=label("GPU load:")})
+    end
+end
+
 local function add_video(s)
     local r = mp.get_property_native("video-params")
     local ro = mp.get_property_native("video-out-params")
@@ -1531,7 +1618,9 @@ local function add_video(s)
     append_img_params(s, r, ro)
     append_hdr(s, ro)
     append_property(s, "video-bitrate", {prefix=label("Bitrate:")})
+    append_gpu(s)
     append_filters(s, "vf", label("Filters:"))
+    return true
 end
 
 
@@ -1702,7 +1791,7 @@ local function default_stats(_, plain_text)
     add_header(stats)
     add_file(stats, true, false)
     add_video_out(stats)
-    add_video(stats)
+    if not add_video(stats) then append_gpu(stats) end
     add_motion(stats)
     add_audio(stats)
     return finalize_page({}, stats, false, plain_text)

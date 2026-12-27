@@ -63,6 +63,7 @@
   <string name="stats_lua_timecode" formatted="false">%s 时间码：</string>
   <string name="stats_lua_estimated_smpte">估算 SMPTE</string>
   <string name="stats_lua_bitrate">比特率：</string>
+  <string name="stats_lua_gpu_load">GPU 占用率：</string>
   <string name="stats_lua_filters">滤镜：</string>
   <string name="stats_lua_target_fps" formatted="false">目标 %d 帧/秒</string>
   <string name="stats_lua_s_synthesis_s" formatted="false">%.1f/秒，合成 %.1f/秒</string>

@@ -63,6 +63,7 @@
   <string name="stats_lua_timecode" formatted="false">Code temporel %s :</string>
   <string name="stats_lua_estimated_smpte">SMPTE estimé</string>
   <string name="stats_lua_bitrate">Débit binaire :</string>
+  <string name="stats_lua_gpu_load">Charge GPU :</string>
   <string name="stats_lua_filters">Filtres :</string>
   <string name="stats_lua_target_fps" formatted="false">cible : %d i/s</string>
   <string name="stats_lua_s_synthesis_s" formatted="false">%.1f/s, synthèse %.1f/s</string>

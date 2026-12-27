@@ -59,6 +59,7 @@
     <item>@string/stats_lua_timecode</item>
     <item>@string/stats_lua_estimated_smpte</item>
     <item>@string/stats_lua_bitrate</item>
+    <item>@string/stats_lua_gpu_load</item>
     <item>@string/stats_lua_filters</item>
     <item>@string/stats_lua_target_fps</item>
     <item>@string/stats_lua_s_synthesis_s</item>
@@ -317,6 +318,7 @@
   <string name="stats_lua_timecode" formatted="false">%s Timecode:</string>
   <string name="stats_lua_estimated_smpte">Estimated SMPTE</string>
   <string name="stats_lua_bitrate">Bitrate:</string>
+  <string name="stats_lua_gpu_load">GPU load:</string>
   <string name="stats_lua_filters">Filters:</string>
   <string name="stats_lua_target_fps" formatted="false">target %d fps</string>
   <string name="stats_lua_s_synthesis_s" formatted="false">%.1f/s, synthesis %.1f/s</string>

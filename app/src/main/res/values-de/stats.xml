@@ -63,6 +63,7 @@
   <string name="stats_lua_timecode" formatted="false">%s-Zeitcode:</string>
   <string name="stats_lua_estimated_smpte">Geschätzter SMPTE</string>
   <string name="stats_lua_bitrate">Bitrate:</string>
+  <string name="stats_lua_gpu_load">GPU-Auslastung:</string>
   <string name="stats_lua_filters">Filter:</string>
   <string name="stats_lua_target_fps" formatted="false">Ziel: %d fps</string>
   <string name="stats_lua_s_synthesis_s" formatted="false">%.1f/s, Synthese %.1f/s</string>

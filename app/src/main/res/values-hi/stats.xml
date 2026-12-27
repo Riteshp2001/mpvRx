@@ -63,6 +63,7 @@
   <string name="stats_lua_timecode" formatted="false">%s टाइमकोड:</string>
   <string name="stats_lua_estimated_smpte">अनुमानित SMPTE</string>
   <string name="stats_lua_bitrate">बिटरेट:</string>
+  <string name="stats_lua_gpu_load">GPU लोड:</string>
   <string name="stats_lua_filters">फ़िल्टर:</string>
   <string name="stats_lua_target_fps" formatted="false">लक्ष्य %d फ़्रेम/सेकंड</string>
   <string name="stats_lua_s_synthesis_s" formatted="false">%.1f/सेकंड, संश्लेषण %.1f/सेकंड</string>
