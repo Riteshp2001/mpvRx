@@ -140,6 +140,7 @@ private val liveDecoderSettings =
     if (app.gyrolet.mpvrx.BuildConfig.MPV_SUPPORTS_FONGMI_EXTENSIONS) {
       setOf(
         // FongMi's mpv swaps the renderer of the playing video (android-set-gpu-output).
+        R.string.pref_decoder_mediacodec_embed_title,
         R.string.pref_decoder_gpu_next_title,
         R.string.pref_decoder_vulkan_experimental_title,
         // These take effect with the next decoder or file.

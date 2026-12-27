@@ -278,6 +278,14 @@
   <string name="player_restart_action">Restart</string>
   <string name="player_live_badge">LIVE</string>
   <string name="player_passthrough_failed">Passthrough not supported here, decoding instead</string>
+  <string name="decoder_gpu_detail">Classic mpv renderer</string>
+  <string name="decoder_gpu_next_detail">Advanced HDR tone mapping with libplacebo</string>
+  <string name="player_decoding_method">Decoding method</string>
+  <string name="decoder_software_detail">Decode using the CPU</string>
+  <string name="decoder_hw_copy_detail">Hardware decoding with frame copy</string>
+  <string name="decoder_hw_direct_detail">Direct hardware decoding</string>
+  <string name="decoder_auto_detail">Choose a compatible decoder</string>
+  <string name="player_video_output">Video output</string>
   <string name="player_renderer_switch_failed">Renderer change applies when the player reopens</string>
   <string name="pref_resume_indicator_overlay_title">Resume playback indicator</string>
   <string name="pref_resume_indicator_overlay_summary">Show resume hints. Ask mode always keeps its resume prompt.</string>

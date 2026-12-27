@@ -1309,8 +1309,17 @@ class MPVView(
           reason = "running",
         )
       if (target.configurationKey == current.configurationKey) return@withVideoOutput null
-      // android-set-gpu-output moves only between GPU renderers; MediaCodec embed needs a new core.
-      if (target.vo == MediaCodecEmbed.VO || current.vo == MediaCodecEmbed.VO) return@withVideoOutput false
+      if (target.vo == MediaCodecEmbed.VO || current.vo == MediaCodecEmbed.VO) {
+        if (target.vo == current.vo) return@withVideoOutput null
+        if (MpvConfigOverridePolicy.isOwnedByMpvConf("vo") ||
+          MpvConfigOverridePolicy.isOwnedByMpvConf("hwdec")
+        ) return@withVideoOutput false
+        val switched = PlaybackSession.switchEmbeddedOutput(
+          target.vo, target.gpuApi, target.gpuContext, preferredHwdecMode(target.gpuApi == "vulkan"),
+        )
+        if (switched) preparedInitInputs = null
+        return@withVideoOutput switched
+      }
       val clearHdrBeforeSwitch =
         current.vo == "gpu-next" &&
           target.vo == "gpu" &&

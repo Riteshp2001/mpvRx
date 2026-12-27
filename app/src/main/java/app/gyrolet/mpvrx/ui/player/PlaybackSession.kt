@@ -1594,6 +1594,43 @@ object PlaybackSession : MPVLib.EventObserver {
       switched
     }
 
+  // A forced mediacodec_embed VO cannot be changed by android-set-gpu-output.
+  // FongMi handles live VO option updates by rebuilding the video chain at the current PTS.
+  internal fun switchEmbeddedOutput(vo: String, api: String, gpuContext: String, hwdec: String): Boolean =
+    withReadyCore(false) {
+      if (!FongMiMpv.isBuildSupported || !rendererOutputReady || attachedOsdOwner == null ||
+        MPVLib.getPropertyString("seekable") == "no"
+      ) return@withReadyCore false
+      val previous = desiredVideoOutput
+      val entering = vo == MediaCodecEmbed.VO
+      val options = if (entering) listOf("hwdec") else listOf("gpu-api", "gpu-context", "hwdec")
+      val original = options.associateWith { MPVLib.getPropertyString(it) ?: return@withReadyCore false }
+      fun change(name: String, value: String) {
+        if (MPVLib.getPropertyString(name) != value) MPVLib.setPropertyString(name, value)
+      }
+      val success = runCatching {
+        if (entering) {
+          change("hwdec", Decoder.HWPlus.value)
+        } else {
+          change("gpu-api", api)
+          change("gpu-context", gpuContext)
+        }
+        MPVLib.setPropertyString("vo", vo)
+        if (!entering) change("hwdec", hwdec)
+        MPVLib.getPropertyString("current-vo") == vo
+      }.getOrDefault(false)
+      if (success) {
+        desiredVideoOutput = vo
+        activeCoreConfigurationKey = null
+      } else {
+        runCatching {
+          original.forEach { (name, value) -> change(name, value) }
+          MPVLib.setPropertyString("vo", previous)
+        }
+      }
+      success
+    }
+
   fun markBackground() {
     updateState { current ->
       if (current.phase == PlaybackPhase.READY) current.copy(phase = PlaybackPhase.BACKGROUND) else current

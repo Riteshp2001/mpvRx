@@ -9,24 +9,35 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.preferences.DecoderPreferences
+import app.gyrolet.mpvrx.preferences.MpvConfigOverridePolicy
+import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
+import app.gyrolet.mpvrx.presentation.components.TrackSheet
 import app.gyrolet.mpvrx.ui.player.Decoder
+import app.gyrolet.mpvrx.ui.player.FongMiMpv
 import app.gyrolet.mpvrx.ui.player.MediaCodecEmbed
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.RendererBackendPolicy
+import org.koin.compose.koinInject
 
 @Composable
 fun DecodersSheet(
@@ -41,37 +52,100 @@ fun DecodersSheet(
       usesVulkan = isVulkanActive,
       buildSupportsMediaCodecVulkan = BuildConfig.MPV_SUPPORTS_MEDIACODEC_VULKAN,
     )
-  // MediaCodec embed shows only MediaCodec's own buffers.
-  val mediaCodecEmbed = MediaCodecEmbed.isActive()
+  val liveOutput = FongMiMpv.isBuildSupported &&
+    listOf("vo", "gpu-api", "gpu-context", "hwdec").none { MpvConfigOverridePolicy.isOwnedByMpvConf(it) }
+  val output = if (liveOutput) PlaybackSession.propString["current-vo"].collectAsState().value else null
+  val currentOutput = output?.takeIf { it.isNotBlank() } ?: PlaybackSession.videoOutput
+  val mediaCodecEmbed = currentOutput == MediaCodecEmbed.VO
+  val preferences = koinInject<DecoderPreferences>()
   val context = LocalContext.current
 
-  PlayerSheet(onDismissRequest, title = stringResource(R.string.btn_label_decoder)) {
-    val decoders = Decoder.entries.minusElement(Decoder.Auto)
-    LazyColumn(
-      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      items(decoders, key = { decoder -> decoder.name }) { decoder ->
-        AudioTrackRow(
-          title = stringResource(R.string.player_sheets_decoder_formatted, decoder.title, decoder.value),
-          isSelected = selectedDecoder == decoder,
-          // HW+ stays tappable when unavailable so the tap can explain why (below)
-          // instead of the row silently doing nothing.
-          enabled = if (mediaCodecEmbed) decoder == Decoder.HWPlus else true,
-          onClick = {
-            if (decoder == Decoder.HWPlus && !mediaCodecEmbed && !directMediaCodecAllowed) {
-              val messageRes =
-                if (isVulkanActive && !BuildConfig.MPV_SUPPORTS_MEDIACODEC_VULKAN) {
-                  R.string.toast_hwplus_unsupported_build
-                } else {
-                  R.string.toast_hwplus_requires_vulkan
-                }
-              Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
-            } else {
-              onSelect(decoder)
-            }
+  val outputs = listOf("gpu", "gpu-next", MediaCodecEmbed.VO)
+  val showOutput = liveOutput && currentOutput in outputs
+  val outputRows: LazyListScope.() -> Unit = {
+    item { TrackSectionTitle(stringResource(R.string.player_video_output)) }
+    items(outputs, key = { "output-$it" }) { vo ->
+      AudioTrackRow(
+        title = when (vo) {
+          "gpu" -> "GPU"
+          "gpu-next" -> "GPU Next"
+          else -> "MediaCodec Embed"
+        },
+        details = stringResource(
+          when (vo) {
+            "gpu" -> R.string.decoder_gpu_detail
+            "gpu-next" -> R.string.decoder_gpu_next_detail
+            else -> R.string.pref_decoder_mediacodec_embed_summary
           },
-        )
+        ),
+        isSelected = currentOutput == vo,
+        onClick = {
+          if (vo != MediaCodecEmbed.VO) preferences.gpuNext.set(vo == "gpu-next")
+          preferences.mediaCodecEmbed.set(vo == MediaCodecEmbed.VO)
+        },
+      )
+    }
+  }
+  val decoderRows: LazyListScope.() -> Unit = {
+    val decoders = Decoder.entries.minusElement(Decoder.Auto)
+    if (showOutput) item { TrackSectionTitle(stringResource(R.string.player_decoding_method)) }
+    items(decoders, key = { decoder -> decoder.name }) { decoder ->
+      AudioTrackRow(
+        title = decoder.title,
+        details = stringResource(
+          when (decoder) {
+            Decoder.SW -> R.string.decoder_software_detail
+            Decoder.HW -> R.string.decoder_hw_copy_detail
+            Decoder.HWPlus -> R.string.decoder_hw_direct_detail
+            else -> R.string.decoder_auto_detail
+          },
+        ),
+        isSelected = if (mediaCodecEmbed) decoder == Decoder.HWPlus else selectedDecoder == decoder,
+        // HW+ stays tappable when unavailable so the tap can explain why (below)
+        // instead of the row silently doing nothing.
+        enabled = if (mediaCodecEmbed) decoder == Decoder.HWPlus else true,
+        onClick = {
+          if (decoder == Decoder.HWPlus && !mediaCodecEmbed && !directMediaCodecAllowed) {
+            val messageRes =
+              if (isVulkanActive && !BuildConfig.MPV_SUPPORTS_MEDIACODEC_VULKAN) {
+                R.string.toast_hwplus_unsupported_build
+              } else {
+                R.string.toast_hwplus_requires_vulkan
+              }
+            Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
+          } else {
+            onSelect(decoder)
+          }
+        },
+      )
+    }
+  }
+  val title = stringResource(R.string.btn_label_decoder)
+  if (showOutput && LocalPlaybackSheets.current) {
+    TrackSheet(
+      title = title,
+      onDismissRequest = onDismissRequest,
+      modifier = Modifier,
+      adjustmentsFirst = true,
+      adjustments = decoderRows,
+      tracks = outputRows,
+    )
+  } else {
+    PlayerSheet(onDismissRequest, title = title) {
+      BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+        val spacing = Arrangement.spacedBy(6.dp)
+        if (showOutput && maxWidth >= 536.dp) {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = padding, verticalArrangement = spacing, content = decoderRows)
+            LazyColumn(Modifier.weight(1f), contentPadding = padding, verticalArrangement = spacing, content = outputRows)
+          }
+        } else {
+          LazyColumn(contentPadding = padding, verticalArrangement = spacing) {
+            decoderRows()
+            if (showOutput) outputRows()
+          }
+        }
       }
     }
   }

@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -239,7 +240,7 @@ internal fun PlayerSettingsPanel(
                 ScreenNavDisplay(backStack = backStack, onBack = back, purePeekSlide = true) { screen ->
                   when (screen) {
                     PlayerSettingsHome ->
-                      SettingsPanelHome(categories, query, { query = it }, backStack) {
+                      SettingsPanelHome(categories, "", { query = it }, backStack) {
                         query = ""
                         keyboard?.hide()
                       }
@@ -382,140 +383,140 @@ private fun SettingsPanelHome(
           }
         },
         windowInsets = WindowInsets(0),
-        modifier = Modifier.padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
       )
     }
     BoxWithConstraints(Modifier.weight(1f)) {
       // Wide rail: categories form a two-column grid; favorites/search results below
       // stay single-column because their title + pin-button rows need the width.
-      val wideCategories = maxWidth >= 560.dp
-    LazyColumn(
-      modifier = Modifier.fillMaxSize(),
-      contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-      verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-      if (query.isNotBlank()) {
-        if (results.isEmpty()) {
-          item {
-            Text(stringResource(R.string.settings_search_no_results), Modifier.padding(12.dp))
+      val wideCategories = maxWidth >= 560.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+      LazyColumn(
+        state = androidx.compose.runtime.key(query) { androidx.compose.foundation.lazy.rememberLazyListState() },
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+      ) {
+        if (query.isNotBlank()) {
+          if (results.isEmpty()) {
+            item {
+              Text(stringResource(R.string.settings_search_no_results), Modifier.padding(12.dp))
+            }
           }
-        }
-        itemsIndexed(results, key = { _, item -> item.favoriteKey() }) { index, entry ->
-          SettingsResultRow(
-            entry,
-            index,
-            results.size,
-            entry.favoriteKey() in favorites,
-            onOpen = { navigateToSetting(entry) },
-            onFavorite = {
-              val key = entry.favoriteKey()
-              favoritesPreference.set(if (key in favorites) favorites - key else favorites + key)
-            },
-          )
-        }
-      } else {
-        val pinned = entries.filter { it.favoriteKey() in favorites }
-        if (pinned.isNotEmpty()) {
+          itemsIndexed(results, key = { _, item -> item.favoriteKey() }) { index, entry ->
+            SettingsResultRow(
+              entry,
+              index,
+              results.size,
+              entry.favoriteKey() in favorites,
+              onOpen = { navigateToSetting(entry) },
+              onFavorite = {
+                val key = entry.favoriteKey()
+                favoritesPreference.set(if (key in favorites) favorites - key else favorites + key)
+              },
+            )
+          }
+        } else {
+          val pinned = entries.filter { it.favoriteKey() in favorites }
+          if (pinned.isNotEmpty()) {
+            item {
+              Text(
+                stringResource(R.string.player_settings_favorites),
+                Modifier.padding(8.dp),
+                style = MaterialTheme.typography.labelLarge,
+              )
+            }
+            itemsIndexed(pinned, key = { _, item -> item.favoriteKey() }) { index, entry ->
+              SettingsResultRow(entry, index, pinned.size, true, { navigateToSetting(entry) }, {
+                favoritesPreference.set(favorites - entry.favoriteKey())
+              })
+            }
+          }
           item {
             Text(
-              stringResource(R.string.player_settings_favorites),
+              stringResource(R.string.player_settings_categories),
               Modifier.padding(8.dp),
               style = MaterialTheme.typography.labelLarge,
             )
           }
-          itemsIndexed(pinned, key = { _, item -> item.favoriteKey() }) { index, entry ->
-            SettingsResultRow(entry, index, pinned.size, true, { navigateToSetting(entry) }, {
-              favoritesPreference.set(favorites - entry.favoriteKey())
-            })
-          }
-        }
-        item {
-          Text(
-            stringResource(R.string.player_settings_categories),
-            Modifier.padding(8.dp),
-            style = MaterialTheme.typography.labelLarge,
-          )
-        }
-        if (wideCategories) {
-          categories.chunked(2).forEachIndexed { rowIndex, rowCategories ->
-            item(key = "settings_category_row_$rowIndex") {
-              Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-              ) {
-                rowCategories.forEachIndexed { columnIndex, category ->
-                  val index = rowIndex * 2 + columnIndex
-                  Surface(
-                    onClick = {
-                      showScreen(category.screen)
-                      onNavigate()
-                    },
-                    shape =
-                      rememberConnectedShape(
-                        index,
-                        categories.size,
-                        ConnectedLayout.Grid,
-                        columns = 2,
-                      ),
-                    color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    modifier = Modifier.weight(1f),
-                  ) {
-                    Row(
-                      Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                      verticalAlignment = Alignment.CenterVertically,
-                      horizontalArrangement = Arrangement.spacedBy(12.dp),
+          if (wideCategories) {
+            categories.chunked(2).forEachIndexed { rowIndex, rowCategories ->
+              item(key = "settings_category_row_$rowIndex") {
+                Row(
+                  Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                  rowCategories.forEachIndexed { columnIndex, category ->
+                    val index = rowIndex * 2 + columnIndex
+                    Surface(
+                      onClick = {
+                        showScreen(category.screen)
+                        onNavigate()
+                      },
+                      shape =
+                        rememberConnectedShape(
+                          index,
+                          categories.size,
+                          ConnectedLayout.Grid,
+                          columns = 2,
+                        ),
+                      color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                      modifier = Modifier.weight(1f),
                     ) {
-                      Icon(category.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                      Text(
-                        stringResource(category.title),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                      )
-                      Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp))
+                      Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                      ) {
+                        Icon(category.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                          stringResource(category.title),
+                          Modifier.weight(1f),
+                          style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp))
+                      }
                     }
                   }
-                }
-                if (rowCategories.size == 1) {
-                  Spacer(Modifier.weight(1f))
+                  if (rowCategories.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                  }
                 }
               }
             }
-          }
-        } else {
-          itemsIndexed(categories) { index, category ->
-            Surface(
-              onClick = {
-                showScreen(category.screen)
-                onNavigate()
-              },
-              shape = rememberConnectedShape(index, categories.size, ConnectedLayout.Vertical),
-              color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
-              Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+          } else {
+            itemsIndexed(categories) { index, category ->
+              Surface(
+                onClick = {
+                  showScreen(category.screen)
+                  onNavigate()
+                },
+                shape = rememberConnectedShape(index, categories.size, ConnectedLayout.Vertical),
+                color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
               ) {
-                Icon(category.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(category.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp))
+                Row(
+                  Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                  Icon(category.icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                  Text(stringResource(category.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                  Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp))
+                }
               }
             }
           }
-        }
-        if (pinned.isEmpty()) {
-          item {
-            Text(
-              stringResource(R.string.player_settings_pin_hint),
-              Modifier.padding(8.dp),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+          if (pinned.isEmpty()) {
+            item {
+              Text(
+                stringResource(R.string.player_settings_pin_hint),
+                Modifier.padding(8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
           }
         }
       }
-    }
     }
   }
 }
