@@ -31,7 +31,6 @@
   <string name="generic_configure">Configure</string>
   <string name="generic_ok">OK</string>
   <string name="generic_disabled">Disabled</string>
-  <string name="generic_default">Default</string>
   <string name="pref_preferences">Preferences</string>
   <string name="pref_appearance_title">Appearance</string>
   <string name="pref_appearance_summary">Dark mode, Material You</string>
@@ -1894,7 +1893,6 @@
   <string name="ui_add_connection">Add Connection</string>
   <string name="ui_local_network">Local Network</string>
   <string name="ui_jellyfin">Jellyfin</string>
-  <string name="ui_no_network_connections">No network connections</string>
   <string name="network_play_link">Play a link</string>
   <string name="network_paste_link">Paste</string>
   <string name="network_preparing_link">Opening…</string>
@@ -1919,11 +1917,8 @@
   <string name="network_bookmarks_empty_title">No bookmarked folders</string>
   <string name="network_bookmarks_empty_description">Bookmark a remote folder to open it directly from the Network page.</string>
   <string name="network_bookmark_source_format">%1$s • %2$s</string>
-  <string name="ui_add_smb_ftp_or_webdav_connections_to_browse_network_files">Add SMB, FTP, or WebDAV connections to browse network files</string>
   <string name="ui_enter_stream_url">Enter stream URL…</string>
-  <string name="ui_paste_stream_url">Paste stream URL</string>
   <string name="ui_clear_stream_url">Clear stream URL</string>
-  <string name="ui_play_stream">Play stream</string>
   <string name="ui_search_videos">Search videos...</string>
   <string name="ui_no_videos_found">No videos found</string>
   <string name="ui_try_a_different_search_term">Try a different search term</string>
