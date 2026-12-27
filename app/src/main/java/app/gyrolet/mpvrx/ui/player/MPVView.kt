@@ -205,9 +205,10 @@ class MPVView(
     val scriptsKey = advancedPreferences.userScriptsConfigurationKey()
     // The audio output and passthrough are init options too; a reused core would keep the old ones.
     val audioKey = "${audioPreferences.audioOutput.get().name},${audioPreferences.audioPassthrough.get().name}"
+    val profileKey = if (MpvConfigOverridePolicy.isOwnedByMpvConf("profile")) "conf" else inputs.profile
     val coreConfigurationKey =
       "${requestedBackend.configurationKey}|conf=${MpvConfigOverridePolicy.configurationKey()}" +
-        "|mpv=${mpvConfigCache.configurationKey()}|scripts=$scriptsKey|audio=$audioKey"
+        "|mpv=${mpvConfigCache.configurationKey()}|scripts=$scriptsKey|audio=$audioKey|profile=$profileKey"
     return PlaybackSession.initialize(
       context = context.applicationContext,
       configDir = configDir,
@@ -298,7 +299,6 @@ class MPVView(
   private data class StartupShaderSelection(
     val backend: RenderBackendSelection,
     val requestedHdrMode: HdrScreenMode,
-    val hdrMode: HdrScreenMode,
   )
 
   private var pendingStartupShaders: StartupShaderSelection? = null
@@ -511,15 +511,8 @@ class MPVView(
     PlaybackSession.setOptionString("gpu-context", backend.gpuContext)
 
     val requestedHdrMode = if (inputs.hdrScreenOutputEnabled) inputs.hdrScreenModePreference else HdrScreenMode.OFF
-    val hdrScreenMode = requestedHdrMode.resolveForRenderer(backend.vo, backend.gpuApi)
-    if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) {
-      applyHdrScreenOutputOptions(
-        mode = hdrScreenMode,
-        displayPeakNits = hdrToysDisplayPeakNits(context),
-        boostSdrToHdr = inputs.boostSdrToHdr,
-        algorithm = inputs.linearToneMap,
-      )
-    }
+    // Apply app HDR after MPVLib.init(), before the first loadfile. Native mpv.conf and the
+    // selected profile must establish the baseline before any temporary HDR mode changes.
 
     // Fongmi can map direct MediaCodec frames into Vulkan; other Vulkan builds start with copy mode.
     if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HARDWARE_DECODER)) {
@@ -610,7 +603,7 @@ class MPVView(
     // These are native property/command operations (shader list changes), not mpv options.
     // Running them before MPVLib.init() fails with "mpv_command: core not initialized".
     // Save the selection and apply it in postInitOptions(), before the first loadfile.
-    pendingStartupShaders = StartupShaderSelection(backend, requestedHdrMode, hdrScreenMode)
+    pendingStartupShaders = StartupShaderSelection(backend, requestedHdrMode)
 
     setupSubtitlesOptions()
     setupAudioOptions()
@@ -674,14 +667,12 @@ class MPVView(
         val output = PlaybackSession.getPropertyString("vo")?.takeUnless { it.isBlank() || it == "null" }
         val gpuApi = PlaybackSession.getPropertyString("gpu-api") ?: selection.backend.gpuApi
         val hdrMode = selection.requestedHdrMode.resolveForRenderer(output ?: selection.backend.vo, gpuApi)
-        if (hdrMode != selection.hdrMode) {
-          applyHdrScreenOutputProperties(
-            mode = hdrMode,
-            displayPeakNits = hdrToysDisplayPeakNits(context),
-            boostSdrToHdr = awaitInitInputs().boostSdrToHdr,
-            preview = HdrPreview(algorithm = awaitInitInputs().linearToneMap),
-          )
-        }
+        applyHdrScreenOutputProperties(
+          mode = hdrMode,
+          displayPeakNits = hdrToysDisplayPeakNits(context),
+          boostSdrToHdr = awaitInitInputs().boostSdrToHdr,
+          preview = HdrPreview(algorithm = awaitInitInputs().linearToneMap),
+        )
         applyHdrToysMode(hdrMode)
       }
     }

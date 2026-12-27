@@ -8697,7 +8697,7 @@ class PlayerViewModel(
       if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) return@withVideoOutput false
       runCatching {
         val boostSdr = decoderPreferences.boostSdrToHdr.get()
-        // Init-time options are already applied by MPVView. Runtime transitions only need properties.
+        // MPVView applies startup HDR after native configuration; transitions use the same reversible option state.
         applyHdrScreenOutputProperties(resolvedMode, hdrToysDisplayPeakNits(appContext), boostSdr, _hdrPreview.value)
         applyHdrToysMode(resolvedMode)
         true

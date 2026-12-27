@@ -813,6 +813,7 @@ object PlaybackSession : MPVLib.EventObserver {
         failedAutoEqGeneration = null
         autoEqUnavailableState.value = false
         nativeCoreReady = false
+        hdrOutputOptions.reset()
         audioVolumeLimit.reset()
         resetStatisticsState()
         observedProperties.clear()
@@ -1559,6 +1560,35 @@ object PlaybackSession : MPVLib.EventObserver {
   val videoOutput: String
     get() = desiredVideoOutput
 
+  /** Every core has its own native mpv profile/config. Never restore values from a prior core. */
+  private val hdrOutputOptions = HdrOutputOptionState()
+
+  internal fun applyHdrOutputOptions(requested: List<Pair<String, String>>) {
+    withReadyCore(Unit) {
+      if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) return@withReadyCore
+      hdrOutputOptions.apply(
+        requested = requested,
+        isOwned = MpvConfigOverridePolicy::isOwnedByMpvConf,
+        read = { name -> MPVLib.getPropertyString("options/$name") ?: MPVLib.getPropertyString(name) },
+        write = { changes ->
+          // Keep a mode transition together: avoid rebuilding the renderer for each intermediate
+          // transfer function or target option. User config values are length-quoted, and values
+          // containing line breaks use a direct property write instead of becoming config syntax.
+          val (direct, batch) =
+            changes.partition { (_, value) -> value.any { it == '\n' || it == '\r' || it == '\u0000' } }
+          if (batch.isNotEmpty()) {
+            val config =
+              batch.joinToString("\n") { (name, value) ->
+                "$name=%${value.toByteArray(Charsets.UTF_8).size}%$value"
+              }
+            MPVLib.command("load-config-file", "memory://$config")
+          }
+          direct.forEach { (name, value) -> MPVLib.setPropertyString(name, value) }
+        },
+      )
+    }
+  }
+
   /** Keeps a renderer change from interleaving with its shader updates. */
   internal fun <T> withVideoOutput(
     default: T,
@@ -1927,6 +1957,7 @@ object PlaybackSession : MPVLib.EventObserver {
     _videoPanY.value = 0f
     initialized = false
     nativeCoreReady = false
+    hdrOutputOptions.reset()
     audioVolumeLimit.reset()
     streamingOptionsApplied = false
     activeCoreConfigurationKey = null

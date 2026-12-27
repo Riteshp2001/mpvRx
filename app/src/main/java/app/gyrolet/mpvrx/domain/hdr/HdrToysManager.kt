@@ -14,18 +14,6 @@ import app.gyrolet.mpvrx.utils.logging.Log
 import java.io.File
 import java.io.FileOutputStream
 
-/** Abstraction over the running player's shader pipeline so the domain layer stays UI-free. */
-interface MpvShaderRuntime {
-  fun command(vararg args: String)
-
-  fun getPropertyString(property: String): String?
-
-  fun setPropertyString(
-    property: String,
-    value: String,
-  )
-}
-
 /**
  * Manages the hdr-toys GLSL shader pipeline.
  *
@@ -80,30 +68,9 @@ class HdrToysManager(
     return true
   }
 
-  /** Removes every hdr-toys shader from mpv's active glsl-shaders list. */
+  /** Remove only active bundled HDR shaders. Ordinary playback must not rebuild the shader list. */
   fun clear() {
-    HdrToysProfile.allMpvShaderPaths
-      .toList()
-      .asReversed()
-      .forEach { shaderPath ->
-        val _ = runCatching { shaderRuntime.command("change-list", "glsl-shaders", "remove", shaderPath) }
-      }
-    HdrToysProfile.allShaderPaths.forEach { relPath ->
-      val absolutePath = File(shadersRoot, relPath).absolutePath
-      val _ = runCatching { shaderRuntime.command("change-list", "glsl-shaders", "remove", absolutePath) }
-    }
-    val _ =
-      runCatching {
-        val activeShaders = shaderRuntime.getPropertyString("glsl-shaders")
-        if (!activeShaders.isNullOrEmpty()) {
-          val remaining =
-            activeShaders
-              .split(":")
-              .map { it.trim() }
-              .filter { path -> path.isNotEmpty() && !path.contains("hdr-toys") }
-          shaderRuntime.setPropertyString("glsl-shaders", remaining.joinToString(":"))
-        }
-      }
+    val _ = runCatching { clearActiveHdrToysShaders(shaderRuntime, shadersRoot.absolutePath) }
   }
 
   private fun requiredShadersExist(): Boolean =
