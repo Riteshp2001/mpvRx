@@ -3,10 +3,7 @@ package app.gyrolet.mpvrx.ui.background
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -47,16 +44,8 @@ internal fun DrawScope.drawCircles(
         ay + sin(ang) * orbit * 1.35f + tilt.y * travel * depth,
       )
     val color = p.accent(i)
-    val breath = 0.86f + 0.14f * sin(t * 0.3f + i * 1.8f)
-    drawCircle(
-      Brush.radialGradient(
-        listOf(color.copy(alpha = (0.08f + 0.10f * depth) * breath), color.copy(alpha = 0.025f)),
-        center = c - Offset(r * 0.25f, r * 0.3f),
-        radius = r * 1.5f,
-      ),
-      radius = r,
-      center = c,
-    )
+    val breath = 0.86f + 0.14f * sin(t * (0.18f + 0.16f * depth) + i * 1.8f)
+    drawLight(p.lens[i % 3], c, r * 1.12f, (0.08f + 0.10f * depth) * breath)
     drawCircle(
       color.copy(alpha = (0.12f + 0.14f * depth) * breath),
       radius = r,
@@ -87,7 +76,7 @@ internal fun DrawScope.drawRings(
         tilt.y * travel * (s + 1) * 0.5f
     val color = p.accent(s)
     for (k in 0 until 5) {
-      val ph = fract(t / 11f + k / 5f + hash01(s, 12))
+      val ph = fract(t / (10f + s) + k / 5f + hash01(s, 12))
       val fade = (1f - ph)
       val radius = reach * (1f - fade * fade)
       val alpha = fade * fade * 0.46f * smoothstep(0f, 0.08f, ph)
@@ -98,16 +87,7 @@ internal fun DrawScope.drawRings(
         style = Stroke(width = (1f + 2.2f * fade).dp.toPx()),
       )
     }
-    val source = Offset(cx, cy)
-    drawCircle(
-      Brush.radialGradient(
-        listOf(color.copy(alpha = 0.12f), Color.Transparent),
-        center = source,
-        radius = 28.dp.toPx(),
-      ),
-      radius = 28.dp.toPx(),
-      center = source,
-    )
+    drawLight(p.haze[s], Offset(cx, cy), 32.dp.toPx(), 0.14f)
   }
 }
 
@@ -139,10 +119,10 @@ internal fun DrawScope.drawShapes(
     val life = fract(hash01(i, 2) + t * (0.008f + 0.012f * depth))
     val center =
       Offset(
-        size.width * hash01(i, 3) + sin(t * 0.18f + i * 1.7f) * 22.dp.toPx() + tilt.x * 24.dp.toPx() * depth,
+        size.width * hash01(i, 3) + driftAt(t * 0.16f, i) * 22.dp.toPx() + tilt.x * 24.dp.toPx() * depth,
         size.height * (1.1f - 1.2f * life) + tilt.y * 24.dp.toPx() * depth,
       )
-    val spin = t * (if (i % 2 == 0) 7f else -9f) + hash01(i, 5) * 360f
+    val spin = (t + driftAt(t * 0.22f, i)) * (if (i % 2 == 0) 7f else -9f) + hash01(i, 5) * 360f
     val edge = smoothstep(0f, 0.12f, life) * smoothstep(1f, 0.88f, life)
     val path = SoftShapePaths[i % SoftShapePaths.size]
     val color = p.accent(i)
@@ -179,7 +159,7 @@ internal fun DrawScope.drawGrid(
   val rows = (h / gap).toInt() + 2
   val ox = tilt.x * 10.dp.toPx() - gap * 0.5f
   val oy = tilt.y * 10.dp.toPx() - gap * 0.5f
-  val c1 = Offset(w * (0.5f + 0.35f * sin(t * 0.11f)), h * (0.35f + 0.2f * cos(t * 0.09f)))
+  val c1 = Offset(w * (0.5f + 0.35f * sin(t * 0.11f + 0.24f * driftAt(t * 0.11f, 29))), h * (0.35f + 0.2f * cos(t * 0.09f)))
   val c2 = Offset(w * (0.5f + 0.4f * cos(t * 0.07f + 2f)), h * (0.7f + 0.15f * sin(t * 0.13f)))
   val wavelength = gap * 9f
   for (r in 0 until rows) {
@@ -221,24 +201,11 @@ internal fun DrawScope.drawLava(
       h * (0.5f + 0.42f * sin(t * (0.045f + 0.035f * hash01(i, 4)) + hash01(i, 5) * TAU)) +
         tilt.y * 18.dp.toPx() * depth
     val r = base * (0.15f + 0.14f * hash01(i, 6)) * (1f + 0.10f * sin(t * 0.55f + i * 1.3f))
-    val stretch = 1f + 0.25f * cos(t * 0.24f + i * 0.9f)
-    val color = p.accent(i)
+    val stretch = 1f + 0.20f * cos(t * 0.24f + i * 0.9f) + 0.08f * driftAt(t * 0.21f, i)
     val center = Offset(cx, cy)
     rotate(sin(t * 0.16f + i) * 18f, pivot = center) {
       scale(scaleX = 1f / stretch, scaleY = stretch, pivot = center) {
-        drawCircle(
-          brush =
-            Brush.radialGradient(
-              0f to color.copy(alpha = 0.42f),
-              0.42f to color.copy(alpha = 0.28f),
-              0.78f to color.copy(alpha = 0.08f),
-              1f to Color.Transparent,
-              center = center,
-              radius = r,
-            ),
-          radius = r,
-          center = center,
-        )
+        drawLight(p.haze[i % 3], center, r * 1.3f, 0.36f)
       }
     }
   }
@@ -262,38 +229,11 @@ internal fun DrawScope.drawBokeh(
       h * (0.08f + 0.84f * hash01(i, 3)) + sin(t * (0.18f + 0.1f * hash01(i, 4)) + i) * 22.dp.toPx() +
         tilt.y * 30.dp.toPx() * (0.3f + depth)
     val edge = smoothstep(0f, 0.10f, f) * smoothstep(1f, 0.90f, f)
-    val color = p.accent(i + 1)
-    val breath = 0.75f + 0.25f * sin(t * 0.24f + i * 2.1f)
-    val c = Offset(x, y)
-    drawCircle(
-      brush =
-        Brush.radialGradient(
-          colorStops =
-            arrayOf(
-              0f to color.copy(alpha = 0.035f * edge),
-              0.66f to color.copy(alpha = 0.075f * edge),
-              1f to color.copy(alpha = (0.15f + 0.09f * depth) * edge * breath),
-            ),
-          center = c,
-          radius = r,
-        ),
-      radius = r,
-      center = c,
-    )
-    drawCircle(
-      color.copy(alpha = 0.16f * edge * breath),
-      radius = r,
-      center = c,
-      style = Stroke(width = (1f + depth).dp.toPx()),
-    )
-    drawArc(
-      color = color.copy(alpha = 0.22f * edge * breath),
-      startAngle = 205f + 12f * sin(t * 0.2f + i),
-      sweepAngle = 65f,
-      useCenter = false,
-      topLeft = c - Offset(r, r),
-      size = Size(r * 2f, r * 2f),
-      style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
-    )
+    val breath = 0.85f + 0.15f * sin(t * (0.12f + 0.14f * depth) + i * 2.1f)
+    val center = Offset(x, y)
+    val light = (i + 1) % 3
+    val opacity = edge * breath * (0.12f + 0.16f * depth)
+    drawLight(p.haze[light], center, r * 1.7f, opacity * 0.42f)
+    drawLight(p.lens[light], center, r, opacity)
   }
 }

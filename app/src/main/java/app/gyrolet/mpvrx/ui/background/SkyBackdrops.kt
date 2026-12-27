@@ -27,28 +27,8 @@ internal fun DrawScope.drawSpace(
   // Nebulae sit behind the stars and barely move
   val n1 = Offset(w * (0.25f + 0.05f * sin(t * 0.03f)), h * 0.30f) + Offset(tilt.x * 8.dp.toPx(), tilt.y * 8.dp.toPx())
   val n2 = Offset(w * (0.80f + 0.05f * cos(t * 0.025f)), h * 0.72f) + Offset(tilt.x * 8.dp.toPx(), tilt.y * 8.dp.toPx())
-  drawCircle(
-    brush =
-      Brush.radialGradient(
-        listOf(p.primary.copy(alpha = 0.16f), Color.Transparent),
-        center = n1,
-        radius =
-          base * 0.75f,
-      ),
-    radius = base * 0.75f,
-    center = n1,
-  )
-  drawCircle(
-    brush =
-      Brush.radialGradient(
-        listOf(p.tertiary.copy(alpha = 0.13f), Color.Transparent),
-        center = n2,
-        radius =
-          base * 0.7f,
-      ),
-    radius = base * 0.7f,
-    center = n2,
-  )
+  drawLight(p.haze[0], n1, base * 0.75f, 0.16f)
+  drawLight(p.haze[2], n2, base * 0.7f, 0.13f)
 
   for (i in 0 until backdropCount(112, minimum = 58, maximum = 152)) {
     val layer = i % 3 // 0 far, 2 near
@@ -62,7 +42,7 @@ internal fun DrawScope.drawSpace(
     drawCircle(starColor.copy(alpha = (0.25f + 0.55f * depth) * tw), radius = r, center = Offset(x, y))
     if (layer == 2 && hash01(i, 5) > 0.8f) {
       // A few near stars get a soft halo
-      drawCircle(starColor.copy(alpha = 0.06f * tw), radius = r * 4f, center = Offset(x, y))
+      drawLight(p.haze[0], Offset(x, y), r * 5f, 0.24f * tw)
       val sparkle = starColor.copy(alpha = 0.20f * tw)
       drawLine(sparkle, Offset(x - r * 2.5f, y), Offset(x + r * 2.5f, y), strokeWidth = 0.7.dp.toPx())
       drawLine(sparkle, Offset(x, y - r * 2.5f), Offset(x, y + r * 2.5f), strokeWidth = 0.7.dp.toPx())
@@ -75,7 +55,8 @@ internal fun DrawScope.drawSpace(
   if (u in 0f..1f) {
     val sx = w * (0.15f + 0.7f * hash01(slot, 21))
     val sy = h * (0.05f + 0.35f * hash01(slot, 22))
-    val dir = Offset(0.82f, 0.57f)
+    val angle = 0.38f + 0.44f * hash01(slot, 23)
+    val dir = Offset(cos(angle), sin(angle))
     val travel = base * 0.9f * u
     val head = Offset(sx + dir.x * travel, sy + dir.y * travel)
     val tail = Offset(head.x - dir.x * base * 0.22f, head.y - dir.y * base * 0.22f)
@@ -102,7 +83,7 @@ private fun mote(
   w: Float,
   h: Float,
 ): Offset {
-  val sway = 0.12f * sin(u * TAU * 1.4f + i * 1.9f)
+  val sway = 0.08f * sin(u * TAU * 1.4f + i * 1.9f) + 0.04f * driftAt(u * 6f, i)
   return Offset(w * (0.04f + 0.92f * hash01(i, 3) + sway), h * (1.06f - 1.12f * u))
 }
 
@@ -166,7 +147,7 @@ internal fun DrawScope.drawConstellation(
   for (i in 0 until count) {
     val vx = (hash01(i, 11) - 0.5f) * 0.012f
     val vy = (hash01(i, 12) - 0.5f) * 0.012f
-    val fx = fract(hash01(i, 1) + t * vx)
+    val fx = fract(hash01(i, 1) + t * vx + 0.02f * driftAt(t * 0.12f, i))
     val fy = fract(hash01(i, 2) + t * vy)
     xs[i] = fx * w + shift.x
     ys[i] = fy * h + shift.y

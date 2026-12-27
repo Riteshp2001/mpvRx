@@ -117,7 +117,7 @@ internal fun DrawScope.drawHalloween(
     val dir = if (i % 2 == 0) -1f else 1f
     val x = if (dir < 0f) w * (1.12f - 1.24f * u) else w * (-0.12f + 1.24f * u)
     val y = h * (0.08f + 0.42f * hash01(i, 4)) + sin(u * TAU * 3f + i) * 26.dp.toPx() + tilt.y * 12.dp.toPx()
-    val flap = sin(t * 9f + i * 1.7f)
+    val flap = sin(t * (10f + 4f * hash01(i, 5)) + i * 1.7f)
     val bat = path.apply { rewind() }
     val fade = smoothstep(0f, 0.08f, u) * smoothstep(1f, 0.92f, u)
     for (sg in -1..1 step 2) {
@@ -167,16 +167,7 @@ private const val FW_RISE = 0.8f
 private const val FW_BURST = 2.8f
 private const val FW_SPARKS = 34
 
-private fun sparkOffset(
-  angle: Float,
-  speed: Float,
-  age: Float,
-  gravity: Float,
-): Offset {
-  // Drag makes the spark decelerate; gravity pulls it down once it has slowed
-  val travel = speed * (1f - exp(-2.4f * age)) / 2.4f * 2.6f
-  return Offset(cos(angle) * travel, sin(angle) * travel + gravity * age * age)
-}
+private fun sparkTravel(age: Float) = (1f - exp(-2.4f * age)) / 2.4f * 2.6f
 
 /** A rocket climbs, bursts into a ring of sparks that droop and fade; a new one every 2.4 s. */
 internal fun DrawScope.drawFireworks(
@@ -231,13 +222,22 @@ internal fun DrawScope.drawFireworks(
       )
     }
     val gravity = base * 0.035f
+    // Each burst shares the same drag, gravity and crosswind. Only velocity varies per spark.
+    val wind = base * 0.018f * driftAt(k.toFloat(), 31)
+    val tailAge = (a - 0.07f).coerceAtLeast(0f)
+    val headOrigin = Offset(cx + wind * a, cy + gravity * a * a)
+    val tailOrigin = Offset(cx + wind * tailAge, cy + gravity * tailAge * tailAge)
+    val headTravel = sparkTravel(a)
+    val tailTravel = sparkTravel(tailAge)
+    val opacity = (1f - life).pow(1.4f)
     val sparks = backdropCount(FW_SPARKS, minimum = 22, maximum = 46)
     for (i in 0 until sparks) {
       val ang = i * TAU / sparks + hash01(i, k) * 0.12f
       val speed = base * (0.17f + 0.12f * hash01(i, k + 77))
-      val head = Offset(cx, cy) + sparkOffset(ang, speed, a, gravity)
-      val tail = Offset(cx, cy) + sparkOffset(ang, speed, (a - 0.07f).coerceAtLeast(0f), gravity)
-      val fade = (1f - life).pow(1.4f) * (0.85f + 0.15f * sin(a * 7f + i))
+      val velocity = Offset(cos(ang), sin(ang)) * speed
+      val head = headOrigin + velocity * headTravel
+      val tail = tailOrigin + velocity * tailTravel
+      val fade = opacity * (0.85f + 0.15f * sin(a * 7f + i))
       drawLine(color.copy(alpha = 0.55f * fade), tail, head, strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
       drawCircle(color.copy(alpha = 0.95f * fade), radius = 1.5.dp.toPx(), center = head)
     }
@@ -247,6 +247,9 @@ internal fun DrawScope.drawFireworks(
 // ---------------------------------------------------------------- Winter -----------------
 
 private val BulbColors = listOf(Color(0xFFFF4D4D), Color(0xFFFFC83D), Color(0xFF4DD2FF), Color(0xFF7CFF6B))
+private val bulbHalos = BulbColors.map { color ->
+  Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center = Offset.Zero, radius = 1f)
+}
 
 /** Snowfall under a string of blinking festive lights, with a cold glow rising from the bottom. */
 internal fun DrawScope.drawWinter(
@@ -275,7 +278,7 @@ internal fun DrawScope.drawWinter(
   // Two garlands, the second shifted so the swags interleave
   for (line in 0 until 2) {
     val swags = 4
-    val sag = 22.dp.toPx()
+    val sag = (22f + 1.4f * driftAt(t * 0.42f, line)).dp.toPx()
     val topY = (10 + 26 * line).dp.toPx() + tilt.y * 6.dp.toPx()
     val wire = path.apply { rewind() }
     val steps = 40
@@ -293,7 +296,7 @@ internal fun DrawScope.drawWinter(
       val y = topY + sag * abs(sin(phase * PI.toFloat())) + 5.dp.toPx()
       val blink = 0.55f + 0.45f * wave01(t * 0.8f + b * 0.65f + line * 2f)
       val c = BulbColors[(b + line) % BulbColors.size]
-      drawCircle(c.copy(alpha = 0.22f * blink), radius = 11.dp.toPx(), center = Offset(x, y))
+      drawLight(bulbHalos[(b + line) % bulbHalos.size], Offset(x, y), 15.dp.toPx(), 0.44f * blink)
       drawCircle(c.copy(alpha = 0.55f + 0.4f * blink), radius = 2.6.dp.toPx(), center = Offset(x, y))
     }
   }
@@ -375,7 +378,7 @@ internal fun DrawScope.drawDiwali(
   for (k in 0 until count) {
     val x = w * (0.5f + (k - (count - 1) / 2f) * 0.19f)
     val y = h - 38.dp.toPx()
-    val flick = 0.9f + 0.10f * sin(t * 4f + k * 2.1f) + 0.04f * sin(t * 7f + k)
+    val flick = 0.9f + 0.10f * sin(t * 4f + k * 2.1f) + 0.04f * driftAt(t * 5f, k)
     val sway = sin(t * 3.2f + k) * s * 0.10f
     val fh = s * 1.05f * flick
     val fw = s * 0.30f
@@ -471,7 +474,7 @@ internal fun DrawScope.drawHoli(
   // Loose dust in the air
   for (i in 0 until backdropCount(30, minimum = 18, maximum = 42)) {
     val u = fract(hash01(i, 21) + t * (0.012f + 0.02f * hash01(i, 22)))
-    val dx = w * fract(hash01(i, 23) + sin(t * 0.1f + i) * 0.02f)
+    val dx = w * (hash01(i, 23) + driftAt(t * 0.18f, i) * 0.025f)
     val dy = h * (1.03f - 1.06f * u)
     val a = smoothstep(0f, 0.1f, u) * smoothstep(1f, 0.85f, u)
     val color = GulalPalette[i % GulalPalette.size]

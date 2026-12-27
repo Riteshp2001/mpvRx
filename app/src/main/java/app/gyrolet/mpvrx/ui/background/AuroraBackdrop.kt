@@ -1,12 +1,11 @@
 package app.gyrolet.mpvrx.ui.background
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
@@ -22,38 +21,35 @@ internal fun DrawScope.drawAurora(
   val h = size.height
   val shift = Offset(tilt.x * 18.dp.toPx(), tilt.y * 12.dp.toPx())
   val glow = Offset(w * (0.66f + 0.12f * sin(t * 0.08f)), h * 0.22f) + shift * 0.4f
-  drawCircle(
-    Brush.radialGradient(listOf(p.primary.copy(alpha = 0.14f), Color.Transparent), center = glow, radius = w * 0.85f),
-    radius = w * 0.85f,
-    center = glow,
-  )
-  for (ribbon in 0 until 4) {
-    val phase = t * (0.10f + ribbon * 0.018f) + ribbon * 1.7f
-    val centerY = h * (0.24f + ribbon * 0.13f) + shift.y
-    val amplitude = h * (0.07f + 0.025f * sin(phase * 0.7f))
+  drawLight(p.haze[0], glow, w * 0.85f, 0.16f)
+  // Each fold has a narrow lower edge and a long wash of light above it.
+  for (ribbon in 0 until 3) {
+    val phase = t * (0.12f + ribbon * 0.023f) + ribbon * 1.7f + 0.32f * driftAt(t * 0.16f, ribbon)
+    val centerY = h * (0.32f + ribbon * 0.13f) + shift.y
+    val amplitude = h * (0.055f + 0.018f * sin(phase * 0.7f))
+    val height = h * (0.24f + 0.035f * cos(phase))
+    val tint = lerp(p.accent(ribbon), Color(0xFF65EDBC), if (ribbon == 1) 0.15f else 0.62f)
+    val brush = Brush.verticalGradient(
+      0f to tint.copy(alpha = 0f),
+      0.55f to tint.copy(alpha = 0.055f),
+      0.88f to tint.copy(alpha = 0.18f),
+      1f to tint.copy(alpha = 0.04f),
+      startY = centerY - height,
+      endY = centerY + amplitude,
+    )
     path.rewind()
-    val steps = 32
+    val steps = 64
     for (step in 0..steps) {
-      val x = w * (-0.12f + 1.24f * step / steps) + shift.x
       val u = step.toFloat() / steps
-      val y = centerY + sin(u * TAU * 0.8f + phase) * amplitude + cos(u * TAU * 1.5f - phase * 0.8f) * amplitude * 0.3f
+      val x = w * (-0.15f + 1.30f * u) + shift.x
+      val fold = sin(u * TAU + phase) + 0.31f * cos(u * TAU * 2.3f - phase)
+      val y = centerY + amplitude * fold
       if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
-    val color = p.accent(ribbon)
-    val breath = 0.75f + 0.25f * sin(t * 0.24f + ribbon)
-    val brush =
-      Brush.horizontalGradient(
-        0f to Color.Transparent,
-        0.25f to color.copy(alpha = 0.28f * breath),
-        0.65f to p.accent(ribbon + 1).copy(alpha = 0.24f * breath),
-        1f to Color.Transparent,
-        startX = 0f,
-        endX = w,
-      )
-    // Soft translucent curtains with a readable, narrow core; still no blur pass.
-    drawPath(path, brush, style = Stroke(width = (32f + ribbon * 7f).dp.toPx(), cap = StrokeCap.Round), alpha = 0.32f)
-    drawPath(path, brush, style = Stroke(width = (12f + ribbon * 3f).dp.toPx(), cap = StrokeCap.Round), alpha = 0.62f)
-    drawPath(path, brush, style = Stroke(width = (2.5f + ribbon).dp.toPx(), cap = StrokeCap.Round))
+    path.lineTo(w * 1.15f + shift.x, centerY - height)
+    path.lineTo(-w * 0.15f + shift.x, centerY - height)
+    path.close()
+    drawPath(path, brush, alpha = 0.8f + 0.2f * sin(phase))
   }
   for (i in 0 until backdropCount(26, minimum = 15, maximum = 34)) {
     val center = Offset(w * hash01(i, 31), h * hash01(i, 32)) + shift * (0.25f + 0.35f * hash01(i, 33))

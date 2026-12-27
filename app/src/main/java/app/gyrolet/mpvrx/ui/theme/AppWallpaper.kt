@@ -33,6 +33,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -234,12 +235,14 @@ fun WallpaperImage(
         contentScale = ContentScale.Crop,
         modifier =
           Modifier
-            .fillMaxSize()
+            // The defocused fill needs only a quarter of the pixels of the sharp image.
+            .align(Alignment.Center)
+            .fillMaxSize(0.5f)
             .graphicsLayer {
-              scaleX = 1.12f
-              scaleY = 1.12f
+              scaleX = 2.24f
+              scaleY = 2.24f
               alpha = 0.72f * safeAlpha
-            }.blur(28.dp),
+            }.blur(14.dp),
       )
     }
     Image(
@@ -380,11 +383,17 @@ suspend fun saveWallpaperCopy(
 fun loadWallpaperBitmap(
   context: android.content.Context,
   wallpaperUri: String,
+  maxDimension: Int = MAX_WALLPAPER_DIMENSION_PX,
 ): Bitmap? =
   runCatching {
     WallpaperPreset.fromUri(wallpaperUri)?.let {
       val (presetW, presetH) = presetTargetSize(context)
-      return@runCatching createWallpaperPresetBitmap(it, presetW, presetH)
+      val scale = minOf(1f, maxDimension.toFloat() / maxOf(presetW, presetH))
+      return@runCatching createWallpaperPresetBitmap(
+        it,
+        (presetW * scale).toInt().coerceAtLeast(2),
+        (presetH * scale).toInt().coerceAtLeast(2),
+      )
     }
     val uri = Uri.parse(wallpaperUri)
     if (uri.scheme.equals("file", ignoreCase = true)) {
@@ -419,7 +428,7 @@ fun loadWallpaperBitmap(
     decode(bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
     var sampleSize = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > MAX_WALLPAPER_DIMENSION_PX) {
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > maxDimension.coerceAtLeast(1)) {
       sampleSize *= 2
     }
     decode(BitmapFactory.Options().apply { inSampleSize = sampleSize })

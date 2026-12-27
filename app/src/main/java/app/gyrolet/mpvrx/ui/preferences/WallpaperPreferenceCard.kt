@@ -184,7 +184,7 @@ private fun loadWallpaperThumbnail(
   context: Context,
   wallpaperUri: String,
 ): Bitmap? {
-  val full = loadWallpaperBitmap(context, wallpaperUri) ?: return null
+  val full = loadWallpaperBitmap(context, wallpaperUri, maxDimension = 960) ?: return null
   val targetWidth = 240
   if (full.width <= targetWidth) return full
   val targetHeight = (full.height * (targetWidth / full.width.toFloat())).toInt().coerceAtLeast(1)

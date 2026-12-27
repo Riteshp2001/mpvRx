@@ -13,13 +13,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -28,7 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import kotlin.math.PI
-import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -51,6 +53,36 @@ internal class BackdropPalette(
   val ink: Color,
   val isDark: Boolean,
 ) {
+  // A brush is defined in local coordinates so moving lights can share the same shader.
+  val haze by lazy {
+    Array(3) { i ->
+      val color = accent(i)
+      Brush.radialGradient(
+        0f to color,
+        0.28f to color.copy(alpha = 0.62f),
+        0.65f to color.copy(alpha = 0.14f),
+        1f to color.copy(alpha = 0f),
+        center = Offset.Zero,
+        radius = 1f,
+      )
+    }
+  }
+
+  val lens by lazy {
+    Array(3) { i ->
+      val color = accent(i)
+      Brush.radialGradient(
+        0f to color.copy(alpha = 0.62f),
+        0.59f to color.copy(alpha = 0.68f),
+        0.76f to color.copy(alpha = 0.82f),
+        0.9f to color.copy(alpha = 0.24f),
+        1f to color.copy(alpha = 0f),
+        center = Offset.Zero,
+        radius = 1f,
+      )
+    }
+  }
+
   fun accent(i: Int): Color =
     when (((i % 3) + 3) % 3) {
       0 -> primary
@@ -84,16 +116,20 @@ internal fun rememberBackdropClock(running: Boolean = true): State<Float> {
     if (!running) return@LaunchedEffect
     lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       var last = -1L
-      var elapsed = 0f
+      var elapsed = 0L
       while (true) {
         androidx.compose.runtime.withFrameNanos { now ->
           if (last >= 0L) {
             // Coalesce display refreshes instead of invalidating a full-screen canvas at 120 Hz.
             // Keep the real elapsed time so motion stays the same on 60/90/120 Hz panels.
-            elapsed += ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-            if (elapsed >= 1f / 30f) {
-              clock.floatValue += elapsed
-              elapsed = 0f
+            elapsed += (now - last).coerceIn(0L, 100_000_000L)
+            // Carry small refresh-clock rounding errors across ticks to avoid alternating
+            // between two and three display frames at 60 Hz.
+            val interval = 1_000_000_000L / 30
+            if (elapsed >= interval - 100_000L) {
+              val ticks = ((elapsed + 100_000L) / interval).coerceAtLeast(1L)
+              clock.floatValue += ticks / 30f
+              elapsed -= interval * ticks
             }
           }
           last = now
@@ -104,16 +140,20 @@ internal fun rememberBackdropClock(running: Boolean = true): State<Float> {
   return clock
 }
 
+// Sensor callbacks run on the main thread. Sample their latest value on the next animation
+// tick so a sensor event never schedules a second full-screen draw between ticks.
+private class TiltSample(var value: Offset = Offset.Zero)
+
 /**
  * Device tilt as a value in -1..1 on both axes (x: right-down positive, y: top-toward-you
  * positive), eased so a shaky hand does not make the artwork shiver. Stays at zero when
  * [enabled] is false or the device has no gravity/accelerometer.
  */
 @Composable
-internal fun rememberTilt(enabled: Boolean): State<Offset> {
+private fun rememberTilt(enabled: Boolean): TiltSample {
   val context = LocalContext.current
   val lifecycle = LocalLifecycleOwner.current
-  val tilt = remember { mutableStateOf(Offset.Zero) }
+  val tilt = remember(enabled) { TiltSample() }
   val view = LocalView.current
   DisposableEffect(enabled, lifecycle, context, view) {
     if (!enabled) {
@@ -125,8 +165,9 @@ internal fun rememberTilt(enabled: Boolean): State<Offset> {
       manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
         ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    var ex = 0f
-    var ey = 0f
+    var ex = tilt.value.x
+    var ey = tilt.value.y
+    var lastSample = 0L
     val listener =
       object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
@@ -144,11 +185,13 @@ internal fun rememberTilt(enabled: Boolean): State<Offset> {
             }
           val tx = (-gx / TILT_FULL_SCALE).coerceIn(-1f, 1f)
           val ty = ((gy - REST_PITCH) / TILT_FULL_SCALE).coerceIn(-1f, 1f)
-          ex += (tx - ex) * EASE
-          ey += (ty - ey) * EASE
-          // Keep tiny sensor noise out of the draw loop.
-          val cur = tilt.value
-          if (abs(ex - cur.x) > 0.005f || abs(ey - cur.y) > 0.005f) tilt.value = Offset(ex, ey)
+          // Gravity sensor rates vary by device. Match the response time across sample rates.
+          val elapsed = ((event.timestamp - lastSample) / 1_000_000_000f).coerceIn(0f, 0.08f)
+          lastSample = event.timestamp
+          val response = 1f - exp(-elapsed / TILT_RESPONSE_SECONDS)
+          ex += (tx - ex) * response
+          ey += (ty - ey) * response
+          tilt.value = Offset(ex, ey)
         }
 
         override fun onAccuracyChanged(
@@ -167,10 +210,6 @@ internal fun rememberTilt(enabled: Boolean): State<Offset> {
         }
       }
     lifecycle.lifecycle.addObserver(observer)
-    // The picker is usually opened while already resumed, without another ON_RESUME event.
-    if (lifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && sensor != null) {
-      manager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-    }
 
     onDispose {
       lifecycle.lifecycle.removeObserver(observer)
@@ -182,7 +221,7 @@ internal fun rememberTilt(enabled: Boolean): State<Offset> {
 
 private const val TILT_FULL_SCALE = 5f
 private const val REST_PITCH = 6f // phone held upright reads ~6 m/s^2 on the y axis
-private const val EASE = 0.12f
+private const val TILT_RESPONSE_SECONDS = 0.18f
 
 /**
  * Canvas that redraws from the clock and tilt without recomposing: both are read inside the draw
@@ -216,6 +255,15 @@ internal class BackdropDrawingState {
 }
 
 internal const val CONSTELLATION_STARS = 34
+
+internal fun DrawScope.drawLight(brush: Brush, center: Offset, radius: Float, alpha: Float) {
+  if (alpha <= 0.001f || radius <= 0f) return
+  translate(center.x, center.y) {
+    scale(radius, radius, pivot = Offset.Zero) {
+      drawCircle(brush, radius = 1f, center = Offset.Zero, alpha = alpha)
+    }
+  }
+}
 
 /** Shared by the live background and its static picker illustration. */
 internal fun DrawScope.drawBackdrop(
@@ -265,6 +313,15 @@ internal fun DrawScope.backdropCount(
     sqrt((size.width * size.height / referenceArea).coerceAtLeast(0f))
       .coerceIn(0.55f, 1.35f)
   return (base * fraction).toInt().coerceIn(minimum, maximum.coerceAtLeast(minimum))
+}
+
+/** Continuous, seeded drift between gusts. Both velocity and acceleration match at seams. */
+internal fun driftAt(time: Float, seed: Int): Float {
+  val index = floor(time).toInt()
+  val u = time - index
+  val weight = u * u * u * (u * (6f * u - 15f) + 10f)
+  val from = hash01(index, seed)
+  return 2f * (from + (hash01(index + 1, seed) - from) * weight) - 1f
 }
 
 /** Fraction part, always in 0..1 (also for negatives). */
