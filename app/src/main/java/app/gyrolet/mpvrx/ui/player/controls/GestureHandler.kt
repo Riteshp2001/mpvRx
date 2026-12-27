@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -76,6 +77,8 @@ private const val CENTER_SINGLE_TAP_VERTICAL_EDGE_FRACTION = 0.35f
 
 // How long a seek chip stays up after the finger lifts.
 private const val HORIZONTAL_SEEK_UPDATE_LINGER_MS = 300L
+private const val VOLUME_PERCENT_PER_WHEEL_TICK = 5f
+private const val BRIGHTNESS_PERCENT_PER_WHEEL_TICK = 1f
 
 private data class TapSeekFeedback(
   val region: String,
@@ -279,7 +282,17 @@ fun GestureHandler(
   val currentVolumePercent by viewModel.currentVolumePercent.collectAsState()
   val currentMPVVolume by PlaybackSession.propInt["volume"].collectAsState()
   val currentBrightness by viewModel.currentBrightness.collectAsState()
-  val volumeBoostingCap = audioPreferences.volumeBoostCap.get()
+  val volumeBoostingCap by audioPreferences.volumeBoostCap.collectAsState()
+  val latestMpvVolume by rememberUpdatedState(currentMPVVolume)
+  val latestVolumeBoostingCap by rememberUpdatedState(volumeBoostingCap)
+  val latestBrightnessGesture by rememberUpdatedState(brightnessGesture)
+  val latestVolumeGesture by rememberUpdatedState(volumeGesture)
+  val latestSwapVolumeAndBrightness by rememberUpdatedState(swapVolumeAndBrightness)
+  val latestAreControlsLocked by rememberUpdatedState(areControlsLocked)
+  val latestStatisticsScrolling by rememberUpdatedState(statisticsScrolling)
+  val latestAnyPanelShown by rememberUpdatedState(anyPanelShown)
+  val latestSettingsPanelShown by rememberUpdatedState(settingsPanelShown)
+  val latestAllowGesturesInPanels by rememberUpdatedState(allowGesturesInPanels)
   val actionHaptics =
     app.gyrolet.mpvrx.ui.utils
       .rememberAppHaptics()
@@ -1831,7 +1844,99 @@ fun GestureHandler(
         }
       }
 
-  Box(modifier = modifier.fillMaxSize().then(playlistSwipeModifier)) {
+  val mouseWheelGestureModifier =
+    Modifier.pointerInput(mediaGeneration) {
+      awaitPointerEventScope {
+        var volumeScrollAccumulator = 0f
+        var brightnessScrollAccumulator = 0f
+        while (true) {
+          val event = awaitPointerEvent()
+          if (event.type != PointerEventType.Scroll) continue
+          val change = event.changes.firstOrNull() ?: continue
+          if (change.isConsumed) continue
+
+          val scrollY = change.scrollDelta.y
+          if (scrollY == 0f || !scrollY.isFinite()) continue
+          if (
+            latestAreControlsLocked ||
+            latestSettingsPanelShown ||
+            latestStatisticsScrolling ||
+            viewModel.sheetShown.value != Sheets.None ||
+            (latestAnyPanelShown && !latestAllowGesturesInPanels)
+          ) {
+            continue
+          }
+          if (!latestBrightnessGesture && !latestVolumeGesture) continue
+
+          val isLeftHalf = change.position.x < size.width / 2f
+          val adjustBrightness =
+            when {
+              latestVolumeGesture && latestBrightnessGesture ->
+                if (latestSwapVolumeAndBrightness) !isLeftHalf else isLeftHalf
+              latestBrightnessGesture -> true
+              else -> false
+            }
+
+          // Compose negates Android AXIS_VSCROLL so scrolling up produces a negative scrollDelta.y.
+          val scrollUpAmount = -scrollY
+          if (adjustBrightness) {
+            volumeScrollAccumulator = 0f
+            if (brightnessScrollAccumulator * scrollUpAmount < 0f) {
+              brightnessScrollAccumulator = 0f
+            }
+            brightnessScrollAccumulator += scrollUpAmount * BRIGHTNESS_PERCENT_PER_WHEEL_TICK
+            val step = brightnessScrollAccumulator.toInt()
+            if (step != 0) {
+              brightnessScrollAccumulator -= step
+              val current = viewModel.currentBrightness.value
+              val minPercent = if (viewModel.isAudioOnly.value) 0 else -75
+              val currentPercent = (current * 100f).roundToInt()
+              val targetPercent = (currentPercent + step).coerceIn(minPercent, 100)
+              val target = targetPercent / 100f
+              if (targetPercent != currentPercent) {
+                viewModel.changeBrightnessTo(target)
+                brightnessHaptics.move(current.coerceIn(0f, 1f), target.coerceIn(0f, 1f))
+              }
+              viewModel.displayBrightnessSlider()
+            }
+          } else {
+            brightnessScrollAccumulator = 0f
+            if (volumeScrollAccumulator * scrollUpAmount < 0f) {
+              volumeScrollAccumulator = 0f
+            }
+            volumeScrollAccumulator += scrollUpAmount * VOLUME_PERCENT_PER_WHEEL_TICK
+            val step = volumeScrollAccumulator.toInt()
+            if (step != 0) {
+              volumeScrollAccumulator -= step
+              val volPercent = viewModel.currentVolumePercent.value
+              val mpvVol = latestMpvVolume ?: 100
+              val boostCap = latestVolumeBoostingCap
+              val usingBoost =
+                boostCap > 0 &&
+                  volPercent == 100 &&
+                  (mpvVol > 100 || (mpvVol == 100 && step > 0))
+              if (usingBoost) {
+                val targetMpvVol = (mpvVol + step).coerceIn(100, 100 + boostCap)
+                if (targetMpvVol != mpvVol) {
+                  viewModel.changeMPVVolumeTo(targetMpvVol)
+                  volumeHaptics.move(mpvVol.toFloat(), targetMpvVol.toFloat())
+                }
+              } else {
+                val targetPercent = (volPercent + step).coerceIn(0, 100)
+                if (targetPercent != volPercent) {
+                  viewModel.changeVolumePercentTo(targetPercent)
+                  volumeHaptics.move(volPercent.toFloat(), targetPercent.toFloat())
+                }
+              }
+              viewModel.displayVolumeSlider()
+            }
+          }
+          change.consume()
+        }
+      }
+    }
+
+  Box(modifier = modifier.fillMaxSize().then(mouseWheelGestureModifier).then(playlistSwipeModifier)) {
     Box(modifier = backgroundGestureModifier)
     content()
   }
