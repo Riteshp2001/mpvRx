@@ -37,8 +37,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -153,7 +155,7 @@ fun JellyfinEditImagesSheet(
   var includeAllLanguages by remember(itemId) { mutableStateOf(false) }
 
   var showTitleSearch by remember(itemId) { mutableStateOf(false) }
-  var titleSearchQuery by remember(itemId) { mutableStateOf(itemTitle) }
+  val titleSearchQuery = remember(itemId) { TextFieldState(itemTitle) }
   var titleSearchResults by remember(itemId) { mutableStateOf<List<JellyfinIdentifyResult>>(emptyList()) }
   var titleSearching by remember(itemId) { mutableStateOf(false) }
   var titleSearchError by remember(itemId) { mutableStateOf<String?>(null) }
@@ -354,7 +356,7 @@ fun JellyfinEditImagesSheet(
   }
 
   fun searchCoversByTitle() {
-    val q = titleSearchQuery.trim()
+    val q = titleSearchQuery.text.toString().trim()
     if (q.isBlank() || titleSearching) return
     val searchableType =
       if (itemType in setOf("Movie", "Series", "BoxSet", "MusicAlbum", "Person")) itemType else "Movie"
@@ -489,17 +491,16 @@ fun JellyfinEditImagesSheet(
           verticalAlignment = Alignment.Top,
         ) {
           OutlinedTextField(
-            value = titleSearchQuery,
-            onValueChange = { titleSearchQuery = it },
+            state = titleSearchQuery,
             label = { Text("Search cover by title") },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { searchCoversByTitle() }),
+            onKeyboardAction = KeyboardActionHandler { searchCoversByTitle() },
             modifier = Modifier.weight(1f),
           )
           FilledTonalIconButton(
             onClick = ::searchCoversByTitle,
-            enabled = titleSearchQuery.isNotBlank() && !titleSearching,
+            enabled = titleSearchQuery.text.isNotBlank() && !titleSearching,
             shape = RoundedCornerShape(12.dp),
             modifier =
               Modifier

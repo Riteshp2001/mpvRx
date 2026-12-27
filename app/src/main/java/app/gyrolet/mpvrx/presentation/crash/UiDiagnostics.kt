@@ -62,7 +62,13 @@ object UiDiagnostics {
     preferences: AdvancedPreferences,
   ) {
     // Remove the obsolete duplicate log left by previous versions.
-    scope.launch(Dispatchers.IO) { runCatching { File(context.filesDir, "ui-diagnostics.log").delete() } }
+    scope.launch(Dispatchers.IO) {
+      try {
+        File(context.filesDir, "ui-diagnostics.log").delete()
+      } catch (_: SecurityException) {
+        // Cleanup is best effort; diagnostics must still initialize.
+      }
+    }
     refreshRateHz =
       runCatching {
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager

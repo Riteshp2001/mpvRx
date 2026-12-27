@@ -31,8 +31,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -118,11 +121,11 @@ fun JellyfinIdentifySheet(
 
   var itemType by remember(itemId) { mutableStateOf(initialItemType.ifBlank { "Movie" }) }
   var target by remember(itemId) { mutableStateOf<JellyfinIdentifyTarget?>(null) }
-  var searchName by remember(itemId, initialSearchName) { mutableStateOf(initialSearchName.orEmpty()) }
-  var yearText by remember(itemId) { mutableStateOf("") }
-  var albumArtist by remember(itemId) { mutableStateOf("") }
+  val searchName = remember(itemId, initialSearchName) { TextFieldState(initialSearchName.orEmpty()) }
+  val yearText = remember(itemId) { TextFieldState() }
+  val albumArtist = remember(itemId) { TextFieldState() }
   var providers by remember(itemId) { mutableStateOf<List<JellyfinExternalIdProvider>>(emptyList()) }
-  var providerIds by remember(itemId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+  var providerIds by remember(itemId) { mutableStateOf<Map<String, TextFieldState>>(emptyMap()) }
   var idsExpanded by remember(itemId) { mutableStateOf(false) }
 
   var results by remember(itemId) { mutableStateOf<List<JellyfinIdentifyResult>>(emptyList()) }
@@ -139,14 +142,14 @@ fun JellyfinIdentifySheet(
   val showYear = itemType !in NO_YEAR_TYPES
   val showAlbumArtist = itemType == "MusicAlbum"
   val isSquareArt = showAlbumArtist
-  val canSearch = !isSearching && (searchName.isNotBlank() || providerIds.values.any { it.isNotBlank() })
+  val canSearch = !isSearching && (searchName.text.isNotBlank() || providerIds.values.any { it.text.isNotBlank() })
 
   fun performSearch(overrideYear: String? = null) {
-    val effectiveYearText = overrideYear ?: yearText
-    val name = searchName.trim()
+    val effectiveYearText = overrideYear ?: yearText.text.toString()
+    val name = searchName.text.toString().trim()
     val year = if (showYear) effectiveYearText.toIntOrNull() else null
-    val artist = if (showAlbumArtist) albumArtist.trim().ifEmpty { null } else null
-    val filteredIds = providerIds.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
+    val artist = if (showAlbumArtist) albumArtist.text.toString().trim().ifEmpty { null } else null
+    val filteredIds = providerIds.mapValues { it.value.text.toString().trim() }.filterValues { it.isNotEmpty() }
     if (name.isBlank() && filteredIds.isEmpty()) return
 
     keyboardController?.hide()
@@ -182,19 +185,20 @@ fun JellyfinIdentifySheet(
     repository.getIdentifyTarget(server, itemId).onSuccess { loaded ->
       target = loaded
       if (loaded.type in IDENTIFIABLE_TYPES) itemType = loaded.type
-      if (searchName.isBlank()) searchName = loaded.name
+      if (searchName.text.isBlank()) searchName.setTextAndPlaceCursorAtEnd(loaded.name)
       val titleChanged =
         !initialSearchName.isNullOrBlank() && !initialSearchName.equals(loaded.name, ignoreCase = true)
-      if (!titleChanged && yearText.isBlank() && loaded.year != null) {
-        yearText = loaded.year.toString()
+      if (!titleChanged && yearText.text.isBlank() && loaded.year != null) {
+        yearText.setTextAndPlaceCursorAtEnd(loaded.year.toString())
       }
-      if (albumArtist.isBlank() && !loaded.albumArtist.isNullOrBlank()) albumArtist = loaded.albumArtist
+      if (albumArtist.text.isBlank() && !loaded.albumArtist.isNullOrBlank()) albumArtist.setTextAndPlaceCursorAtEnd(loaded.albumArtist)
     }
     if (!initialSearchName.isNullOrBlank()) {
       performSearch()
     }
     repository.getExternalIdProviders(server, itemId).onSuccess { loadedProviders ->
       providers = loadedProviders.filter { it.isSearchableFor(itemType) }
+      providerIds = providerIds + providers.associate { it.key to (providerIds[it.key] ?: TextFieldState()) }
     }
   }
 
@@ -334,22 +338,21 @@ fun JellyfinIdentifySheet(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         OutlinedTextField(
-          value = searchName,
-          onValueChange = { searchName = it },
+          state = searchName,
           label = { Text("Title") },
-          singleLine = true,
+          lineLimits = TextFieldLineLimits.SingleLine,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(onSearch = { performSearch() }),
+          onKeyboardAction = KeyboardActionHandler { performSearch() },
           modifier = Modifier.weight(1f),
         )
         if (showYear) {
           OutlinedTextField(
-            value = yearText,
-            onValueChange = { yearText = it.filter(Char::isDigit).take(4) },
+            state = yearText,
+            inputTransformation = JellyfinYearInputTransformation,
             label = { Text("Year") },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { performSearch() }),
+            onKeyboardAction = KeyboardActionHandler { performSearch() },
             modifier = Modifier.width(88.dp),
           )
         }
@@ -370,12 +373,11 @@ fun JellyfinIdentifySheet(
       if (showAlbumArtist) {
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
-          value = albumArtist,
-          onValueChange = { albumArtist = it },
+          state = albumArtist,
           label = { Text("Album Artist") },
-          singleLine = true,
+          lineLimits = TextFieldLineLimits.SingleLine,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(onSearch = { performSearch() }),
+          onKeyboardAction = KeyboardActionHandler { performSearch() },
           modifier = Modifier.fillMaxWidth(),
         )
       }
@@ -397,14 +399,11 @@ fun JellyfinIdentifySheet(
               ) {
                 rowProviders.forEach { provider ->
                   OutlinedTextField(
-                    value = providerIds[provider.key].orEmpty(),
-                    onValueChange = { value ->
-                      providerIds = providerIds + (provider.key to value)
-                    },
+                    state = providerIds.getValue(provider.key),
                     label = { Text(provider.name) },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { performSearch() }),
+                    onKeyboardAction = KeyboardActionHandler { performSearch() },
                     modifier = Modifier.weight(1f),
                   )
                 }
@@ -460,10 +459,10 @@ fun JellyfinIdentifySheet(
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (showYear && yearText.isNotBlank()) {
+            if (showYear && yearText.text.isNotBlank()) {
               FilledTonalButton(
                 onClick = {
-                  yearText = ""
+                  yearText.setTextAndPlaceCursorAtEnd("")
                   performSearch(overrideYear = "")
                 },
                 shape = CircleShape,

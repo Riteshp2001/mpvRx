@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +54,7 @@ import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.theme.spacing
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HdrScreenOutputPanel(
   viewModel: PlayerViewModel,
@@ -93,10 +96,11 @@ fun HdrScreenOutputPanel(
               Text(stringResource(R.string.hdr_preview_reset))
             }
           }
+          val peakSliderState = remember { SliderState((peak ?: 250).toFloat(), 0, 100f..1000f) }
+          peakSliderState.value = (peak ?: 250).toFloat()
           Slider(
-            value = (peak ?: 250).toFloat(),
+            state = peakSliderState,
             onValueChange = { viewModel.previewHdr(preview.copy(peakNits = it.roundToInt())) },
-            valueRange = 100f..1000f,
           )
         }
       }

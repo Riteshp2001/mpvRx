@@ -1330,7 +1330,7 @@ object PlaybackSession : MPVLib.EventObserver {
         !dolbyVisionFelActiveLocked(direct) &&
         downgradedHwdec != null &&
         selectedVideoTrackIsDolbyVisionProfile7Locked()
-    if (wantsCopy && downgradedHwdec != null) {
+    if (wantsCopy) {
       if (currentHwdec != downgradedHwdec) {
         Log.i(
           TAG,
