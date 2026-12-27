@@ -182,8 +182,10 @@ fun EqualizerSheet(
         checked = state.isEnabled,
         onChange = onEnabledChanged,
         modifier = Modifier.tvInitialFocus(initialFocusRequester),
+        horizontalInset = 0.dp,
+        contentHorizontalPadding = 16.dp,
       )
-      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
         listOf(R.string.equalizer_tab_tone, R.string.equalizer_tab_bands, R.string.autoeq_title).forEachIndexed {
           index,
           title,

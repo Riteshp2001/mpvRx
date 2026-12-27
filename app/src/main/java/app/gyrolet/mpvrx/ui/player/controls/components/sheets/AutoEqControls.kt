@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -45,6 +46,7 @@ import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppPickerSheet
 import app.gyrolet.mpvrx.presentation.components.AppTextField
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.AutoEq
@@ -81,15 +83,18 @@ internal fun AutoEqControls(
     onChange = { checked ->
       if (checked && profile == null) onChooseHeadphones() else preferences.autoEqEnabled.set(checked)
     },
+    horizontalInset = 0.dp,
+    contentHorizontalPadding = 16.dp,
   )
-  HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
+        .padding(top = 8.dp)
         .heightIn(min = 68.dp)
+        .clip(TrackShape)
         .clickable(onClick = onChooseHeadphones)
-        .padding(vertical = 12.dp),
+        .padding(horizontal = 16.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -106,29 +111,27 @@ internal fun AutoEqControls(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+      profile?.let {
+        Text(
+          stringResource(R.string.autoeq_preset_details, it.preampDb, it.bands.size),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
     }
     Icon(Icons.RoundedFilled.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp))
-  }
-  HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-  profile?.let {
-    Text(
-      stringResource(R.string.autoeq_preset_details, it.preampDb, it.bands.size),
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.padding(top = 8.dp),
-    )
   }
   if (enabled && correctionEnabled && (unavailable || (savedProfile.isNotBlank() && profile == null))) {
     Text(
       stringResource(R.string.autoeq_unavailable),
       color = MaterialTheme.colorScheme.error,
       style = MaterialTheme.typography.bodySmall,
-      modifier = Modifier.padding(top = 8.dp),
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
   }
   HorizontalDivider(
     color = MaterialTheme.colorScheme.outlineVariant,
-    modifier = Modifier.padding(top = 20.dp, bottom = 12.dp),
+    modifier = Modifier.padding(vertical = 12.dp),
   )
   HarmanTargetReference()
 }

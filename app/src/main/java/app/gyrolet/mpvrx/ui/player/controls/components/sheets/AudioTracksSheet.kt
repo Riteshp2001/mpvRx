@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AudioChannels
@@ -200,17 +201,19 @@ internal fun PlaybackSwitchRow(
   onChange: (Boolean) -> Unit,
   summary: String? = null,
   modifier: Modifier = Modifier,
+  horizontalInset: Dp = 8.dp,
+  contentHorizontalPadding: Dp = 20.dp,
 ) {
   val shape = MaterialTheme.shapes.medium
   Row(
     modifier = modifier
       .fillMaxWidth()
-      .padding(horizontal = 8.dp, vertical = 2.dp)
+      .padding(horizontal = horizontalInset, vertical = 2.dp)
       .heightIn(min = 56.dp)
       .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.01f)
       .animatedPlayerSheetBackground(checked, shape)
       .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-      .padding(horizontal = 20.dp, vertical = 8.dp),
+      .padding(horizontal = contentHorizontalPadding, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
