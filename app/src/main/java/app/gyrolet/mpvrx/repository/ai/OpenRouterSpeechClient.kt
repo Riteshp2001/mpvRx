@@ -66,7 +66,6 @@ class OpenRouterSpeechClient(
               },
             )
             if (!language.isNullOrBlank()) put("language", language)
-            put("temperature", 0)
           }
         val request =
           apiClient
@@ -84,7 +83,7 @@ class OpenRouterSpeechClient(
           val body = response.body.string()
           if (!response.isSuccessful) {
             throw IllegalStateException(
-              "OpenRouter transcription failed ${response.code}: ${AiResponseParser.error(json, body)}",
+              "OpenRouter transcription failed ${response.code}: ${AiResponseParser.error(json, body, apiKey)}",
             )
           }
           val root = json.parseToJsonElement(body).jsonObject

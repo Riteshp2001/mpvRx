@@ -177,6 +177,15 @@ class SubtitleGenerationService(
           groqSpeechClient.transcribe(key, audioFile, language, sttModel)
         }
       }
+      AiProvider.CUSTOM_OPENAI -> {
+        if (sttModel.isBlank()) return Result.failure(IllegalStateException("Set a custom transcription model ID"))
+        val endpoint = runCatching {
+          compatibleEndpoint(preferences.customOpenAiBaseUrl.get(), provider.displayName, "audio/transcriptions")
+        }.getOrElse { return Result.failure(it) }
+        transcribeOpenAiCompatible(
+          endpoint.toString(), preferences.customOpenAiApiKey.get().trim(), sttModel, audioFile, language,
+        )
+      }
       AiProvider.OPENAI -> {
         val key = preferences.openaiApiKey.get()
         if (key.isBlank()) {
@@ -232,14 +241,14 @@ class SubtitleGenerationService(
           Request
             .Builder()
             .url(baseUrl)
-            .header("Authorization", "Bearer $apiKey")
+            .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
             .post(bodyBuilder.build())
             .build()
 
         apiClient.newCall(request).awaitResponse().use { response ->
           val responseBody = response.body.string()
           if (!response.isSuccessful) {
-            throw Exception("STT failed: HTTP ${response.code} ${responseBody.take(240)}")
+            throw Exception("STT failed: HTTP ${response.code} ${AiResponseParser.error(json, responseBody, apiKey, 240)}")
           }
 
           val parsed = json.decodeFromString(SttResponse.serializer(), responseBody)

@@ -459,6 +459,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                         value = customOpenAiBaseUrl,
                         onValueChange = { value ->
                           if (preferences.customOpenAiBaseUrl.get() != value) {
+                            preferences.sttModelFor(AiProvider.CUSTOM_OPENAI).set("")
                             preferences.customOpenAiBaseUrl.set(value)
                             preferences.availableModelsFor(AiProvider.CUSTOM_OPENAI).set("[]")
                             preferences.selectedModelFor(AiProvider.CUSTOM_OPENAI).set("")
@@ -1032,7 +1033,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
 
             item {
               PreferenceCard {
-                val sttProviders = listOf(AiProvider.GROQ, AiProvider.OPENAI, AiProvider.OPENROUTER)
+                val sttProviders = listOf(AiProvider.GROQ, AiProvider.OPENAI, AiProvider.OPENROUTER, AiProvider.CUSTOM_OPENAI)
                 val sttProvider by preferences.sttProvider.collectAsState()
                 val sttModel by preferences.sttModelFor(sttProvider).collectAsState()
 
@@ -1089,7 +1090,8 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                   ListPreference(
                     modifier = Modifier.settingsSearchTarget(R.string.pref_stt_provider_title),
                     value = sttProvider,
-                    enabled = realtimeSubsEnabled,
+                    // Batch subtitle generation also uses this provider.
+                    enabled = true,
                     onValueChange = preferences.sttProvider::set,
                     values = sttProviders,
                     valueToText = {
@@ -1114,18 +1116,45 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
 
                 PreferenceDivider()
 
-                SttModelSelector(
-                  sttProvider = sttProvider,
-                  sttModel = sttModel,
-                  apiKey =
-                    when (sttProvider) {
-                      AiProvider.GROQ -> groqKey
-                      AiProvider.OPENAI -> openaiKey
-                      AiProvider.OPENROUTER -> openrouterKey
-                      else -> ""
-                    },
-                  onSelectModel = { preferences.sttModelFor(sttProvider).set(it) },
-                )
+                if (sttProvider == AiProvider.CUSTOM_OPENAI) {
+                  ExpressivePreferenceItem {
+                    TextFieldPreference(
+                      value = sttModel,
+                      onValueChange = preferences.sttModelFor(sttProvider)::set,
+                      textToValue = { it.trim() },
+                      title = { Text(stringResource(R.string.ui_real_time_model)) },
+                      textField = { value, onValueChange, _ ->
+                        TextField(
+                          value = value,
+                          onValueChange = onValueChange,
+                          modifier = Modifier.fillMaxWidth(),
+                          singleLine = true,
+                        )
+                      },
+                      summary = {
+                        Text(
+                          stringResource(
+                            R.string.ai_custom_stt_summary,
+                            sttModel.ifBlank { stringResource(R.string.pref_custom_openai_model_title) },
+                          ),
+                        )
+                      },
+                    )
+                  }
+                } else {
+                  SttModelSelector(
+                    sttProvider = sttProvider,
+                    sttModel = sttModel,
+                    apiKey =
+                      when (sttProvider) {
+                        AiProvider.GROQ -> groqKey
+                        AiProvider.OPENAI -> openaiKey
+                        AiProvider.OPENROUTER -> openrouterKey
+                        else -> ""
+                      },
+                    onSelectModel = { preferences.sttModelFor(sttProvider).set(it) },
+                  )
+                }
 
                 PreferenceDivider()
 
@@ -1473,7 +1502,9 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
         aiService
           .fetchSpeechModelsForProvider(requestedProvider)
           .onSuccess { fetchedModels ->
-            if (currentRequest != requestId || requestedProvider != sttProvider) return@onSuccess
+            if (currentRequest != requestId || requestedProvider != preferences.sttProvider.get() ||
+              apiKey != aiService.getApiKey(requestedProvider)
+            ) return@onSuccess
             sttModels = fetchedModels
             preferences.sttAvailableModelsFor(requestedProvider).set(
               json.encodeToString(
@@ -1481,7 +1512,16 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                 fetchedModels,
               ),
             )
-            if (fetchedModels.none { it.id == sttModel }) onSelectModel(fetchedModels.first().id)
+            // A background refresh must never replace a user-selected (possibly paid) model.
+            if (preferences.sttModelFor(requestedProvider).get().isBlank()) {
+              val defaultId = when (requestedProvider) {
+                AiProvider.OPENAI -> "whisper-1"
+                AiProvider.GROQ -> "whisper-large-v3-turbo"
+                AiProvider.OPENROUTER -> "openai/whisper-large-v3-turbo"
+                else -> null
+              }
+              if (defaultId != null && fetchedModels.any { it.id == defaultId }) onSelectModel(defaultId)
+            }
             if (openWhenReady) showDialog = true
           }.onFailure { error ->
             if (currentRequest == requestId && showError) {
@@ -1501,6 +1541,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
     }
 
     LaunchedEffect(sttProvider, apiKey) {
+      showDialog = false
       requestId++
       isLoadingStt = false
       sttModels = cachedModels()

@@ -100,6 +100,7 @@ class AiPreferences(
   val sttProvider = preferenceStore.getEnum("ai_stt_provider", AiProvider.GROQ)
   val sttModel = preferenceStore.getString("ai_stt_model", "")
   val sttAvailableModels = preferenceStore.getString("ai_stt_available_models", "[]")
+  private val customSttModel = preferenceStore.getString("ai_stt_model_custom_openai", "")
   private val groqSttModel = preferenceStore.getString("ai_stt_model_groq", "")
   private val openAiSttModel = preferenceStore.getString("ai_stt_model_openai", "")
   private val openRouterSttModel = preferenceStore.getString("ai_stt_model_openrouter", "")
@@ -141,7 +142,7 @@ class AiPreferences(
     }
     val currentSttProvider = sttProvider.get()
     val providerSttModel = sttModelFor(currentSttProvider)
-    if (providerSttModel.get().isBlank() && sttModel.get().isNotBlank()) {
+    if (currentSttProvider != AiProvider.CUSTOM_OPENAI && providerSttModel.get().isBlank() && sttModel.get().isNotBlank()) {
       providerSttModel.set(sttModel.get())
     }
     val providerSttModels = sttAvailableModelsFor(currentSttProvider)
@@ -177,6 +178,7 @@ class AiPreferences(
       AiProvider.GROQ -> groqSttModel
       AiProvider.OPENAI -> openAiSttModel
       AiProvider.OPENROUTER -> openRouterSttModel
+      AiProvider.CUSTOM_OPENAI -> customSttModel
       else -> sttModel
     }
 

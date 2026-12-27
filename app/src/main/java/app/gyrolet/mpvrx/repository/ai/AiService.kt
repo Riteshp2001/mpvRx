@@ -104,8 +104,7 @@ class AiService(
         return@withContext Result.failure(Exception("API key not configured for $provider"))
       }
       val client = clients[provider] ?: return@withContext Result.failure(Exception("Unknown provider: $provider"))
-      client.fetchModels(apiKey).mapCatching { fetched ->
-        val liveModels = fetched.filter { model -> AiModelCapabilities.isSpeechToTextModel(model.id) }
+      client.fetchSpeechModels(apiKey).mapCatching { liveModels ->
         AiModelCapabilities
           .normalize(liveModels.ifEmpty { fallbackSpeechModels(provider) })
           .also { models -> check(models.isNotEmpty()) { "$provider returned no speech-to-text models" } }

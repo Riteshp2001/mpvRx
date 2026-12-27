@@ -1185,6 +1185,7 @@
   <string name="pref_stt_summary">Generate subtitles from audio while playing video</string>
   <string name="pref_stt_output_format_title">Default Output Format</string>
   <string name="pref_stt_provider_title">Speech-to-Text Provider</string>
+  <string name="ai_custom_stt_summary">%1$s · Uses the base URL and optional key from Custom OpenAI-compatible. Audio is sent to its audio/transcriptions endpoint.</string>
   <string name="pref_stt_provider_summary">Used for both real-time streaming and batch subtitle generation</string>
   <string name="pref_audio_language_title">Audio Language</string>
   <string name="pref_translation_section">Subtitle Translation</string>

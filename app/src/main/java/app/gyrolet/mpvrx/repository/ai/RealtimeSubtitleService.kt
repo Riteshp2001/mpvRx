@@ -341,6 +341,15 @@ class RealtimeSubtitleService(
         groqSpeechClient.transcribe(key, audioFile, language, sttModel)
       }
 
+      AiProvider.CUSTOM_OPENAI -> {
+        if (sttModel.isBlank()) return Result.failure(IllegalStateException("Set a custom transcription model ID"))
+        val endpoint = runCatching {
+          compatibleEndpoint(preferences.customOpenAiBaseUrl.get(), provider.displayName, "audio/transcriptions")
+        }.getOrElse { return Result.failure(it) }
+        transcribeOpenAiCompatible(
+          endpoint.toString(), preferences.customOpenAiApiKey.get().trim(), sttModel, audioFile, language,
+        )
+      }
       AiProvider.OPENAI -> {
         val key = preferences.openaiApiKey.get()
         if (key.isBlank()) return Result.failure(IllegalStateException("OpenAI API key is not configured"))
@@ -399,14 +408,14 @@ class RealtimeSubtitleService(
           Request
             .Builder()
             .url(baseUrl)
-            .header("Authorization", "Bearer $apiKey")
+            .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
             .post(bodyBuilder.build())
             .build()
 
         apiClient.newCall(request).awaitResponse().use { response ->
           val body = response.body.string()
           if (!response.isSuccessful) {
-            throw Exception("OpenAI transcription failed: HTTP ${response.code} ${body.take(240)}")
+            throw Exception("OpenAI transcription failed: HTTP ${response.code} ${AiResponseParser.error(json, body, apiKey, 240)}")
           }
 
           val parsed = json.decodeFromString(OpenAiTranscriptionResponse.serializer(), body)

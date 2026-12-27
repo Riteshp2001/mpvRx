@@ -189,14 +189,7 @@ class OpenAiClient(
       }
     }
 
-  private fun endpoint(path: String): HttpUrl {
-    val url = baseUrl().trim().trimEnd('/').toHttpUrlOrNull()
-    requireNotNull(url) { "$providerName base URL must be an absolute HTTP or HTTPS URL" }
-    require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null) {
-      "$providerName base URL must not contain credentials, a query, or a fragment"
-    }
-    return url.newBuilder().addPathSegments(path).build()
-  }
+  private fun endpoint(path: String): HttpUrl = compatibleEndpoint(baseUrl(), providerName, path)
 
   private fun requestBuilder(
     target: HttpUrl,
@@ -216,4 +209,13 @@ class OpenAiClient(
       id.contains("reasoning") ||
       id.contains("codex")
   }
+}
+
+internal fun compatibleEndpoint(baseUrl: String, providerName: String, path: String): HttpUrl {
+  val url = baseUrl.trim().trimEnd('/').toHttpUrlOrNull()
+  requireNotNull(url) { "$providerName base URL must be an absolute HTTP or HTTPS URL" }
+  require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null) {
+    "$providerName base URL must not contain credentials, a query, or a fragment"
+  }
+  return url.newBuilder().addPathSegments(path).build()
 }

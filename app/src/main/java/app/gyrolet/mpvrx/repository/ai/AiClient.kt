@@ -33,6 +33,9 @@ data class AiGeneratedContent(
 interface AiClient {
   suspend fun fetchModels(apiKey: String): Result<List<AiModelInfo>>
 
+  suspend fun fetchSpeechModels(apiKey: String): Result<List<AiModelInfo>> =
+    fetchModels(apiKey).map { models -> models.filter { AiModelCapabilities.isSpeechToTextModel(it.id) } }
+
   suspend fun verifyKey(apiKey: String): Result<String>
 
   suspend fun generateContent(
