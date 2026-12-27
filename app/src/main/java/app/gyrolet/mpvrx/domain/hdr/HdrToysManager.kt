@@ -108,3 +108,36 @@ class HdrToysManager(
     const val TARGET_DIR = "hdr-toys"
   }
 }
+
+/** Abstraction over the running player's shader pipeline so the domain layer stays UI-free. */
+interface MpvShaderRuntime {
+  fun command(vararg args: String)
+
+  fun getPropertyString(property: String): String?
+
+  fun setPropertyString(
+    property: String,
+    value: String,
+  )
+}
+
+/**
+ * The active mpv list is authoritative; issue no remove/set commands when HDR Toys is absent.
+ * Only remove bundled paths (including old versions under the bundled config directory), not a
+ * similarly named shader elsewhere or other Anime4K/Ambient/user programs in the same list.
+ */
+internal fun clearActiveHdrToysShaders(runtime: MpvShaderRuntime, shaderRoot: String) {
+  val active =
+    (runtime.getPropertyString("glsl-shaders") ?: runtime.getPropertyString("options/glsl-shaders"))
+      ?.takeIf { it.isNotBlank() } ?: return
+  val absolutePrefix = "${shaderRoot.trimEnd('/')}/hdr-toys/"
+  val managed =
+    active.split(':').map(String::trim).filter { path ->
+      path.startsWith("~~/shaders/hdr-toys/") || path.startsWith(absolutePrefix)
+    }
+  // Remove the exact active entries instead of rewriting the whole list (which can rebuild the
+  // renderer and lose other shaders' ordering). mpv change-list handles each value literally.
+  managed.asReversed().distinct().forEach { path ->
+    val _ = runCatching { runtime.command("change-list", "glsl-shaders", "remove", path) }
+  }
+}
