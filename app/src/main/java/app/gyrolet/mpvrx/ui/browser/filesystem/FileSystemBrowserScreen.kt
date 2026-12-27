@@ -122,6 +122,7 @@ import app.gyrolet.mpvrx.ui.browser.states.PermissionDeniedState
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.securefolder.SecureFolderGateScreen
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.tv.focusableWhen
@@ -354,6 +355,81 @@ fun FileSystemBrowserScreen(path: String? = null) {
         collectVideosRecursively(context, folder.path)
       }
     return (selectedVideos + videosFromFolders).distinctBy { it.path }
+  }
+
+  val secureRepository = koinInject<app.gyrolet.mpvrx.database.repository.SecureFolderRepository>()
+  val securePreferences = koinInject<app.gyrolet.mpvrx.preferences.SecureFolderPreferences>()
+  var confirmSecureMove by remember { mutableStateOf(false) }
+  var movingToSecure by remember { mutableStateOf(false) }
+  var cancelSecureMove by remember { mutableStateOf(false) }
+
+  fun moveSelectionToSecure() {
+    if (movingToSecure || selectedItems.isEmpty()) return
+    movingToSecure = true
+    cancelSecureMove = false
+    coroutineScope.launch {
+      try {
+        val videos = withContext(Dispatchers.IO) { selectedPlayableVideos() }
+        if (cancelSecureMove) return@launch
+        if (videos.isEmpty()) {
+          Toast.makeText(context, context.getString(R.string.ui_no_videos_found), Toast.LENGTH_SHORT).show()
+          return@launch
+        }
+        val batch = secureRepository.moveIn(context, videos).getOrThrow()
+        val message =
+          if (batch.failedIds.isEmpty()) {
+            context.getString(R.string.secure_folder_moved_success, batch.succeededIds.size)
+          } else {
+            context.getString(R.string.secure_folder_moved_partial, batch.succeededIds.size, batch.failedIds.size)
+          }
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        if (batch.succeededIds.isNotEmpty()) selectionManager.clear()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Toast.error(
+          context,
+          context.getString(
+            R.string.secure_folder_move_failed_details,
+            e.localizedMessage ?: context.getString(R.string.generic_unknown_error),
+          ),
+        )
+      } finally {
+        movingToSecure = false
+        viewModel.refresh()
+      }
+    }
+  }
+
+  if (confirmSecureMove) {
+    app.gyrolet.mpvrx.ui.securefolder.SecureConfirmDialog(
+      isOpen = true,
+      title = stringResource(
+        if (selectedVideos.isEmpty()) R.string.secure_folder_move_folders_title else R.string.secure_folder_move_items_title,
+        selectedCount,
+      ),
+      subtitle = stringResource(
+        if (selectedVideos.isEmpty()) R.string.secure_folder_move_folders_subtitle else R.string.secure_folder_move_items_subtitle,
+      ),
+      dontAskAgain = securePreferences.dontAskBeforeMove,
+      onConfirm = {
+        confirmSecureMove = false
+        moveSelectionToSecure()
+      },
+      onDismiss = { confirmSecureMove = false },
+    )
+  }
+  if (movingToSecure) {
+    val progress by secureRepository.progress.collectAsState()
+    app.gyrolet.mpvrx.ui.securefolder.SecureFolderProgressDialog(
+      isOpen = true,
+      progress = progress,
+      label = stringResource(R.string.secure_folder_moving_progress),
+      onCancel = {
+        cancelSecureMove = true
+        secureRepository.cancelOperation()
+      },
+    )
   }
 
   // Update bottom bar visibility with optimized animation sequencing
@@ -670,6 +746,13 @@ fun FileSystemBrowserScreen(path: String? = null) {
             onTitleLongPress = { backstack.navigateTo(SecureFolderGateScreen) },
             isSingleSelection = selectionManager.isSingleSelection,
             onInfoClick = showSelectionInfo,
+            onMoveToSecureClick = {
+              when {
+                !securePreferences.isPinSet() -> backstack.navigateTo(SecureFolderGateScreen)
+                securePreferences.dontAskBeforeMove.get() -> moveSelectionToSecure()
+                else -> confirmSecureMove = true
+              }
+            },
             onShareClick = {
               coroutineScope.launch {
                 val videosToShare = selectedPlayableVideos()
@@ -1463,6 +1546,8 @@ private suspend fun collectVideosRecursively(
       val subVideos = collectVideosRecursively(context, folder.path)
       videos.addAll(subVideos)
     }
+  } catch (e: CancellationException) {
+    throw e
   } catch (e: Exception) {
     Log.e("FileSystemBrowserScreen", "Error collecting videos from $folderPath", e)
   }
