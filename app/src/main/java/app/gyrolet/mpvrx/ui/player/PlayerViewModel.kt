@@ -2507,6 +2507,8 @@ class PlayerViewModel(
     AudiobookPlayback.setTimer(null, localEnd)
   }
 
+  // A quick flick can finish before the playlist enters composition.
+  var playlistOpenedBySwipe = false
   val isPlaylistSwipeActive = MutableStateFlow(false)
   val playlistSwipeOffset = MutableStateFlow(0f)
   val panelShown = MutableStateFlow(Panels.None)
@@ -3443,6 +3445,7 @@ class PlayerViewModel(
         if (shownSheet == Sheets.Playlist) {
           refreshPlaylistItems(forceMetadata = true)
         } else {
+          playlistOpenedBySwipe = false
           playlistMetadataJob?.cancel()
         }
         if (_isAmbientEnabled.value && _ambientStyle.value != AmbientStyle.YouTube) {

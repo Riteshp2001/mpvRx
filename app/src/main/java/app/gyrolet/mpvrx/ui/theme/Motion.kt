@@ -156,6 +156,14 @@ object AppMotion {
     const val ReducedEnterMillis = 90
     const val ReducedExitMillis = 70
 
+    fun playlistSwipe(reducedMotion: Boolean): EnterTransition =
+      if (reducedMotion) {
+        fadeIn(tween(ReducedEnterMillis))
+      } else {
+        fadeIn(tween(140, easing = EnterEasing)) +
+          slideInVertically(tween(230, easing = EnterEasing)) { it / 6 }
+      }
+
     fun enter(
       slideFromEnd: Boolean,
       reducedMotion: Boolean,

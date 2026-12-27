@@ -137,8 +137,16 @@ fun PlayerSheets(
     label = "playerSheets",
     contentKey = { it.name },
     transitionSpec = {
-      (AppMotion.Sheet.enter(slideFromEnd, reducedMotion) togetherWith
-        AppMotion.Sheet.exit(slideFromEnd, reducedMotion)).using(SizeTransform(clip = false))
+      // The bottom sheet already tracks the finger through its draggable anchors.
+      // The overlay has no anchors, so give it a dedicated upward entrance.
+      val enter =
+        if (targetState == Sheets.Playlist && viewModel.playlistOpenedBySwipe) {
+          if (slideFromEnd) AppMotion.Sheet.playlistSwipe(reducedMotion)
+          else androidx.compose.animation.EnterTransition.None
+        } else {
+          AppMotion.Sheet.enter(slideFromEnd, reducedMotion)
+        }
+      (enter togetherWith AppMotion.Sheet.exit(slideFromEnd, reducedMotion)).using(SizeTransform(clip = false))
     },
   ) { currentSheet ->
     PlayerSheetContent(

@@ -456,6 +456,7 @@ fun GestureHandler(
               tapCount = 0
               pendingSingleTapRegion = null
               actionHaptics.pickup()
+              viewModel.playlistOpenedBySwipe = true
               viewModel.isPlaylistSwipeActive.value = true
               viewModel.playlistSwipeOffset.value = drag.y
               viewModel.sheetShown.update { Sheets.Playlist }
