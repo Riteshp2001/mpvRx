@@ -185,7 +185,7 @@ private fun readPlaybackFormatBadges(
         item.originalUri.fileExtension(),
         if (codec == "mjpeg") "jpeg" else codec,
       ).firstNotNullOfOrNull(::imageFormatBadge)
-    return PlaybackBadgeSnapshot(listOfNotNull(badge), null)
+    return PlaybackBadgeSnapshot(listOfNotNull(badge?.let(::compactPlaybackFormatBadge)), null)
   }
   val videoParams = media.node("video-params")?.asMap().orEmpty()
   val decodedVideo = media.node("video-dec-params")?.asMap() ?: videoParams
@@ -207,21 +207,12 @@ private fun readPlaybackFormatBadges(
 
   val badges =
     buildList {
-      val source =
-        sourceBadge(
-          media.string("file-format"),
-          filename,
-          item.title,
-          item.networkSource?.relativePath?.substringAfterLast('/'),
-          item.originalUri.substringAfterLast('/'),
-        )
-      // Video badges first (source/container, resolution, codec, HDR/IMAX, bit depth, 3D),
-      // then Audio badges (format, channels, bit depth, AD). Subtitles get no player badge.
-      source?.let(::add)
+      // This is a playback glance, not the full Media Info panel. Avoid filename-derived
+      // release marks, redundant container/codec marks, SDR and ordinary audio bit depth.
       dimensions?.let { (width, height) -> add(resolutionBadge(width, height)) }
       videoCodecBadge(video.text("codec"))?.let(::add)
       addAll(rangeBadges)
-      bitDepth?.let { depth ->
+      bitDepth?.takeIf { shouldShowPlaybackBitDepth(it, rangeBadges) }?.let { depth ->
         add(bitDepthBadge(depth))
       }
       if (decodedVideo.text("stereo-in").orEmpty().lowercase(Locale.ROOT) in STEREOSCOPIC_MODES) {
@@ -231,23 +222,41 @@ private fun readPlaybackFormatBadges(
         val audioCodec = audio.text("codec")
         val audioProfile = audio.text("codec-profile") ?: media.string("current-tracks/audio/codec-profile")
         val audioTags = audio["metadata"].formatTags(AUDIO_FORMAT_METADATA_FIELDS)
-        addAll(audioFormatBadges(audioCodec, audioProfile, audioTags, audio.text("title")))
+        primaryPlaybackAudioBadge(audioFormatBadges(audioCodec, audioProfile, audioTags, audio.text("title")))?.let(::add)
         audioChannelsBadge(
           audio.text("demux-channels") ?: decodedAudio.text("channels"),
           audio["demux-channel-count"]?.asInt() ?: decodedAudio["channel-count"]?.asInt(),
-        )?.let(::add)
-        resolveAudioFormatInfo(
-          codec = audioCodec,
-          profile = audioProfile,
-          sampleRate = null,
-          bitsPerSample = null,
-          bitrate = null,
-          trackMetadata = audio["metadata"]?.asMap()?.mapValues { (_, value) -> value.asString() },
-        )?.sourceBitDepth?.let { add(bitDepthBadge(it)) }
+        )?.takeUnless { it.label == "1.0" || it.label == "2.0" }?.let(::add)
         if (audio.flag("visual-impaired")) add(PlaybackFormatBadge("AD", "symbols/ad.svg"))
       }
-    }.distinctBy(PlaybackFormatBadge::label)
+    }.distinctBy(PlaybackFormatBadge::label).map(::compactPlaybackFormatBadge)
   return PlaybackBadgeSnapshot(badges, videoTrackId.takeIf { rangeBadges.any { it.label == HDR10_PLUS_LABEL } })
+}
+
+/** More precise depth is worth calling out; 8-bit SDR and 10-bit HDR are ordinary defaults. */
+internal fun shouldShowPlaybackBitDepth(depth: Int, rangeBadges: List<PlaybackFormatBadge>): Boolean =
+  depth > 10 || depth > 8 && rangeBadges.none { it.label in setOf("Dolby Vision", "HDR10", HDR10_PLUS_LABEL, "HDR", "HLG") }
+
+/** Atmos / DTS:X already identify the audio experience; keep the carrier in the accessible detail. */
+internal fun primaryPlaybackAudioBadge(badges: List<PlaybackFormatBadge>): PlaybackFormatBadge? {
+  val primary = badges.firstOrNull() ?: return null
+  return if (badges.size == 1) primary else primary.copy(detail = badges.joinToString(" · ") { it.detail })
+}
+
+/**
+ * Reserve artwork for recognizable marks rather than putting an invented logo on every
+ * technical value. Less common codecs, channel counts and bit depths remain legible text.
+ * Media Info continues to use the complete artwork catalog.
+ */
+internal fun compactPlaybackFormatBadge(badge: PlaybackFormatBadge): PlaybackFormatBadge {
+  val branded =
+    badge.label in setOf(
+      "4K", "8K", "AV1", "VP9", "Dolby Vision", HDR10_PLUS_LABEL,
+      "Dolby Atmos", "Dolby Digital", "Dolby Digital Plus", "Dolby TrueHD",
+      "Dolby AC-4", "DTS", "DTS:X", "DTS:X IMAX", "DTS-HD", "DTS-HD MA",
+      "FLAC", "IMAX", "IMAX Enhanced", "AD",
+    )
+  return if (branded) badge else badge.copy(asset = null, darkAsset = null, artwork = BadgeArtwork.ThemeInk, preserveColors = false)
 }
 
 internal fun PlaybackSession.PropertyReader.notificationFormatLabel(localize: (AudioQuality) -> String): String? {
@@ -596,9 +605,9 @@ internal fun videoCodecBadge(codec: String?): PlaybackFormatBadge? =
     "av1" ->
       PlaybackFormatBadge(
         "AV1",
-        "symbols/av1.svg",
-        lightTintArgb = 0xFF006F73,
-        darkTintArgb = 0xFF69DED7,
+        "symbols/av1-official.svg",
+        BadgeArtwork.Original,
+        darkAsset = "symbols/av1-official-dark.svg",
       )
     "vp9" ->
       PlaybackFormatBadge(
@@ -905,7 +914,7 @@ internal fun audioCodecBadge(label: String): PlaybackFormatBadge =
     "DOLBY DIGITAL" ->
       PlaybackFormatBadge(
         "Dolby Digital",
-        "audio/dolby-digital.svg",
+        "audio/dolby-digital-wordmark.svg",
         lightTintArgb = 0xFF3D4959,
         darkTintArgb = 0xFFE0E7F0,
       )
