@@ -3094,6 +3094,16 @@ class PlayerActivity :
     }
   }
 
+  private fun usesTransientFullscreenSystemBars(): Boolean =
+    !isTelevision &&
+      resources.configuration.smallestScreenWidthDp >= 600 &&
+      (
+        Build.MANUFACTURER.equals("HONOR", ignoreCase = true) ||
+          Build.BRAND.equals("HONOR", ignoreCase = true) ||
+          Build.MANUFACTURER.equals("HUAWEI", ignoreCase = true) ||
+          Build.BRAND.equals("HUAWEI", ignoreCase = true)
+      )
+
   private fun applySystemBarsForPlayback() {
     cancelSystemBarsAutoHide()
     if (isInPictureInPictureMode) return
@@ -3113,10 +3123,15 @@ class PlayerActivity :
       } else {
         windowInsetsController.apply {
           // BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE makes the first edge swipe only reveal the
-          // bars, eating the Back gesture with it (#873: two back swipes to leave the player).
-          // BEHAVIOR_DEFAULT lets system gestures through regardless of bar visibility, and
-          // handleSystemBarsVisibility still re-hides revealed bars after a short delay.
-          systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+          // bars on some devices, eating the Back gesture (#873). Keep BEHAVIOR_DEFAULT by
+          // default, except during fullscreen video on Honor/Huawei tablets where SystemUI
+          // requires transient immersive behavior to fade out the top multi-window indicator.
+          systemBarsBehavior =
+            if (!isAudio && !controlsVisible && usesTransientFullscreenSystemBars()) {
+              WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+              WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            }
 
           if (showStatus) {
             show(WindowInsetsCompat.Type.statusBars())
