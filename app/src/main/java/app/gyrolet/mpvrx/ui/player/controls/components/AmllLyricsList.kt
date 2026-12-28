@@ -233,6 +233,7 @@ internal fun AmllLyricsList(
 
   var initialized by remember(lines) { mutableStateOf(false) }
   var lastActiveIndex by remember(lines) { mutableIntStateOf(-1) }
+  var frozenFocusIndex by remember(lines) { mutableIntStateOf(activeLineIndex.coerceAtLeast(0)) }
   var lastJumpSignal by remember(lines) { mutableIntStateOf(jumpSignal) }
   var lastReflowMode by remember(lines) { mutableStateOf(reflowMode) }
   val contentKey = remember(lines) {
@@ -438,19 +439,27 @@ internal fun AmllLyricsList(
     val reflowChanged = initialized && reflowMode != lastReflowMode
     lastReflowMode = reflowMode
 
-    val prev = lastActiveIndex
-    val shouldSnap =
-      !initialized ||
-        (jumpChanged && (prev < 0 || activeLineIndex < 0 || abs(activeLineIndex - prev) > 3)) ||
-        (prev >= 0 && activeLineIndex >= 0 && abs(activeLineIndex - prev) > 3)
-
-    if (isFollowing) {
-      userScrollOffsetPx = 0f
+    // While the user has scrolled away (Jump button active), do not spring or shift the list
+    // upward on every newly sung line so they can read further lyrics undisturbed.
+    if (initialized && !isFollowing && !jumpChanged && !reflowChanged) {
+      lastActiveIndex = activeLineIndex
+      return@LaunchedEffect
     }
-    val effectiveBias = if (isFollowing) 0f else userScrollOffsetPx
-    val isSeeking = prev >= 0 && activeLineIndex >= 0 && abs(activeLineIndex - prev) > 1
+
+    val prev = if (initialized && !isFollowing && jumpChanged) frozenFocusIndex else lastActiveIndex
+    // Only snap on initial mount or invalid indices. User line taps, seeks, and Jump taps
+    // always spring smoothly to the anchor instead of hard-jumping when >3 lines away.
+    val shouldSnap = !initialized || prev < 0 || activeLineIndex < 0
+
+    if (isFollowing || jumpChanged || !initialized) {
+      userScrollOffsetPx = 0f
+      frozenFocusIndex = activeLineIndex.coerceAtLeast(0)
+    }
+    val effectiveBias = if (isFollowing || jumpChanged) 0f else userScrollOffsetPx
+    val targetFocus = if (isFollowing || jumpChanged) activeLineIndex.coerceAtLeast(0) else frozenFocusIndex
+    val isSeeking = prev >= 0 && targetFocus >= 0 && abs(targetFocus - prev) > 1
     applyTargets(
-      focusIndex = activeLineIndex.coerceAtLeast(0),
+      focusIndex = targetFocus,
       scrollBias = effectiveBias,
       snap = shouldSnap && !reflowChanged,
       isSeeking = isSeeking,
@@ -464,7 +473,7 @@ internal fun AmllLyricsList(
   val (restTops, restFooterTop) =
     if (lines.isNotEmpty() && viewportHeightPx > 0) {
       computeTargets(
-        focusIndex = activeLineIndex.coerceAtLeast(0),
+        focusIndex = if (isFollowing) activeLineIndex.coerceAtLeast(0) else frozenFocusIndex,
         scrollBias = if (isFollowing) 0f else userScrollOffsetPx,
       )
     } else {
@@ -486,12 +495,15 @@ internal fun AmllLyricsList(
               flingJob?.cancel()
               animJob?.cancel()
               velocityTracker.resetTracking()
+              if (isFollowing) {
+                frozenFocusIndex = activeLineIndex.coerceAtLeast(0)
+              }
               latestOnScrollStart()
             },
             onVerticalDrag = { change, dragAmount ->
               change.consume()
               velocityTracker.addPosition(change.uptimeMillis, change.position)
-              val focus = activeLineIndex.coerceAtLeast(0)
+              val focus = frozenFocusIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
               val clampedOffset = clampUserScrollOffset(focus, userScrollOffsetPx + dragAmount)
               val (clampedTops, footerTop) = computeTargets(focus, clampedOffset)
               userScrollOffsetPx = clampedOffset
@@ -514,7 +526,7 @@ internal fun AmllLyricsList(
                     withFrameNanos { frameNanos ->
                       val dt = if (lastNanos == 0L) 1f / 60f else (frameNanos - lastNanos) / 1_000_000_000f
                       lastNanos = frameNanos
-                      val focus = activeLineIndex.coerceAtLeast(0)
+                      val focus = frozenFocusIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
                       val nextRaw = userScrollOffsetPx + vel * dt
                       val clampedOffset = clampUserScrollOffset(focus, nextRaw)
                       if (clampedOffset != nextRaw) {
@@ -533,20 +545,14 @@ internal fun AmllLyricsList(
                       frameTick++
                     }
                   }
-                  val focus = activeLineIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
-                  val focusY = if (focus in currentPositions.indices) currentPositions[focus] else 0f
-                  val focusH = if (focus in lines.indices) lineHeight(focus) else 0f
-                  val activeVisible = focusY + focusH >= 0f && focusY <= viewportHeightPx
-                  if (activeVisible) userScrollOffsetPx = 0f
-                  latestOnScrollSettled(activeVisible)
+                  // Never auto-reset scroll offset or re-enable auto-follow when a manual drag/fling
+                  // settles just because the active line is still visible in the viewport; only
+                  // recenter on explicit jump/seek actions.
+                  latestOnScrollSettled(false)
                 }
             },
             onDragCancel = {
-              val focus = activeLineIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
-              val focusY = if (focus in currentPositions.indices) currentPositions[focus] else 0f
-              val focusH = if (focus in lines.indices) lineHeight(focus) else 0f
-              val activeVisible = focusY + focusH >= 0f && focusY <= viewportHeightPx
-              latestOnScrollSettled(activeVisible)
+              latestOnScrollSettled(false)
             },
           )
         },

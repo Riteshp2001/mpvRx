@@ -410,9 +410,7 @@ fun LyricsView(
               anchorYPx = anchorYPx,
               reflowMode = isLyricsFullscreen,
               onUserScrollStart = { followingActiveLine = false },
-              onUserScrollSettled = { activeVisible ->
-                if (activeVisible) followingActiveLine = true
-              },
+              onUserScrollSettled = { _ -> },
               modifier = Modifier.fillMaxSize(),
               footerContent =
                 if (songwriters.isNotEmpty()) {
@@ -594,6 +592,8 @@ fun LyricsView(
                         onTap?.invoke()
                         val targetSeconds = line.time / 1000f
                         PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
+                        followingActiveLine = true
+                        jumpSignal++
                       }.padding(vertical = if (isBlankLine && !isActiveLine) 0.dp else 4.dp, horizontal = 6.dp),
                   horizontalAlignment = rowAlignment,
                 ) {
