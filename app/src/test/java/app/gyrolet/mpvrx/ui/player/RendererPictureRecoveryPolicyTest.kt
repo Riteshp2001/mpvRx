@@ -44,4 +44,39 @@ class RendererPictureRecoveryPolicyTest {
       assertFalse(RendererPictureRecoveryPolicy.isLocalSource(path))
     }
   }
+
+  @Test
+  fun knownLocalVp9SuspendsInsteadOfRebuildingHardwareDecoderOnActualLoss() {
+    assertTrue(RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss("vp9", true, true, true, true, true))
+    assertTrue(RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss("vp09", true, true, true, true, true))
+    assertFalse(RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss("h264", true, true, true, true, true))
+    assertFalse(RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss("vp9", false, true, true, true, true))
+    assertFalse(RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss("vp9", true, false, true, true, true))
+    assertFalse(RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss("vp9", true, true, false, true, true))
+    assertFalse(RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss("vp9", true, true, true, false, true))
+    assertFalse(RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss("vp9", true, true, true, true, false))
+  }
+
+  @Test
+  fun onlyKnownLocalLibrarySourcesBypassDetachedCachePreservation() {
+    assertTrue(RendererPictureRecoveryPolicy.localLibrarySource("fd://42", "content://media/external/video/media/123"))
+    assertTrue(RendererPictureRecoveryPolicy.localLibrarySource("/storage/test.webm", "/storage/test.webm"))
+    assertFalse(RendererPictureRecoveryPolicy.localLibrarySource("fd://42", "content://cloud.provider/video"))
+    assertFalse(RendererPictureRecoveryPolicy.localLibrarySource("http://127.0.0.1/test", "content://media/external/video/media/123"))
+  }
+
+  @Test
+  fun nativeTransitionSeekDefersRatherThanLosesSafeRecovery() {
+    val wait = RendererPictureRecoveryPolicy.Recovery.WAIT
+    val seek = RendererPictureRecoveryPolicy.Recovery.SEEK
+    val skip = RendererPictureRecoveryPolicy.Recovery.SKIP
+    assertEquals(wait, RendererPictureRecoveryPolicy.recovery(20.0, true, true, false, false, true, true, false))
+    assertEquals(wait, RendererPictureRecoveryPolicy.recovery(20.0, true, true, false, false, true, false, true))
+    assertEquals(seek, RendererPictureRecoveryPolicy.recovery(20.5, true, false, false, false, true, true, false))
+    assertEquals(skip, RendererPictureRecoveryPolicy.recovery(20.5, true, true, true, false, true, true, false))
+    assertEquals(skip, RendererPictureRecoveryPolicy.recovery(20.5, true, true, false, false, true, false, false))
+    assertEquals(skip, RendererPictureRecoveryPolicy.recovery(20.5, false, true, false, false, true, false, true))
+    assertEquals(skip, RendererPictureRecoveryPolicy.recovery(20.5, true, false, false, true, true, true, false))
+    assertEquals(skip, RendererPictureRecoveryPolicy.recovery(20.5, true, false, false, false, false, true, false))
+  }
 }

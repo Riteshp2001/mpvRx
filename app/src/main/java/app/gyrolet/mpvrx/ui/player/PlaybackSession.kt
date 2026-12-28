@@ -546,6 +546,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private var attachedSurfaceHeight = 0
   private var surfaceAttachmentToken = 0L
   private var rendererOutputReady = false
+  private var pictureRecoveryRevision = 0L
   private val surfaceCallbackHandler = Handler(Looper.getMainLooper())
   private var activeNetworkStream: NetworkStreamRegistration? = null
   private val auxiliaryNetworkStreams = linkedMapOf<String, NetworkStreamRegistration>()
@@ -1023,12 +1024,15 @@ object PlaybackSession : MPVLib.EventObserver {
                     // and the output is requested; the selection is what makes mpv build the
                     // output. current-vo is logged only as a diagnostic for that distinction.
                     rendererOutputReady = true
+                    val suspendedTrackRebuilt = suspendedVideoTrack != null
                     restoreSuspendedVideoTrackLocked()
                     applyDeferredVideoSelectionLocked()
                     // Rebuild the exact paused picture only after skipframe/hwdec, wid and vo
                     // have been restored. Otherwise a long GOP can show a later keyframe (#1162).
                     val restoredPausedPicture = restorePausedSurfacePositionLocked()
-                    if (keptTrackRebuilt && !restoredPausedPicture) {
+                    if (!restoredPausedPicture &&
+                      (keptTrackRebuilt || (suspendedTrackRebuilt && isLocalVp9VideoLocked()))
+                    ) {
                       resyncRebuiltVideoLocked("Surface reattachment")
                     }
                     Log.d(
@@ -1614,6 +1618,7 @@ object PlaybackSession : MPVLib.EventObserver {
   ): Boolean =
     withReadyCore(false) {
       if (!FongMiMpv.isBuildSupported || !rendererOutputReady) return@withReadyCore false
+      ++pictureRecoveryRevision
       val zeroCopyBefore = MPVLib.getPropertyString("hwdec-current") == "mediacodec"
       val switched =
         runCatching {
@@ -1640,6 +1645,7 @@ object PlaybackSession : MPVLib.EventObserver {
       if (!FongMiMpv.isBuildSupported || !rendererOutputReady || attachedOsdOwner == null ||
         MPVLib.getPropertyString("seekable") == "no"
       ) return@withReadyCore false
+      ++pictureRecoveryRevision
       val previous = desiredVideoOutput
       val entering = vo == MediaCodecEmbed.VO
       val options = if (entering) listOf("hwdec") else listOf("gpu-api", "gpu-context", "hwdec")
@@ -2983,7 +2989,10 @@ object PlaybackSession : MPVLib.EventObserver {
       if (property in AUDIO_SUBTITLE_TRACK_PROPERTIES && MPVLib.getPropertyString(property)?.toIntOrNull() == value) {
         return@withCore
       }
-      if (property in PAUSED_SURFACE_POSITION_PROPERTIES) pausedSurfacePosition = null
+      if (property in PAUSED_SURFACE_POSITION_PROPERTIES) {
+        pausedSurfacePosition = null
+        ++pictureRecoveryRevision
+      }
       if (property in PLAYBACK_POSITION_PROPERTIES) completedPlaybackGeneration = null
       if (property == "vid") {
         suspendedVideoTrack = null
@@ -3039,6 +3048,7 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withLock
       }
       pausedSurfacePosition = null
+      ++pictureRecoveryRevision
       MPVLib.setPropertyInt("edition", editionIndex)
     }
   }
@@ -3069,7 +3079,10 @@ object PlaybackSession : MPVLib.EventObserver {
         ambientVideoTransform!![property] = value
         return@withCore
       }
-      if (property in PAUSED_SURFACE_POSITION_PROPERTIES) pausedSurfacePosition = null
+      if (property in PAUSED_SURFACE_POSITION_PROPERTIES) {
+        pausedSurfacePosition = null
+        ++pictureRecoveryRevision
+      }
       if (property in PLAYBACK_POSITION_PROPERTIES) completedPlaybackGeneration = null
       when (property) {
         "time-pos" -> {
@@ -3105,7 +3118,10 @@ object PlaybackSession : MPVLib.EventObserver {
       return
     }
     withCore(Unit) {
-      if (property in PAUSED_SURFACE_POSITION_PROPERTIES) pausedSurfacePosition = null
+      if (property in PAUSED_SURFACE_POSITION_PROPERTIES) {
+        pausedSurfacePosition = null
+        ++pictureRecoveryRevision
+      }
       if (property in ambientTransformProperties && ambientVideoTransform != null) {
         ambientVideoTransform!![property] = value.toDouble()
       } else {
@@ -3445,12 +3461,13 @@ object PlaybackSession : MPVLib.EventObserver {
     ) {
       completedPlaybackGeneration = null
     }
-    if (pausedSurfacePosition != null && action != null &&
+    if (action != null &&
       (action in PAUSED_SURFACE_POSITION_COMMANDS ||
         (action in PAUSED_SURFACE_PROPERTY_COMMANDS &&
           command.getOrNull(1)?.let { it in PAUSED_SURFACE_POSITION_PROPERTIES } == true))
     ) {
       pausedSurfacePosition = null
+      ++pictureRecoveryRevision
     }
     if (pausedSurfacePosition != null && command.getOrNull(1) == "pause" &&
       (action == "cycle" || (action == "set" && command.getOrNull(2) in listOf("no", "false")))
@@ -3794,7 +3811,10 @@ object PlaybackSession : MPVLib.EventObserver {
       }
       if (deferDetachedDecoderOptionLocked(property, value)) return@withCore
       if (property == "pause" && (value == "no" || value == "false")) restorePausedSurfacePositionLocked()
-      if (property in PAUSED_SURFACE_POSITION_PROPERTIES) pausedSurfacePosition = null
+      if (property in PAUSED_SURFACE_POSITION_PROPERTIES) {
+        pausedSurfacePosition = null
+        ++pictureRecoveryRevision
+      }
       if (property in PLAYBACK_POSITION_PROPERTIES) completedPlaybackGeneration = null
       if (property == "vid") {
         // Explicit selections supersede a lifecycle suspension. In particular, a user choosing
@@ -4689,7 +4709,26 @@ object PlaybackSession : MPVLib.EventObserver {
     val selected = MPVLib.getPropertyString("vid")?.toIntOrNull()
     if (selected == null || selected <= 0) return false
     val paused = MPVLib.getPropertyBoolean("pause") ?: desiredPaused
-    if (!paused) return surfaceLost
+    if (!paused) {
+      if (!surfaceLost) return false
+      // Local VP9 with a Surface-backed hardware decoder has no remote cache to protect.
+      // Rebuilding it as software/nonkey mid-GOP produces invalid packets/missing references
+      // on affected devices. Suspend the video instead; audio continues on the existing core.
+      if (RendererPictureRecoveryPolicy.suspendLocalVp9OnLoss(
+          codec = selectedVideoCodecLocked(),
+          local = isLocalLibrarySourceLocked(),
+          seekable = MPVLib.getPropertyBoolean("seekable") == true,
+          playing = true,
+          surfaceLost = surfaceLost,
+          directHardware = MPVLib.getPropertyString("current-vo") == MediaCodecEmbed.VO ||
+            MPVLib.getPropertyString("hwdec-current") == "mediacodec",
+        )
+      ) {
+        Log.d(TAG, "Suspending local VP9 rather than rebuilding its detached decoder")
+        return false
+      }
+      return true
+    }
     if (!surfaceLost) return true // Keep the existing paused Surface-to-Surface handoff behavior.
 
     // Preserve the first captured paused picture across a failed/retried Surface bind rather
@@ -4739,6 +4778,29 @@ object PlaybackSession : MPVLib.EventObserver {
     }.onFailure { Log.w(TAG, "Could not restore the exact paused Surface position", it) }.getOrDefault(false)
   }
 
+  private fun selectedRealVideoIndexLocked(): Int? {
+    val selected = MPVLib.getPropertyString("vid")?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+    val trackCount = MPVLib.getPropertyInt("track-list/count") ?: return null
+    return (0 until trackCount).firstOrNull { index ->
+      MPVLib.getPropertyString("track-list/$index/type") == "video" &&
+        MPVLib.getPropertyInt("track-list/$index/id") == selected &&
+        MPVLib.getPropertyBoolean("track-list/$index/image") != true
+    }
+  }
+
+  private fun selectedVideoCodecLocked(): String? =
+    selectedRealVideoIndexLocked()?.let { MPVLib.getPropertyString("track-list/$it/codec") }
+
+  private fun isLocalLibrarySourceLocked(): Boolean {
+    val item = _state.value.currentItem ?: return false
+    return item.networkSource == null && item.torrentFileIndex == null &&
+      MPVLib.getPropertyBoolean("demuxer-via-network") != true &&
+      RendererPictureRecoveryPolicy.localLibrarySource(MPVLib.getPropertyString("path"), item.originalUri)
+  }
+
+  private fun isLocalVp9VideoLocked(): Boolean =
+    isLocalLibrarySourceLocked() && selectedVideoCodecLocked()?.lowercase() in setOf("vp9", "vp09")
+
   /**
    * A new decoder may start on inter-frames whose reference pictures belonged to the previous
    * decoder (VP9 in particular). Re-decode at the current position after a real output/decoder
@@ -4746,42 +4808,66 @@ object PlaybackSession : MPVLib.EventObserver {
    * keyframe internally, without requesting a different playback position.
    *
    * Do not seek across a network cache miss, change selected tracks, or override an ongoing user
-   * seek/EOF hold. The native lock serializes this one attempt with file/track and Surface changes.
+   * seek/EOF hold. The native lock serializes recovery with file/track and Surface changes.
    */
   private fun resyncRebuiltVideoLocked(reason: String) {
     val current = _state.value
-    if (!rendererOutputReady || !current.surfaceAttached ||
-      current.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) ||
-      loadedGeneration != current.generation || current.activeGeneration != current.generation ||
-      current.currentItem == null || pendingPositionRestoreGeneration == current.generation
-    ) return
+    val revision = ++pictureRecoveryRevision
+    val surfaceToken = surfaceAttachmentToken
+    val core = nativeObserver
+    val track = MPVLib.getPropertyString("vid")?.toIntOrNull() ?: return
 
-    val _ = runCatching {
-      // A selected real video is required, not an audio track with album art.
-      val selected = MPVLib.getPropertyString("vid")?.toIntOrNull()?.takeIf { it > 0 } ?: return@runCatching
-      val trackCount = MPVLib.getPropertyInt("track-list/count") ?: return@runCatching
-      val isVideo = (0 until trackCount).any { index ->
-        MPVLib.getPropertyString("track-list/$index/type") == "video" &&
-          MPVLib.getPropertyInt("track-list/$index/id") == selected &&
-          MPVLib.getPropertyBoolean("track-list/$index/image") != true
+    fun attemptLocked(): RendererPictureRecoveryPolicy.Recovery {
+      val state = _state.value
+      if (!initialized || nativeObserver !== core || pictureRecoveryRevision != revision ||
+        surfaceAttachmentToken != surfaceToken || state.generation != current.generation ||
+        !rendererOutputReady || !state.surfaceAttached ||
+        state.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) ||
+        loadedGeneration != state.generation || state.activeGeneration != state.generation ||
+        state.currentItem == null || pendingPositionRestoreGeneration == state.generation ||
+        MPVLib.getPropertyString("vid")?.toIntOrNull() != track
+      ) return RendererPictureRecoveryPolicy.Recovery.SKIP
+
+      return runCatching {
+        val position = MPVLib.getPropertyDouble("time-pos")
+        val result = RendererPictureRecoveryPolicy.recovery(
+          position = position,
+          seekable = MPVLib.getPropertyBoolean("seekable") == true,
+          seeking = MPVLib.getPropertyBoolean("seeking") == true,
+          waitingForCache = MPVLib.getPropertyBoolean("paused-for-cache") == true,
+          eof = MPVLib.getPropertyBoolean("eof-reached") == true,
+          realVideo = selectedRealVideoIndexLocked() != null,
+          local = RendererPictureRecoveryPolicy.isLocalSource(MPVLib.getPropertyString("path")) &&
+            MPVLib.getPropertyBoolean("demuxer-via-network") != true &&
+            state.currentItem.networkSource == null,
+          cached = position?.takeIf { it.isFinite() && it >= 0.0 }?.let(::positionIsCachedLocked) == true,
+        )
+        if (result == RendererPictureRecoveryPolicy.Recovery.SEEK && position != null) {
+          MPVLib.command("seek", position.toString(), "absolute+exact")
+          Log.d(TAG, "Requested decoder picture resync after $reason: generation=${state.generation}")
+        }
+        result
+      }.onFailure { Log.w(TAG, "Could not resync video after $reason", it) }
+        .getOrDefault(RendererPictureRecoveryPolicy.Recovery.SKIP)
+    }
+
+    // Re-selecting a track or changing a VO can start mpv's own seek. Do not lose the recovery
+    // request just because that seek is still running. Retry briefly, at the *then-current*
+    // timestamp, only for this core/surface/file/track and only while the target remains safe.
+    when (attemptLocked()) {
+      RendererPictureRecoveryPolicy.Recovery.WAIT -> {
+        Log.d(TAG, "Deferring decoder picture resync after $reason until native seek completes")
+        nativeEvents.launch {
+          repeat(20) {
+            delay(100)
+            val result = nativeLock.withLock { attemptLocked() }
+            if (result != RendererPictureRecoveryPolicy.Recovery.WAIT) return@launch
+          }
+          Log.d(TAG, "Decoder picture resync expired after $reason")
+        }
       }
-      val position = MPVLib.getPropertyDouble("time-pos")
-      val path = MPVLib.getPropertyString("path")
-      val safePosition = RendererPictureRecoveryPolicy.target(
-        position = position,
-        seekable = MPVLib.getPropertyBoolean("seekable") == true,
-        busy = MPVLib.getPropertyBoolean("seeking") == true ||
-          MPVLib.getPropertyBoolean("paused-for-cache") == true,
-        eof = MPVLib.getPropertyBoolean("eof-reached") == true,
-        realVideo = isVideo,
-        local = RendererPictureRecoveryPolicy.isLocalSource(path) &&
-          MPVLib.getPropertyBoolean("demuxer-via-network") != true &&
-          current.currentItem.networkSource == null,
-        cached = position?.takeIf { it.isFinite() && it >= 0.0 }?.let(::positionIsCachedLocked) == true,
-      ) ?: return@runCatching
-      MPVLib.command("seek", safePosition.toString(), "absolute+exact")
-      Log.d(TAG, "Requested decoder picture resync after $reason: generation=${current.generation}")
-    }.onFailure { Log.w(TAG, "Could not resync video after $reason", it) }
+      else -> Unit
+    }
   }
 
   private fun deferDetachedDecoderOptionLocked(
