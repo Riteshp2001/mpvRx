@@ -275,50 +275,17 @@ fun LyricsView(
     }
   }
 
-  // The list follows the sung line and keeps it centered as playback advances,
-  // until the reader swipes away to look around; a manual scroll must not be
-  // yanked back on the next line change. Following resumes from the jump-back
-  // chip below, from a seek, or when the reader swipes back to the sung line.
-  var followingActiveLine by remember { mutableStateOf(true) }
-  var lastFollowIndex by remember { mutableIntStateOf(-1) }
-  val currentLyricsState by rememberUpdatedState(state)
-  var jumpSignal by remember { mutableIntStateOf(0) }
+  // Playback follows normally until the reader deliberately browses or taps a line.
+  // A seek changes the highlighted words, not the manual viewport. Only the jump chip
+  // enables following again, except when a genuinely different lyric timeline is loaded.
+  val lyricsJumpKey = remember(playbackState.currentItem?.stableId, state.lyrics?.synced) {
+    playbackState.currentItem?.stableId to state.lyrics?.synced?.map { it.time }
+  }
+  var followingActiveLine by remember(lyricsJumpKey) { mutableStateOf(true) }
+  var jumpSignal by remember(lyricsJumpKey) { mutableIntStateOf(0) }
   val jumpToActiveLine: () -> Unit = {
     followingActiveLine = true
     jumpSignal++
-  }
-  // Key on the line timings rather than the lyrics object: translating (or
-  // sync-offset changes) rebuilds that object without changing which lines
-  // exist, and must not reset the reader's place. A resumed song lands on the
-  // current line because following starts enabled.
-  val lyricsJumpKey by remember {
-    derivedStateOf {
-      val synced = state.lyrics?.synced
-      if (synced.isNullOrEmpty()) {
-        ""
-      } else {
-        "${synced.first().time}_${synced.last().time}_${synced.size}"
-      }
-    }
-  }
-  LaunchedEffect(lyricsJumpKey) {
-    followingActiveLine = true
-    lastFollowIndex = -1
-  }
-  // Keep the active lyric centered as playback advances, unless the reader has
-  // scrolled away (see followingActiveLine above).
-  LaunchedEffect(scrollLineIndex, followingActiveLine, isLyricsFullscreen, lyricsViewportPx) {
-    val target = scrollLineIndex
-    // Landing lines away from where following left off is a seek, not the next
-    // sung line: take the reader there instead of leaving the list behind.
-    if (target >= 0 && lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 1) {
-      followingActiveLine = true
-    }
-    if (target >= 0) lastFollowIndex = target
-    if (!followingActiveLine || lyricsViewportPx <= 0) return@LaunchedEffect
-    val syncedLineCount = state.lyrics?.synced?.size ?: 0
-    if (target !in 0 until syncedLineCount) return@LaunchedEffect
-    jumpToActiveLine()
   }
 
   val hasEmbedded = state.embeddedLyrics != null && state.embeddedLyrics?.isValid() == true
@@ -402,6 +369,7 @@ fun LyricsView(
               }
             AmllLyricsList(
               lines = activeLyrics.synced,
+              contentKey = lyricsJumpKey,
               activeLineIndex = scrollLineIndex.coerceAtLeast(0),
               viewportHeightPx = lyricsViewportPx,
               lineGapPx = lineGapPx,
@@ -410,9 +378,6 @@ fun LyricsView(
               anchorYPx = anchorYPx,
               reflowMode = isLyricsFullscreen,
               onUserScrollStart = { followingActiveLine = false },
-              onUserScrollSettled = { activeVisible ->
-                if (activeVisible) followingActiveLine = true
-              },
               modifier = Modifier.fillMaxSize(),
               footerContent =
                 if (songwriters.isNotEmpty()) {
@@ -431,7 +396,7 @@ fun LyricsView(
                 } else {
                   null
                 },
-            ) { index, line ->
+            ) { index, line, holdViewport ->
                 val isPrimaryLine = index == activeLineIndex
                 // Voices overlap: a line whose words are still being sung stays lit
                 // after the next one has taken over the cursor.
@@ -591,6 +556,7 @@ fun LyricsView(
                         translationY = lineLift.toPx()
                       }.clip(RoundedCornerShape(8.dp))
                       .clickable(enabled = !isBlankLine) {
+                        holdViewport()
                         onTap?.invoke()
                         val targetSeconds = line.time / 1000f
                         PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
@@ -1579,7 +1545,7 @@ fun LyricsView(
         JumpToActiveLineButton(
           listState = listState,
           activeLineIndex = activeLineIndex,
-          onClick = { followingActiveLine = true },
+          onClick = jumpToActiveLine,
         )
       }
     }

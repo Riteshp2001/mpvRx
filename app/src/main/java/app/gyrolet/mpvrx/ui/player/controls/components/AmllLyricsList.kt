@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -197,18 +198,18 @@ internal class AmllSpring(
 @Composable
 internal fun AmllLyricsList(
   lines: List<SyncedLine>,
+  contentKey: Any,
   activeLineIndex: Int,
   viewportHeightPx: Int,
   lineGapPx: Float,
   isFollowing: Boolean,
   jumpSignal: Int,
   onUserScrollStart: () -> Unit,
-  onUserScrollSettled: (activeVisible: Boolean) -> Unit,
   modifier: Modifier = Modifier,
   anchorYPx: Float = viewportHeightPx * 0.5f,
   reflowMode: Any? = null,
   footerContent: (@Composable () -> Unit)? = null,
-  itemContent: @Composable (index: Int, line: SyncedLine) -> Unit,
+  itemContent: @Composable (index: Int, line: SyncedLine, holdViewport: () -> Unit) -> Unit,
 ) {
   val density = LocalDensity.current
   val reducedMotion = AppMotion.playerReducedMotion()
@@ -217,27 +218,27 @@ internal fun AmllLyricsList(
   val defaultLineHeightPx = with(density) { 56.dp.toPx() }
   val defaultGapHeightPx = with(density) { 20.dp.toPx() }
 
-  val measuredHeights = remember(lines) { mutableStateMapOf<Int, Int>() }
-  var heightsVersion by remember(lines) { mutableIntStateOf(0) }
-  var footerHeightPx by remember(lines) { mutableIntStateOf(0) }
-  var userScrollOffsetPx by remember(lines) { mutableFloatStateOf(0f) }
+  val measuredHeights = remember(contentKey) { mutableStateMapOf<Int, Int>() }
+  var heightsVersion by remember(contentKey) { mutableIntStateOf(0) }
+  var footerHeightPx by remember(contentKey) { mutableIntStateOf(0) }
+  var userScrollOffsetPx by remember(contentKey) { mutableFloatStateOf(0f) }
+  var manualFocusIndex by remember(contentKey) { mutableIntStateOf(-1) }
+  var isDragging by remember(contentKey) { mutableStateOf(false) }
+  var isFlinging by remember(contentKey) { mutableStateOf(false) }
 
   // One independent spring per lyric line + optional footer slot.
-  val springs = remember(lines) { Array(lines.size) { AmllSpring(0f) } }
-  val footerSpring = remember(lines) { AmllSpring(0f) }
+  val springs = remember(contentKey) { Array(lines.size) { AmllSpring(0f) } }
+  val footerSpring = remember(contentKey) { AmllSpring(0f) }
 
   // Snapshot read inside graphicsLayer only — avoids recomposing line contents on every frame.
-  val currentPositions = remember(lines) { FloatArray(lines.size) }
-  var footerCurrentY by remember(lines) { mutableFloatStateOf(0f) }
-  var frameTick by remember(lines) { mutableIntStateOf(0) }
+  val currentPositions = remember(contentKey) { FloatArray(lines.size) }
+  var footerCurrentY by remember(contentKey) { mutableFloatStateOf(0f) }
+  var frameTick by remember(contentKey) { mutableIntStateOf(0) }
 
-  var initialized by remember(lines) { mutableStateOf(false) }
-  var lastActiveIndex by remember(lines) { mutableIntStateOf(-1) }
-  var lastJumpSignal by remember(lines) { mutableIntStateOf(jumpSignal) }
-  var lastReflowMode by remember(lines) { mutableStateOf(reflowMode) }
-  val contentKey = remember(lines) {
-    if (lines.isEmpty()) "" else "${lines.first().time}_${lines.last().time}_${lines.size}"
-  }
+  var initialized by remember(contentKey) { mutableStateOf(false) }
+  var lastFocusIndex by remember(contentKey) { mutableIntStateOf(-1) }
+  var lastJumpSignal by remember(contentKey) { mutableIntStateOf(jumpSignal) }
+  var lastReflowMode by remember(contentKey) { mutableStateOf(reflowMode) }
   val enterAlpha = remember(contentKey) { Animatable(if (reducedMotion) 1f else 0f) }
   LaunchedEffect(contentKey, reducedMotion) {
     if (reducedMotion) {
@@ -249,11 +250,17 @@ internal fun AmllLyricsList(
       )
     }
   }
-  var animJob by remember { mutableStateOf<Job?>(null) }
-  var flingJob by remember { mutableStateOf<Job?>(null) }
+  var animJob by remember(contentKey) { mutableStateOf<Job?>(null) }
+  var flingJob by remember(contentKey) { mutableStateOf<Job?>(null) }
+  DisposableEffect(contentKey) {
+    onDispose {
+      animJob?.cancel()
+      flingJob?.cancel()
+    }
+  }
 
   val latestOnScrollStart by rememberUpdatedState(onUserScrollStart)
-  val latestOnScrollSettled by rememberUpdatedState(onUserScrollSettled)
+  val latestActiveLineIndex by rememberUpdatedState(activeLineIndex)
 
   fun lineHeight(index: Int): Float {
     val measured = measuredHeights[index]
@@ -416,55 +423,76 @@ internal fun AmllLyricsList(
     startSpringClock()
   }
 
-  // Re-anchor smoothly whenever active line, follow state, jump signal, reflow mode,
-  // or ANY measured line height changes (not just map size).
+  // Freeze the layout around the actual visible position, not the latest sung line.
+  // Capturing the current spring position avoids jumping when a tap interrupts an animation.
+  fun holdManualViewport(): Int {
+    if (manualFocusIndex >= 0) return manualFocusIndex
+    val focus = lyricsViewportFocusIndex(false, latestActiveLineIndex, -1, lastFocusIndex, lines.size)
+    if (focus < 0) return focus
+    animJob?.cancel()
+    flingJob?.cancel()
+    manualFocusIndex = focus
+    if (initialized) {
+      val (centeredTops, _) = computeTargets(focus, 0f)
+      userScrollOffsetPx = clampUserScrollOffset(focus, currentPositions[focus] - centeredTops[focus])
+    }
+    return focus
+  }
+
+  val layoutFocusIndex =
+    lyricsViewportFocusIndex(isFollowing, activeLineIndex, manualFocusIndex, lastFocusIndex, lines.size)
+
+  // Active-line changes no longer invalidate the layout while manual browsing is enabled.
   LaunchedEffect(
-    activeLineIndex,
+    layoutFocusIndex,
     isFollowing,
     jumpSignal,
+    isDragging,
+    isFlinging,
     viewportHeightPx,
     anchorYPx,
     reflowMode,
-    lines,
+    contentKey,
     reducedMotion,
     heightsVersion,
   ) {
     if (lines.isEmpty() || viewportHeightPx <= 0) return@LaunchedEffect
     val jumpChanged = jumpSignal != lastJumpSignal
     lastJumpSignal = jumpSignal
-    if (jumpChanged) {
-      userScrollOffsetPx = 0f
-    }
+    // Direct manipulation owns position during drag/fling, not the spring clock.
+    if (!jumpChanged && (isDragging || isFlinging)) return@LaunchedEffect
     val reflowChanged = initialized && reflowMode != lastReflowMode
     lastReflowMode = reflowMode
 
-    val prev = lastActiveIndex
+    val prev = lastFocusIndex
+    val focus = if (isFollowing) {
+      if (jumpChanged) flingJob?.cancel()
+      manualFocusIndex = -1
+      userScrollOffsetPx = 0f
+      layoutFocusIndex
+    } else {
+      holdManualViewport()
+    }
     val shouldSnap =
       !initialized ||
-        (jumpChanged && (prev < 0 || activeLineIndex < 0 || abs(activeLineIndex - prev) > 3)) ||
-        (prev >= 0 && activeLineIndex >= 0 && abs(activeLineIndex - prev) > 3)
-
-    if (isFollowing) {
-      userScrollOffsetPx = 0f
-    }
-    val effectiveBias = if (isFollowing) 0f else userScrollOffsetPx
-    val isSeeking = prev >= 0 && activeLineIndex >= 0 && abs(activeLineIndex - prev) > 1
+        (isFollowing && prev >= 0 && abs(focus - prev) > 3)
+    val isSeeking = isFollowing && prev >= 0 && abs(focus - prev) > 1
     applyTargets(
-      focusIndex = activeLineIndex.coerceAtLeast(0),
-      scrollBias = effectiveBias,
+      focusIndex = focus,
+      scrollBias = if (isFollowing) 0f else userScrollOffsetPx,
       snap = shouldSnap && !reflowChanged,
       isSeeking = isSeeking,
-      isReflow = reflowChanged || (initialized && !isSeeking && activeLineIndex == prev),
+      isReflow = reflowChanged || !isFollowing || (initialized && !isSeeking && focus == prev),
     )
     initialized = true
-    lastActiveIndex = activeLineIndex
+    lastFocusIndex = focus
   }
 
-  // Determine which lines should stay composed (viewport culling window).
+  // Cull using the frozen browse anchor as well as the currently animated positions.
   val (restTops, restFooterTop) =
     if (lines.isNotEmpty() && viewportHeightPx > 0) {
       computeTargets(
-        focusIndex = activeLineIndex.coerceAtLeast(0),
+        focusIndex = layoutFocusIndex,
         scrollBias = if (isFollowing) 0f else userScrollOffsetPx,
       )
     } else {
@@ -479,19 +507,22 @@ internal fun AmllLyricsList(
         .fillMaxSize()
         .graphicsLayer { alpha = enterAlpha.value }
         .clipToBounds()
-        .pointerInput(lines, viewportHeightPx) {
+        .pointerInput(contentKey, viewportHeightPx, anchorYPx, lineGapPx) {
           val velocityTracker = VelocityTracker()
           detectVerticalDragGestures(
             onDragStart = {
               flingJob?.cancel()
               animJob?.cancel()
               velocityTracker.resetTracking()
+              isDragging = true
+              holdManualViewport()
               latestOnScrollStart()
             },
             onVerticalDrag = { change, dragAmount ->
               change.consume()
               velocityTracker.addPosition(change.uptimeMillis, change.position)
-              val focus = activeLineIndex.coerceAtLeast(0)
+              val focus = holdManualViewport()
+              if (focus < 0) return@detectVerticalDragGestures
               val clampedOffset = clampUserScrollOffset(focus, userScrollOffsetPx + dragAmount)
               val (clampedTops, footerTop) = computeTargets(focus, clampedOffset)
               userScrollOffsetPx = clampedOffset
@@ -506,48 +537,46 @@ internal fun AmllLyricsList(
             },
             onDragEnd = {
               val vy = velocityTracker.calculateVelocity().y
+              isDragging = false
+              isFlinging = true
               flingJob =
                 scope.launch {
                   var vel = vy
                   var lastNanos = 0L
-                  while (abs(vel) > 40f) {
-                    withFrameNanos { frameNanos ->
-                      val dt = if (lastNanos == 0L) 1f / 60f else (frameNanos - lastNanos) / 1_000_000_000f
-                      lastNanos = frameNanos
-                      val focus = activeLineIndex.coerceAtLeast(0)
-                      val nextRaw = userScrollOffsetPx + vel * dt
-                      val clampedOffset = clampUserScrollOffset(focus, nextRaw)
-                      if (clampedOffset != nextRaw) {
-                        vel = 0f
-                      } else {
-                        vel *= exp(-4.2f * dt)
+                  try {
+                    while (abs(vel) > 40f) {
+                      withFrameNanos { frameNanos ->
+                        val dt = if (lastNanos == 0L) 1f / 60f else (frameNanos - lastNanos) / 1_000_000_000f
+                        lastNanos = frameNanos
+                        val focus = manualFocusIndex
+                        if (focus < 0) {
+                          vel = 0f
+                          return@withFrameNanos
+                        }
+                        val nextRaw = userScrollOffsetPx + vel * dt
+                        val clampedOffset = clampUserScrollOffset(focus, nextRaw)
+                        if (clampedOffset != nextRaw) {
+                          vel = 0f
+                        } else {
+                          vel *= exp(-4.2f * dt)
+                        }
+                        userScrollOffsetPx = clampedOffset
+                        val (tops, footerTop) = computeTargets(focus, clampedOffset)
+                        for (i in springs.indices) {
+                          springs[i].snapTo(tops[i])
+                          currentPositions[i] = tops[i]
+                        }
+                        footerSpring.snapTo(footerTop)
+                        footerCurrentY = footerTop
+                        frameTick++
                       }
-                      userScrollOffsetPx = clampedOffset
-                      val (tops, footerTop) = computeTargets(focus, clampedOffset)
-                      for (i in springs.indices) {
-                        springs[i].snapTo(tops[i])
-                        currentPositions[i] = tops[i]
-                      }
-                      footerSpring.snapTo(footerTop)
-                      footerCurrentY = footerTop
-                      frameTick++
                     }
+                  } finally {
+                    isFlinging = false
                   }
-                  val focus = activeLineIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
-                  val focusY = if (focus in currentPositions.indices) currentPositions[focus] else 0f
-                  val focusH = if (focus in lines.indices) lineHeight(focus) else 0f
-                  val activeVisible = focusY + focusH >= 0f && focusY <= viewportHeightPx
-                  if (activeVisible) userScrollOffsetPx = 0f
-                  latestOnScrollSettled(activeVisible)
                 }
             },
-            onDragCancel = {
-              val focus = activeLineIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0))
-              val focusY = if (focus in currentPositions.indices) currentPositions[focus] else 0f
-              val focusH = if (focus in lines.indices) lineHeight(focus) else 0f
-              val activeVisible = focusY + focusH >= 0f && focusY <= viewportHeightPx
-              latestOnScrollSettled(activeVisible)
-            },
+            onDragCancel = { isDragging = false },
           )
         },
   ) {
@@ -577,7 +606,12 @@ internal fun AmllLyricsList(
                 translationY = if (i < currentPositions.size) currentPositions[i] else restY
               },
         ) {
-          itemContent(i, line)
+          itemContent(i, line) {
+            // Tap-to-seek pauses scrolling immediately, including residual fling motion.
+            flingJob?.cancel()
+            holdManualViewport()
+            latestOnScrollStart()
+          }
         }
       }
     }

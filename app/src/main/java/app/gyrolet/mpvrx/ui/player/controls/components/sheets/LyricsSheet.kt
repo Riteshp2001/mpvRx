@@ -43,10 +43,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +66,6 @@ import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.controls.components.LyricsProviderPicker
 import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
-import kotlin.math.abs
 
 @Composable
 fun LyricsSheet(
@@ -85,44 +82,25 @@ fun LyricsSheet(
 
   val listState = rememberLazyListState()
 
-  // Following pauses while the reader swipes away to look around; it resumes
-  // from the jump-to-current-line button, from a seek, or by swiping back.
-  var followingActiveLine by remember { mutableStateOf(true) }
-  var lastFollowIndex by remember { mutableIntStateOf(-1) }
-  val currentLyricsState by rememberUpdatedState(state)
-  LaunchedEffect(state.lyrics) {
-    followingActiveLine = true
-    lastFollowIndex = -1
+  // A manual swipe or lyric seek keeps the reader's place, even when the active line
+  // comes back into view. Only the jump chip resumes following for this timeline.
+  val playbackState by PlaybackSession.state.collectAsState()
+  val lyricsJumpKey = remember(playbackState.currentItem?.stableId, state.lyrics?.synced) {
+    playbackState.currentItem?.stableId to state.lyrics?.synced?.map { it.time }
   }
-  LaunchedEffect(listState) {
+  var followingActiveLine by remember(lyricsJumpKey) { mutableStateOf(true) }
+  LaunchedEffect(listState, lyricsJumpKey) {
     listState.interactionSource.interactions.collect { interaction ->
-      if (interaction is DragInteraction.Start) {
-        followingActiveLine = false
-      } else {
-        // DragInteraction.Stop / Cancel: the reader let go — following resumes
-        // only if they swiped back to the line being sung.
-        val target = currentLyricsState.activeLineIndex
-        val activeVisible =
-          target >= 0 && listState.layoutInfo.visibleItemsInfo.any { it.index == target }
-        if (activeVisible) followingActiveLine = true
-      }
+      if (interaction is DragInteraction.Start) followingActiveLine = false
     }
   }
 
-  // Auto-scroll to active line, unless the reader has scrolled away.
-  LaunchedEffect(state.activeLineIndex, followingActiveLine, state.lyrics) {
-    val target = state.activeLineIndex
-    if (target >= 0 && lastFollowIndex >= 0 && abs(target - lastFollowIndex) > 1) {
-      followingActiveLine = true
-    }
-    if (target >= 0) lastFollowIndex = target
+  LaunchedEffect(state.activeLineIndex, followingActiveLine, lyricsJumpKey) {
     if (!followingActiveLine) return@LaunchedEffect
+    val target = state.activeLineIndex
     if (target >= 0) {
       val targetItem = (target - 2).coerceAtLeast(0)
-      val _ =
-        runCatching {
-          listState.animateScrollToItem(targetItem)
-        }
+      val _ = runCatching { listState.animateScrollToItem(targetItem) }
     }
   }
 
@@ -324,7 +302,7 @@ fun LyricsSheet(
                       .fillMaxWidth()
                       .clip(RoundedCornerShape(8.dp))
                       .clickable {
-                        followingActiveLine = true
+                        followingActiveLine = false
                         val targetSeconds = line.time / 1000f
                         PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
                       }.padding(vertical = 4.dp, horizontal = 8.dp),
