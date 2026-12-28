@@ -1334,7 +1334,6 @@
   <string name="hdr_screen_output_update">HDR Screen Output: %1$s</string>
   <string name="ambient_style_update">Ambient Style: %1$s</string>
   <string name="online_subtitle_episode">Episode %1$d</string>
-  <string name="update_action">Update</string>
   <string name="update_progress_percent">%1$d%%</string>
   <string name="ui_install">Install</string>
   <string name="ui_search_audio">Search audio…</string>

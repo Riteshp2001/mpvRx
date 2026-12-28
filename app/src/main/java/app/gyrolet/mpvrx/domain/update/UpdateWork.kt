@@ -59,8 +59,6 @@ data class UpdateTaskState(
   val stage: UpdateStage = UpdateStage.IDLE,
   val automatic: Boolean = false,
   val progress: Float = 0f,
-  val downloadedBytes: Long = 0L,
-  val totalBytes: Long? = null,
   val downloadError: Boolean = false,
   val sessionId: Int = -1,
   val sessionToken: String = "",
@@ -337,12 +335,7 @@ object UpdateWork {
           }
         } else if (info.state == WorkInfo.State.ENQUEUED) {
           update(context, persist = false) {
-            it.copy(
-              stage = UpdateStage.QUEUED,
-              progress = info.progress.getFloat("progress", it.progress),
-              downloadedBytes = info.progress.getLong("bytes", it.downloadedBytes),
-              totalBytes = info.progress.getLong("total", 0L).takeIf { size -> size > 0L } ?: it.totalBytes,
-            )
+            it.copy(stage = UpdateStage.QUEUED, progress = info.progress.getFloat("progress", it.progress))
           }
         }
       }
@@ -426,14 +419,11 @@ class UpdateDownloadWorker(
               }
             }
             var lastProgressTime = 0L
-            manager.downloadUpdate(release).collect { transfer ->
-              val progress = transfer.percent
-              UpdateWork.update(context, persist = false) {
-                it.copy(progress = progress, downloadedBytes = transfer.downloaded, totalBytes = transfer.total)
-              }
+            manager.downloadUpdate(release).collect { progress ->
+              UpdateWork.update(context, persist = false) { it.copy(progress = progress) }
               if (SystemClock.elapsedRealtime() - lastProgressTime >= 1000 || progress == 100f) {
                 lastProgressTime = SystemClock.elapsedRealtime()
-                setProgress(workDataOf("progress" to progress, "bytes" to transfer.downloaded, "total" to (transfer.total ?: 0L)))
+                setProgress(workDataOf("progress" to progress))
                 UpdateNotifications.progress(context, id, progress)
               }
             }

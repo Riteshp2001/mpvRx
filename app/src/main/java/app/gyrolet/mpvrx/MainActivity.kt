@@ -481,7 +481,6 @@ open class MainActivity : AppCompatActivity() {
 
     // Provide both LocalBackStack and the LazyList/Grid states to all screens
     CompositionLocalProvider(
-      app.gyrolet.mpvrx.ui.update.LocalBrowserUpdater provides updateViewModel,
       LocalBackStack provides typedBackstack,
       LocalRootBackStack provides typedBackstack,
     ) {

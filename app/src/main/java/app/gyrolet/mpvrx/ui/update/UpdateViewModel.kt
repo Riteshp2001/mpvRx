@@ -38,7 +38,6 @@ import kotlinx.coroutines.withContext
 /** One state keeps the download sheet mounted while checking, downloading and installing. */
 data class UpdateUiState(
   val visible: Boolean = false,
-  val openedFromHeader: Boolean = false,
   val release: Release? = null,
   val asset: Asset? = null,
   val checking: Boolean = false,
@@ -47,8 +46,6 @@ data class UpdateUiState(
   val selecting: Boolean = false,
   val isDownloading: Boolean = false,
   val progress: Float = 0f,
-  val downloadedBytes: Long = 0L,
-  val totalBytes: Long? = null,
   val readyToInstall: Boolean = false,
   val downloadError: Boolean = false,
   val installError: Boolean = false,
@@ -174,7 +171,7 @@ class UpdateViewModel(
               if (!manual && lastOfferedCiTag == release.tagName) return@launch
               lastOfferedCiTag = release.tagName
             }
-            _uiState.value = UpdateUiState(visible = manual, release = release, asset = asset, selecting = true)
+            _uiState.value = UpdateUiState(visible = true, release = release, asset = asset, selecting = true)
             val file = updateManager.getApkFile(release)
             ensureActive()
             _uiState.update { it.copy(readyToInstall = file != null, selecting = false) }
@@ -194,10 +191,6 @@ class UpdateViewModel(
       }
   }
 
-  fun openUpdateDetails() {
-    _uiState.update { it.copy(visible = true, openedFromHeader = true) }
-  }
-
   fun downloadUpdate() {
     val state = _uiState.value
     if (!BuildConfig.ENABLE_UPDATE_FEATURE || busy() || state.selecting || state.checking) return
@@ -205,17 +198,7 @@ class UpdateViewModel(
     if (state.asset == null) return
     checkJob?.cancel()
     // Guard synchronously, before launching: repeated taps must never start parallel writers.
-    _uiState.update {
-      it.copy(
-        visible = !it.openedFromHeader,
-        openedFromHeader = false,
-        isDownloading = true,
-        queued = true,
-        checking = false,
-        progress = 0f,
-        downloadError = false,
-      )
-    }
+    _uiState.update { it.copy(isDownloading = true, checking = false, progress = 0f, downloadError = false) }
     viewModelScope.launch {
       try {
         if (!UpdateWork.enqueue(getApplication(), release)) {
@@ -224,7 +207,7 @@ class UpdateViewModel(
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
-        _uiState.update { it.copy(isDownloading = false, queued = false, readyToInstall = false, downloadError = true) }
+        _uiState.update { it.copy(isDownloading = false, readyToInstall = false, downloadError = true) }
       }
     }
   }
@@ -269,13 +252,10 @@ class UpdateViewModel(
   }
 
   fun dismiss() {
-    if (busy()) {
-      _uiState.update { it.copy(visible = false, openedFromHeader = false) }
-      return
-    }
+    if (busy()) return
     stopChecking()
     // Retain verified APKs and partials when closing; the next download prunes other versions.
-    _uiState.update { it.copy(visible = false, openedFromHeader = false, checking = false, selecting = false) }
+    _uiState.update { it.copy(visible = false, checking = false, selecting = false) }
   }
 
   fun ignoreVersion() {
@@ -285,7 +265,6 @@ class UpdateViewModel(
       if (release.isCiBuild) UpdateWork.dismissBetaOffer(getApplication(), release.tagName)
     }
     dismiss()
-    _uiState.value = UpdateUiState()
   }
 
   private fun stopChecking() {
@@ -303,6 +282,7 @@ class UpdateViewModel(
     val release = task.release ?: return
     _uiState.update { current ->
       current.copy(
+        visible = current.visible || !task.automatic,
         release = release,
         asset = updateManager.selectUpdateAsset(release),
         checking = false,
@@ -313,8 +293,6 @@ class UpdateViewModel(
         awaitingApproval = task.stage == UpdateStage.APPROVAL,
         queued = task.stage == UpdateStage.QUEUED,
         progress = task.progress,
-        downloadedBytes = task.downloadedBytes,
-        totalBytes = task.totalBytes,
         readyToInstall =
           task.stage in setOf(UpdateStage.READY, UpdateStage.APPROVAL, UpdateStage.PERMISSION) ||
             (task.stage == UpdateStage.FAILED && !task.downloadError),
