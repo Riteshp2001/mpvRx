@@ -79,6 +79,7 @@ fun AudioTracksSheet(
 ) {
   val audioPreferences = koinInject<AudioPreferences>()
   val audioChannels by audioPreferences.audioChannels.collectAsState()
+  val equalizerActive by audioPreferences.equalizerEnabled.collectAsState()
   val initialFocusRequester = rememberTvInitialFocusRequester(tracks.isNotEmpty())
   val initialTrackId = remember(tracks) { tracks.firstOrNull { it.isSelected }?.id ?: tracks.firstOrNull()?.id }
   val (embeddedTracks, externalTracks) =
@@ -132,6 +133,7 @@ fun AudioTracksSheet(
               stringResource(R.string.btn_label_equalizer),
               onOpenEqualizerSheet,
               enabled = equalizerControlEnabled,
+              highlighted = equalizerControlEnabled && equalizerActive,
             )
           }
         }

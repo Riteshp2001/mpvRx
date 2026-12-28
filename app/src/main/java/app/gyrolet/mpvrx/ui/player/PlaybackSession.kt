@@ -181,6 +181,7 @@ object PlaybackSession : MPVLib.EventObserver {
   // How long before its duration eof-reached may come at the real end of a file.
   private const val END_OF_FILE_SLACK_SECONDS = 2.0
   private var autoEqObserverStarted = false
+  internal val videoBrightness = VideoBrightnessSession()
 
   // Whether mpv holds the end of the playing song back to crossfade it into the song that load()
   // starts next (--audio-crossfade-next), and the crossfade's length.
@@ -1713,6 +1714,7 @@ object PlaybackSession : MPVLib.EventObserver {
   }
 
   private fun stopLocked(clearQueue: Boolean) {
+    videoBrightness.reset()
     clearSleepTimerLocked()
     clearSessionBatteryMeasurementLocked()
     AudiobookPlayback.capture()
@@ -1887,6 +1889,7 @@ object PlaybackSession : MPVLib.EventObserver {
   }
 
   private fun destroyLocked(nativeShutdown: Boolean = false) {
+    videoBrightness.reset()
     clearSleepTimerLocked()
     clearSessionBatteryMeasurementLocked()
     resetStatisticsState()
@@ -2001,6 +2004,7 @@ object PlaybackSession : MPVLib.EventObserver {
   }
 
   fun clearQueue() {
+    videoBrightness.reset()
     replaceQueue(emptyList(), -1)
   }
 

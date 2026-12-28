@@ -2908,6 +2908,7 @@ class PlayerActivity :
     pendingPipExitResolution = false
     handledPipDismissal = false
     wasInPipMode = false
+    applyPlaybackBrightnessPolicy()
 
     binding.controls.animate().cancel()
     runCatching {
@@ -3314,6 +3315,9 @@ class PlayerActivity :
         phase = phase,
         attachCurrentMedia = hasAttachableNotificationSession() || hasValidSavedPlaybackSession(),
       )
+    if (preparation != PlaybackLaunchPreparation.ATTACH_CURRENT_MEDIA) {
+      PlaybackSession.videoBrightness.reset()
+    }
     reusingPlaybackSessionOnLaunch =
       preparation in
       setOf(
@@ -6827,7 +6831,7 @@ class PlayerActivity :
           PlaybackSession.markForeground()
           isReady = PlaybackSession.state.value.phase == PlaybackPhase.READY
           if (isReady && viewModel.isOpeningMedia.value) viewModel.onVideoLoadCompleted()
-          applyPlaybackBrightnessPolicy(isAudio = isCurrentMediaKnownAudio())
+          applyPlaybackBrightnessPolicy()
           applyLiveSessionOrientation(isAudioHint = isCurrentMediaKnownAudio())
           setOrientation()
           // Back on screen: the player's binding serves the session; the return to the screen
@@ -6871,8 +6875,9 @@ class PlayerActivity :
     setIntent(intent)
     // A new media launch drops the rotation picked for the previous video.
     PlayerOrientationPolicy.manualOrientation = null
+    PlaybackSession.videoBrightness.reset()
     applyInitialVideoOrientation(intent)
-    applyPlaybackBrightnessPolicy(isAudio = isCurrentMediaKnownAudio())
+    applyPlaybackBrightnessPolicy(isAudio = isKnownAudioLaunch(intent))
     if (!beginMediaRequest()) return
     cancelPlaybackLoadRecovery()
     pendingSavedPlaylistSelection = null
@@ -7735,6 +7740,7 @@ class PlayerActivity :
     viewModel.setAmbientPipActive(isInPictureInPictureMode)
     pipHelper.onPictureInPictureModeChanged(isInPictureInPictureMode)
     if (isInPictureInPictureMode) {
+      viewModel.resetBrightnessToSystem()
       pendingPipExitResolution = false
       wasInPipMode = true
       handledPipDismissal = false
@@ -8099,18 +8105,16 @@ class PlayerActivity :
       runCatching { contentResolver.getType(uri) }.getOrNull()?.startsWith("audio/") == true
 
   private fun applyPlaybackBrightnessPolicy(isAudio: Boolean = isAudioLayoutShown()) {
-    if (isTelevision || isAudio || !playerPreferences.rememberBrightness.get()) {
-      // Audio playback must never hold a per-window video brightness override. Resetting to
-      // BRIGHTNESS_OVERRIDE_NONE also restores the system brightness slider immediately.
-      viewModel.resetBrightnessToSystem()
-      return
-    }
-
-    val brightness = playerPreferences.defaultBrightness.get()
-    if (brightness == BRIGHTNESS_NOT_SET) {
+    val brightness = PlaybackSession.videoBrightness.resolve(
+      videoVisible = !isTelevision && !isAudio && !isInPictureInPictureMode,
+      rememberBrightness = playerPreferences.rememberBrightness.get(),
+      savedBrightness = playerPreferences.defaultBrightness.get(),
+    )
+    if (brightness == null) {
+      // Audio and a fresh session without a saved override follow system/auto brightness.
       viewModel.resetBrightnessToSystem()
     } else {
-      viewModel.changeBrightnessTo(brightness)
+      viewModel.applyVideoBrightnessOverride(brightness)
     }
   }
 
@@ -10438,11 +10442,6 @@ class PlayerActivity :
      * Intent action used to return playback result data to the calling activity.
      */
     private const val RESULT_INTENT = "app.gyrolet.mpvrx.ui.player.PlayerActivity.result"
-
-    /**
-     * Constant for "brightness not set".
-     */
-    private const val BRIGHTNESS_NOT_SET = -1f
 
     /**
      * Constant used when playback position is not set.

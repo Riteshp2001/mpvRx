@@ -57,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
+import app.gyrolet.mpvrx.preferences.AudioPreferences
+import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
@@ -67,9 +69,12 @@ import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.Debanding
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
+import app.gyrolet.mpvrx.ui.player.VideoFilters
 import app.gyrolet.mpvrx.ui.player.anime4k.Anime4KUiState
 import app.gyrolet.mpvrx.ui.theme.spacing
+import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -91,6 +96,21 @@ fun MoreSheet(
   modifier: Modifier = Modifier,
 ) {
   val advancedPreferences = koinInject<AdvancedPreferences>()
+  val audioPreferences = koinInject<AudioPreferences>()
+  val decoderPreferences = koinInject<DecoderPreferences>()
+  val configOwnedOptions = currentMpvConfigOverrideOptions()
+  val equalizerActive by audioPreferences.equalizerEnabled.collectAsState()
+  val debanding by decoderPreferences.debanding.collectAsState()
+  // Observe every filter, even when another is already active, so reset/preset changes update tint.
+  val adjustedFilters = VideoFilters.entries.map { filter ->
+    val value by filter.preference(decoderPreferences).collectAsState()
+    value != 0 && filter.mpvProperty !in configOwnedOptions
+  }
+  val filtersHighlighted = filtersEnabled && (
+    adjustedFilters.any { it } ||
+      (debanding != Debanding.None && "deband" !in configOwnedOptions && "vf" !in configOwnedOptions)
+  )
+  val equalizerHighlighted = equalizerEnabled && equalizerActive
   val statisticsPage by advancedPreferences.enabledStatisticsPage.collectAsState()
   val enableLuaScripts by advancedPreferences.enableLuaScripts.collectAsState()
   val selectedLuaScripts by advancedPreferences.selectedLuaScripts.collectAsState()
@@ -130,6 +150,7 @@ fun MoreSheet(
           showActionLabels,
           onEnterEqualizerSheet,
           enabled = equalizerEnabled,
+          highlighted = equalizerHighlighted,
         )
       }
       MoreHeaderAction(
@@ -138,6 +159,7 @@ fun MoreSheet(
         showActionLabels,
         onEnterFiltersPanel,
         enabled = filtersEnabled,
+        highlighted = filtersHighlighted,
       )
       MoreHeaderAction(
         Icons.RoundedFilled.Code,
@@ -167,8 +189,10 @@ fun MoreSheet(
         onOpenSleepTimerSheet = onOpenSleepTimerSheet,
         onEnterEqualizerSheet = onEnterEqualizerSheet,
         equalizerEnabled = equalizerEnabled,
+        equalizerHighlighted = equalizerHighlighted,
         onEnterFiltersPanel = onEnterFiltersPanel,
         filtersEnabled = filtersEnabled,
+        filtersHighlighted = filtersHighlighted,
         onEnterLuaScriptsPanel = onEnterLuaScriptsPanel,
         scriptsEnabled = mpvConfStorageLocation.isNotBlank(),
         scriptsHighlighted = enableLuaScripts && selectedLuaScripts.isNotEmpty(),
@@ -297,8 +321,10 @@ private fun MoreOverlayBody(
   onOpenSleepTimerSheet: () -> Unit,
   onEnterEqualizerSheet: (() -> Unit)?,
   equalizerEnabled: Boolean,
+  equalizerHighlighted: Boolean,
   onEnterFiltersPanel: () -> Unit,
   filtersEnabled: Boolean,
+  filtersHighlighted: Boolean,
   onEnterLuaScriptsPanel: () -> Unit,
   scriptsEnabled: Boolean,
   scriptsHighlighted: Boolean,
@@ -342,6 +368,7 @@ private fun MoreOverlayBody(
           label = stringResource(R.string.btn_label_equalizer),
           onClick = onEnterEqualizerSheet,
           enabled = equalizerEnabled,
+          highlighted = equalizerHighlighted,
         )
       }
       PlaybackActionRow(
@@ -349,6 +376,7 @@ private fun MoreOverlayBody(
         label = stringResource(R.string.player_sheets_filters_title),
         onClick = onEnterFiltersPanel,
         enabled = filtersEnabled,
+        highlighted = filtersHighlighted,
       )
       PlaybackActionRow(
         icon = Icons.RoundedFilled.Code,
