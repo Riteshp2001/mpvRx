@@ -10,6 +10,10 @@
 package app.gyrolet.mpvrx.ui.player
 
 internal object RendererBackendPolicy {
+  /** Prefer the actual output; native "null" during detach/startup has no usable renderer. */
+  fun effectiveVideoOutput(currentOutput: String?, configuredOutput: String): String =
+    currentOutput?.takeIf { it.isNotBlank() && it != "null" } ?: configuredOutput
+
   fun canUseVulkan(
     buildIncludesVulkan: Boolean,
     deviceSupportsVulkan: Boolean,
