@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.preferences.MpvConfigControlledFeatures
+import app.gyrolet.mpvrx.presentation.components.PlaybackSlide
 import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
 import app.gyrolet.mpvrx.ui.player.Panels
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
@@ -71,53 +72,55 @@ fun PlayerPanels(
     },
     modifier = modifier,
   ) { currentPanel ->
-    val configOwned =
-      when (currentPanel) {
-        Panels.AudioDelay -> isMpvOptionOwnedByConfig("audio-delay")
-        Panels.HdrScreenOutput -> isAnyMpvOptionOwnedByConfig(MpvConfigControlledFeatures.HDR_OUTPUT)
-        else -> false
-      }
-    if (configOwned) {
-      MpvConfigOwnedPanel(onDismissRequest)
-      return@AnimatedContent
-    }
-    when (currentPanel) {
-      Panels.None -> {
-        Box(Modifier.fillMaxHeight())
-      }
-      Panels.Clip -> {
-        val activity = LocalActivity.current as? PlayerActivity
-        if (activity != null) {
-          val clipOverlay = remember(activity) { ClipOverlayView.ensureAttached(activity) }
-          clipOverlay.EditorPanel(onDismissRequest)
+    PlaybackSlide(enabled = currentPanel != Panels.None && !reducedMotion) {
+      val configOwned =
+        when (currentPanel) {
+          Panels.AudioDelay -> isMpvOptionOwnedByConfig("audio-delay")
+          Panels.HdrScreenOutput -> isAnyMpvOptionOwnedByConfig(MpvConfigControlledFeatures.HDR_OUTPUT)
+          else -> false
         }
+      if (configOwned) {
+        MpvConfigOwnedPanel(onDismissRequest)
+        return@PlaybackSlide
       }
-      Panels.SubtitleSettings -> {
-        SubtitleSettingsPanel(
-          viewModel = viewModel,
-          onDismissRequest = onDismissRequest,
-        )
-      }
-      Panels.SubtitleDelay -> DelayPanel(DelayType.Subtitle, onDismissRequest)
-      Panels.AudioDelay -> DelayPanel(DelayType.Audio, onDismissRequest)
-      Panels.VideoFilters -> {
-        VideoSettingsPanel(onDismissRequest)
-      }
-      Panels.LuaScripts -> {
-        LuaScriptsPanel(onDismissRequest)
-      }
-      Panels.HdrScreenOutput -> {
-        HdrScreenOutputPanel(
-          viewModel = viewModel,
-          onDismissRequest = onDismissRequest,
-        )
-      }
-      Panels.PlayerSettings -> {
-        settingsState.SaveableStateProvider(Panels.PlayerSettings.name) {
-          PlayerSettingsPanel(
-            active = panelShown == Panels.PlayerSettings,
+      when (currentPanel) {
+        Panels.None -> {
+          Box(Modifier.fillMaxHeight())
+        }
+        Panels.Clip -> {
+          val activity = LocalActivity.current as? PlayerActivity
+          if (activity != null) {
+            val clipOverlay = remember(activity) { ClipOverlayView.ensureAttached(activity) }
+            clipOverlay.EditorPanel(onDismissRequest)
+          }
+        }
+        Panels.SubtitleSettings -> {
+          SubtitleSettingsPanel(
+            viewModel = viewModel,
             onDismissRequest = onDismissRequest,
           )
+        }
+        Panels.SubtitleDelay -> DelayPanel(DelayType.Subtitle, onDismissRequest)
+        Panels.AudioDelay -> DelayPanel(DelayType.Audio, onDismissRequest)
+        Panels.VideoFilters -> {
+          VideoSettingsPanel(onDismissRequest)
+        }
+        Panels.LuaScripts -> {
+          LuaScriptsPanel(onDismissRequest)
+        }
+        Panels.HdrScreenOutput -> {
+          HdrScreenOutputPanel(
+            viewModel = viewModel,
+            onDismissRequest = onDismissRequest,
+          )
+        }
+        Panels.PlayerSettings -> {
+          settingsState.SaveableStateProvider(Panels.PlayerSettings.name) {
+            PlayerSettingsPanel(
+              active = panelShown == Panels.PlayerSettings,
+              onDismissRequest = onDismissRequest,
+            )
+          }
         }
       }
     }
