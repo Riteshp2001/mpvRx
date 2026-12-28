@@ -473,9 +473,10 @@ internal fun AmllLyricsList(
     } else {
       holdManualViewport()
     }
-    val shouldSnap =
-      !initialized ||
-        (isFollowing && prev >= 0 && abs(focus - prev) > 3)
+    // Only snap on initial mount or invalid indices. Explicit Jump taps and seeks
+    // while following always spring smoothly to the anchor instead of hard-jumping
+    // when more than 3 lines away.
+    val shouldSnap = !initialized || prev < 0 || focus < 0
     val isSeeking = isFollowing && prev >= 0 && abs(focus - prev) > 1
     applyTargets(
       focusIndex = focus,
