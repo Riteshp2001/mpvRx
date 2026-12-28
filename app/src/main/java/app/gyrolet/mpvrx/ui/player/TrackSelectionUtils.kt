@@ -28,3 +28,24 @@ internal fun setTrackSelectionId(
   val value = id?.takeIf { it > 0 }?.toString() ?: "no"
   PlaybackSession.setPropertyString(property, value)
 }
+
+/**
+ * The primary/secondary pair (0 = that slot is off) resulting from a hand toggle of
+ * [pickedId] on the current pair ([primaryId], [secondaryId]). Picking the current primary
+ * promotes the secondary into its slot (or leaves it off), picking the current secondary
+ * turns that slot off, and any other pick replaces the first free slot — the primary when
+ * both slots are full. The toggle applies this pair and marks it as the manual pick, so the
+ * applied pair and the marked pair always agree.
+ */
+internal fun toggledSubtitlePair(
+  pickedId: Int,
+  primaryId: Int,
+  secondaryId: Int,
+): Pair<Int, Int> =
+  when {
+    pickedId == primaryId -> (secondaryId.takeIf { it > 0 } ?: 0) to 0
+    pickedId == secondaryId -> primaryId.coerceAtLeast(0) to 0
+    primaryId <= 0 -> pickedId to secondaryId.coerceAtLeast(0)
+    secondaryId <= 0 -> primaryId.coerceAtLeast(0) to pickedId
+    else -> pickedId to secondaryId.coerceAtLeast(0)
+  }

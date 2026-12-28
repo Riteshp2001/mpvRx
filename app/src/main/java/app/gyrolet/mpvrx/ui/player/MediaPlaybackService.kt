@@ -969,7 +969,7 @@ class MediaPlaybackService :
         detachedRestoreJob?.cancel()
         detachedRestoreJob =
           serviceScope.launch(Dispatchers.IO) {
-            restoreDetachedAudioSelection(item.stableId, generation)
+            restoreDetachedTrackSelection(item.stableId, generation)
           }
         serviceScope.launch(Dispatchers.IO) { saveDetachedRecentlyPlayed(item) }
       }
@@ -3008,12 +3008,14 @@ class MediaPlaybackService :
   }
 
   /**
-   * The detached counterpart of PlayerActivity's restore, audio side only: re-add the
-   * file's stored external audio tracks, apply its saved manual selection, and — only
-   * when no manual selection applied — run the automatic correction, in the same order
-   * and under the same mpv.conf ownership rule as the foreground path.
+   * The detached counterpart of PlayerActivity's restore: re-add the file's stored external
+   * audio tracks, apply its saved manual selections, and — only when no manual selection
+   * applied — run the automatic correction, in the same order and under the same mpv.conf
+   * ownership rules as the foreground path. External subtitle tracks are not re-added here
+   * (the detached restore stores only external audio), so a saved manual subtitle pick that
+   * pointed at one is not applicable for this load and the automatic rules decide it.
    */
-  private suspend fun restoreDetachedAudioSelection(
+  private suspend fun restoreDetachedTrackSelection(
     identifier: String,
     generation: Long,
   ) {
@@ -3021,24 +3023,37 @@ class MediaPlaybackService :
     if (!PlaybackSession.isCurrentGeneration(generation) || !canHandleDetachedTransport()) return
     ExternalAudioDiscovery.autoload(this@MediaPlaybackService, generation)
     if (!PlaybackSession.isCurrentGeneration(generation) || !canHandleDetachedTransport()) return
-    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.AUDIO_TRACK_SELECTION)) return
 
     val state = runCatching { playbackStateRepository.getVideoDataByTitle(identifier) }.getOrNull()
     if (!PlaybackSession.isCurrentGeneration(generation) || !canHandleDetachedTransport()) return
 
-    if (state != null && state.externalAudio.isNotBlank()) {
-      for (audioUri in state.externalAudio.split("|").filter { it.isNotBlank() }) {
-        if (!PlaybackSession.isCurrentGeneration(generation)) return
-        val uri = Uri.parse(audioUri)
-        val path = runCatching { uri.resolveUri(this@MediaPlaybackService) }.getOrNull() ?: audioUri
-        // "auto": present but not force-selected; the manual restore below decides.
-        ExternalAudioDiscovery.addIfAbsent(path, generation)
+    if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.AUDIO_TRACK_SELECTION)) {
+      if (state != null && state.externalAudio.isNotBlank()) {
+        for (audioUri in state.externalAudio.split("|").filter { it.isNotBlank() }) {
+          if (!PlaybackSession.isCurrentGeneration(generation)) return
+          val uri = Uri.parse(audioUri)
+          val path = runCatching { uri.resolveUri(this@MediaPlaybackService) }.getOrNull() ?: audioUri
+          // "auto": present but not force-selected; the manual restore below decides.
+          ExternalAudioDiscovery.addIfAbsent(path, generation)
+        }
+      }
+      if (!PlaybackSession.isCurrentGeneration(generation)) return
+
+      if (state == null || !detachedTrackSelector.applySavedAudioSelection(state, generation)) {
+        detachedTrackSelector.applyAutomaticAudioSelection(generation)
       }
     }
-    if (!PlaybackSession.isCurrentGeneration(generation)) return
 
-    if (state != null && detachedTrackSelector.applySavedAudioSelection(state, generation)) return
-    detachedTrackSelector.applyAutomaticAudioSelection(generation)
+    // The subtitle side runs under its own mpv.conf ownership rule and is not gated on the
+    // audio one: a user who owns neither option gets both restores.
+    if (!PlaybackSession.isCurrentGeneration(generation)) return
+    if (state == null || !detachedTrackSelector.applySavedSubtitleSelection(state, generation)) {
+      detachedTrackSelector.applyAutomaticSubtitleSelection(
+        hasState = state != null,
+        savedSubtitlesOff = PlaybackStatePersistence.savedSubtitlesOff(state),
+        expectedGeneration = generation,
+      )
+    }
   }
 
   /** Publishes the newest position once the jump window closes, so a scrub's final spot still lands. */
@@ -3142,7 +3157,7 @@ class MediaPlaybackService :
     if (identifier.isBlank()) return null
 
     return PlaybackSession.readLoadedPlaybackState(identifier) { position, duration, item, reachedEnd ->
-      val sessionManualSubtitles = captureSessionManualSubtitleSelection(identifier)
+      val sessionManualSubtitles = captureSessionManualSubtitleSelection(identifier, reachedEnd)
       PlaybackStateSnapshot(
         mediaIdentifier = identifier,
         mediaTitle = mediaTitle.ifBlank { identifier },
@@ -3199,11 +3214,19 @@ class MediaPlaybackService :
   /**
    * Subtitle counterpart of [captureSessionManualAudioId]: same rule for the primary and
    * secondary pair the user picked by hand (readMpvTrackId reports "no" as -1; the manual
-   * convention uses 0 for an off slot).
+   * convention uses 0 for an off slot). For a completed end the "current" pair is the one
+   * the file ended with: the core may already answer `sid`/`secondary-sid` for the next
+   * file.
    */
-  private fun captureSessionManualSubtitleSelection(identifier: String): Pair<Int, Int>? {
+  private fun captureSessionManualSubtitleSelection(
+    identifier: String,
+    reachedEnd: Boolean,
+  ): Pair<Int, Int>? {
     if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) return null
     val marked = ManualSubtitleSelectionTracker.markedPair(identifier) ?: return null
+    val completedSelection =
+      if (reachedEnd) PlaybackSession.completedEndSubtitleSelection(identifier) else null
+    if (completedSelection != null) return marked.takeIf { it == completedSelection }
     val primary = readMpvTrackId("sid", -1).coerceAtLeast(0)
     val secondary = readMpvTrackId("secondary-sid", -1).coerceAtLeast(0)
     return marked.takeIf { it == (primary to secondary) }

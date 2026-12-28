@@ -132,9 +132,10 @@ class TrackSelector(
    * TrackSelector's automatic preferred-language step runs — the subtitle counterpart of
    * [applySavedAudioSelection]. The caller has already re-added the file's external subtitle
    * tracks: a manual pick can point at one of them, and it only exists again once re-added.
-   * The legacy sid/secondary-sid restore that runs just before this one already selected the
-   * same pair in the common case; this step exists to mark the load as decided, so the
-   * automatic step cannot override the user's pick with its own preference match.
+   * The legacy sid restore that runs just before this one already selected the same primary in
+   * the common case; this step exists to mark the load as decided, so the automatic step cannot
+   * override the user's pick with its own preference match. Only the primary comes back on any
+   * restore path: the saved secondary is deliberately never re-enabled.
    *
    * Returns true when the manual record decided this load (including subtitles turned off
    * by hand). Returns false when there is no manual record, when mpv.conf owns subtitle
@@ -171,16 +172,12 @@ class TrackSelector(
         return@withContext false
       }
       selectTrack("sid", manualSid, expectedGeneration, "Saved manual subtitle")
-      // The secondary half of the pick applies only when it still names a usable subtitle
-      // track other than the primary; otherwise the slot stays off for this open.
-      val manualSecondarySid = state.manualSecondarySid
-      if (manualSecondarySid > 0 &&
-        manualSecondarySid != manualSid &&
-        subTracks.any { it.id == manualSecondarySid }
-      ) {
-        selectTrack("secondary-sid", manualSecondarySid, expectedGeneration, "Saved manual secondary subtitle")
-      } else if (getTrackSelectionId("secondary-sid") != 0) {
-        selectTrack("secondary-sid", 0, expectedGeneration, "Saved manual subtitle has no secondary")
+      // Only the primary half of a saved pick comes back: restoring the saved pair used to
+      // surprise the user with two overlays at once, so the secondary slot is always forced
+      // off on restore. The saved secondary id is still recorded — the save path's marked-pair
+      // check compares against it — it just never re-enables itself here.
+      if (getTrackSelectionId("secondary-sid") != 0) {
+        selectTrack("secondary-sid", 0, expectedGeneration, "Saved restore keeps secondary off")
       }
       true
     }
@@ -198,6 +195,23 @@ class TrackSelector(
       val tracks = awaitTracks(expectedGeneration) ?: return@withContext
       ensureAudioTrackSelected(tracks, expectedGeneration)
     }
+
+  /**
+   * The automatic subtitle correction on its own, for loads that have no Activity restore
+   * path (detached playback driven by MediaPlaybackService). Same rules as the subtitle step
+   * of [onFileLoaded]; audio selection is not part of it.
+   */
+  suspend fun applyAutomaticSubtitleSelection(
+    hasState: Boolean = false,
+    savedSubtitlesOff: Boolean = false,
+    expectedGeneration: Long = PlaybackSession.state.value.generation,
+  ) = withContext(Dispatchers.IO) {
+    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) {
+      return@withContext
+    }
+    val tracks = awaitTracks(expectedGeneration) ?: return@withContext
+    ensureSubtitleTrackSelected(tracks, hasState, expectedGeneration, savedSubtitlesOff)
+  }
 
   /** Waits for the loaded file's track list and reads it once, as [onFileLoaded] always has. */
   private suspend fun awaitTracks(generation: Long): List<Track>? {

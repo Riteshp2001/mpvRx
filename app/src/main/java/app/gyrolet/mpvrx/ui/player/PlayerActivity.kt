@@ -6278,7 +6278,7 @@ class PlayerActivity :
     if (saveIdentifier.isBlank()) return null
 
     return PlaybackSession.readLoadedPlaybackState(saveIdentifier) { position, duration, item, reachedEnd ->
-      val sessionManualSubtitles = captureSessionManualSubtitleSelection(saveIdentifier)
+      val sessionManualSubtitles = captureSessionManualSubtitleSelection(saveIdentifier, reachedEnd)
       PlaybackStateSnapshot(
         mediaIdentifier = saveIdentifier,
         mediaTitle = mediaTitle,
@@ -6331,13 +6331,18 @@ class PlayerActivity :
    * none. Subtitle counterpart of [captureSessionManualAudioId]: a decision exists only when
    * the user picked tracks by hand for this file and the pair current now is still that pick
    * (0 = off slot). While mpv.conf owns subtitle selection the app records no picks either.
+   * For a completed end the "current" pair is the one the file ended with: the core may
+   * already answer `sid`/`secondary-sid` for the next file.
    */
-  private fun captureSessionManualSubtitleSelection(identifier: String): Pair<Int, Int>? {
+  private fun captureSessionManualSubtitleSelection(
+    identifier: String,
+    reachedEnd: Boolean,
+  ): Pair<Int, Int>? {
     if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) return null
     val marked = ManualSubtitleSelectionTracker.markedPair(identifier) ?: return null
     val current =
-      getTrackSelectionId("sid").coerceAtLeast(0) to
-        getTrackSelectionId("secondary-sid").coerceAtLeast(0)
+      (if (reachedEnd) PlaybackSession.completedEndSubtitleSelection(identifier) else null)
+        ?: (getTrackSelectionId("sid").coerceAtLeast(0) to getTrackSelectionId("secondary-sid").coerceAtLeast(0))
     return marked.takeIf { it == current }
   }
 
@@ -6469,7 +6474,9 @@ class PlayerActivity :
       LoadedPlaybackState(
         hasState = state != null || positionRestoreOverride != null,
         hasSavedTracks = state != null,
-        subtitlesOff = state != null && state.sid <= 0,
+        // Only a hand-made subtitles-off choice pins the load off; a trackless snapshot
+        // (saved before an automatic pick or from a detached session) re-decides instead.
+        subtitlesOff = PlaybackStatePersistence.savedSubtitlesOff(state),
         audioDecidedByRestore = audioDecided,
         subtitlesDecidedByRestore = restoreResult.subtitlesDecided,
       )
@@ -6521,13 +6528,15 @@ class PlayerActivity :
     if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return PlaybackStateRestoreResult()
 
     if (!MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)) {
-      val restoredSid = state.sid.takeIf { it > 0 }?.toString() ?: "no"
-      if (player.sid != (state.sid.takeIf { it > 0 } ?: -1)) {
-        PlaybackSession.commandForGeneration(loadGeneration, "set", "sid", restoredSid)
-      }
-      val restoredSecondarySid = state.secondarySid.takeIf { it > 0 }?.toString() ?: "no"
-      if (player.secondarySid != (state.secondarySid.takeIf { it > 0 } ?: -1)) {
-        PlaybackSession.commandForGeneration(loadGeneration, "set", "secondary-sid", restoredSecondarySid)
+      // Restore a saved track only when the snapshot names one. A trackless snapshot is not a
+      // saved subtitles-off choice: that case exists only as a manual record and is applied as
+      // one below ("Saved manual subtitles-off"), so forcing "no" here would pin subtitles off
+      // for every file whose snapshot merely predates an automatic pick. The saved secondary
+      // track is deliberately not restored: only the primary track comes back, so a saved pair
+      // cannot surprise the user with two overlays at once.
+      val restoredSid = state.sid.takeIf { it > 0 }
+      if (restoredSid != null && player.sid != restoredSid) {
+        PlaybackSession.commandForGeneration(loadGeneration, "set", "sid", restoredSid.toString())
       }
     }
 

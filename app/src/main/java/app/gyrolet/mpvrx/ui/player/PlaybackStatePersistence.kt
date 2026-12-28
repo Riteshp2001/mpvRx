@@ -58,6 +58,15 @@ internal data class PlaybackStateSnapshot(
 )
 
 internal object PlaybackStatePersistence {
+  /**
+   * Whether a saved snapshot pins subtitles off on the next open. Only a hand-made
+   * subtitles-off choice does: a trackless snapshot (sid <= 0 with no manual record) is not
+   * a user decision — it can be a save that raced the automatic selection or a detached
+   * session that never chose subtitles — so it must not suppress the automatic rules.
+   */
+  fun savedSubtitlesOff(state: PlaybackStateEntity?): Boolean =
+    state != null && state.hasManualSubtitleSelection && state.manualSid == 0
+
   fun buildEntity(
     oldState: PlaybackStateEntity?,
     snapshot: PlaybackStateSnapshot,

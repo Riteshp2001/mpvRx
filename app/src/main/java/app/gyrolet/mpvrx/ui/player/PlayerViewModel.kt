@@ -6160,16 +6160,11 @@ class PlayerViewModel(
 
     val wasOff = primarySid <= 0 && secondarySid <= 0
 
-    when {
-      id == primarySid -> {
-        setTrackSelectionId("secondary-sid", null)
-        setTrackSelectionId("sid", secondarySid.takeIf { it > 0 })
-      }
-      id == secondarySid -> setTrackSelectionId("secondary-sid", null)
-      primarySid <= 0 -> setTrackSelectionId("sid", id)
-      secondarySid <= 0 -> setTrackSelectionId("secondary-sid", id)
-      else -> setTrackSelectionId("sid", id)
-    }
+    val (newPrimarySid, newSecondarySid) = toggledSubtitlePair(id, primarySid, secondarySid)
+    // Secondary first so promoting the secondary out of its slot never transiently holds
+    // the same track in both slots.
+    setTrackSelectionId("secondary-sid", newSecondarySid.takeIf { it > 0 })
+    setTrackSelectionId("sid", newPrimarySid.takeIf { it > 0 })
 
     if (wasOff && !subtitlesPreferences.autoEnableSubtitles.get()) {
       subtitlesPreferences.autoEnableSubtitles.set(true)
@@ -6178,8 +6173,10 @@ class PlayerViewModel(
     // This pick was made by hand, so it is marked as manual (the resulting pair, with 0 for
     // an off slot): the persisted record keeps the automatic preferred-language selection
     // from overriding it on the next open. Subtitle counterpart of the mark in
-    // selectAudioTrack. Automatic changes never mark.
-    markManualSubtitleSelection()
+    // selectAudioTrack. Automatic changes never mark. The pair just applied is marked
+    // directly — reading it back through the fragile main-thread property path (#1134) can
+    // record a pair no save can ever match, silently dropping the pick.
+    markManualSubtitleSelection(newPrimarySid, newSecondarySid)
     syncSubtitleLayout()
   }
 
@@ -6189,7 +6186,7 @@ class PlayerViewModel(
     if (!subtitlesPreferences.autoEnableSubtitles.get()) {
       subtitlesPreferences.autoEnableSubtitles.set(true)
     }
-    markManualSubtitleSelection()
+    markManualSubtitleSelection(id, 0)
     syncSubtitleLayout()
   }
 
@@ -6198,18 +6195,21 @@ class PlayerViewModel(
     setTrackSelectionId("sid", null)
     setTrackSelectionId("secondary-sid", null)
     subtitlesPreferences.autoEnableSubtitles.set(false)
-    markManualSubtitleSelection()
+    markManualSubtitleSelection(0, 0)
   }
 
-  private fun markManualSubtitleSelection() {
+  private fun markManualSubtitleSelection(
+    primaryId: Int,
+    secondaryId: Int,
+  ) {
     val identifier =
       PlaybackSession.state.value.currentItem
         ?.stableId
         .orEmpty()
     ManualSubtitleSelectionTracker.mark(
       identifier,
-      getTrackSelectionId("sid").coerceAtLeast(0),
-      getTrackSelectionId("secondary-sid").coerceAtLeast(0),
+      primaryId.coerceAtLeast(0),
+      secondaryId.coerceAtLeast(0),
     )
   }
 

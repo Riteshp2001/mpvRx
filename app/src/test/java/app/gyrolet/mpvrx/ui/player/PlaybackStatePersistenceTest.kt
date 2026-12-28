@@ -245,6 +245,32 @@ class PlaybackStatePersistenceTest {
     )
 
   @Test
+  fun savedSubtitlesOffPinsOnlyAHandMadeOffChoice() {
+    val base = PlaybackStatePersistence.buildEntity(null, snapshot(), true, 100)
+    val manualOff = base.copy(hasManualSubtitleSelection = true, manualSid = 0)
+    assertTrue(PlaybackStatePersistence.savedSubtitlesOff(manualOff))
+  }
+
+  @Test
+  fun tracklessSnapshotsDoNotPinSubtitlesOff() {
+    // sid <= 0 without a manual record is an automatic result (or a save that raced the
+    // automatic pick): the next open decides again instead of staying pinned off.
+    val base = PlaybackStatePersistence.buildEntity(null, snapshot(), true, 100)
+    assertFalse(PlaybackStatePersistence.savedSubtitlesOff(base))
+    assertFalse(PlaybackStatePersistence.savedSubtitlesOff(base.copy(sid = 0)))
+    val flaggedWithoutRecord = base.copy(hasManualSubtitleSelection = true, manualSid = -1)
+    assertFalse(PlaybackStatePersistence.savedSubtitlesOff(flaggedWithoutRecord))
+  }
+
+  @Test
+  fun manualTrackPickIsNotSubtitlesOff() {
+    val base = PlaybackStatePersistence.buildEntity(null, snapshot(), true, 100)
+    val manualPick = base.copy(hasManualSubtitleSelection = true, manualSid = 3)
+    assertFalse(PlaybackStatePersistence.savedSubtitlesOff(manualPick))
+    assertFalse(PlaybackStatePersistence.savedSubtitlesOff(null))
+  }
+
+  @Test
   fun completedVideoClearsBookmarkEvenWhenLastFramePrecedesDuration() {
     val old = PlaybackStatePersistence.buildEntity(null, snapshot(), true, 100)
     val completed = PlaybackStatePersistence.buildEntity(old, snapshot(true), true, 100)

@@ -513,6 +513,10 @@ object PlaybackSession : MPVLib.EventObserver {
   private var completedEndItem: PlaybackItem? = null
   private var completedEndPositionSeconds = 0.0
   private var completedEndDurationSeconds = 0.0
+  // The finished file's subtitle pair, stashed at the same moment as completedEndItem: by
+  // the time the EOF save runs the core may already have advanced to the next file and
+  // answer `sid`/`secondary-sid` with that file's tracks.
+  private var completedEndTrackSelection: Pair<Int, Int>? = null
   private var applicationContext: Context? = null
   private var desiredVideoOutput = "gpu"
   private var activeCoreConfigurationKey: String? = null
@@ -3585,6 +3589,9 @@ object PlaybackSession : MPVLib.EventObserver {
       MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
     completedEndDurationSeconds =
       MPVLib.getPropertyDouble("duration")?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    completedEndTrackSelection =
+      (MPVLib.getPropertyString("sid")?.toIntOrNull() ?: 0).coerceAtLeast(0) to
+        (MPVLib.getPropertyString("secondary-sid")?.toIntOrNull() ?: 0).coerceAtLeast(0)
   }
 
   internal fun isPlaybackCompleted(generation: Long): Boolean = withCore(false) {
@@ -3638,6 +3645,24 @@ object PlaybackSession : MPVLib.EventObserver {
               MPVLib.getPropertyBoolean("seeking") != true &&
               isAtFileEnd(duration, position)))
       capture(position, duration, item, reachedEnd)
+    }
+
+  /**
+   * The subtitle pair the completed file ended with, or null when the completed stash no
+   * longer describes [identifier]. A capture running for a completed end must read its
+   * pair from here: by the time the EOF save runs, the core may already answer
+   * `sid`/`secondary-sid` with the next file's tracks.
+   */
+  internal fun completedEndSubtitleSelection(identifier: String): Pair<Int, Int>? =
+    withCore(null) {
+      val completedItem = completedEndItem ?: return@withCore null
+      if (completedItem.stableId != identifier ||
+        completedItem.audiobook != null ||
+        completedPlaybackGeneration != _state.value.generation
+      ) {
+        return@withCore null
+      }
+      completedEndTrackSelection
     }
 
   internal fun applyAudiobookSpeed(
