@@ -49,7 +49,8 @@ class TrackSelector(
   private val audioPreferences: AudioPreferences,
   private val subtitlesPreferences: SubtitlesPreferences,
 ) {
-  private data class Track(
+  // Internal so the pure fallback-chain pick below can be unit tested without a session.
+  internal data class Track(
     val id: Int,
     val type: String,
     val lang: String,
@@ -357,6 +358,21 @@ class TrackSelector(
       }
     subTracks.filter(::isCleanSubtitle).singleOrNull()?.let {
       selectTrack("sid", it.id, generation, "Single clean subtitle fallback")
+      return
+    }
+    // Without preferred subtitle languages every pick here is a guess, so the file's own
+    // markings decide — a configured user's explicit language intent is never second-guessed.
+    // The chain starts from mpv's own pick (subs-fallback=yes ranks it by the OS languages)
+    // and only steps past it when that pick is not a clean full track.
+    if (configuredPreferences.isEmpty()) {
+      pickSubtitleFallbackTrack(subTracks, current)?.let {
+        selectTrack(
+          "sid",
+          it.id,
+          generation,
+          if (isCleanSubtitle(it)) "Unconfigured clean subtitle fallback" else "Non-forced subtitle fallback",
+        )
+      }
     }
   }
 
@@ -372,9 +388,6 @@ class TrackSelector(
       Log.d(TAG, "$reason ($property=$value)")
     }
   }
-
-  private fun isCleanSubtitle(track: Track): Boolean =
-    !track.forced && !track.hearing && ignoredSubtitleTitles.none { track.title.contains(it) }
 
   private fun detectAnimeContext(
     tracks: List<Track>,
@@ -455,7 +468,6 @@ class TrackSelector(
         "extra",
         "extras",
       )
-    val ignoredSubtitleTitles = listOf("signs", "songs", "lyrics", "forced", "sdh", "colored", "karaoke")
     val dialogueTitleKeywords =
       listOf(
         "subtitle",
@@ -469,4 +481,32 @@ class TrackSelector(
         "caption",
       )
   }
+}
+
+// Subtitle titles that mark a track as auxiliary (signs/songs/SDH/...); substring matches.
+private val ignoredSubtitleTitles = listOf("signs", "songs", "lyrics", "forced", "sdh", "colored", "karaoke")
+
+internal fun isCleanSubtitle(track: TrackSelector.Track): Boolean =
+  !track.forced && !track.hearing && ignoredSubtitleTitles.none { track.title.contains(it) }
+
+/**
+ * Last-resort embedded subtitle pick when no preferred language matched and no other
+ * fallback claimed the load. The file's own markings decide: a default-flagged clean text
+ * track first (the container's idea of its main subtitle), then any clean track, then — when
+ * every dialogue track is marked signs/songs/SDH/hearing-impaired — the first track that is
+ * not forced. [currentId] is kept when it is already a clean track because mpv picked it
+ * with subs-fallback=yes, which ranks full tracks by the OS languages.
+ *
+ * Forced-only files deliberately return null: forced tracks are not subtitles for the
+ * current language and belong to mpv's subs-fallback-forced domain.
+ */
+internal fun pickSubtitleFallbackTrack(
+  subTracks: List<TrackSelector.Track>,
+  currentId: Int,
+): TrackSelector.Track? {
+  val clean = subTracks.filter(::isCleanSubtitle)
+  clean.firstOrNull { it.id == currentId }?.let { return it }
+  clean.firstOrNull { it.isDefault && !it.image }?.let { return it }
+  clean.firstOrNull()?.let { return it }
+  return subTracks.firstOrNull { !it.forced }
 }
