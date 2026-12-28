@@ -404,6 +404,36 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
+              val matchSizePortrait by preferences.matchSubtitleSizeInPortrait.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_match_size_portrait_title),
+                value = matchSizePortrait,
+                enabled = "sub-scale-with-window" !in configOwnedOptions,
+                onValueChange = preferences.matchSubtitleSizeInPortrait::set,
+                title = { Text(stringResource(R.string.pref_subtitles_match_size_portrait_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_subtitles_match_size_portrait_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+              PreferenceDivider()
+              val insideVideo by preferences.subtitlesInsideVideo.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_inside_video_title),
+                value = insideVideo,
+                enabled = "sub-use-margins" !in configOwnedOptions,
+                onValueChange = preferences.subtitlesInsideVideo::set,
+                title = { Text(stringResource(R.string.pref_subtitles_inside_video_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_subtitles_inside_video_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
+              PreferenceDivider()
               val secondaryPinchZoom by preferences.secondarySubPinchZoom.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_secondary_pinch_zoom),

@@ -3531,4 +3531,10 @@
   <string name="popup_play_next">Наступне відео</string>
   <string name="popup_play_toggle_controls">Показати або приховати елементи керування плаваючим плеєром</string>
   <string name="popup_play_seek">Перемотати відтворення</string>
+  <string name="pref_audio_fast_volume_buttons_title">Швидке регулювання гучності кнопками</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">Змінюйте гучність фізичними кнопками більшими кроками (приблизно 15 натискань на весь системний діапазон і крок підсилення 3% понад 100% для відео). Вимкнено: один системний крок за натискання для точності</string>
+  <string name="pref_subtitles_match_size_portrait_title">Підлаштовувати розмір субтитрів у портретному режимі</string>
+  <string name="pref_subtitles_match_size_portrait_summary">У портретному режимі розмір субтитрів визначається відео, а не високим вікном, щоб текстові субтитри не були завеликими</string>
+  <string name="pref_subtitles_inside_video_title">Розміщувати субтитри всередині відео</string>
+  <string name="pref_subtitles_inside_video_summary">Показувати субтитри на зображенні замість чорних смуг у портретному й альбомному режимах. Корисно для субтитрів SRT</string>
 </resources>

@@ -4427,6 +4427,43 @@ object PlaybackSession : MPVLib.EventObserver {
     )
   }
 
+  private val subtitleFitLayout = SubtitleFitLayout()
+
+  /**
+   * The saved ambient margin represents the non-ambient value. Compose the user's temporary
+   * fit preference with that underlying value so either mode may enter or exit first.
+   */
+  internal fun applySubtitleFitLayout(
+    matchSizeWithVideo: Boolean,
+    insideVideo: Boolean,
+  ) = withCore(Unit) {
+    fun apply(prop: String, enabled: Boolean) {
+      subtitleFitLayout.apply(
+        property = prop,
+        enabled = enabled,
+        configOwned = MpvConfigOverridePolicy.isOwnedByMpvConf(prop),
+        read = {
+          if (prop == "sub-use-margins") {
+            youTubeAmbientSubtitleMargins?.second ?: MPVLib.getPropertyString(prop)
+          } else {
+            MPVLib.getPropertyString(prop)
+          }
+        },
+        write = { value ->
+          val ambient = youTubeAmbientSubtitleMargins
+          if (prop == "sub-use-margins" && ambient != null) {
+            // Ambient still owns the live no value, but restore the user's desired underlying value.
+            youTubeAmbientSubtitleMargins = ambient.first to value
+          } else {
+            MPVLib.setPropertyString(prop, value)
+          }
+        },
+      )
+    }
+    apply("sub-scale-with-window", matchSizeWithVideo)
+    apply("sub-use-margins", insideVideo)
+  }
+
   internal fun keepYouTubeAmbientSubtitlesInsidePicture(
     owner: Long,
     active: Boolean,
@@ -4605,6 +4642,7 @@ object PlaybackSession : MPVLib.EventObserver {
   }
 
   private fun resetAmbientShaderTrackingLocked() {
+    subtitleFitLayout.reset()
     youTubeAmbientSubtitleMargins = null
     ambientVideoTransform = null
     isAmbientShaderActive = false

@@ -3550,4 +3550,10 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="popup_play_next">Próximo vídeo</string>
   <string name="popup_play_toggle_controls">Mostrar ou ocultar controles da janela flutuante</string>
   <string name="popup_play_seek">Alterar posição de reprodução</string>
+  <string name="pref_audio_fast_volume_buttons_title">Botões de volume mais rápidos</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">Altere o volume em passos maiores pelos botões físicos (cerca de 15 toques em toda a faixa do sistema e passos de ganho de 3% acima de 100% no vídeo). Desativado, mantém um passo do sistema por toque para precisão</string>
+  <string name="pref_subtitles_match_size_portrait_title">Ajustar tamanho das legendas no modo retrato</string>
+  <string name="pref_subtitles_match_size_portrait_summary">No modo retrato, dimensiona as legendas pelo vídeo em vez da janela alta, evitando legendas de texto muito grandes</string>
+  <string name="pref_subtitles_inside_video_title">Manter legendas dentro do vídeo</string>
+  <string name="pref_subtitles_inside_video_summary">Coloca as legendas sobre a imagem, em vez das barras pretas, nos modos retrato e paisagem. Útil para legendas SRT</string>
 </resources>

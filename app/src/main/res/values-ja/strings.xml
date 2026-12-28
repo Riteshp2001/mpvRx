@@ -3528,4 +3528,10 @@
   <string name="popup_play_next">次の動画</string>
   <string name="popup_play_toggle_controls">ポップアップの操作ボタンを表示または非表示</string>
   <string name="popup_play_seek">シーク</string>
+  <string name="pref_audio_fast_volume_buttons_title">音量ボタンの高速調整</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">ハードウェアボタンで音量を大きなステップで変更します（システムの全範囲で約15回、動画の100%超では3%ずつゲインを変更）。オフ時は正確に調整できるよう1回につき1ステップになります</string>
+  <string name="pref_subtitles_match_size_portrait_title">縦画面で字幕サイズを調整</string>
+  <string name="pref_subtitles_match_size_portrait_summary">縦画面では細長いウィンドウではなく動画に合わせて字幕を拡大縮小し、テキスト字幕が大きくなりすぎないようにします</string>
+  <string name="pref_subtitles_inside_video_title">字幕を動画内に表示</string>
+  <string name="pref_subtitles_inside_video_summary">縦画面と横画面で黒帯ではなく映像上に字幕を表示します。SRT字幕に便利です</string>
 </resources>

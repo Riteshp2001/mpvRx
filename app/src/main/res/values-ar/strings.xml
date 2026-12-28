@@ -3652,4 +3652,10 @@
   <string name="popup_play_next">الفيديو التالي</string>
   <string name="popup_play_toggle_controls">إظهار عناصر تحكم النافذة المنبثقة أو إخفاؤها</string>
   <string name="popup_play_seek">التنقل في التشغيل</string>
+  <string name="pref_audio_fast_volume_buttons_title">أزرار مستوى صوت أسرع</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">تغيير مستوى الصوت بخطوات أكبر باستخدام الأزرار الفعلية (نحو 15 ضغطة عبر نطاق النظام وخطوات تضخيم بنسبة 3% فوق 100% للفيديو). عند الإيقاف، تُستخدم خطوة واحدة لكل ضغطة لضبط دقيق</string>
+  <string name="pref_subtitles_match_size_portrait_title">ضبط حجم الترجمة في الوضع العمودي</string>
+  <string name="pref_subtitles_match_size_portrait_summary">في الوضع العمودي، يُحسب حجم الترجمة وفق الفيديو بدلاً من النافذة الطويلة حتى لا تصبح الترجمة النصية كبيرة جدًا</string>
+  <string name="pref_subtitles_inside_video_title">إبقاء الترجمة داخل الفيديو</string>
+  <string name="pref_subtitles_inside_video_summary">عرض الترجمة فوق الصورة بدلاً من الأشرطة السوداء في الوضعين العمودي والأفقي. مفيد لترجمة SRT</string>
 </resources>

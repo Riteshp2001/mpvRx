@@ -3550,4 +3550,10 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="popup_play_next">Nächstes Video</string>
   <string name="popup_play_toggle_controls">Popup-Steuerelemente ein- oder ausblenden</string>
   <string name="popup_play_seek">Wiedergabeposition ändern</string>
+  <string name="pref_audio_fast_volume_buttons_title">Schnellere Lautstärketasten</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">Lautstärke mit den Hardwaretasten in größeren Schritten ändern (etwa 15 Tastendrücke über den Systembereich, bei Videos ab 100% in 3%-Verstärkungsschritten). Aus: ein Systemschritt pro Tastendruck für genaue Einstellung</string>
+  <string name="pref_subtitles_match_size_portrait_title">Untertitelgröße im Hochformat anpassen</string>
+  <string name="pref_subtitles_match_size_portrait_summary">Im Hochformat die Untertitelgröße am Video statt am hohen Fenster ausrichten, damit Textuntertitel nicht zu groß werden</string>
+  <string name="pref_subtitles_inside_video_title">Untertitel innerhalb des Videos halten</string>
+  <string name="pref_subtitles_inside_video_summary">Untertitel im Hoch- und Querformat auf dem Bild statt in schwarzen Balken anzeigen. Nützlich für SRT-Untertitel</string>
 </resources>

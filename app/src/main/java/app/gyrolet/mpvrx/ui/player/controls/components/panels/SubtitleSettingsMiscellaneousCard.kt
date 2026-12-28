@@ -67,10 +67,11 @@ fun SubtitlesMiscellaneousCard(
   val blendOptions = setOf("blend-subtitles")
   val bidiOptions = setOf("sub-vsfilter-bidi-compat")
   val sdhFilterOptions = setOf("sub-filter-sdh", "sub-filter-sdh-harder")
+  val fitOptions = setOf("sub-scale-with-window", "sub-use-margins")
   val showShift = FongMiMpv.isBuildSupported
   val shiftOptions = if (showShift) setOf("sub-offset-y", "secondary-sub-offset-y") else emptySet()
   val miscellaneousOptions =
-    layoutOptions + scaleOptions + blendOptions + bidiOptions + sdhFilterOptions + shiftOptions
+    layoutOptions + scaleOptions + blendOptions + bidiOptions + sdhFilterOptions + fitOptions + shiftOptions
   var isExpanded by remember { mutableStateOf(true) }
   ExpandableCard(
     isExpanded,
@@ -96,7 +97,7 @@ fun SubtitlesMiscellaneousCard(
         val secondarySid by PlaybackSession.propInt["secondary-sid"].collectAsState()
         val isSecondaryActive =
           (secondarySid ?: PlaybackSession.getPropertyString("secondary-sid")?.toIntOrNull() ?: 0) > 0
-        // Scale, position and (FongMi) vertical shift per track, after five switches and before reset.
+        // Switches, then scale, position and (FongMi) vertical shift per track, followed by reset.
         PlaybackSwitchRow(
           checked = overrideAssSubs,
           enabled = layoutOptions.none(configOwnedOptions::contains),
@@ -106,6 +107,22 @@ fun SubtitlesMiscellaneousCard(
             applySubtitleLayout(PlaybackSession.getPropertyInt("sub-pos") ?: preferences.subPos.get(), it)
           },
           label = stringResource(R.string.player_sheets_sub_override_ass),
+        )
+        val matchSizeInPortrait by preferences.matchSubtitleSizeInPortrait.collectAsState()
+        val subtitlesInsideVideo by preferences.subtitlesInsideVideo.collectAsState()
+        PlaybackSwitchRow(
+          checked = matchSizeInPortrait,
+          enabled = "sub-scale-with-window" !in configOwnedOptions,
+          onChange = preferences.matchSubtitleSizeInPortrait::set,
+          label = stringResource(R.string.pref_subtitles_match_size_portrait_title),
+          summary = stringResource(R.string.pref_subtitles_match_size_portrait_summary),
+        )
+        PlaybackSwitchRow(
+          checked = subtitlesInsideVideo,
+          enabled = "sub-use-margins" !in configOwnedOptions,
+          onChange = preferences.subtitlesInsideVideo::set,
+          label = stringResource(R.string.pref_subtitles_inside_video_title),
+          summary = stringResource(R.string.pref_subtitles_inside_video_summary),
         )
         var secondaryPinchZoom by remember {
           mutableStateOf(preferences.secondarySubPinchZoom.get())
@@ -306,6 +323,8 @@ fun SubtitlesMiscellaneousCard(
                 val defaultOverride = preferences.overrideAssSubs.deleteAndGet()
                 overrideAssSubs = defaultOverride
                 applySubtitleLayout(defaultSubPos, defaultOverride)
+                preferences.matchSubtitleSizeInPortrait.delete()
+                preferences.subtitlesInsideVideo.delete()
                 val defaultBlendSubtitles = preferences.blendSubtitlesWithVideo.deleteAndGet()
                 blendSubtitlesWithVideo = defaultBlendSubtitles
                 val blendMode = if (defaultBlendSubtitles && playerPreferences.isAmbientEnabled.get()) "video" else "no"

@@ -3528,4 +3528,10 @@
   <string name="popup_play_next">下一个视频</string>
   <string name="popup_play_toggle_controls">显示或隐藏悬浮播放控件</string>
   <string name="popup_play_seek">调整播放进度</string>
+  <string name="pref_audio_fast_volume_buttons_title">加快音量按键调节</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">使用实体音量键以更大的步长调节音量（系统音量范围约按15次，视频音量超过100%时每次调整3%增益）。关闭后每次仅调整一档系统音量，便于精确控制</string>
+  <string name="pref_subtitles_match_size_portrait_title">在竖屏时匹配字幕大小</string>
+  <string name="pref_subtitles_match_size_portrait_summary">竖屏时根据视频而非较高的窗口计算字幕大小，避免纯文本字幕过大</string>
+  <string name="pref_subtitles_inside_video_title">将字幕保持在视频内</string>
+  <string name="pref_subtitles_inside_video_summary">横屏和竖屏均将字幕显示在画面上而非黑边中，适用于 SRT 字幕</string>
 </resources>

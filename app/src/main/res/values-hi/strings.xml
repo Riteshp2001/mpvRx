@@ -3469,4 +3469,10 @@
   <string name="popup_play_next">अगला वीडियो</string>
   <string name="popup_play_toggle_controls">पॉपअप नियंत्रण दिखाएँ या छिपाएँ</string>
   <string name="popup_play_seek">प्लेबैक में आगे-पीछे जाएँ</string>
+  <string name="pref_audio_fast_volume_buttons_title">तेज़ वॉल्यूम बटन</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">हार्डवेयर बटन से वॉल्यूम बड़े चरणों में बदलें (सिस्टम की पूरी सीमा में लगभग 15 बार दबाएँ और वीडियो में 100% से ऊपर 3% गेन चरण)। बंद होने पर सटीक नियंत्रण के लिए हर बार एक सिस्टम चरण बदलता है</string>
+  <string name="pref_subtitles_match_size_portrait_title">पोर्ट्रेट में सबटाइटल का आकार मिलाएँ</string>
+  <string name="pref_subtitles_match_size_portrait_summary">पोर्ट्रेट में सबटाइटल का आकार लंबी विंडो के बजाय वीडियो के अनुसार रखें, ताकि टेक्स्ट सबटाइटल बहुत बड़े न हों</string>
+  <string name="pref_subtitles_inside_video_title">सबटाइटल वीडियो के भीतर रखें</string>
+  <string name="pref_subtitles_inside_video_summary">पोर्ट्रेट और लैंडस्केप में काली पट्टियों की जगह चित्र पर सबटाइटल दिखाएँ। SRT सबटाइटल के लिए उपयोगी</string>
 </resources>

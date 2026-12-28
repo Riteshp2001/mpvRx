@@ -1035,6 +1035,17 @@ class PlayerActivity :
     }
 
     lifecycleScope.launch {
+      repeatOnLifecycle(Lifecycle.State.STARTED) {
+        combine(
+          subtitlesPreferences.matchSubtitleSizeInPortrait.changes(),
+          subtitlesPreferences.subtitlesInsideVideo.changes(),
+        ) { _, _ -> Unit }.collect {
+          if (mpvInitialized && ownsPlaybackSession()) applyPortraitSubtitleLayout()
+        }
+      }
+    }
+
+    lifecycleScope.launch {
       audioPreferences.audioOrientation.changes().drop(1).collect {
         if (isAudioLayoutShown() ||
           (
@@ -2909,6 +2920,7 @@ class PlayerActivity :
     handledPipDismissal = false
     wasInPipMode = false
     applyPlaybackBrightnessPolicy()
+    applyPortraitSubtitleLayout()
 
     binding.controls.animate().cancel()
     runCatching {
@@ -2999,6 +3011,7 @@ class PlayerActivity :
       registerScreenStateReceiver()
 
       applyPlaybackBrightnessPolicy()
+      applyPortraitSubtitleLayout()
 
       if (!isInPictureInPictureMode) {
         if (!pendingPipExitResolution) wasInPipMode = false
@@ -5230,6 +5243,7 @@ class PlayerActivity :
     applySystemBarsForPlayback()
     updateOrientationForWindow()
     viewModel.onOrientationChanged()
+    applyPortraitSubtitleLayout()
     if (isReady) {
       handleConfigurationChange()
     }
@@ -5247,6 +5261,17 @@ class PlayerActivity :
   /**
    * Handles configuration changes by updating video aspect ratio.
    */
+  private fun applyPortraitSubtitleLayout() {
+    if (!mpvInitialized || !ownsPlaybackSession()) return
+    val request = SubtitleFitLayout.request(
+      portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
+      inPip = isInPictureInPictureMode,
+      matchSize = subtitlesPreferences.matchSubtitleSizeInPortrait.get(),
+      insideVideo = subtitlesPreferences.subtitlesInsideVideo.get(),
+    )
+    PlaybackSession.applySubtitleFitLayout(request.matchSizeWithVideo, request.insideVideo)
+  }
+
   private fun handleConfigurationChange() {
     if (!isInPictureInPictureMode) {
       // Configuration changes don't affect aspect ratio
@@ -5721,6 +5746,7 @@ class PlayerActivity :
   /** Restore settings and metadata for the file confirmed by this generation's FILE_LOADED. */
   private fun handleFileLoaded(loadGeneration: Long) {
     val loadedPlaybackItem = syncLoadedPlaybackItem(loadGeneration) ?: return
+    applyPortraitSubtitleLayout()
     subtitleAutoloadJob?.cancel()
     val positionRestoreOverride = PlaybackSession.positionRestoreOverride(loadGeneration)
     val initialPositionApplied = PlaybackSession.wasInitialPositionApplied(loadGeneration)
@@ -7741,6 +7767,7 @@ class PlayerActivity :
     pipHelper.onPictureInPictureModeChanged(isInPictureInPictureMode)
     if (isInPictureInPictureMode) {
       viewModel.resetBrightnessToSystem()
+      applyPortraitSubtitleLayout()
       pendingPipExitResolution = false
       wasInPipMode = true
       handledPipDismissal = false

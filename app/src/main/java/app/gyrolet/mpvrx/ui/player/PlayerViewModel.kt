@@ -6908,17 +6908,16 @@ class PlayerViewModel(
       changeMPVVolumeTo(100)
     }
 
-    if (absoluteMaxVolume > 100 && currentSystemVolume == maxVolume) {
-      if (mpvVolume == 100 && change < 0) {
-        changeVolumeTo(currentSystemVolume + change, showUi)
-      }
-      val finalMPVVolume = (mpvVolume + change).coerceAtLeast(100)
-      if (finalMPVVolume in 100..absoluteMaxVolume) {
-        return changeMPVVolumeTo(finalMPVVolume)
+    val fastButtons = audioPreferences.fastVolumeButtons.get()
+    if (currentSystemVolume == maxVolume) {
+      VolumeRockerPolicy.boostTarget(mpvVolume, change, absoluteMaxVolume, fastButtons)?.let {
+        return changeMPVVolumeTo(it)
       }
     }
-
-    changeVolumeTo(currentSystemVolume + change, showUi)
+    changeVolumeTo(
+      currentSystemVolume + change * VolumeRockerPolicy.systemStep(maxVolume, fastButtons),
+      showUi,
+    )
   }
 
   fun changeVolumePercentTo(

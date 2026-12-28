@@ -164,6 +164,8 @@ enum class MpvConfigOverride(
         "sub-shadow-offset",
         "sub-back-radius",
         "sub-scale",
+        "sub-scale-with-window",
+        "sub-use-margins",
         "sub-pos",
         "sub-margin-x",
         "sub-ass-override",

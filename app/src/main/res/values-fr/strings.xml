@@ -3569,4 +3569,10 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="popup_play_next">Vidéo suivante</string>
   <string name="popup_play_toggle_controls">Afficher ou masquer les commandes flottantes</string>
   <string name="popup_play_seek">Se déplacer dans la lecture</string>
+  <string name="pref_audio_fast_volume_buttons_title">Boutons de volume plus rapides</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">Modifiez le volume par pas plus grands avec les boutons physiques (environ 15 pressions sur la plage système et des pas de gain de 3 % au-delà de 100 % en vidéo). Désactivé : un pas système par pression, pour plus de précision</string>
+  <string name="pref_subtitles_match_size_portrait_title">Adapter la taille des sous-titres en portrait</string>
+  <string name="pref_subtitles_match_size_portrait_summary">En portrait, dimensionne les sous-titres selon la vidéo plutôt que la fenêtre haute, pour éviter des sous-titres texte trop grands</string>
+  <string name="pref_subtitles_inside_video_title">Garder les sous-titres dans la vidéo</string>
+  <string name="pref_subtitles_inside_video_summary">Affiche les sous-titres sur l’image plutôt que dans les bandes noires, en portrait et en paysage. Utile pour les sous-titres SRT</string>
 </resources>

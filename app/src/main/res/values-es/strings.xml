@@ -3555,4 +3555,10 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="popup_play_next">Vídeo siguiente</string>
   <string name="popup_play_toggle_controls">Mostrar u ocultar controles de la ventana flotante</string>
   <string name="popup_play_seek">Cambiar posición de reproducción</string>
+  <string name="pref_audio_fast_volume_buttons_title">Botones de volumen más rápidos</string>
+  <string name="pref_audio_fast_volume_buttons_summary" formatted="false">Cambia el volumen en pasos mayores con los botones físicos (unas 15 pulsaciones en todo el rango del sistema y pasos de ganancia del 3% por encima del 100% en vídeo). Al desactivar, cada pulsación mueve un paso del sistema</string>
+  <string name="pref_subtitles_match_size_portrait_title">Ajustar tamaño de subtítulos en vertical</string>
+  <string name="pref_subtitles_match_size_portrait_summary">En vertical, calcula el tamaño de los subtítulos a partir del vídeo en vez de la ventana alta para evitar subtítulos de texto demasiado grandes</string>
+  <string name="pref_subtitles_inside_video_title">Mantener subtítulos dentro del vídeo</string>
+  <string name="pref_subtitles_inside_video_summary">Coloca los subtítulos sobre la imagen en lugar de las bandas negras, en vertical y horizontal. Útil para subtítulos SRT</string>
 </resources>
