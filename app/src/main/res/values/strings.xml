@@ -2153,6 +2153,9 @@
   <string name="ui_dual_pane_view">Dual Pane View</string>
   <string name="ui_enable_dual_pane_layout_on_tablets_in_folder_view">Enable dual pane layout on tablets in folder view</string>
   <string name="ui_delete_folder_all_contents">Delete folder + all contents</string>
+  <string name="pref_clipboard_links_title">Suggest clipboard links on launch</string>
+  <string name="pref_clipboard_links_summary">Offer to play a link copied to the clipboard when mpvRx opens</string>
+  <string name="clipboard_link_prompt_title">Play link from clipboard?</string>
   <string name="ui_include_audio_files">Include audio files</string>
   <string name="ui_show_audio_files_in_the_browser">Show audio files in the browser</string>
   <string name="ui_minimum_audio_duration">Minimum audio duration</string>

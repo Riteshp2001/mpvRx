@@ -525,6 +525,15 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
+          titleRes = R.string.pref_clipboard_links_title,
+          summaryRes = R.string.pref_clipboard_links_summary,
+          keywords = listOf("clipboard", "paste", "link", "url", "launch", "suggest", "stream"),
+          category = "Appearance",
+          screen = AppearancePreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
           titleRes = R.string.pref_tv_seek_duration_title,
           keywords = listOf("seek", "duration", "remote", "dpad", "skip", "seconds", "custom", "tv"),
           category = "Player",
