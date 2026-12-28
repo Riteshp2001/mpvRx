@@ -1062,9 +1062,16 @@ class MPVView(
 
     return buildList {
       add("slang" to preferredSubtitleLanguages)
+      // Sidecar discovery is handled by the app (see the audio-side note below): neither of
+      // these opts into mpv's folder scan.
       add("sub-auto" to "no")
       add("sub-file-paths" to "")
-      add("subs-fallback" to "no")
+      // Track selection, not discovery: with no preferred languages mpv replaces slang with
+      // the OS language list, which marks every embedded track as "no language match" and
+      // skips it while this is "no" — embedded subtitles could never auto-select. "yes" lets
+      // a full embedded track stand when nothing matches; the global subtitle-off
+      // preference keeps "no" so nothing is picked while subtitles are disabled.
+      add("subs-fallback" to if (subtitlesPreferences.autoEnableSubtitles.get()) "yes" else "no")
 
       add("sub-fonts-dir" to fontsDirPath)
       // Auto-detect subtitle encoding
