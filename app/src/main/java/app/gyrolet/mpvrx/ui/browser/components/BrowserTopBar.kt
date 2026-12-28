@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
@@ -69,11 +70,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
 import app.gyrolet.mpvrx.ui.background.SeasonalEvent
 import app.gyrolet.mpvrx.ui.background.rememberSeasonalEvent
+import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
@@ -82,13 +87,13 @@ import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive
 import app.gyrolet.mpvrx.ui.theme.LocalThemeTransitionState
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
+import app.gyrolet.mpvrx.ui.update.DownloadProgressSection
+import app.gyrolet.mpvrx.ui.update.LocalBrowserUpdater
+import app.gyrolet.mpvrx.ui.update.UpdateTitle
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
-import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
-import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
 internal val BrowserHeaderCornerRadius = 20.dp
 internal val BrowserHeaderShape =
@@ -364,164 +369,180 @@ private fun NormalTopBar(
     },
   )
 
-  TopAppBar(
-    colors = colors,
-    title = {
-      if (customTitle != null) {
-        customTitle()
-      } else {
-        val titleModifier =
-          Modifier
-            .onGloballyPositioned { coordinates ->
-              titleBounds.value = coordinates.boundsInWindow()
-            }.pointerInput(onTitleLongPress != null, onTitleDoubleTap != null) {
-              // Keep an in-progress hold or double tap alive across callback/state updates.
-              detectTapGestures(
-                onTap = { currentOnTitleTap(it) },
-                onDoubleTap =
-                  if (onTitleDoubleTap != null) {
-                    { currentOnTitleDoubleTap?.invoke() }
-                  } else {
-                    null
-                  },
-                onLongPress =
-                  if (onTitleLongPress != null) {
-                    { currentOnTitleLongPress?.invoke() }
-                  } else {
-                    null
-                  },
-              )
-            }
+  val updater = if (onBackClick == null && customTitle == null) LocalBrowserUpdater.current else null
+  val update = updater?.uiState?.collectAsStateWithLifecycle()?.value?.takeIf {
+    it.release != null && it.asset != null
+  }
+  Column(modifier = modifier) {
+    TopAppBar(
+      colors = colors,
+      title = {
+        if (customTitle != null) {
+          customTitle()
+        } else {
+          val titleModifier =
+            Modifier
+              .onGloballyPositioned { coordinates ->
+                titleBounds.value = coordinates.boundsInWindow()
+              }.pointerInput(onTitleLongPress != null, onTitleDoubleTap != null) {
+                // Keep an in-progress hold or double tap alive across callback/state updates.
+                detectTapGestures(
+                  onTap = { currentOnTitleTap(it) },
+                  onDoubleTap =
+                    if (onTitleDoubleTap != null) {
+                      { currentOnTitleDoubleTap?.invoke() }
+                    } else {
+                      null
+                    },
+                  onLongPress =
+                    if (onTitleLongPress != null) {
+                      { currentOnTitleLongPress?.invoke() }
+                    } else {
+                      null
+                    },
+                )
+              }
 
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          modifier =
-            if (onBackClick == null) {
-              Modifier.padding(start = 8.dp)
-            } else {
-              Modifier
-            },
-        ) {
-          Box(
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier =
-              Modifier
-                .weight(1f, fill = false)
-                .heightIn(min = 48.dp)
-                .then(titleModifier),
-            contentAlignment = Alignment.CenterStart,
+              if (onBackClick == null) {
+                Modifier.padding(start = 8.dp)
+              } else {
+                Modifier
+              },
           ) {
-            Text(
-              title,
-              // Match the Profile hero title: headline styles use the app's bundled
-              // expressive Google Sans Flex variable-display cut (or the user's chosen
-              // display font), without overriding accessibility or language fallbacks.
-              style =
-                if (forceHeadlineSmall) {
-                  MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.ExtraBold)
-                } else {
-                  MaterialTheme.typography.headlineMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold)
-                },
-              color = MaterialTheme.colorScheme.primary.onWallpaper(),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
+            if (update != null && updater != null) {
+              Box(Modifier.weight(1f, fill = false)) {
+                UpdateTitle(update, updater::openUpdateDetails, onTitleLongPress, onTitleDoubleTap)
+              }
+            } else {
+              Box(
+                modifier =
+                  Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(min = 48.dp)
+                    .then(titleModifier),
+                contentAlignment = Alignment.CenterStart,
+              ) {
+                Text(
+                  title,
+                  // Match the Profile hero title: headline styles use the app's bundled
+                  // expressive Google Sans Flex variable-display cut (or the user's chosen
+                  // display font), without overriding accessibility or language fallbacks.
+                  style =
+                    if (forceHeadlineSmall) {
+                      MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.ExtraBold)
+                    } else {
+                      MaterialTheme.typography.headlineMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold)
+                    },
+                  color = MaterialTheme.colorScheme.primary.onWallpaper(),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+            if (update == null && seasonalEvent != null && onBackClick == null) {
+              SeasonalTitleIcon(event = seasonalEvent, modifier = Modifier.padding(start = 4.dp))
+            }
+            if (titleTrailing != null) {
+              Row(
+                modifier = Modifier.padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                titleTrailing()
+              }
+            }
+          }
+        }
+      },
+      navigationIcon = {
+        if (onBackClick != null) {
+          IconButton(
+            onClick = onBackClick,
+            modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          ) {
+            Icon(
+              Icons.RoundedFilled.ArrowBack,
+              contentDescription = stringResource(R.string.back),
+              modifier = Modifier.size(24.dp),
+              tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
             )
           }
-          if (seasonalEvent != null && onBackClick == null) {
-            SeasonalTitleIcon(event = seasonalEvent, modifier = Modifier.padding(start = 4.dp))
+        }
+      },
+      actions = {
+        preSearchActions()
+        if (onRequestClick != null) {
+          IconButton(
+            onClick = onRequestClick,
+            modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          ) {
+            Icon(
+              Icons.RoundedFilled.Seerr,
+              contentDescription =
+                androidx.compose.ui.res.stringResource(
+                  app.gyrolet.mpvrx.R.string.seerr_discover,
+                ),
+              modifier = Modifier.size(24.dp),
+              tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            )
           }
-          if (titleTrailing != null) {
-            Row(
-              modifier = Modifier.padding(start = 12.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              titleTrailing()
-            }
+        }
+        if (onSearchClick != null) {
+          IconButton(
+            onClick = onSearchClick,
+            modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          ) {
+            Icon(
+              Icons.RoundedFilled.Search,
+              contentDescription =
+                androidx.compose.ui.res.stringResource(
+                  app.gyrolet.mpvrx.R.string.settings_search_title,
+                ),
+              modifier = Modifier.size(24.dp),
+              tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            )
           }
         }
-      }
-    },
-    navigationIcon = {
-      if (onBackClick != null) {
-        IconButton(
-          onClick = onBackClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
-        ) {
-          Icon(
-            Icons.RoundedFilled.ArrowBack,
-            contentDescription = stringResource(R.string.back),
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
-          )
+        postSearchActions()
+        if (onSortClick != null) {
+          IconButton(
+            onClick = onSortClick,
+            modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          ) {
+            Icon(
+              Icons.RoundedFilled.SortByAlpha,
+              contentDescription = stringResource(R.string.sort),
+              modifier = Modifier.size(24.dp),
+              tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            )
+          }
         }
-      }
-    },
-    actions = {
-      preSearchActions()
-      if (onRequestClick != null) {
-        IconButton(
-          onClick = onRequestClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
-        ) {
-          Icon(
-            Icons.RoundedFilled.Seerr,
-            contentDescription =
-              androidx.compose.ui.res.stringResource(
-                app.gyrolet.mpvrx.R.string.seerr_discover,
-              ),
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
-          )
+        additionalActions()
+        if (onSettingsClick != null) {
+          IconButton(
+            onClick = onSettingsClick,
+            modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          ) {
+            Icon(
+              Icons.RoundedFilled.Settings,
+              contentDescription =
+                androidx.compose.ui.res
+                  .stringResource(app.gyrolet.mpvrx.R.string.ui_settings),
+              modifier = Modifier.size(24.dp),
+              tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            )
+          }
         }
+      },
+    )
+    if (update?.isDownloading == true) {
+      Box(Modifier.padding(horizontal = 20.dp)) {
+        DownloadProgressSection(update)
       }
-      if (onSearchClick != null) {
-        IconButton(
-          onClick = onSearchClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
-        ) {
-          Icon(
-            Icons.RoundedFilled.Search,
-            contentDescription =
-              androidx.compose.ui.res.stringResource(
-                app.gyrolet.mpvrx.R.string.settings_search_title,
-              ),
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
-          )
-        }
-      }
-      postSearchActions()
-      if (onSortClick != null) {
-        IconButton(
-          onClick = onSortClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
-        ) {
-          Icon(
-            Icons.RoundedFilled.SortByAlpha,
-            contentDescription = stringResource(R.string.sort),
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
-          )
-        }
-      }
-      additionalActions()
-      if (onSettingsClick != null) {
-        IconButton(
-          onClick = onSettingsClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
-        ) {
-          Icon(
-            Icons.RoundedFilled.Settings,
-            contentDescription =
-              androidx.compose.ui.res
-                .stringResource(app.gyrolet.mpvrx.R.string.ui_settings),
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
-          )
-        }
-      }
-    },
-    modifier = modifier,
-  )
+    }
+  }
 }
 
 /**

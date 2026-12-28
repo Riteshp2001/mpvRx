@@ -34,6 +34,8 @@ import java.security.MessageDigest
 /** Signals that the resuming attempt must be abandoned and retried without a Range header. */
 private object RetryWithoutRangeSignal : IOException("Stored partial is not resumable")
 
+data class UpdateTransfer(val downloaded: Long, val total: Long?, val percent: Float)
+
 class UpdateManager(
   private val context: Context,
 ) {
@@ -169,10 +171,10 @@ class UpdateManager(
     return selectBestApkAsset(assets)
   }
 
-  fun downloadUpdate(release: Release): Flow<Float> {
+  fun downloadUpdate(release: Release): Flow<UpdateTransfer> {
     // Return completed flow immediately if update feature is disabled
     if (!BuildConfig.ENABLE_UPDATE_FEATURE) {
-      return flowOf(100f)
+      return flowOf(UpdateTransfer(0L, null, 100f))
     }
 
     val asset =
@@ -265,7 +267,7 @@ class UpdateManager(
   private fun downloadApk(
     asset: Asset,
     destination: File,
-  ): Flow<Float> =
+  ): Flow<UpdateTransfer> =
     flow {
       if (!destination.parentFile!!.isDirectory && !destination.parentFile!!.mkdirs()) {
         throw IOException("Could not create the update download directory")
@@ -286,7 +288,7 @@ class UpdateManager(
     destination: File,
     partial: File,
     allowResume: Boolean,
-  ): Flow<Float> =
+  ): Flow<UpdateTransfer> =
     flow {
       val alreadyDownloaded = if (allowResume) partial.takeIf { it.isFile }?.length() ?: 0L else 0L
 
@@ -323,6 +325,7 @@ class UpdateManager(
 
         val totalBytes =
           body.contentLength().takeIf { it > 0L }?.let { if (resuming) alreadyDownloaded + it else it }
+            ?: asset.size.takeIf { it > 0L }
         val inputStream = body.byteStream()
         val outputStream = FileOutputStream(partial, appending)
 
@@ -331,13 +334,18 @@ class UpdateManager(
           var bytesRead: Int
           var totalBytesRead: Long = if (appending) alreadyDownloaded else 0L
 
-          if (totalBytesRead > 0L) emit(progressOf(totalBytesRead, totalBytes))
+          emit(UpdateTransfer(totalBytesRead, totalBytes, progressOf(totalBytesRead, totalBytes)))
+          var lastReport = android.os.SystemClock.elapsedRealtime()
 
           while (inputStream.read(buffer).also { bytesRead = it } != -1) {
             currentCoroutineContext().ensureActive()
             outputStream.write(buffer, 0, bytesRead)
             totalBytesRead += bytesRead
-            emit(progressOf(totalBytesRead, totalBytes))
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastReport >= 150L || totalBytesRead == totalBytes) {
+              emit(UpdateTransfer(totalBytesRead, totalBytes, progressOf(totalBytesRead, totalBytes)))
+              lastReport = now
+            }
           }
           outputStream.flush()
           outputStream.close()
@@ -350,7 +358,7 @@ class UpdateManager(
           if (!partial.renameTo(destination)) {
             throw IOException("Could not move the downloaded APK into place")
           }
-          emit(100f)
+          emit(UpdateTransfer(totalBytesRead, totalBytesRead, 100f))
         } finally {
           val _ = runCatching { inputStream.close() }
           val _ = runCatching { outputStream.close() }

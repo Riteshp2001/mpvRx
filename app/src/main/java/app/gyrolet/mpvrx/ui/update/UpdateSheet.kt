@@ -69,7 +69,7 @@ fun UpdateSheet(
 
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
-    dismissEnabled = !busy,
+    dismissEnabled = true,
     title =
       stringResource(
         when {
@@ -167,7 +167,7 @@ fun UpdateSheet(
       if (state.queued) {
         Text(stringResource(R.string.update_download_waiting), style = MaterialTheme.typography.bodySmall)
       }
-      if (state.isDownloading) DownloadProgressSection(if (state.queued) -1f else state.progress)
+      if (state.isDownloading) DownloadProgressSection(state)
       if (state.selecting) {
         Text(stringResource(R.string.update_checking_download), style = MaterialTheme.typography.bodySmall)
       }
@@ -295,14 +295,17 @@ private fun MetaItem(
 }
 
 @Composable
-private fun DownloadProgressSection(progress: Float) {
+internal fun DownloadProgressSection(state: UpdateUiState) {
+  val total = state.totalBytes ?: state.asset?.size
+  val progress = if (state.queued || total == null || total <= 0L) -1f else state.progress
+  val amount = formatUpdateAmount(state.downloadedBytes, total)
   Column(modifier = Modifier.fillMaxWidth()) {
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       Text(
-        text = stringResource(R.string.ui_downloading),
+        text = amount,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -336,8 +339,7 @@ private fun formatFileSize(
   if (size <= 0) {
     unknownLabel
   } else {
-    app.gyrolet.mpvrx.utils.storage.VideoScanUtils
-      .formatFileSize(size)
+    formatUpdateAmount(size, null)
   }
 
 private fun formatDate(dateString: String): String {
