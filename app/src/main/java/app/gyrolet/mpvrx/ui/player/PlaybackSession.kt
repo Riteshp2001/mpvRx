@@ -548,6 +548,12 @@ object PlaybackSession : MPVLib.EventObserver {
   // The accepted EOF can precede the final native time-pos update (or be a settled
   // scrub without an EOF edge). All saves of that generation must agree it finished.
   private var completedPlaybackGeneration: Long? = null
+  // A natural END_FILE (keep-open off) moves the session to IDLE and clears the timeline
+  // before either EOF owner saves, so the finished file's identity and last position are
+  // stashed here for that save; otherwise its near-end bookmark survives completion.
+  private var completedEndItem: PlaybackItem? = null
+  private var completedEndPositionSeconds = 0.0
+  private var completedEndDurationSeconds = 0.0
   private var applicationContext: Context? = null
   private var desiredVideoOutput = "gpu"
   private var activeCoreConfigurationKey: String? = null
@@ -3554,6 +3560,24 @@ object PlaybackSession : MPVLib.EventObserver {
     }
   }
 
+  // Caller holds nativeLock (the END_FILE event path). Only a fully loaded non-audiobook
+  // file that reached its natural end is stashed; seeks and replays clear
+  // completedPlaybackGeneration, which also invalidates the stash.
+  private fun recordCompletedEndLocked(generation: Long) {
+    val item = loadedPlaybackItem ?: return
+    if (item.audiobook != null || loadedGeneration != generation) return
+    completedPlaybackGeneration = generation
+    completedEndItem = item
+    completedEndPositionSeconds =
+      MPVLib.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    completedEndDurationSeconds =
+      MPVLib.getPropertyDouble("duration")?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+  }
+
+  internal fun isPlaybackCompleted(generation: Long): Boolean = withCore(false) {
+    completedPlaybackGeneration == generation && _state.value.generation == generation
+  }
+
   internal fun markPlaybackCompleted(generation: Long) = withCore(Unit) {
     val current = _state.value
     if (current.generation == generation &&
@@ -3572,6 +3596,16 @@ object PlaybackSession : MPVLib.EventObserver {
   ): T? =
     withReadyCore(null) {
       val current = _state.value
+      // Natural END_FILE already idled the session and cleared the timeline; serve the
+      // finished file's stashed state so the EOF save can clear its bookmark.
+      val completedItem = completedEndItem
+      if (completedItem != null && completedItem.stableId == mediaIdentifier &&
+        completedItem.audiobook == null && completedPlaybackGeneration == current.generation
+      ) {
+        return@withReadyCore capture(
+          completedEndPositionSeconds, completedEndDurationSeconds, completedItem, true,
+        )
+      }
       val item = loadedPlaybackItem ?: return@withReadyCore null
       if (item.stableId != mediaIdentifier ||
         loadedGeneration != current.generation ||
@@ -4550,7 +4584,10 @@ object PlaybackSession : MPVLib.EventObserver {
               return@withLock true
             }
             if (current.activeGeneration == current.generation) {
-              if (reason == EndFileReason.EOF) AudiobookPlayback.capture(reachedEnd = true)
+              if (reason == EndFileReason.EOF) {
+                AudiobookPlayback.capture(reachedEnd = true)
+                recordCompletedEndLocked(current.generation)
+              }
               if (reason == EndFileReason.REDIRECT && loadedGeneration != current.generation) {
                 // Redirects emit END_FILE before mpv starts the resolved target. Preserve LOADING;
                 // the following START_FILE belongs to the same app-level generation.

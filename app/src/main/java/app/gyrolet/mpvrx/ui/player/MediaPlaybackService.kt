@@ -2067,12 +2067,11 @@ class MediaPlaybackService :
       }
     }
     handledEofGeneration = expectedGeneration
-    if (!naturalEnd) {
-      PlaybackSession.markPlaybackCompleted(expectedGeneration)
-      // Capture while the completed generation is still loaded. An async forced save
-      // after advancing could miss it once load() replaces the native timeline.
-      savePlaybackStateNow()
-    }
+    // Capture while the completed generation is still loaded (or, after a natural
+    // END_FILE, from the session's stashed end state). An async forced save after
+    // advancing could miss it once load() replaces the native timeline.
+    PlaybackSession.markPlaybackCompleted(expectedGeneration)
+    savePlaybackStateNow()
     if (PlaybackSession.handleSleepTimerEndOfSong(expectedGeneration)) return
     if (AudiobookPlayback.handleEndOfFile()) return
     val queueState = PlaybackSession.queue.value

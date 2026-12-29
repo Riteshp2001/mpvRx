@@ -5396,7 +5396,8 @@ class PlayerActivity :
     val durationSecs = viewModel.duration ?: 0
     val positionSecs = maxOf(viewModel.pos ?: 0, PlaybackSession.propInt["time-pos"].value ?: 0)
     if (!PlaybackSession.isAtFileEnd(durationSecs.toDouble(), positionSecs.toDouble()) &&
-      (settledGeneration == null || !PlaybackSession.hasSettledTrackEnd(settledGeneration))
+      (settledGeneration == null || !PlaybackSession.hasSettledTrackEnd(settledGeneration)) &&
+      !PlaybackSession.isPlaybackCompleted(PlaybackSession.state.value.generation)
     ) {
       // The eof-reached edge fires exactly once, but a scrub released at the end (swipe or
       // seekbar) fires it while the seek is still settling, before time-pos catches up; the
@@ -5486,7 +5487,11 @@ class PlayerActivity :
         repeat(EOF_VALIDATION_RETRY_ATTEMPTS) {
           delay(EOF_VALIDATION_RETRY_DELAY_MS)
           if (PlaybackSession.state.value.generation != generation) return@launch
-          if (PlaybackSession.getPropertyBoolean("eof-reached") != true) return@launch
+          if (PlaybackSession.getPropertyBoolean("eof-reached") != true &&
+            !PlaybackSession.isPlaybackCompleted(generation)
+          ) {
+            return@launch
+          }
           if (isAdvancingAtEof) return@launch
           val durationSecs = viewModel.duration ?: 0
           val positionSecs = maxOf(viewModel.pos ?: 0, PlaybackSession.propInt["time-pos"].value ?: 0)
