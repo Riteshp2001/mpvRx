@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+package app.gyrolet.mpvrx.ui.player
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+class PlaybackPropertyTest {
+  @Test
+  fun firstUiSubscriptionDoesNotWaitForStalledNativeLock() {
+    val lock = ReentrantLock()
+    val worker = Executors.newSingleThreadExecutor()
+    val caller = Executors.newSingleThreadExecutor()
+    val completed = CountDownLatch(1)
+    val queued = CountDownLatch(1)
+    val property = PlaybackProperty(
+      format = 5,
+      reader = { 42 },
+      subscribe = { _, _, seed ->
+        dispatchPropertyRegistration(
+          onMain = true,
+          ownsNativeLock = false,
+          enqueue = { register ->
+            worker.execute { register() }
+            queued.countDown()
+          },
+          register = { lock.withLock { seed(); completed.countDown() } },
+        )
+      },
+    )
+    try {
+      lock.lock()
+      try {
+        val flow = caller.submit<kotlinx.coroutines.flow.StateFlow<Int?>> { property["playtime-remaining"] }
+          .get(2, TimeUnit.SECONDS)
+        assertTrue(queued.await(1, TimeUnit.SECONDS))
+        assertNull(flow.value)
+        assertSame(flow, property["playtime-remaining"])
+        assertEquals(1L, completed.count)
+      } finally {
+        lock.unlock()
+      }
+      assertTrue(completed.await(2, TimeUnit.SECONDS))
+      assertEquals(42, property["playtime-remaining"].value)
+    } finally {
+      worker.shutdownNow()
+      caller.shutdownNow()
+    }
+  }
+
+  @Test
+  fun workerAndCoreInitializationRegisterSynchronously() {
+    for ((onMain, ownsLock) in listOf(false to false, false to true, true to true)) {
+      var called = false
+      dispatchPropertyRegistration(onMain, ownsLock, { fail("Unexpected queued registration") }) { called = true }
+      assertTrue(called)
+    }
+  }
+
+  @Test
+  fun reobserveSeedsSameFlowAfterCoreRecreation() {
+    var value = 5
+    val property = PlaybackProperty(5, { value }) { _, _, seed -> seed() }
+    val flow = property["duration"]
+    assertEquals(5, flow.value)
+    property.emit("duration", 7)
+    assertEquals(7, flow.value)
+    value = 12
+    property.reobserve()
+    assertSame(flow, property["duration"])
+    assertEquals(12, flow.value)
+  }
+
+  @Test
+  fun onlyCompletedRestoreMayRestoreSuspendedVideoWhileLoading() {
+    for (phase in PlaybackPhase.entries) {
+      val expected = phase == PlaybackPhase.READY || phase == PlaybackPhase.BACKGROUND
+      assertEquals(expected, canRestoreSuspendedVideoTrack(phase, false))
+      assertEquals(expected || phase == PlaybackPhase.LOADING, canRestoreSuspendedVideoTrack(phase, true))
+    }
+  }
+}

@@ -65,7 +65,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.util.concurrent.Callable
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -108,54 +107,6 @@ data class PlaybackPositionRestoreOverride(
   val positionSeconds: Double?,
   val paused: Boolean,
 )
-
-/** A native-backed property that remains safe to access before the libmpv core exists. */
-class PlaybackProperty<T> internal constructor(
-  internal val format: Int,
-  private val reader: (String) -> T?,
-) {
-  private val states = ConcurrentHashMap<String, MutableStateFlow<T?>>()
-
-  // One read-only view per property. Compose keys collection on the flow instance, so handing out a
-  // new wrapper on every read restarted the collector each time the reading composable recomposed.
-  private val views = ConcurrentHashMap<String, StateFlow<T?>>()
-
-  operator fun get(property: String): StateFlow<T?> {
-    views[property]?.let { return it }
-    val candidate = MutableStateFlow<T?>(null)
-    val existing = states.putIfAbsent(property, candidate)
-    val state = existing ?: candidate
-    if (existing == null) {
-      PlaybackSession.observeProperty(property, format)
-      state.value = reader(property)
-    }
-    return views.getOrPut(property) { state.asStateFlow() }
-  }
-
-  internal fun emit(
-    property: String,
-    value: T?,
-  ) {
-    states[property]?.value = value
-  }
-
-  internal fun cachedValue(property: String): T? = states[property]?.value
-
-  internal fun clearMatching(matches: (String) -> Boolean) {
-    states.forEach { (property, state) -> if (matches(property)) state.value = null }
-  }
-
-  internal fun refreshMatching(matches: (String) -> Boolean, read: (String) -> T?) {
-    states.forEach { (property, state) -> if (matches(property)) state.value = read(property) }
-  }
-
-  internal fun reobserve() {
-    states.forEach { (property, state) ->
-      PlaybackSession.observeProperty(property, format)
-      state.value = reader(property)
-    }
-  }
-}
 
 /**
  * The one process-wide owner of libmpv playback state.
@@ -817,13 +768,13 @@ object PlaybackSession : MPVLib.EventObserver {
     defaultRequestHeaders = PlaybackHttpHeaders.withDefault(headers, "Referer", MPVLib.getPropertyString("referrer"))
   }
 
-  val propInt = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_INT64, ::getPropertyInt)
-  val propLong = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_INT64, ::getPropertyLong)
-  val propBoolean = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_FLAG, ::getPropertyBoolean)
-  val propDouble = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_DOUBLE, ::getPropertyDouble)
-  val propFloat = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_DOUBLE, ::getPropertyFloat)
-  val propString = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_STRING, ::getPropertyString)
-  val propNode = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_NODE, ::getPropertyNode)
+  val propInt = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_INT64, ::getPropertyInt, ::registerPropertyFlow)
+  val propLong = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_INT64, ::getPropertyLong, ::registerPropertyFlow)
+  val propBoolean = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_FLAG, ::getPropertyBoolean, ::registerPropertyFlow)
+  val propDouble = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_DOUBLE, ::getPropertyDouble, ::registerPropertyFlow)
+  val propFloat = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_DOUBLE, ::getPropertyFloat, ::registerPropertyFlow)
+  val propString = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_STRING, ::getPropertyString, ::registerPropertyFlow)
+  val propNode = PlaybackProperty(MPVLib.MpvFormat.MPV_FORMAT_NODE, ::getPropertyNode, ::registerPropertyFlow)
 
   private fun <T> cachedPropertyOnMain(
     cache: PlaybackProperty<T>,
@@ -2998,7 +2949,7 @@ object PlaybackSession : MPVLib.EventObserver {
 
       // Select the video track before unpausing so the decoder starts at the seeked position
       // rather than racing the resume seek inside its CSD window.
-      restoreSuspendedVideoTrackLocked()
+      restoreSuspendedVideoTrackLocked(completingPositionRestore = true)
       applyDeferredVideoSelectionLocked()
       MPVLib.setPropertyBoolean("pause", desiredPaused)
       updateState {
@@ -3306,10 +3257,27 @@ object PlaybackSession : MPVLib.EventObserver {
   fun observeProperty(
     property: String,
     format: Int,
+  ) = registerPropertyFlow(property, format) {}
+
+  /** First-time Flow subscriptions may originate inside Compose during a native codec stall.
+   * Never wait for nativeLock on Main just to register an observer or seed its cached value.
+   * Core initialization and re-observation already own the lock and remain synchronous.
+   */
+  private fun registerPropertyFlow(
+    property: String,
+    format: Int,
+    seed: () -> Unit,
   ) {
-    withCore(Unit, allowInitializing = true) {
+    fun register() = withCore(Unit, allowInitializing = true) {
       if (observedProperties.add(property to format)) MPVLib.observeProperty(property, format)
+      if (nativeCoreReady) seed()
     }
+    dispatchPropertyRegistration(
+      onMain = Looper.myLooper() === Looper.getMainLooper(),
+      ownsNativeLock = nativeLock.isHeldByCurrentThread,
+      enqueue = { action -> nativeEvents.launch { action() } },
+      register = ::register,
+    )
   }
 
   fun setOptionString(
@@ -5407,7 +5375,7 @@ object PlaybackSession : MPVLib.EventObserver {
     )
   }
 
-  private fun restoreSuspendedVideoTrackLocked() {
+  private fun restoreSuspendedVideoTrackLocked(completingPositionRestore: Boolean = false) {
     val suspended = suspendedVideoTrack ?: return
     val current = _state.value
     if (suspended.generation != current.generation) {
@@ -5417,7 +5385,7 @@ object PlaybackSession : MPVLib.EventObserver {
     if (!rendererOutputReady ||
       !current.surfaceAttached ||
       loadedGeneration != current.generation ||
-      current.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
+      !canRestoreSuspendedVideoTrack(current.phase, completingPositionRestore)
     ) {
       return
     }

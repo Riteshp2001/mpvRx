@@ -34,17 +34,6 @@ enum class RepeatMode {
   ALL,
 }
 
-enum class PlaybackPhase {
-  UNINITIALIZED,
-  INITIALIZING,
-  IDLE,
-  LOADING,
-  READY,
-  BACKGROUND,
-  STOPPING,
-  ERROR,
-}
-
 /** Metadata needed to reopen a saved network item without putting credentials in a URI. */
 data class NetworkPlaybackSource(
   val connectionId: Long,
