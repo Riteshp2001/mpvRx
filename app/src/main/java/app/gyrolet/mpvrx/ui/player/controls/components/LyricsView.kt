@@ -26,6 +26,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,8 +37,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +52,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,19 +86,28 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
@@ -107,21 +122,19 @@ import app.gyrolet.mpvrx.domain.lyrics.SyncedLine
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.LyricsTranslationDisplayMode
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.ui.browser.NavigationJellyMotion
+import app.gyrolet.mpvrx.ui.browser.drawNavigationJellyGlow
+import app.gyrolet.mpvrx.ui.browser.navigationJellyPath
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
-import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
-import app.gyrolet.mpvrx.ui.liquidglass.drawShapeTint
+import app.gyrolet.mpvrx.ui.liquidglass.controlLiquidGlassSurface
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
-import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassEffects
-import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
+import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassTint
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.LyricsTranslateDialog
@@ -331,7 +344,17 @@ fun LyricsView(
               lyricsViewportWidthPx = it.width
             }
             .then(if (lyricsGlassEnabled) Modifier.layerBackdrop(lyricsLayerBackdrop) else Modifier)
-            .then(if (hasLyrics) Modifier.hazeSource(lyricsBackdrop).lyricsEdgeFade() else Modifier),
+            .then(
+              if (hasLyrics) {
+                if (lyricsGlassEnabled) {
+                  Modifier.lyricsEdgeFade()
+                } else {
+                  Modifier.hazeSource(lyricsBackdrop).lyricsEdgeFade()
+                }
+              } else {
+                Modifier
+              },
+            ),
         contentAlignment = Alignment.Center,
       ) {
         val activeLyrics = state.lyrics
@@ -886,7 +909,7 @@ fun LyricsView(
         }
       }
 
-      if (hasLyrics && lyricsViewportPx > 0) {
+      if (hasLyrics && lyricsViewportPx > 0 && !lyricsGlassEnabled) {
         val edgeHeight = with(density) { (lyricsViewportPx * 0.22f).toDp().coerceAtMost(96.dp) }
         LyricsEdgeVignette(
           backdrop = lyricsBackdrop,
@@ -947,94 +970,238 @@ fun LyricsView(
 
         if (hasEmbedded) {
           val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
+          val isEmbeddedSelected =
+            state.selectedSource == LyricsSourceType.EMBEDDED || state.selectedSource == LyricsSourceType.LOCAL
+          val isOnlineSelected = state.selectedSource == LyricsSourceType.ONLINE
+          val embeddedLabel =
+            when {
+              state.hasSavedEdits -> stringResource(R.string.lyrics_source_edited)
+              state.embeddedLyrics?.sourceType == LyricsSourceType.LOCAL ->
+                stringResource(R.string.lyrics_source_local)
+              else -> stringResource(R.string.lyrics_source_embedded)
+            }
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            if (hasEmbedded) {
-              val isEmbeddedSelected =
-                state.selectedSource == LyricsSourceType.EMBEDDED || state.selectedSource == LyricsSourceType.LOCAL
-              val embeddedLabel =
-                when {
-                  state.hasSavedEdits -> stringResource(R.string.lyrics_source_edited)
-                  state.embeddedLyrics?.sourceType == LyricsSourceType.LOCAL ->
-                    stringResource(R.string.lyrics_source_local)
-                  else -> stringResource(R.string.lyrics_source_embedded)
+            if (glassEnabled && !isAudiobook) {
+              // Single grouped glass capsule for Embedded | Online with the nav bar's 1:1 iOS jelly spring.
+              val reducedMotion = AppMotion.playerReducedMotion()
+              val segmentHaptics = rememberAppHaptics()
+              val selectedSegment = if (isOnlineSelected) 1 else 0
+              val currentSelectedSegment by rememberUpdatedState(selectedSegment)
+              val motion = remember { NavigationJellyMotion(initialIndex = selectedSegment, tabCount = 2) }
+              val accentColor = MaterialTheme.colorScheme.primary
+              val selectedPillColor = liquidGlassTint(selected = true)
+              val activeTextColor = MaterialTheme.colorScheme.onSurface
+              val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+              val onlineLabel = stringResource(R.string.lyrics_source_online)
+              val segmentNames = remember(embeddedLabel, onlineLabel) { listOf(embeddedLabel, onlineLabel) }
+              val pixelsPerDp = density.density
+              val selectSegment: (Int) -> Unit = { index ->
+                if (index != currentSelectedSegment) {
+                  val source = if (index == 1) LyricsSourceType.ONLINE else LyricsSourceType.EMBEDDED
+                  segmentHaptics.selection(true)
+                  if (reducedMotion) motion.snapTo(index) else motion.select(index)
+                  viewModel.switchLyricsSource(source)
+                } else {
+                  if (reducedMotion) motion.snapTo(index) else motion.select(index)
                 }
-              if (glassEnabled) {
-                Box(
-                  modifier =
-                    Modifier
-                      .height(32.dp)
-                      .lyricsLiquidGlassSurface(
-                        shape = CircleShape,
-                        tintColor =
-                          MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                            alpha = if (isEmbeddedSelected) 0.50f else 0.34f,
-                          ),
-                      ).clip(CircleShape)
-                      .clickable(onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) }),
-                  contentAlignment = Alignment.Center,
+              }
+              val navigationMotionLayer: GraphicsLayerScope.() -> Unit = {
+                val frame = motion.frame
+                val scale = frame.trackScale
+                val stretch = frame.trackScaleX
+                val origin = frame.originX * pixelsPerDp
+                transformOrigin = TransformOrigin.Center
+                scaleX = scale * stretch
+                scaleY = scale
+                translationX = scale * (stretch * frame.panelOffset * pixelsPerDp + (1f - stretch) * (origin - size.width / 2f))
+                translationY = scale * frame.trackOffsetY * pixelsPerDp
+              }
+
+              LaunchedEffect(selectedSegment, motion, reducedMotion) {
+                if (reducedMotion) motion.snapTo(selectedSegment) else motion.select(selectedSegment)
+              }
+              LaunchedEffect(motion.running, reducedMotion) {
+                if (!motion.running || reducedMotion) return@LaunchedEffect
+                var previousFrame = withFrameNanos { it }
+                while (motion.running) {
+                  withFrameNanos { now ->
+                    motion.advance((now - previousFrame) / 1_000_000_000.0)
+                    previousFrame = now
+                  }
+                }
+              }
+
+              val segmentLabels: @Composable (Boolean) -> Unit = { active ->
+                Row(
+                  modifier = Modifier.fillMaxSize().padding(4.dp),
+                  verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Text(
-                    text = embeddedLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color =
-                      if (isEmbeddedSelected) {
-                        MaterialTheme.colorScheme.onSurface
-                      } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                      },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                  )
+                  segmentNames.forEach { label ->
+                    Box(
+                      modifier =
+                        Modifier
+                          .weight(1f)
+                          .fillMaxHeight()
+                          .padding(horizontal = 12.dp)
+                          .graphicsLayer {
+                            val contentScale = if (active) motion.frame.contentScale else 1f
+                            scaleX = contentScale
+                            scaleY = contentScale
+                          },
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = if (active) activeTextColor else inactiveTextColor,
+                        maxLines = 1,
+                      )
+                    }
+                  }
                 }
-              } else {
-                FilterChip(
-                  selected = isEmbeddedSelected,
-                  onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) },
-                  label = {
-                    Text(embeddedLabel, fontWeight = FontWeight.Bold)
+              }
+
+              Box(
+                modifier =
+                  Modifier
+                    .widthIn(min = 208.dp)
+                    .width(IntrinsicSize.Max)
+                    .height(38.dp)
+                    .onSizeChanged { motion.resize(it.width / pixelsPerDp, it.height / pixelsPerDp) }
+                    .then(
+                      if (reducedMotion) {
+                        Modifier
+                      } else {
+                        Modifier.pointerInput(motion, pixelsPerDp) {
+                          awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            motion.begin(down.position.x / pixelsPerDp, down.position.y / pixelsPerDp)
+                            var claimed = false
+                            var finished = false
+                            try {
+                              while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (!motion.dragging) {
+                                  finished = true
+                                  break
+                                }
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (event.changes.count { it.pressed } > 1) break
+                                val delta = change.position - down.position
+                                if (maxOf(abs(delta.x), abs(delta.y)) > viewConfiguration.touchSlop) {
+                                  claimed = true
+                                }
+                                if (claimed) change.consume()
+                                awaitPointerEvent(PointerEventPass.Main)
+                                if (!motion.dragging) {
+                                  finished = true
+                                  break
+                                }
+                                if (change.isConsumed && !claimed) break
+                                motion.drag(delta.x / pixelsPerDp, delta.y / pixelsPerDp)
+                                if (!change.pressed) {
+                                  val target = motion.finish()
+                                  finished = true
+                                  selectSegment(target)
+                                  change.consume()
+                                  break
+                                }
+                              }
+                            } finally {
+                              if (!finished) {
+                                if (reducedMotion) motion.snapTo(currentSelectedSegment) else motion.select(currentSelectedSegment)
+                              }
+                            }
+                          }
+                        }
+                      },
+                    ).lyricsLiquidGlassSurface(
+                      shape = CircleShape,
+                      tintColor = liquidGlassTint(),
+                      shadowElevation = 8.dp,
+                      layerBlock = if (reducedMotion) null else navigationMotionLayer,
+                    ).drawWithContent {
+                      drawContent()
+                      drawNavigationJellyGlow(motion.frame, accentColor)
+                    },
+              ) {
+                Box(
+                  Modifier.matchParentSize().graphicsLayer(navigationMotionLayer).drawWithContent {
+                    clipPath(navigationJellyPath(motion.frame, 2), ClipOp.Difference) {
+                      this@drawWithContent.drawContent()
+                    }
                   },
-                  colors =
-                    FilterChipDefaults.filterChipColors(
-                      selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                      selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                ) { segmentLabels(false) }
+                Box(
+                  Modifier.matchParentSize().graphicsLayer(navigationMotionLayer).drawWithContent {
+                    val pillPath = navigationJellyPath(motion.frame, 2)
+                    drawPath(pillPath, selectedPillColor)
+                    clipPath(pillPath) {
+                      drawNavigationJellyGlow(motion.frame, accentColor)
+                      this@drawWithContent.drawContent()
+                    }
+                  },
+                ) { segmentLabels(true) }
+                Row(Modifier.matchParentSize().padding(horizontal = 4.dp).selectableGroup()) {
+                  segmentNames.forEachIndexed { index, label ->
+                    Box(
+                      Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .selectable(
+                          selected = selectedSegment == index,
+                          role = Role.Tab,
+                          interactionSource = remember { MutableInteractionSource() },
+                          indication = null,
+                        ) { selectSegment(index) }
+                        .semantics { contentDescription = label },
+                    )
+                  }
+                }
+              }
+            } else if (glassEnabled) {
+              Box(
+                modifier =
+                  Modifier
+                    .height(32.dp)
+                    .lyricsLiquidGlassSurface(
+                      shape = CircleShape,
+                      tintColor = liquidGlassTint(selected = isEmbeddedSelected),
+                    ).clip(CircleShape)
+                    .clickable(onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) }),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = embeddedLabel,
+                  style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                  color =
+                    if (isEmbeddedSelected) {
+                      MaterialTheme.colorScheme.onSurface
+                    } else {
+                      MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                  modifier = Modifier.padding(horizontal = 16.dp),
                 )
               }
-            }
-
-            if (hasEmbedded && !isAudiobook) {
-              val isOnlineSelected = state.selectedSource == LyricsSourceType.ONLINE
-              if (glassEnabled) {
-                Box(
-                  modifier =
-                    Modifier
-                      .height(32.dp)
-                      .lyricsLiquidGlassSurface(
-                        shape = CircleShape,
-                        tintColor =
-                          MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                            alpha = if (isOnlineSelected) 0.50f else 0.34f,
-                          ),
-                      ).clip(CircleShape)
-                      .clickable(onClick = { viewModel.switchLyricsSource(LyricsSourceType.ONLINE) }),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Text(
-                    text = stringResource(R.string.lyrics_source_online),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color =
-                      if (isOnlineSelected) {
-                        MaterialTheme.colorScheme.onSurface
-                      } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                      },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                  )
-                }
-              } else {
+            } else {
+              FilterChip(
+                selected = isEmbeddedSelected,
+                onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) },
+                label = {
+                  Text(embeddedLabel, fontWeight = FontWeight.Bold)
+                },
+                colors =
+                  FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                  ),
+              )
+              if (!isAudiobook) {
                 FilterChip(
                   selected = isOnlineSelected,
                   onClick = { viewModel.switchLyricsSource(LyricsSourceType.ONLINE) },
@@ -1135,13 +1302,10 @@ fun LyricsView(
                           ).lyricsLiquidGlassSurface(
                             shape = translateShape,
                             tintColor =
-                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha =
-                                  when {
-                                    state.isTranslationActive -> 0.50f
-                                    translatePressed -> 0.42f
-                                    else -> 0.34f
-                                  },
+                              liquidGlassTint(
+                                selected = state.isTranslationActive,
+                                pressed = translatePressed,
+                                enabled = !state.isLoading,
                               ),
                             glowStrength = if (!state.isLoading) 1f else 0.45f,
                           ).clip(translateShape)
@@ -1257,13 +1421,9 @@ fun LyricsView(
                           ).lyricsLiquidGlassSurface(
                             shape = fullscreenShape,
                             tintColor =
-                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha =
-                                  when {
-                                    isLyricsFullscreen -> 0.50f
-                                    fullscreenPressed -> 0.42f
-                                    else -> 0.34f
-                                  },
+                              liquidGlassTint(
+                                selected = isLyricsFullscreen,
+                                pressed = fullscreenPressed,
                               ),
                           ).clip(fullscreenShape)
                           .clickable(
@@ -1484,13 +1644,9 @@ fun LyricsView(
                           .lyricsLiquidGlassSurface(
                             shape = syncShape,
                             tintColor =
-                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha =
-                                  when {
-                                    state.syncOffsetMs != 0 -> 0.50f
-                                    syncPressed -> 0.42f
-                                    else -> 0.34f
-                                  },
+                              liquidGlassTint(
+                                selected = state.syncOffsetMs != 0,
+                                pressed = syncPressed,
                               ),
                           ).clip(syncShape)
                           .clickable(
@@ -1660,30 +1816,11 @@ private fun JumpToActiveLineButton(
 ) {
   val activeAbove = activeLineIndex >= 0 && activeLineIndex < listState.firstVisibleItemIndex
   val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
-  Surface(
-    onClick = onClick,
-    shape = RoundedCornerShape(50),
-    color = if (glassEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-    shadowElevation = if (glassEnabled) 0.dp else 2.dp,
-    modifier =
-      Modifier
-        .height(28.dp)
-        .then(
-          if (glassEnabled) {
-            Modifier.lyricsLiquidGlassSurface(
-              shape = CircleShape,
-              tintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f),
-              shadowElevation = 4.dp,
-            )
-          } else {
-            Modifier
-          },
-        ),
-  ) {
+  val pillContent: @Composable () -> Unit = {
     Row(
-      modifier = Modifier.padding(horizontal = 9.dp),
+      modifier = Modifier.padding(horizontal = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(2.dp),
+      horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
       Icon(
         imageVector =
@@ -1703,6 +1840,38 @@ private fun JumpToActiveLineButton(
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
       )
+    }
+  }
+  if (glassEnabled) {
+    // Plain Box avoids Material3 Surface(onClick)'s automatic 48dp minimum touch wrapper,
+    // which previously drew a giant outer glass pill around the 28dp inner chip.
+    Box(
+      modifier =
+        Modifier
+          .height(28.dp)
+          .lyricsLiquidGlassSurface(
+            shape = CircleShape,
+            tintColor = liquidGlassTint(),
+            shadowElevation = 6.dp,
+          ).clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            role = Role.Button,
+            onClick = onClick,
+          ),
+      contentAlignment = Alignment.Center,
+    ) {
+      pillContent()
+    }
+  } else {
+    Surface(
+      onClick = onClick,
+      shape = RoundedCornerShape(50),
+      color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+      shadowElevation = 2.dp,
+      modifier = Modifier.height(28.dp),
+    ) {
+      pillContent()
     }
   }
 }
@@ -2269,47 +2438,14 @@ internal fun String.hasRtlDirection(): Boolean =
 private fun Modifier.lyricsLiquidGlassSurface(
   shape: androidx.compose.ui.graphics.Shape,
   tintColor: Color,
-  shadowElevation: Dp = 3.dp,
+  shadowElevation: Dp = 6.dp,
   glowStrength: Float = 1f,
-): Modifier {
-  val backdrop = LocalKyantPlayerBackdrop.current ?: return this
-  val glassSettings = rememberLiquidGlassSettings()
-  val reducedMotion = AppMotion.playerReducedMotion()
-  val highlightAlpha = (if (reducedMotion) 0.28f else 0.52f) * glowStrength
-  return drawBackdrop(
-    backdrop = backdrop,
-    shape = { shape },
-    effects = {
-      liquidGlassEffects(
-        glassSettings,
-        blurRadius = 8.dp.toPx(),
-        refractionHeight = 8.dp.toPx(),
-        refractionAmount = 14.dp.toPx(),
-        vibrant = true,
-        refractionEnabled = !reducedMotion,
-      )
-    },
-    highlight = {
-      glassSettings.highlight(Highlight.Ambient.copy(alpha = highlightAlpha))
-    },
-    shadow = {
-      Shadow(
-        radius = shadowElevation,
-        color = Color.Black.copy(alpha = 0.16f * glowStrength),
-      )
-    },
-    innerShadow = {
-      InnerShadow(
-        radius = 2.dp,
-        color = Color.White.copy(alpha = 0.14f * glowStrength),
-      )
-    },
-    onDrawSurface = {
-      drawShapeTint(shape, glassSettings.surfaceColor(tintColor))
-    },
-  ).connectedGlassRim(
+  layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
+): Modifier =
+  controlLiquidGlassSurface(
     shape = shape,
-    joinedAtTop = false,
-    strength = glowStrength * glassSettings.highlightStrength.coerceAtMost(1f),
+    tintColor = tintColor,
+    shadowElevation = shadowElevation,
+    glowStrength = glowStrength,
+    layerBlock = layerBlock,
   )
-}
