@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
@@ -39,24 +40,24 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.CustomFilterPreset
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
-import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
-import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
-import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
-import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.presentation.components.ConfirmDialog
 import app.gyrolet.mpvrx.presentation.components.ExpandableCard
-import app.gyrolet.mpvrx.presentation.components.TrackShape
-import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.FilterPreset
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlayerConnectedGrid
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlayerConnectedOption
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
+import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 
 /** The six adjustable filter values a preset stores. */
 private data class FilterValues(
@@ -220,22 +221,15 @@ fun VideoSettingsFilterPresetsCard(
       modifier = Modifier.padding(vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        FilterPreset.entries.forEach { preset ->
-          FilterChip(
-            colors = playbackChipColors(),
-            shape = TrackShape,
-            selected = activeBuiltInPreset == preset,
-            enabled = presetsEnabled,
-            onClick = { applyFilterValues(decoderPreferences, preset.filterValues) },
-            label = { Text(stringResource(preset.displayNameRes)) },
-            leadingIcon = null,
-          )
-        }
+      PlayerConnectedGrid(count = FilterPreset.entries.size) { index, shape ->
+        val preset = FilterPreset.entries[index]
+        PlayerConnectedOption(
+          shape = shape,
+          selected = activeBuiltInPreset == preset,
+          enabled = presetsEnabled,
+          onClick = { applyFilterValues(decoderPreferences, preset.filterValues) },
+          label = { Text(stringResource(preset.displayNameRes)) },
+        )
       }
 
       // Show description for selected preset
@@ -295,6 +289,11 @@ fun VideoSettingsFilterPresetsCard(
           customPresets.forEach { preset ->
             val menuExpanded = presetMenuOwner?.name == preset.name
             InputChip(
+              colors = androidx.compose.material3.InputChipDefaults.inputChipColors(
+                containerColor = playerSheetSelectionColor(false),
+                selectedContainerColor = playerSheetSelectionColor(true),
+                selectedLabelColor = trackInk(true),
+              ),
               selected = activeCustomPreset?.name == preset.name,
               enabled = presetsEnabled,
               onClick = { applyFilterValues(decoderPreferences, preset.filterValues) },

@@ -3,9 +3,10 @@ package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,6 +16,9 @@ import app.gyrolet.mpvrx.ui.player.AudiobookPlayback
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.Sheets
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 
 @Composable
@@ -42,13 +46,14 @@ internal fun AudiobookSheet(
   ) {
     LazyColumn(
       contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
+      verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
       when (sheet) {
         Sheets.AudiobookRewind -> {
           val choices = listOf(0, 5, 10, 15, 30)
-          items(choices, key = { seconds -> seconds }) { seconds ->
+          itemsIndexed(choices, key = { _, seconds -> seconds }) { index, seconds ->
             BookSettingOption(
+              shape = connectedShape(index, choices.size, ConnectedLayout.Vertical),
               label =
                 if (seconds == 0) {
                   stringResource(R.string.audiobook_timer_off)
@@ -72,15 +77,17 @@ internal fun AudiobookSheet(
             BookSettingOption(
               stringResource(R.string.audiobook_timer_off),
               timer == null,
+              shape = connectedShape(0, choices.size + 2, ConnectedLayout.Vertical),
             ) {
               AudiobookPlayback.clearTimer()
               onDismiss()
             }
           }
-          items(choices, key = { minutes -> minutes }) { minutes ->
+          itemsIndexed(choices, key = { _, minutes -> minutes }) { index, minutes ->
             BookSettingOption(
               stringResource(R.string.audiobook_minutes, minutes),
               timer?.durationMinutes == minutes,
+              shape = connectedShape(index + 1, choices.size + 2, ConnectedLayout.Vertical),
               enabled = ready,
             ) {
               AudiobookPlayback.setTimer(minutes)
@@ -90,6 +97,7 @@ internal fun AudiobookSheet(
           }
           item {
             BookSettingOption(
+              shape = connectedShape(choices.size + 1, choices.size + 2, ConnectedLayout.Vertical),
               label = stringResource(R.string.audiobook_end_chapter),
               selected = timer?.chapterEndMs != null,
               enabled = ready && book != null,
@@ -111,9 +119,11 @@ private fun BookSettingOption(
   label: String,
   selected: Boolean,
   enabled: Boolean = true,
+  shape: Shape,
   onClick: () -> Unit,
 ) {
   AudioTrackRow(
+    shape = shape,
     title = label,
     isSelected = selected,
     enabled = enabled,

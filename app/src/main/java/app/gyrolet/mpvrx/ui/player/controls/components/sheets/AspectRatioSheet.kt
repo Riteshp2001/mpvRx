@@ -44,13 +44,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.ui.components.AppSlider
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetSectionHeader
+import app.gyrolet.mpvrx.ui.components.AppSlider
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.VideoAspect
 import app.gyrolet.mpvrx.ui.player.controls.icon
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 
@@ -114,24 +116,20 @@ fun AspectRatioSheet(
           .padding(bottom = 8.dp),
     ) {
       PlayerSheetSectionHeader(stringResource(R.string.player_aspect_display_mode))
-      androidx.compose.foundation.layout.FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        VideoAspect.entries.forEach { mode ->
-          InputChip(
-            selected = (currentRatio ?: -1.0) <= 0 && currentMode == mode,
-            onClick = { onSelectMode(mode) },
-            label = { Text(stringResource(mode.titleRes)) },
-            leadingIcon = { Icon(mode.icon(), contentDescription = null) },
-            colors =
-              androidx.compose.material3.InputChipDefaults.inputChipColors(
-                containerColor = playerSheetSelectionColor(false),
-                selectedContainerColor = playerSheetSelectionColor(true),
-                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-              ),
-          )
-        }
+      PlayerConnectedGrid(
+        count = VideoAspect.entries.size,
+        modifier = Modifier.padding(horizontal = 20.dp),
+        minCellWidth = 112.dp,
+      ) { index, shape ->
+        val mode = VideoAspect.entries[index]
+        PlayerConnectedOption(
+          shape = shape,
+          selected = (currentRatio ?: -1.0) <= 0 && currentMode == mode,
+          onClick = { onSelectMode(mode) },
+          label = { Text(stringResource(mode.titleRes)) },
+          leadingIcon = { Icon(mode.icon(), contentDescription = null) },
+
+        )
       }
 
       // Preset ratios
@@ -140,24 +138,20 @@ fun AspectRatioSheet(
           .stringResource(app.gyrolet.mpvrx.R.string.ui_presets),
       )
 
-      androidx.compose.foundation.layout.FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        presetRatios.forEach { ratio ->
-          InputChip(
-            selected = currentRatio?.let { abs(it - ratio.ratio) < 0.01 } ?: false,
-            onClick = { onSelectRatio(ratio.ratio) },
-            label = { Text(ratio.label) },
-            leadingIcon = null,
-            colors =
-              androidx.compose.material3.InputChipDefaults.inputChipColors(
-                containerColor = playerSheetSelectionColor(false),
-                selectedContainerColor = playerSheetSelectionColor(true),
-                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-              ),
-          )
-        }
+      PlayerConnectedGrid(
+        count = presetRatios.size,
+        modifier = Modifier.padding(horizontal = 20.dp),
+        minCellWidth = 84.dp,
+      ) { index, shape ->
+        val ratio = presetRatios[index]
+        PlayerConnectedOption(
+          shape = shape,
+          selected = currentRatio?.let { abs(it - ratio.ratio) < 0.01 } ?: false,
+          onClick = { onSelectRatio(ratio.ratio) },
+          label = { Text(ratio.label) },
+          leadingIcon = null,
+
+        )
       }
 
       // Custom ratios
@@ -181,7 +175,7 @@ fun AspectRatioSheet(
                 androidx.compose.material3.InputChipDefaults.inputChipColors(
                   containerColor = playerSheetSelectionColor(false),
                   selectedContainerColor = playerSheetSelectionColor(true),
-                  selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                  selectedLabelColor = trackInk(true),
                 ),
               trailingIcon = {
                 Icon(
@@ -207,6 +201,8 @@ fun AspectRatioSheet(
       )
 
       PlaybackSwitchRow(
+        shape = connectedShape(0, 2, ConnectedLayout.Vertical),
+        horizontalInset = 20.dp,
         label = stringResource(R.string.dynamic_crop),
         checked = dynamicCrop && cropAllowed,
         enabled = cropAllowed,
@@ -214,9 +210,9 @@ fun AspectRatioSheet(
         onChange = onDynamicCrop,
       )
 
-      Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-
       PlaybackSwitchRow(
+        shape = connectedShape(1, 2, ConnectedLayout.Vertical),
+        horizontalInset = 20.dp,
         label = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_toggle),
         checked = advancedZoomEnabled,
         summary = stringResource(R.string.player_sheets_aspect_ratio_advanced_zoom_description),

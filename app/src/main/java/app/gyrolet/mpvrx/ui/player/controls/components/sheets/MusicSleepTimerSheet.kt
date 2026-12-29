@@ -8,12 +8,10 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,8 +29,6 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
-import app.gyrolet.mpvrx.presentation.components.TrackShape
-import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 
 private val musicSleepTimerPresets = listOf(5, 15, 30, 60)
@@ -65,37 +61,27 @@ internal fun MusicSleepTimerSheet(onDismissRequest: () -> Unit) {
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        musicSleepTimerPresets.forEach { minutes ->
-          FilterChip(
-            colors = playbackChipColors(),
-            shape = TrackShape,
-            selected = false,
-            onClick = { selectDuration(minutes * 60) },
-            label = {
-              Text(
-                if (minutes == 60) {
-                  stringResource(R.string.timer_one_hour_short)
-                } else {
-                  stringResource(R.string.generic_minutes_short, minutes)
-                },
-              )
-            },
-          )
-        }
-        FilterChip(
-          colors = playbackChipColors(),
-          shape = TrackShape,
-          selected = false,
-          onClick = { showCustom = true },
-          label = { Text(stringResource(R.string.timer_custom)) },
-        )
-        FilterChip(
-          colors = playbackChipColors(),
-          shape = TrackShape,
-          selected = endOfSong,
-          onClick = { PlaybackSession.startSleepTimerAtSongEnd() },
-          label = { Text(stringResource(R.string.timer_end_of_song)) },
+      PlayerConnectedGrid(count = musicSleepTimerPresets.size + 2, minCellWidth = 96.dp) { index, shape ->
+        val minutes = musicSleepTimerPresets.getOrNull(index)
+        val custom = index == musicSleepTimerPresets.size
+        PlayerConnectedOption(
+          shape = shape,
+          selected = minutes == null && !custom && endOfSong,
+          onClick = {
+            when {
+              minutes != null -> selectDuration(minutes * 60)
+              custom -> showCustom = true
+              else -> PlaybackSession.startSleepTimerAtSongEnd()
+            }
+          },
+          label = {
+            Text(when {
+              minutes == 60 -> stringResource(R.string.timer_one_hour_short)
+              minutes != null -> stringResource(R.string.generic_minutes_short, minutes)
+              custom -> stringResource(R.string.timer_custom)
+              else -> stringResource(R.string.timer_end_of_song)
+            })
+          },
         )
       }
       if (remainingTime > 0 || endOfSong) {

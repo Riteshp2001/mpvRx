@@ -25,8 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.SliderItem
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.PostProcessingParams
 import app.gyrolet.mpvrx.ui.player.PostProcessingPreset
@@ -76,28 +73,17 @@ fun PostProcessingSheet(
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       // ── Preset Chips ─────────────────────────────────────────────────
-      androidx.compose.foundation.layout.FlowRow(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        PostProcessingPreset.entries.forEach { entry ->
-          FilterChip(
-            shape = TrackShape,
-            selected = preset == entry,
-            onClick = { viewModel.setPostProcessingPreset(entry) },
-            label = { Text(stringResource(entry.displayNameRes)) },
-            colors =
-              FilterChipDefaults.filterChipColors(
-                containerColor = playerSheetSelectionColor(false),
-                selectedContainerColor = playerSheetSelectionColor(true),
-                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-              ),
-          )
-        }
+      PlayerConnectedGrid(
+        count = PostProcessingPreset.entries.size,
+        modifier = Modifier.padding(horizontal = 20.dp),
+      ) { index, shape ->
+        val entry = PostProcessingPreset.entries[index]
+        PlayerConnectedOption(
+          shape = shape,
+          selected = preset == entry,
+          onClick = { viewModel.setPostProcessingPreset(entry) },
+          label = { Text(stringResource(entry.displayNameRes)) },
+        )
       }
 
       // ── Preset Description ───────────────────────────────────────────

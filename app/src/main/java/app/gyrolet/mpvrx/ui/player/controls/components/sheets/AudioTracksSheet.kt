@@ -15,27 +15,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import app.gyrolet.mpvrx.ui.components.IconSwitch
-import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -45,9 +42,8 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AudioChannels
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.TrackSheet
-import app.gyrolet.mpvrx.presentation.components.playbackChipColors
+import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.TrackNode
@@ -57,11 +53,13 @@ import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusReq
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
-import java.util.Locale
 import kotlinx.collections.immutable.ImmutableList
 import org.koin.compose.koinInject
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -102,8 +100,9 @@ fun AudioTracksSheet(
           TrackSectionTitle(stringResource(R.string.player_sheets_embedded_audio_tracks))
         }
       }
-      items(embeddedTracks, key = { track -> track.id }) { track ->
+      itemsIndexed(embeddedTracks, key = { _, track -> track.id }) { index, track ->
         AudioTrackCard(
+          shape = connectedShape(index, embeddedTracks.size, ConnectedLayout.Vertical),
           track = track,
           isSelected = track.isSelected,
           onClick = { onSelect(track) },
@@ -115,8 +114,9 @@ fun AudioTracksSheet(
           TrackSectionTitle(stringResource(R.string.player_sheets_external_audio_tracks))
         }
       }
-      items(externalTracks, key = { track -> track.id }) { track ->
+      itemsIndexed(externalTracks, key = { _, track -> track.id }) { index, track ->
         AudioTrackCard(
+          shape = connectedShape(index, externalTracks.size, ConnectedLayout.Vertical),
           track = track,
           isSelected = track.isSelected,
           onClick = { onSelect(track) },
@@ -142,28 +142,25 @@ fun AudioTracksSheet(
       item {
         Column(modifier = Modifier.fillMaxWidth()) {
           TrackSectionTitle(stringResource(R.string.pref_audio_channels))
-          FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            AudioChannels.entries.forEach {
-              FilterChip(
-                selected = audioChannels == it,
-                enabled = if (it == AudioChannels.ReverseStereo) reverseStereoEnabled else audioChannelsEnabled,
-                onClick = {
-                  audioPreferences.audioChannels.set(it)
-                  if (it == AudioChannels.ReverseStereo) {
-                    PlaybackSession.setPropertyString(AudioChannels.AutoSafe.property, AudioChannels.AutoSafe.value)
-                  } else {
-                    PlaybackSession.setPropertyString(it.property, it.value)
-                  }
-                },
-                label = { Text(text = stringResource(id = it.title)) },
-                shape = TrackShape,
-                leadingIcon = null,
-                colors = playbackChipColors(),
-              )
-            }
+          PlayerConnectedGrid(
+            count = AudioChannels.entries.size,
+            modifier = Modifier.padding(horizontal = 8.dp),
+          ) { index, shape ->
+            val channel = AudioChannels.entries[index]
+            PlayerConnectedOption(
+              selected = audioChannels == channel,
+              enabled = if (channel == AudioChannels.ReverseStereo) reverseStereoEnabled else audioChannelsEnabled,
+              onClick = {
+                audioPreferences.audioChannels.set(channel)
+                if (channel == AudioChannels.ReverseStereo) {
+                  PlaybackSession.setPropertyString(AudioChannels.AutoSafe.property, AudioChannels.AutoSafe.value)
+                } else {
+                  PlaybackSession.setPropertyString(channel.property, channel.value)
+                }
+              },
+              label = { Text(text = stringResource(id = channel.title)) },
+              shape = shape,
+            )
           }
 
           val volumeNormalization by audioPreferences.volumeNormalization.collectAsState()
@@ -176,18 +173,21 @@ fun AudioTracksSheet(
             volumeNormalization,
             audioEffectsEnabled,
             audioPreferences.volumeNormalization::set,
+            shape = connectedShape(0, 3, ConnectedLayout.Vertical),
           )
           PlaybackSwitchRow(
             stringResource(R.string.player_audio_skip_silence),
             skipSilence,
             audioEffectsEnabled,
             audioPreferences.skipSilence::set,
+            shape = connectedShape(1, 3, ConnectedLayout.Vertical),
           )
           PlaybackSwitchRow(
             stringResource(R.string.pref_audio_drc_title),
             drcEnabled,
             audioEffectsEnabled,
             audioPreferences.drcEnabled::set,
+            shape = connectedShape(2, 3, ConnectedLayout.Vertical),
           )
         }
       }
@@ -205,12 +205,13 @@ internal fun PlaybackSwitchRow(
   modifier: Modifier = Modifier,
   horizontalInset: Dp = 8.dp,
   contentHorizontalPadding: Dp = 20.dp,
+  shape: Shape = connectedShape(0, 1, ConnectedLayout.Vertical),
+  verticalInset: Dp = 2.dp,
 ) {
-  val shape = MaterialTheme.shapes.medium
   Row(
     modifier = modifier
       .fillMaxWidth()
-      .padding(horizontal = horizontalInset, vertical = 2.dp)
+      .padding(horizontal = horizontalInset, vertical = verticalInset)
       .heightIn(min = 56.dp)
       .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.01f)
       .animatedPlayerSheetBackground(checked, shape)
@@ -237,9 +238,9 @@ fun AudioTrackCard(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
+  shape: Shape = connectedShape(0, 1, ConnectedLayout.Vertical),
 ) {
   val haptics = rememberAppHaptics()
-  val shape = TrackShape
   val containerColor = trackSurface(isSelected)
   val badges = audioTrackBadges(track)
   Surface(
@@ -285,12 +286,12 @@ fun AudioTrackRow(
   enabled: Boolean = true,
   details: String? = null,
   trailing: (@Composable () -> Unit)? = null,
+  shape: Shape = connectedShape(0, 1, ConnectedLayout.Vertical),
 ) {
   val haptics = rememberAppHaptics()
   val reducedMotion = AppMotion.playerReducedMotion()
   val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
-  val shape = TrackShape
   val containerColor = trackSurface(isSelected, pressed && enabled)
   Surface(
     modifier =

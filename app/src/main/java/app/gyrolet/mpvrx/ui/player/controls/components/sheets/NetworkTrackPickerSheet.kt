@@ -9,7 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.basicMarquee
@@ -21,7 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -37,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +50,9 @@ import app.gyrolet.mpvrx.ui.browser.networkstreaming.NetworkBrowserViewModel
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import androidx.compose.runtime.collectAsState as composeCollectAsState
 
 /**
@@ -170,12 +173,13 @@ internal fun NetworkTrackPickerSheet(
           modifier = Modifier.padding(16.dp),
         )
       }
-      LazyColumn(modifier = Modifier.fillMaxWidth()) {
-        items(entries, key = { it.path }) { entry ->
+      LazyColumn(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+        itemsIndexed(entries, key = { _, entry -> entry.path }) { index, entry ->
+          val shape = connectedShape(index, entries.size, ConnectedLayout.Vertical)
           Surface(
-            shape = TrackShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable {
+            shape = shape,
+            color = playerSheetSelectionColor(false),
+            modifier = Modifier.fillMaxWidth().clip(shape).clickable {
               if (entry.isDirectory) {
                 currentPath = entry.path
               } else {

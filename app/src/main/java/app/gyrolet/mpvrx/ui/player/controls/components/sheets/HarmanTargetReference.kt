@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.player.AutoEq
 import app.gyrolet.mpvrx.ui.player.EQ_TARGET_REFERENCE_HZ
 import app.gyrolet.mpvrx.ui.player.EqTargetPoint
@@ -59,6 +58,9 @@ import app.gyrolet.mpvrx.ui.player.audioInfoKhz
 import app.gyrolet.mpvrx.ui.player.audioInfoNumber
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.eqTargetResponseAt
+import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.utils.logging.Log
 import org.koin.compose.koinInject
@@ -98,10 +100,10 @@ internal fun HarmanTargetReference() {
       verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
     ) {
       Text(stringResource(R.string.autoeq_reference_target), style = MaterialTheme.typography.titleMediumEmphasized)
-      SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+      SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth(), space = -AppConnectedControlShapeTokens.spacing) {
         listOf(R.string.autoeq_harman_over_ear, R.string.autoeq_harman_in_ear).forEachIndexed { index, target ->
           val targetInEar = index == 1
-          val shape = SegmentedButtonDefaults.itemShape(index, 2, TrackShape)
+          val shape = connectedShape(index, 2, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens)
           SegmentedButton(
             selected = inEar == targetInEar,
             onClick = { preferences.eqTargetInEar.set(targetInEar) },

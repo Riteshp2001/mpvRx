@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,11 +54,15 @@ import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
+import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
+import kotlin.math.roundToInt
 
 @Composable
 fun DelayPanel(
@@ -119,15 +124,15 @@ internal fun TrackSyncRow(type: DelayType) {
       Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
       ) {
-        DelayStepButton(onStep = { setOffset(milliseconds - 50) }) {
+        DelayStepButton(onStep = { setOffset(milliseconds - 50) }, shape = connectedShape(0, 3, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens)) {
           Icon(Icons.RoundedFilled.Remove, stringResource(R.string.generic_decrease))
         }
         Surface(
           Modifier.weight(1f),
-          color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f),
-          shape = TrackShape,
+          color = playerSheetSelectionColor(false),
+          shape = connectedShape(1, 3, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
         ) {
           Text(
             (if (milliseconds > 0) "+" else "") + "%.3f".format(milliseconds / 1000.0) + stringResource(R.string.ui_s),
@@ -136,7 +141,7 @@ internal fun TrackSyncRow(type: DelayType) {
             style = MaterialTheme.typography.titleMedium,
           )
         }
-        DelayStepButton(onStep = { setOffset(milliseconds + 50) }) {
+        DelayStepButton(onStep = { setOffset(milliseconds + 50) }, shape = connectedShape(2, 3, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens)) {
           Icon(Icons.RoundedFilled.Add, stringResource(R.string.generic_increase))
         }
       }
@@ -148,13 +153,13 @@ internal fun TrackSyncRow(type: DelayType) {
 }
 
 @Composable
-private fun DelayStepButton(onStep: () -> Unit, content: @Composable () -> Unit) {
+private fun DelayStepButton(onStep: () -> Unit, shape: Shape = TrackShape, content: @Composable () -> Unit) {
   val interactions = remember { MutableInteractionSource() }
   val pressed by interactions.collectIsPressedAsState()
   val step by rememberUpdatedState(onStep)
   // A tap can begin and end between frames. Let Material handle clicks and use
   // the pressed state only to repeat while the button is held.
-  FilledTonalIconButton(onClick = onStep, shape = TrackShape, interactionSource = interactions, content = content)
+  FilledTonalIconButton(onClick = onStep, shape = shape, interactionSource = interactions, content = content)
   LaunchedEffect(pressed) {
     if (!pressed) return@LaunchedEffect
     delay(350)

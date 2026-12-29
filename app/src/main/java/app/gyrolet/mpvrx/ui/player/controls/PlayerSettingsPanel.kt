@@ -62,8 +62,8 @@ import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
-import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanel
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import app.gyrolet.mpvrx.ui.preferences.AudioPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.ControlLayoutEditorScreen
 import app.gyrolet.mpvrx.ui.preferences.ControlRegion
@@ -82,6 +82,7 @@ import app.gyrolet.mpvrx.ui.preferences.SubtitlesPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.isLivePlayerSetting
 import app.gyrolet.mpvrx.ui.preferences.searchCategoryTitleRes
 import app.gyrolet.mpvrx.ui.preferences.searchTargetKey
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
@@ -394,7 +395,7 @@ private fun SettingsPanelHome(
         state = androidx.compose.runtime.key(query) { androidx.compose.foundation.lazy.rememberLazyListState() },
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {
         if (query.isNotBlank()) {
           if (results.isEmpty()) {
@@ -443,7 +444,7 @@ private fun SettingsPanelHome(
               item(key = "settings_category_row_$rowIndex") {
                 Row(
                   Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.spacedBy(3.dp),
+                  horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
                 ) {
                   rowCategories.forEachIndexed { columnIndex, category ->
                     val index = rowIndex * 2 + columnIndex
@@ -459,7 +460,7 @@ private fun SettingsPanelHome(
                           ConnectedLayout.Grid,
                           columns = 2,
                         ),
-                      color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                      color = playerSheetSelectionColor(false),
                       modifier = Modifier.weight(1f),
                     ) {
                       Row(
@@ -491,7 +492,7 @@ private fun SettingsPanelHome(
                   onNavigate()
                 },
                 shape = rememberConnectedShape(index, categories.size, ConnectedLayout.Vertical),
-                color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                color = playerSheetSelectionColor(false),
               ) {
                 Row(
                   Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -547,7 +548,7 @@ private fun SettingsResultRow(
   Surface(
     onClick = onOpen,
     shape = rememberConnectedShape(index, count, ConnectedLayout.Vertical),
-    color = playerGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+    color = playerSheetSelectionColor(false),
   ) {
     Row(
       Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 12.dp, end = 4.dp),

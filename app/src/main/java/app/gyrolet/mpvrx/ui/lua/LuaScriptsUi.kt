@@ -45,9 +45,12 @@ import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
+import app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle
 import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -173,14 +176,17 @@ fun LuaRuntimeStatusCard(
   shape: Shape = MaterialTheme.shapes.extraLargeIncreased,
 ) {
   val colors = MaterialTheme.colorScheme
+  val overlay = LocalOverlayStyle.current
   val containerColor =
     when {
+      overlay -> playerSheetSelectionColor(enabled && hasStorageLocation)
       !hasStorageLocation -> colors.surfaceContainerHighest.copy(alpha = 0.92f)
       enabled -> colors.primaryContainer.copy(alpha = 0.82f)
       else -> colors.surfaceContainerHigh.copy(alpha = 0.92f)
     }
   val contentColor =
     when {
+      overlay -> trackInk(enabled && hasStorageLocation)
       enabled && hasStorageLocation -> colors.onPrimaryContainer
       else -> colors.onSurface
     }
@@ -347,8 +353,11 @@ fun LuaScriptToggleCard(
 ) {
   val colors = MaterialTheme.colorScheme
   val active = selected && controlsEnabled
+  val overlay = LocalOverlayStyle.current
   val containerColor =
     when {
+      overlay && selected && !active -> colors.primary.copy(alpha = 0.14f)
+      overlay -> playerSheetSelectionColor(active)
       active -> colors.primaryContainer.copy(alpha = 0.78f)
       selected -> colors.secondaryContainer.copy(alpha = 0.55f)
       else -> colors.surfaceContainerHigh.copy(alpha = 0.9f)

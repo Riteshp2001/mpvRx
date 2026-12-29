@@ -15,15 +15,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,12 +35,14 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.scopes.MediaScopeTab
 import app.gyrolet.mpvrx.ui.player.scopes.VideoScopeMode
+import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import kotlinx.collections.immutable.ImmutableList
 
@@ -80,12 +79,12 @@ fun ScopesSheet(
           .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
       verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
-      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth(), space = -AppConnectedControlShapeTokens.spacing) {
         tabs.forEachIndexed { index, tab ->
           SegmentedButton(
             selected = state.tab == tab,
             onClick = { viewModel.setMediaScopeTab(tab) },
-            shape = SegmentedButtonDefaults.itemShape(index, tabs.size, TrackShape),
+            shape = connectedShape(index, tabs.size, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
             colors = playbackSegmentColors(),
             label = {
               Text(
@@ -117,28 +116,17 @@ fun ScopesSheet(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
           )
-          FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-          ) {
-            audioTracks.forEach { track ->
-              FilterChip(
-                shape = TrackShape,
-                selected = track.isSelected,
-                onClick = {
-                  onSelectAudio(track)
-                  viewModel.setMediaScopesOverlayVisible(true)
-                },
-                label = { Text(getTrackTitle(track), maxLines = 1) },
-                colors =
-                  androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                    containerColor = playerSheetSelectionColor(false),
-                    selectedContainerColor = playerSheetSelectionColor(true),
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                  ),
-              )
-            }
+          PlayerConnectedGrid(count = audioTracks.size, minCellWidth = 144.dp, maxColumns = 3) { index, shape ->
+            val track = audioTracks[index]
+            PlayerConnectedOption(
+              shape = shape,
+              selected = track.isSelected,
+              onClick = {
+                onSelectAudio(track)
+                viewModel.setMediaScopesOverlayVisible(true)
+              },
+              label = { Text(getTrackTitle(track), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            )
           }
           Text(
             text =
@@ -153,12 +141,12 @@ fun ScopesSheet(
 
         MediaScopeTab.Video -> {
           val modes = VideoScopeMode.entries
-          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth(), space = -AppConnectedControlShapeTokens.spacing) {
             modes.forEachIndexed { index, mode ->
               SegmentedButton(
                 selected = state.videoMode == mode,
                 onClick = { viewModel.setVideoScopeMode(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index, modes.size, TrackShape),
+                shape = connectedShape(index, modes.size, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
                 colors = playbackSegmentColors(),
                 label = {
                   Text(
@@ -223,25 +211,14 @@ private fun ScopeOptionRow(
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller)) {
     Text(label, style = MaterialTheme.typography.labelLarge)
-    FlowRow(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-      verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-    ) {
-    values.forEach { value ->
-      FilterChip(
-        shape = TrackShape,
+    PlayerConnectedGrid(count = values.size, minCellWidth = 72.dp) { index, shape ->
+      val value = values[index]
+      PlayerConnectedOption(
+        shape = shape,
         selected = selected == value,
         onClick = { onSelect(value) },
         label = { Text(valueLabel(value)) },
-        colors =
-          androidx.compose.material3.FilterChipDefaults.filterChipColors(
-            containerColor = playerSheetSelectionColor(false),
-            selectedContainerColor = playerSheetSelectionColor(true),
-            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-          ),
       )
-    }
     }
   }
 }

@@ -9,14 +9,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import app.gyrolet.mpvrx.presentation.components.TrackShape
+import androidx.compose.ui.graphics.Shape
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 
 @Composable
-internal fun PanelControl(content: @Composable () -> Unit) {
+internal fun PanelControl(
+  shape: Shape = connectedShape(0, 1, ConnectedLayout.Vertical),
+  content: @Composable () -> Unit,
+) {
   Surface(
     modifier = Modifier.fillMaxWidth(),
-    shape = TrackShape,
-    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+    shape = shape,
+    color = playerSheetSelectionColor(false),
     contentColor = MaterialTheme.colorScheme.onSurface,
     content = content,
   )

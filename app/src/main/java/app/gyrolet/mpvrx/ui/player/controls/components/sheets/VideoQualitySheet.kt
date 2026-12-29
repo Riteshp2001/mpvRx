@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,7 +44,10 @@ import app.gyrolet.mpvrx.ui.player.DolbyVisionFelInfo
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.dolbyVisionFelInfo
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 
 @Composable
@@ -68,16 +71,16 @@ fun VideoQualitySheet(
     Column(modifier = Modifier.fillMaxWidth()) {
       LazyColumn(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {
-        items(tracks, key = { track -> track.id }) { track ->
+        itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
           val containerColor by animateColorAsState(
             targetValue =
               trackSurface(track.isSelected),
             animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
             label = "videoQualitySelection",
           )
-          val shape = app.gyrolet.mpvrx.presentation.components.TrackShape
+          val shape = connectedShape(index, tracks.size, ConnectedLayout.Vertical)
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,

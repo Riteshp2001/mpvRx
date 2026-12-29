@@ -9,7 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlaybackSwitchRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
@@ -46,9 +45,12 @@ import app.gyrolet.mpvrx.ui.player.applySubtitleLayout
 import app.gyrolet.mpvrx.ui.player.applySubtitleScales
 import app.gyrolet.mpvrx.ui.player.applySubtitleSdhFilter
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlaybackSwitchRow
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
 import app.gyrolet.mpvrx.ui.player.subtitleBlendMode
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
@@ -87,7 +89,7 @@ fun SubtitlesMiscellaneousCard(
     shape = shape,
   ) {
     ProvidePreferenceLocals {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         var overrideAssSubs by remember {
           mutableStateOf(preferences.overrideAssSubs.get())
         }
@@ -99,6 +101,9 @@ fun SubtitlesMiscellaneousCard(
           (secondarySid ?: PlaybackSession.getPropertyString("secondary-sid")?.toIntOrNull() ?: 0) > 0
         // Switches, then scale, position and (FongMi) vertical shift per track, followed by reset.
         PlaybackSwitchRow(
+          shape = connectedShape(0, 7, ConnectedLayout.Vertical),
+          horizontalInset = 0.dp,
+          verticalInset = 0.dp,
           checked = overrideAssSubs,
           enabled = layoutOptions.none(configOwnedOptions::contains),
           onChange = {
@@ -111,6 +116,9 @@ fun SubtitlesMiscellaneousCard(
         val matchSizeInPortrait by preferences.matchSubtitleSizeInPortrait.collectAsState()
         val subtitlesInsideVideo by preferences.subtitlesInsideVideo.collectAsState()
         PlaybackSwitchRow(
+          shape = connectedShape(1, 7, ConnectedLayout.Vertical),
+          horizontalInset = 0.dp,
+          verticalInset = 0.dp,
           checked = matchSizeInPortrait,
           enabled = "sub-scale-with-window" !in configOwnedOptions,
           onChange = preferences.matchSubtitleSizeInPortrait::set,
@@ -118,6 +126,9 @@ fun SubtitlesMiscellaneousCard(
           summary = stringResource(R.string.pref_subtitles_match_size_portrait_summary),
         )
         PlaybackSwitchRow(
+          shape = connectedShape(2, 7, ConnectedLayout.Vertical),
+          horizontalInset = 0.dp,
+          verticalInset = 0.dp,
           checked = subtitlesInsideVideo,
           enabled = "sub-use-margins" !in configOwnedOptions,
           onChange = preferences.subtitlesInsideVideo::set,
@@ -131,6 +142,9 @@ fun SubtitlesMiscellaneousCard(
           secondaryPinchZoom = preferences.secondarySubPinchZoom.get()
         }
         PlaybackSwitchRow(
+          shape = connectedShape(3, 7, ConnectedLayout.Vertical),
+          horizontalInset = 0.dp,
+          verticalInset = 0.dp,
           checked = secondaryPinchZoom,
           enabled = scaleOptions.none(configOwnedOptions::contains),
           onChange = {
@@ -144,6 +158,9 @@ fun SubtitlesMiscellaneousCard(
           mutableStateOf(preferences.blendSubtitlesWithVideo.get())
         }
         PlaybackSwitchRow(
+          shape = connectedShape(4, 7, ConnectedLayout.Vertical),
+          horizontalInset = 0.dp,
+          verticalInset = 0.dp,
           checked = blendSubtitlesWithVideo,
           enabled = blendOptions.none(configOwnedOptions::contains),
           onChange = {
@@ -159,6 +176,9 @@ fun SubtitlesMiscellaneousCard(
           mutableStateOf(preferences.forceRtlSubtitles.get())
         }
         PlaybackSwitchRow(
+          shape = connectedShape(5, 7, ConnectedLayout.Vertical),
+          horizontalInset = 0.dp,
+          verticalInset = 0.dp,
           checked = forceRtlSubtitles,
           enabled = bidiOptions.none(configOwnedOptions::contains),
           onChange = {
@@ -177,6 +197,9 @@ fun SubtitlesMiscellaneousCard(
           removeHI = preferences.removeHI.get()
         }
         PlaybackSwitchRow(
+          shape = connectedShape(6, 7, ConnectedLayout.Vertical),
+          horizontalInset = 0.dp,
+          verticalInset = 0.dp,
           checked = removeHI,
           enabled = sdhFilterOptions.none(configOwnedOptions::contains),
           onChange = {
@@ -193,7 +216,8 @@ fun SubtitlesMiscellaneousCard(
         val secondarySubPos by PlaybackSession.propInt["secondary-sub-pos"].collectAsState()
         val subShift by preferences.subOffsetY.collectAsState()
         val secondarySubShift by preferences.secondarySubOffsetY.collectAsState()
-        PanelControl {
+        val positionCount = if (showShift) 3 else 2
+        PanelControl(shape = connectedShape(0, positionCount, ConnectedLayout.Vertical)) {
           SliderItem(
             label =
               stringResource(
@@ -215,7 +239,7 @@ fun SubtitlesMiscellaneousCard(
             },
           )
         }
-        PanelControl {
+        PanelControl(shape = connectedShape(1, positionCount, ConnectedLayout.Vertical)) {
           SliderItem(
             label =
               stringResource(
@@ -242,7 +266,7 @@ fun SubtitlesMiscellaneousCard(
           )
         }
         if (showShift) {
-          PanelControl {
+          PanelControl(shape = connectedShape(2, positionCount, ConnectedLayout.Vertical)) {
             SubtitleShiftSlider(
               label =
                 stringResource(
@@ -258,7 +282,7 @@ fun SubtitlesMiscellaneousCard(
           }
         }
         if (isSecondaryActive) {
-          PanelControl {
+          PanelControl(shape = connectedShape(0, positionCount, ConnectedLayout.Vertical)) {
             SliderItem(
               label = stringResource(R.string.player_sheets_secondary_sub_scale),
               value = secondarySubScale,
@@ -274,7 +298,7 @@ fun SubtitlesMiscellaneousCard(
               },
             )
           }
-          PanelControl {
+          PanelControl(shape = connectedShape(1, positionCount, ConnectedLayout.Vertical)) {
             SliderItem(
               label = stringResource(R.string.player_sheets_secondary_sub_position),
               value = secondarySubPos ?: preferences.secondarySubPos.get(),
@@ -291,7 +315,7 @@ fun SubtitlesMiscellaneousCard(
             )
           }
           if (showShift) {
-            PanelControl {
+            PanelControl(shape = connectedShape(2, positionCount, ConnectedLayout.Vertical)) {
               SubtitleShiftSlider(
                 label = stringResource(R.string.player_sheets_secondary_sub_shift),
                 value = secondarySubShift,

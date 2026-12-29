@@ -9,7 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +37,9 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.VideoFilters
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import me.zhanghai.compose.preference.FooterPreference
@@ -70,7 +72,7 @@ fun VideoSettingsFiltersCard(
     shape = shape,
   ) {
     ProvidePreferenceLocals {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
         TextButton(
           enabled = !hasOwnedFilter,
           onClick = {
@@ -82,9 +84,9 @@ fun VideoSettingsFiltersCard(
           Text(text = stringResource(id = R.string.generic_reset))
         }
 
-        VideoFilters.entries.forEach { filter ->
+        VideoFilters.entries.forEachIndexed { index, filter ->
           val value by filter.preference(decoderPreferences).collectAsState()
-          PanelControl {
+          PanelControl(shape = connectedShape(index, VideoFilters.entries.size, ConnectedLayout.Vertical)) {
             SliderItem(
               label = stringResource(filter.titleRes),
               value = value,

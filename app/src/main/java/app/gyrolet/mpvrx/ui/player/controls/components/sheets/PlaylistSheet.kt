@@ -9,7 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import android.net.Uri
 import android.view.ViewConfiguration
 import androidx.compose.animation.core.LinearEasing
@@ -38,10 +37,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -98,6 +97,7 @@ import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.browser.dialogs.AddToPlaylistDialog
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -1319,7 +1319,7 @@ private fun String.stripExtension(): String {
  */
 @Composable
 private fun playlistUnselectedRowColor(): Color =
-  if (LocalPlayerGlassSurfaceActive.current) {
+  if (app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle.current || LocalPlayerGlassSurfaceActive.current) {
     playerSheetSelectionColor(false)
   } else {
     MaterialTheme.colorScheme.surfaceContainerLow

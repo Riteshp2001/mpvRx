@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +52,11 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.HdrScreenMode
 import app.gyrolet.mpvrx.ui.player.LinearToneMap
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import kotlin.math.roundToInt
 
@@ -105,9 +111,10 @@ fun HdrScreenOutputPanel(
         }
       }
       // OFF is the default state controlled by the HDR toggle button, not shown here.
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        HdrScreenMode.selectableModes.forEach { option ->
+      Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+        HdrScreenMode.selectableModes.forEachIndexed { index, option ->
           HdrModeOption(
+            shape = connectedShape(index, HdrScreenMode.selectableModes.size, ConnectedLayout.Vertical),
             viewModel = viewModel,
             mode = option,
             selected = mode == option,
@@ -185,13 +192,13 @@ private fun HdrModeOption(
   enabled: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  shape: Shape,
 ) {
   val colors = MaterialTheme.colorScheme
-  val shape = TrackShape
-  val containerColor = if (selected) colors.primary else colors.onSurface.copy(alpha = 0.06f)
+  val containerColor = playerSheetSelectionColor(selected && enabled)
   val contentColor = when {
     !enabled -> colors.onSurface.copy(alpha = 0.38f)
-    selected -> colors.onPrimary
+    selected -> trackInk(true)
     else -> colors.onSurface
   }
 

@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,14 +25,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,13 +42,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gyrolet.mpvrx.R
@@ -60,11 +52,9 @@ import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.presentation.components.playbackChipColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -73,9 +63,14 @@ import app.gyrolet.mpvrx.ui.player.Debanding
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.VideoFilters
 import app.gyrolet.mpvrx.ui.player.anime4k.Anime4KUiState
+import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -225,7 +220,7 @@ fun MoreSheet(
         ) {
           items(9, key = { it }) { page ->
             FilterChip(
-              shape = TrackShape,
+              shape = connectedShape(page, 9, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
               label = {
                 Text(
                   when (page) {
@@ -270,9 +265,9 @@ fun MoreSheet(
         LazyRow(
           horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
         ) {
-          items(Anime4KManager.Mode.entries, key = { it.name }) { mode ->
+          itemsIndexed(Anime4KManager.Mode.entries, key = { _, mode -> mode.name }) { index, mode ->
             FilterChip(
-              shape = TrackShape,
+              shape = connectedShape(index, Anime4KManager.Mode.entries.size, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
               label = { Text(stringResource(mode.titleRes)) },
               selected = anime4KUiState.selectedMode == mode.name,
               enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
@@ -354,9 +349,12 @@ private fun MoreOverlayBody(
         Modifier
           .fillMaxWidth()
           .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
+      val actionCount = 3 + (if (onEnterEqualizerSheet != null) 1 else 0) + (if (onEnterSettingsPanel != null) 1 else 0)
+      val filterIndex = if (onEnterEqualizerSheet != null) 2 else 1
       PlaybackActionRow(
+        shape = connectedShape(0, actionCount, ConnectedLayout.Vertical),
         icon = Icons.RoundedFilled.Timer,
         label = timerLabel,
         onClick = onOpenSleepTimerSheet,
@@ -364,6 +362,7 @@ private fun MoreOverlayBody(
       )
       if (onEnterEqualizerSheet != null) {
         PlaybackActionRow(
+          shape = connectedShape(1, actionCount, ConnectedLayout.Vertical),
           icon = Icons.RoundedFilled.Equalizer,
           label = stringResource(R.string.btn_label_equalizer),
           onClick = onEnterEqualizerSheet,
@@ -372,6 +371,7 @@ private fun MoreOverlayBody(
         )
       }
       PlaybackActionRow(
+        shape = connectedShape(filterIndex, actionCount, ConnectedLayout.Vertical),
         icon = Icons.RoundedFilled.Tune,
         label = stringResource(R.string.player_sheets_filters_title),
         onClick = onEnterFiltersPanel,
@@ -379,6 +379,7 @@ private fun MoreOverlayBody(
         highlighted = filtersHighlighted,
       )
       PlaybackActionRow(
+        shape = connectedShape(filterIndex + 1, actionCount, ConnectedLayout.Vertical),
         icon = Icons.RoundedFilled.Code,
         label = scriptsLabel,
         onClick = onEnterLuaScriptsPanel,
@@ -387,6 +388,7 @@ private fun MoreOverlayBody(
       )
       if (onEnterSettingsPanel != null) {
         PlaybackActionRow(
+          shape = connectedShape(actionCount - 1, actionCount, ConnectedLayout.Vertical),
           icon = Icons.RoundedFilled.Settings,
           label = stringResource(R.string.ui_settings),
           onClick = onEnterSettingsPanel,
@@ -480,43 +482,14 @@ private fun MoreOptionGrid(
   enabledFor: (Int) -> Boolean = { true },
   onSelect: (Int) -> Unit,
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    labels.chunked(columns).forEachIndexed { rowIndex, rowLabels ->
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        rowLabels.forEachIndexed { columnIndex, label ->
-          val index = rowIndex * columns + columnIndex
-          val selected = index == selectedIndex
-          val enabled = enabledFor(index)
-          Surface(
-            shape = TrackShape,
-            color = if (selected) trackSurface(true) else playbackRowColor(),
-            contentColor = trackInk(selected),
-            modifier =
-              Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .clip(TrackShape)
-                .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
-          ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-              Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.48f),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-          }
-        }
-        repeat(columns - rowLabels.size) { Spacer(Modifier.weight(1f)) }
-      }
-    }
+  PlayerConnectedGrid(count = labels.size, maxColumns = columns) { index, shape ->
+    PlayerConnectedOption(
+      shape = shape,
+      selected = index == selectedIndex,
+      enabled = enabledFor(index),
+      onClick = { onSelect(index) },
+      label = { Text(labels[index]) },
+    )
   }
 }
 
@@ -578,30 +551,18 @@ fun SleepTimerSheet(
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.primary,
         )
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          sleepTimerPresets.forEach { presetMinutes ->
-            FilterChip(
-              shape = TrackShape,
-              selected = false,
-              onClick = {
-                minutes = presetMinutes
-                startTimer(presetMinutes)
-              },
-              label = { Text(stringResource(R.string.generic_minutes_short, presetMinutes)) },
-              leadingIcon = null,
-              colors = playbackChipColors(),
-            )
-          }
-          FilterChip(
-            shape = TrackShape,
-            selected = endOfCurrentVideo,
-            onClick = { onEndOfCurrentVideo() },
-            label = { Text(stringResource(R.string.timer_end_of_video)) },
-            leadingIcon = null,
-            colors = playbackChipColors(),
+        PlayerConnectedGrid(count = sleepTimerPresets.size + 1, minCellWidth = 96.dp) { index, shape ->
+          val preset = sleepTimerPresets.getOrNull(index)
+          PlayerConnectedOption(
+            shape = shape,
+            selected = preset == null && endOfCurrentVideo,
+            onClick = {
+              if (preset == null) onEndOfCurrentVideo() else {
+                minutes = preset
+                startTimer(preset)
+              }
+            },
+            label = { Text(if (preset == null) stringResource(R.string.timer_end_of_video) else stringResource(R.string.generic_minutes_short, preset)) },
           )
         }
       }

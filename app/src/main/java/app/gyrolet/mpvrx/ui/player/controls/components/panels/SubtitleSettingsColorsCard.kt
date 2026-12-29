@@ -9,6 +9,9 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
+import app.gyrolet.mpvrx.ui.theme.connectedShape
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -87,7 +90,7 @@ fun SubtitleSettingsColorsCard(
     colors = panelCardsColors(),
     shape = shape,
   ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
       AssOverrideWarningBanner(viewModel = viewModel, preferences = preferences)
 
       val colorTypes =
@@ -102,7 +105,7 @@ fun SubtitleSettingsColorsCard(
           currentColorType.property,
         )
       val colorEditingEnabled = currentColorOptions.none(configOwnedOptions::contains)
-      PanelControl {
+      PanelControl(shape = connectedShape(0, 5, ConnectedLayout.Vertical)) {
         Row(
           horizontalArrangement = Arrangement.Center,
           verticalAlignment = Alignment.CenterVertically,
@@ -181,6 +184,9 @@ private fun ImageSubtitleControls(
   val brightness by preferences.imageSubsBrightness.collectAsState()
   ProvidePreferenceLocals {
     PlaybackSwitchRow(
+      shape = connectedShape(0, 2, ConnectedLayout.Vertical),
+      horizontalInset = 0.dp,
+      verticalInset = 0.dp,
       checked = recolor,
       enabled = "image-subs-override" !in configOwnedOptions,
       onChange = {
@@ -190,7 +196,7 @@ private fun ImageSubtitleControls(
       label = stringResource(R.string.player_sheets_sub_image_recolor),
     )
   }
-  PanelControl {
+  PanelControl(shape = connectedShape(1, 2, ConnectedLayout.Vertical)) {
     SliderItem(
       label = stringResource(R.string.player_sheets_sub_image_brightness),
       value = brightness,

@@ -17,10 +17,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 
 @Composable
@@ -41,19 +42,19 @@ fun SubtitleSettingsPanel(
   ) {
     Column(
       Modifier.fillMaxWidth().padding(MaterialTheme.spacing.medium),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
       SubtitleSettingsTypographyCard(
         viewModel = viewModel,
         modifier = Modifier.fillMaxWidth(),
-        shape = TrackShape,
+        shape = connectedShape(0, 3, ConnectedLayout.Vertical),
       )
       SubtitleSettingsColorsCard(
         viewModel = viewModel,
         modifier = Modifier.fillMaxWidth(),
-        shape = TrackShape,
+        shape = connectedShape(1, 3, ConnectedLayout.Vertical),
       )
-      SubtitlesMiscellaneousCard(modifier = Modifier.fillMaxWidth(), shape = TrackShape)
+      SubtitlesMiscellaneousCard(modifier = Modifier.fillMaxWidth(), shape = connectedShape(2, 3, ConnectedLayout.Vertical))
     }
   }
 }

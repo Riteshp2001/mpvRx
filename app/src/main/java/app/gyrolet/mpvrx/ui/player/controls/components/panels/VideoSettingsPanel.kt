@@ -18,10 +18,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.player.MediaCodecEmbed
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 
 @Composable
@@ -41,7 +42,7 @@ fun VideoSettingsPanel(
   ) {
     Column(
       Modifier.fillMaxWidth().padding(MaterialTheme.spacing.medium),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
       // Also protect the long-press shortcut and script-triggered panel, not just the More row.
       if (MediaCodecEmbed.isActiveForControls()) {
@@ -54,9 +55,9 @@ fun VideoSettingsPanel(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       } else {
-        VideoSettingsFilterPresetsCard(modifier = Modifier.fillMaxWidth(), shape = TrackShape)
-        VideoSettingsFiltersCard(modifier = Modifier.fillMaxWidth(), shape = TrackShape)
-        VideoSettingsDebandCard(modifier = Modifier.fillMaxWidth(), shape = TrackShape)
+        VideoSettingsFilterPresetsCard(modifier = Modifier.fillMaxWidth(), shape = connectedShape(0, 3, ConnectedLayout.Vertical))
+        VideoSettingsFiltersCard(modifier = Modifier.fillMaxWidth(), shape = connectedShape(1, 3, ConnectedLayout.Vertical))
+        VideoSettingsDebandCard(modifier = Modifier.fillMaxWidth(), shape = connectedShape(2, 3, ConnectedLayout.Vertical))
       }
     }
   }

@@ -50,6 +50,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.rememberAdjustmentHaptics
 import org.koin.compose.koinInject
@@ -238,6 +239,9 @@ private fun ZoomVideoSheet(
       verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
       PlaybackSwitchRow(
+        shape = connectedShape(0, 2, ConnectedLayout.Vertical),
+        horizontalInset = 0.dp,
+        verticalInset = 0.dp,
         label = stringResource(R.string.ui_pan_zoom),
         checked = panAndZoomEnabled,
         onChange = onPanAndZoomToggle,
@@ -245,6 +249,9 @@ private fun ZoomVideoSheet(
       )
 
       PlaybackSwitchRow(
+        shape = connectedShape(1, 2, ConnectedLayout.Vertical),
+        horizontalInset = 0.dp,
+        verticalInset = 0.dp,
         label = stringResource(R.string.player_zoom_overlays_follow),
         summary = stringResource(R.string.player_zoom_overlays_follow_summary),
         checked = overlaysFollowZoom,

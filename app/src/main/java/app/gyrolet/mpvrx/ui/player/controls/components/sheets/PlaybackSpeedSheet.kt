@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,15 +43,14 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.RepeatingIconButton
-import app.gyrolet.mpvrx.presentation.components.TrackShape
-import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import org.koin.compose.koinInject
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -170,65 +168,24 @@ fun PlaybackSpeedSheet(
             listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f)
           }
 
-        FlowRow(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          speedPresets.forEach { presetSpeed ->
-            val isDefault = defaultPresets.any { kotlin.math.abs(it - presetSpeed) < 0.001f }
-            val isSelected = kotlin.math.abs(presetSpeed - sliderSpeed) < 0.01f
-            val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
-
-            FilterChip(
-              shape = TrackShape,
-              selected = isSelected,
-              onClick = {
-                sliderSpeed = presetSpeed
-                if (kotlin.math.abs(presetSpeed - speed) > 0.001f) {
-                  onSpeedChange(presetSpeed)
-                  actionHaptics.selection(true)
-                }
-              },
-              label = { Text("${presetSpeed.toFixed(2)}") },
-              leadingIcon = null,
-              enabled = speedControlEnabled,
-              border =
-                if (frostedGlass) {
-                  androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSelected) 0.34f else 0.14f),
-                  )
-                } else {
-                  androidx.compose.material3.FilterChipDefaults.filterChipBorder(
-                    enabled = speedControlEnabled,
-                    selected = isSelected,
-                  )
-                },
-              colors =
-                androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                  containerColor =
-                    when {
-                      frostedGlass -> playerSheetSelectionColor(false)
-                      isDefault -> playerSheetSelectionColor(false)
-                      else -> MaterialTheme.colorScheme.tertiaryContainer
-                    },
-                  labelColor =
-                    when {
-                      frostedGlass -> MaterialTheme.colorScheme.onSurfaceVariant
-                      isDefault -> MaterialTheme.colorScheme.onSurface
-                      else -> MaterialTheme.colorScheme.onTertiaryContainer
-                    },
-                  selectedContainerColor = playerSheetSelectionColor(true),
-                  selectedLabelColor =
-                    if (frostedGlass) {
-                      MaterialTheme.colorScheme.onSurface
-                    } else {
-                      MaterialTheme.colorScheme.onSecondaryContainer
-                    },
-                ),
-            )
-          }
+        PlayerConnectedGrid(count = speedPresets.size, minCellWidth = 64.dp, maxColumns = 6) { index, shape ->
+          val presetSpeed = speedPresets[index]
+          val isDefault = defaultPresets.any { kotlin.math.abs(it - presetSpeed) < 0.001f }
+          val isSelected = kotlin.math.abs(presetSpeed - sliderSpeed) < 0.01f
+          PlayerConnectedOption(
+            shape = shape,
+            selected = isSelected,
+            enabled = speedControlEnabled,
+            customPreset = !isDefault,
+            onClick = {
+              sliderSpeed = presetSpeed
+              if (kotlin.math.abs(presetSpeed - speed) > 0.001f) {
+                onSpeedChange(presetSpeed)
+                actionHaptics.selection(true)
+              }
+            },
+            label = { Text("${presetSpeed.toFixed(2)}") },
+          )
         }
 
         // Add / Remove Preset Buttons. The row's height is reserved even when neither

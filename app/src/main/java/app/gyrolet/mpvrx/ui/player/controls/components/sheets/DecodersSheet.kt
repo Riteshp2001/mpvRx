@@ -15,9 +15,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +38,9 @@ import app.gyrolet.mpvrx.ui.player.FongMiMpv
 import app.gyrolet.mpvrx.ui.player.MediaCodecEmbed
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.RendererBackendPolicy
+import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 import org.koin.compose.koinInject
 
 @Composable
@@ -65,11 +69,14 @@ fun DecodersSheet(
 
   val outputs = listOf("gpu", "gpu-next", MediaCodecEmbed.VO)
   val showOutput = liveOutput && currentOutput in outputs
+  val useTrackSheet = showOutput && LocalPlaybackSheets.current
   val outputRows: LazyListScope.() -> Unit = {
     item { TrackSectionTitle(stringResource(R.string.player_video_output)) }
-    items(outputs, key = { "output-$it" }) { vo ->
+    itemsIndexed(outputs, key = { _, vo -> "output-$vo" }) { index, vo ->
       val unavailable = vo == MediaCodecEmbed.VO && failure?.embedUnavailable == true
       AudioTrackRow(
+        modifier = if (useTrackSheet) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier,
+        shape = connectedShape(index, outputs.size, ConnectedLayout.Vertical),
         title = when (vo) {
           "gpu" -> "GPU"
           "gpu-next" -> "GPU Next"
@@ -94,10 +101,12 @@ fun DecodersSheet(
   val decoderRows: LazyListScope.() -> Unit = {
     val decoders = Decoder.entries.minusElement(Decoder.Auto)
     if (showOutput) item { TrackSectionTitle(stringResource(R.string.player_decoding_method)) }
-    items(decoders, key = { decoder -> decoder.name }) { decoder ->
+    itemsIndexed(decoders, key = { _, decoder -> decoder.name }) { index, decoder ->
       val unavailable = failure?.failedModes?.contains(decoder.value) == true ||
         (mediaCodecEmbed && decoder == Decoder.HWPlus && failure?.embedUnavailable == true)
       AudioTrackRow(
+        modifier = if (useTrackSheet) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier,
+        shape = connectedShape(index, decoders.size, ConnectedLayout.Vertical),
         title = decoder.title,
         details = if (unavailable) stringResource(R.string.player_settings_dependency) else stringResource(
           when (decoder) {
@@ -128,7 +137,7 @@ fun DecodersSheet(
     }
   }
   val title = stringResource(R.string.btn_label_decoder)
-  if (showOutput && LocalPlaybackSheets.current) {
+  if (useTrackSheet) {
     TrackSheet(
       title = title,
       onDismissRequest = onDismissRequest,
@@ -141,7 +150,7 @@ fun DecodersSheet(
     PlayerSheet(onDismissRequest, title = title) {
       BoxWithConstraints(Modifier.fillMaxWidth()) {
         val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-        val spacing = Arrangement.spacedBy(6.dp)
+        val spacing = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)
         if (showOutput && maxWidth >= 536.dp) {
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LazyColumn(Modifier.weight(1f), contentPadding = padding, verticalArrangement = spacing, content = outputRows)

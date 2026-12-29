@@ -15,14 +15,21 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -37,15 +44,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -53,7 +64,10 @@ import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
 import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
 import app.gyrolet.mpvrx.ui.player.TrackNode
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.connectedShape
 
 /**
  * Shared Material 3 Expressive state colors for player selection sheets.
@@ -66,11 +80,8 @@ internal fun playerSheetSelectionColor(
   frosted: Boolean = LocalPlayerGlassSurfaceActive.current,
 ): Color {
   val colors = MaterialTheme.colorScheme
-  if (app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle.current) {
+  if (LocalOverlayStyle.current || frosted) {
     return if (selected) colors.primary.copy(alpha = 0.27f) else colors.onSurface.copy(alpha = 0.08f)
-  }
-  if (frosted) {
-    return colors.onSurface.copy(alpha = if (selected) 0.18f else 0.07f)
   }
   val color =
     if (selected) colors.secondaryContainer else colors.surfaceContainerHigh
@@ -140,14 +151,16 @@ data class TrackBadge(
 
 @Composable
 internal fun trackInk(selected: Boolean): Color =
-  if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+  if (selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
+    MaterialTheme.colorScheme.onSecondaryContainer
+  } else {
+    MaterialTheme.colorScheme.onSurface
+  }
 
 @Composable
 internal fun trackSurface(selected: Boolean, pressed: Boolean = false): Color =
-  when {
-    selected -> MaterialTheme.colorScheme.primary
-    pressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    else -> Color.Transparent
+  playerSheetSelectionColor(selected).let { base ->
+    if (pressed) lerp(base, MaterialTheme.colorScheme.primary, 0.10f) else base
   }
 
 @Composable
@@ -182,8 +195,7 @@ fun TrackBadgeFlow(
 
 @Composable
 internal fun playbackRowColor() =
-  if (LocalPlayerGlassSurfaceActive.current) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-  else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
+  playerSheetSelectionColor(false)
 
 @Composable
 internal fun PlaybackActionRow(
@@ -192,14 +204,15 @@ internal fun PlaybackActionRow(
   onClick: () -> Unit,
   enabled: Boolean = true,
   highlighted: Boolean = false,
+  shape: Shape = connectedShape(0, 1, ConnectedLayout.Vertical),
 ) {
   Surface(
     onClick = onClick,
     enabled = enabled,
-    shape = TrackShape,
+    shape = shape,
     color = if (highlighted) trackSurface(true) else playbackRowColor(),
     contentColor = trackInk(highlighted).copy(alpha = if (enabled) 1f else 0.42f),
-    modifier = Modifier.fillMaxWidth().tvFocusHighlight(TrackShape, enabled = enabled),
+    modifier = Modifier.fillMaxWidth().tvFocusHighlight(shape, enabled = enabled),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -208,7 +221,7 @@ internal fun PlaybackActionRow(
     ) {
       val tint =
         if (highlighted) {
-          MaterialTheme.colorScheme.onPrimary
+          trackInk(true)
         } else {
           MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.42f)
         }
@@ -285,11 +298,124 @@ internal fun TrackSectionTitle(title: String) {
 @Composable
 internal fun playbackSegmentColors() = with(MaterialTheme.colorScheme) {
   SegmentedButtonDefaults.colors(
-    activeContainerColor = primary,
-    activeContentColor = onPrimary,
-    activeBorderColor = primary,
-    inactiveContainerColor = onSurface.copy(alpha = 0.08f),
-    inactiveContentColor = onSurfaceVariant,
-    inactiveBorderColor = onSurface.copy(alpha = 0.16f),
+    activeContainerColor = playerSheetSelectionColor(true),
+    activeContentColor = trackInk(true),
+    activeBorderColor = onSurface.copy(alpha = 0.25f),
+    inactiveContainerColor = playerSheetSelectionColor(false),
+    inactiveContentColor = onSurface,
+    inactiveBorderColor = onSurface.copy(alpha = 0.12f),
   )
+}
+
+/**
+ * A connected group with predictable row boundaries, including split screen, RTL and large fonts.
+ * Each cell owns its own background (no stacked translucent group surface).
+ * Variable-length custom chips with embedded actions should stay independent instead.
+ */
+@Composable
+internal fun PlayerConnectedGrid(
+  count: Int,
+  modifier: Modifier = Modifier,
+  minCellWidth: Dp = 104.dp,
+  maxColumns: Int = 4,
+  content: @Composable (index: Int, shape: Shape) -> Unit,
+) {
+  if (count == 0) return
+  BoxWithConstraints(modifier.fillMaxWidth()) {
+    val gap = AppConnectedControlShapeTokens.spacing
+    val columns = if (constraints.hasBoundedWidth) {
+      playerConnectedColumnCount(maxWidth, LocalDensity.current.fontScale, count, minCellWidth, maxColumns)
+    } else 1
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+      (0 until count).chunked(columns).forEach { row ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+          row.forEach { index ->
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+              content(index, connectedShape(index, count, ConnectedLayout.Grid, columns, AppConnectedControlShapeTokens))
+            }
+          }
+          repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+      }
+    }
+  }
+}
+
+internal fun playerConnectedColumnCount(
+  width: Dp,
+  fontScale: Float,
+  count: Int,
+  minCellWidth: Dp,
+  maxColumns: Int,
+): Int {
+  require(count > 0 && maxColumns > 0 && minCellWidth > 0.dp)
+  val gap = AppConnectedControlShapeTokens.spacing
+  return ((width + gap) / (minCellWidth * fontScale.coerceAtLeast(1f) + gap)).toInt()
+    .coerceIn(1, maxColumns.coerceAtMost(count))
+}
+
+/** A full-height selectable cell; the same geometry is used for focus, ripple and the surface. */
+@Composable
+internal fun PlayerConnectedOption(
+  shape: Shape,
+  selected: Boolean,
+  onClick: () -> Unit,
+  enabled: Boolean = true,
+  leadingIcon: (@Composable () -> Unit)? = null,
+  customPreset: Boolean = false,
+  label: @Composable () -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  val color = when {
+    selected -> playerSheetSelectionColor(true)
+    customPreset && LocalOverlayStyle.current -> colors.tertiary.copy(alpha = 0.15f)
+    customPreset && !LocalPlayerGlassSurfaceActive.current -> colors.tertiaryContainer
+    else -> playerSheetSelectionColor(false)
+  }
+  val ink = if (customPreset && !selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
+    colors.onTertiaryContainer
+  } else trackInk(selected)
+  Surface(
+    modifier = Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = 48.dp)
+      .tvFocusHighlight(shape, enabled = enabled)
+      .clip(shape)
+      .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+    shape = shape,
+    color = color,
+    contentColor = ink.copy(alpha = if (enabled) 1f else 0.48f),
+  ) {
+    Row(
+      Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      leadingIcon?.invoke()
+      androidx.compose.material3.ProvideTextStyle(
+        MaterialTheme.typography.bodyMedium.copy(
+          textAlign = TextAlign.Center,
+          fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        ),
+        content = label,
+      )
+    }
+  }
+}
+
+/** Shape each contiguous entry run; headings, dividers and special rows start a new group. */
+internal fun <T> playerConnectedEntryShapes(entries: List<T>, isEntry: (T) -> Boolean): List<Shape?> {
+  val shapes = MutableList<Shape?>(entries.size) { null }
+  var start = 0
+  while (start < entries.size) {
+    if (!isEntry(entries[start])) {
+      start++
+      continue
+    }
+    var end = start + 1
+    while (end < entries.size && isEntry(entries[end])) end++
+    for (index in start until end) {
+      shapes[index] = connectedShape(index - start, end - start, ConnectedLayout.Vertical)
+    }
+    start = end
+  }
+  return shapes
 }
