@@ -130,7 +130,7 @@ internal fun AudioOutputSheet(
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       if (routes.isEmpty()) {
-        Surface(shape = shape, color = playerSheetSelectionColor(false)) {
+        Surface(shape = shape, color = playerSheetSelectionColor(false), border = playerSheetBorder(false)) {
           OutputRow(
             title = stringResource(R.string.audio_output_system_managed),
             icon = { AudioOutputGlyph() },
@@ -139,7 +139,7 @@ internal fun AudioOutputSheet(
       } else {
         Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
           routes.forEachIndexed { index, device ->
-            Surface(shape = connectedShape(index, routes.size, ConnectedLayout.Vertical), color = playerSheetSelectionColor(true), contentColor = trackInk(true)) {
+            Surface(shape = connectedShape(index, routes.size, ConnectedLayout.Vertical), color = playerSheetSelectionColor(true), border = playerSheetBorder(true), contentColor = trackInk(true)) {
               OutputRow(
                 title = device.label(),
                 subtitle = stringResource(R.string.audio_output_current_device),
@@ -161,6 +161,7 @@ internal fun AudioOutputSheet(
         onClick = { outputPickerFailed = !openAndroidOutputPicker(settingsContext) },
         shape = shape,
         color = playerSheetSelectionColor(false),
+        border = playerSheetBorder(false),
         modifier = Modifier.tvFocusHighlight(shape),
       ) {
         OutputRow(
@@ -187,7 +188,7 @@ internal fun AudioOutputSheet(
         Text(stringResource(R.string.audio_output_picker_unavailable), color = MaterialTheme.colorScheme.error)
       }
 
-      Surface(shape = shape, color = playerSheetSelectionColor(false)) {
+      Surface(shape = shape, color = playerSheetSelectionColor(false), border = playerSheetBorder(false)) {
         Row(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -232,6 +233,7 @@ internal fun AudioOutputSheet(
         onClick = onOpenAudioInfo,
         shape = shape,
         color = playerSheetSelectionColor(false),
+        border = playerSheetBorder(false),
         modifier = Modifier.tvFocusHighlight(shape),
       ) {
         OutputRow(

@@ -256,6 +256,7 @@ fun AudioTrackCard(
         },
     shape = shape,
     color = containerColor,
+    border = playerSheetBorder(isSelected && enabled),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -314,6 +315,7 @@ fun AudioTrackRow(
         ),
     shape = shape,
     color = containerColor,
+    border = playerSheetBorder(isSelected && enabled),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),

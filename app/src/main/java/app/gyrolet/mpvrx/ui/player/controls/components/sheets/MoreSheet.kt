@@ -231,6 +231,7 @@ fun MoreSheet(
                 )
               },
               selected = statisticsPage == page,
+              border = playbackFilterChipBorder(statisticsPage == page),
               onClick = {
                 // One coordinator owns the chips, the preference and mpv's stats.lua state; it
                 // closes the console itself and keeps the overlay from being blind-toggled.
@@ -270,6 +271,10 @@ fun MoreSheet(
               shape = connectedShape(index, Anime4KManager.Mode.entries.size, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
               label = { Text(stringResource(mode.titleRes)) },
               selected = anime4KUiState.selectedMode == mode.name,
+              border = playbackFilterChipBorder(
+                selected = anime4KUiState.selectedMode == mode.name,
+                enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
+              ),
               enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
               colors = playbackChipColors(),
               onClick = { onAnime4KModeSelected(mode) },

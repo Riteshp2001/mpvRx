@@ -63,6 +63,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanel
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetBorder
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import app.gyrolet.mpvrx.ui.preferences.AudioPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.ControlLayoutEditorScreen
@@ -461,6 +462,7 @@ private fun SettingsPanelHome(
                           columns = 2,
                         ),
                       color = playerSheetSelectionColor(false),
+                      border = playerSheetBorder(false),
                       modifier = Modifier.weight(1f),
                     ) {
                       Row(
@@ -493,6 +495,7 @@ private fun SettingsPanelHome(
                 },
                 shape = rememberConnectedShape(index, categories.size, ConnectedLayout.Vertical),
                 color = playerSheetSelectionColor(false),
+                border = playerSheetBorder(false),
               ) {
                 Row(
                   Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -549,6 +552,7 @@ private fun SettingsResultRow(
     onClick = onOpen,
     shape = rememberConnectedShape(index, count, ConnectedLayout.Vertical),
     color = playerSheetSelectionColor(false),
+    border = playerSheetBorder(false),
   ) {
     Row(
       Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 12.dp, end = 4.dp),

@@ -143,6 +143,7 @@ fun ChapterTrack(
         .fillMaxWidth(),
     shape = shape,
     color = containerColor,
+    border = playerSheetBorder(selected),
     tonalElevation = if (selected) 1.dp else 0.dp,
   ) {
     Row(

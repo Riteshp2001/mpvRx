@@ -179,6 +179,7 @@ internal fun NetworkTrackPickerSheet(
           Surface(
             shape = shape,
             color = playerSheetSelectionColor(false),
+            border = playerSheetBorder(false),
             modifier = Modifier.fillMaxWidth().clip(shape).clickable {
               if (entry.isDirectory) {
                 currentPath = entry.path

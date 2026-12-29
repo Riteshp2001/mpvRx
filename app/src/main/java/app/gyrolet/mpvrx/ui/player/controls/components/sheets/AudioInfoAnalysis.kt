@@ -311,6 +311,7 @@ private fun AudioSpectrogramCard(result: AudioFileAnalysis) {
             colors = playbackChipColors(),
             shape = TrackShape,
             selected = channel == index,
+            border = playbackFilterChipBorder(channel == index),
             onClick = { channel = index },
             label = { Text(stringResource(R.string.audio_info_channel_index, index + 1)) },
           )

@@ -49,6 +49,7 @@ import app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle
 import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetBorder
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
 import kotlinx.coroutines.Dispatchers
@@ -210,7 +211,7 @@ fun LuaRuntimeStatusCard(
     shape = shape,
     color = containerColor,
     contentColor = contentColor,
-    border = BorderStroke(1.dp, borderColor),
+    border = playerSheetBorder(enabled && hasStorageLocation) ?: BorderStroke(1.dp, borderColor),
     tonalElevation = 0.dp,
   ) {
     Row(
@@ -356,7 +357,6 @@ fun LuaScriptToggleCard(
   val overlay = LocalOverlayStyle.current
   val containerColor =
     when {
-      overlay && selected && !active -> colors.primary.copy(alpha = 0.14f)
       overlay -> playerSheetSelectionColor(active)
       active -> colors.primaryContainer.copy(alpha = 0.78f)
       selected -> colors.secondaryContainer.copy(alpha = 0.55f)
@@ -383,7 +383,7 @@ fun LuaScriptToggleCard(
         .clickable(onClick = onToggle),
     shape = shape,
     color = containerColor,
-    border = BorderStroke(1.dp, borderColor),
+    border = playerSheetBorder(selected) ?: BorderStroke(1.dp, borderColor),
     tonalElevation = 0.dp,
   ) {
     Row(

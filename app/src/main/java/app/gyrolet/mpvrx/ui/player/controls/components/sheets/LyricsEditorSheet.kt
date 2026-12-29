@@ -510,6 +510,7 @@ fun LyricsEditorSheet(
                 pressed = linePressed,
                 enabled = !editState.isSaving,
               ),
+            border = playerSheetBorder(selected == index),
             modifier =
               Modifier.appPressFeedback(
                 lineInteraction,

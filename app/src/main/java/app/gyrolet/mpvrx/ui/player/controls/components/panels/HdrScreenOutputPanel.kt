@@ -52,6 +52,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.HdrScreenMode
 import app.gyrolet.mpvrx.ui.player.LinearToneMap
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetBorder
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
@@ -137,6 +138,7 @@ private fun HdrPipelineUnavailableStatus(modifier: Modifier = Modifier) {
     modifier = modifier.fillMaxWidth(),
     shape = TrackShape,
     color = containerColor,
+    border = playerSheetBorder(selected && enabled),
     contentColor = contentColor,
     border = BorderStroke(1.dp, contentColor.copy(alpha = 0.16f)),
   ) {
@@ -210,6 +212,7 @@ private fun HdrModeOption(
         .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
     shape = shape,
     color = containerColor,
+    border = playerSheetBorder(selected && enabled),
     contentColor = contentColor,
   ) {
     Row(

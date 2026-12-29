@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetBorder
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.connectedShape
@@ -23,6 +24,7 @@ internal fun PanelControl(
     modifier = Modifier.fillMaxWidth(),
     shape = shape,
     color = playerSheetSelectionColor(false),
+    border = playerSheetBorder(false),
     contentColor = MaterialTheme.colorScheme.onSurface,
     content = content,
   )

@@ -366,6 +366,7 @@ fun SubtitlesSheet(
           modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
             .tvFocusHighlight(shape).clip(shape)
             .background(trackSurface(active))
+            .playerSheetOutline(shape, active)
             .selectable(selected = active, role = Role.RadioButton) { filter = code }
             .padding(horizontal = 12.dp, vertical = 12.dp),
         )
@@ -430,6 +431,7 @@ fun SubtitlesSheet(
                   },
               shape = shape,
               color = trackSurface(subtitlesOff),
+              border = playerSheetBorder(subtitlesOff),
             ) {
               Row(
                 modifier =
@@ -634,6 +636,7 @@ fun SubtitleTrackRow(
         .then(if (isExternal) Modifier.clip(shape) else toggleModifier),
     shape = shape,
     color = containerColor,
+    border = playerSheetBorder(isSelected),
     contentColor = trackInk(isSelected),
   ) {
     Row(

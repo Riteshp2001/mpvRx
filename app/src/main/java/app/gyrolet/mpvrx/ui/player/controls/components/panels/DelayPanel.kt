@@ -54,6 +54,7 @@ import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetBorder
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
@@ -132,6 +133,7 @@ internal fun TrackSyncRow(type: DelayType) {
         Surface(
           Modifier.weight(1f),
           color = playerSheetSelectionColor(false),
+          border = playerSheetBorder(false),
           shape = connectedShape(1, 3, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
         ) {
           Text(

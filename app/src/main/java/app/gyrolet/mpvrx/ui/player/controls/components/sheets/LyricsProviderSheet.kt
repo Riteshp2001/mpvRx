@@ -353,6 +353,7 @@ private fun ProviderRow(
         ),
     shape = shape,
     color = container,
+    border = playerSheetBorder(current),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),

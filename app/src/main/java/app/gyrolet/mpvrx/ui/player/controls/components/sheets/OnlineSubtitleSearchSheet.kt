@@ -483,6 +483,7 @@ fun OnlineSubtitleRow(
       } else {
         playbackRowColor()
       },
+    border = playerSheetBorder(subtitle.isHashMatch),
   ) {
     Row(
       modifier =

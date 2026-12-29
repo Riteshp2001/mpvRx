@@ -850,6 +850,7 @@ fun PlaylistTrackListItem(
         } else {
           playlistUnselectedRowColor()
         },
+      border = playerSheetBorder(effectiveItem.isPlaying),
       shape = shape,
     ) {
       Row(
@@ -1052,6 +1053,7 @@ fun PlaylistTrackGridItem(
       } else {
         playlistUnselectedRowColor()
       },
+    border = playerSheetBorder(effectiveItem.isPlaying),
     shape = shape,
   ) {
     Column(

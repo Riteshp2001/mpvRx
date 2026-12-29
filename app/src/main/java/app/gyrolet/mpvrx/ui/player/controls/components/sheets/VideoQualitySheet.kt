@@ -85,6 +85,7 @@ fun VideoQualitySheet(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
             color = containerColor,
+            border = playerSheetBorder(track.isSelected),
             contentColor = trackInk(track.isSelected),
             tonalElevation = if (track.isSelected) 1.dp else 0.dp,
           ) {
