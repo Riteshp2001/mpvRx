@@ -69,3 +69,108 @@ The Custom Button editor accepts a title, required tap action, optional long-pre
 Generated button instances contain internal lifecycle guards. Do not call `is_active_instance()` or `isActiveInstance()` from normal scripts.
 
 For native app actions such as opening a panel or controlling the Android keyboard, use the [custom command bridge](/docs/customization/custom-commands).
+
+## Playback queue controls
+
+Use the app-owned queue bridge, rather than mpv's native playlist commands, to
+inspect or edit the current playlist. Scripts can remove a non-playing queue
+entry by stable ID or zero-based index, or clear the other rows while retaining
+the currently playing file. The bridge returns a generation and revision with
+each list so an outdated script cannot remove the wrong row.
+
+<Tabs>
+  <Tab title="Lua">
+
+```lua
+local utils = require("mp.utils")
+local pending_id
+local clear_requested = false
+
+local function request(command)
+    pending_id = "lua-queue-" .. tostring(mp.get_time())
+    command.id = pending_id
+    mp.set_property("user-data/mpvrx/queue_request", utils.format_json(command))
+end
+
+mp.observe_property("user-data/mpvrx/queue_response", "string", function(_, value)
+    local response = value and utils.parse_json(value)
+    if not response or response.id ~= pending_id then return end
+    pending_id = nil
+    if not response.ok then
+        clear_requested = false
+        mp.osd_message("Queue: " .. response.error)
+        return
+    end
+    local queue = response.queue
+    if clear_requested then
+        clear_requested = false
+        if queue.mutable then
+            request({action="clear", generation=queue.generation, revision=queue.revision})
+            return
+        end
+    end
+    mp.osd_message("Queue items: " .. queue.count)
+end)
+
+mp.register_script_message("read-app-queue", function()
+    if not pending_id then request({action="list"}) end
+end)
+mp.register_script_message("clear-app-queue", function()
+    if pending_id then return end
+    clear_requested = true
+    request({action="list"})
+end)
+```
+
+  </Tab>
+  <Tab title="JavaScript">
+
+```javascript
+var pendingId = null;
+var clearRequested = false;
+function request(command) {
+    pendingId = "js-queue-" + String(mp.get_time());
+    command.id = pendingId;
+    mp.set_property("user-data/mpvrx/queue_request", JSON.stringify(command));
+}
+mp.observe_property("user-data/mpvrx/queue_response", "string", function(_, value) {
+    if (!value) return;
+    var response;
+    try { response = JSON.parse(value); } catch (_) { return; }
+    if (response.id !== pendingId) return;
+    pendingId = null;
+    if (!response.ok) {
+        clearRequested = false;
+        mp.osd_message("Queue: " + response.error);
+        return;
+    }
+    var queue = response.queue;
+    if (clearRequested) {
+        clearRequested = false;
+        if (queue.mutable) {
+            request({action: "clear", generation: queue.generation, revision: queue.revision});
+            return;
+        }
+    }
+    mp.osd_message("Queue items: " + queue.count);
+});
+mp.register_script_message("read-app-queue", function() {
+    if (!pendingId) request({action: "list"});
+});
+mp.register_script_message("clear-app-queue", function() {
+    if (pendingId) return;
+    clearRequested = true;
+    request({action: "list"});
+});
+```
+
+  </Tab>
+</Tabs>
+
+Load either script, then use the mpv command `script-message read-app-queue`
+to read the queue or `script-message clear-app-queue` to clear other rows.
+A clear is only performed when explicitly requested.
+
+See the [queue command contract](/docs/customization/custom-commands#playback-queue-scripting)
+for the response fields, pagination, mutation examples, and protected queue
+types. These commands do not delete files or edit saved playlists.

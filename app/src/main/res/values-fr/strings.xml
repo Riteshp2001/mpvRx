@@ -1142,6 +1142,9 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
     <string name="media_info_artwork_download">Télécharger</string>
     <string name="media_info_artwork_saved">Pochette enregistrée</string>
     <string name="media_info_artwork_save_failed">Impossible d’enregistrer la pochette</string>
+  <string name="media_info_export">Extraire le fichier</string>
+  <string name="media_info_export_saved">%1$s a été enregistré dans le dossier de configuration.</string>
+  <string name="media_info_export_failed">Impossible d’extraire cette piste ou pièce jointe.</string>
   <string name="player_unknown_video">Vidéo inconnue</string>
   <string name="ui_home">Accueil</string>
   <string name="ui_recents">Récents</string>

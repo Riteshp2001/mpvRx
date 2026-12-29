@@ -18,8 +18,9 @@ Scripts call native mpvRx actions by writing non-empty strings to `user-data/mpv
 | `seek_by_with_text` | `seconds|message`. |
 | `software_keyboard` | `show`, `hide`, or `toggle`. |
 | `curl_request` | JSON request encoded as a string. |
+| `queue_request` | JSON request to list, remove, or clear the temporary playback queue. |
 
-`curl_response` is a read-only output property shared by all scripts.
+`curl_response` and `queue_response` are read-only output properties shared by all scripts.
 
 ## Panel IDs
 
@@ -65,6 +66,39 @@ mpvrx("seek_by_with_text", "30|Forward 30 seconds");
 :::warning[Seek input is strict]
 Seek values are parsed as integers. Decimals, missing values, and a missing `|message` segment for the text variants are invalid.
 :::
+
+
+## Playback queue scripting
+
+mpvRx owns the playback queue shown in its playlist sheet. mpv's native
+`playlist-remove` and `playlist-clear` do not edit that app queue. Use the
+asynchronous JSON-string bridge instead:
+
+- Write a request to `user-data/mpvrx/queue_request` with a unique string `id`.
+- Observe or read `user-data/mpvrx/queue_response`; match its `id` to your request.
+  It contains `ok` and either a `queue` snapshot or an `error` code.
+  Send one request at a time; the response property is shared by all scripts.
+- `{"id":"list-1","action":"list"}` reads the queue. Optional zero-based `offset`
+  and `limit` (1–500, default 100) select a page. The snapshot contains `count`,
+  `currentIndex`, `generation`, `revision`, `mutable`, and `entries` with
+  zero-based `index`, per-occurrence string `entryId`, `current`, and an optional
+  display `title`. It does not expose source URIs or request headers.
+- To remove one non-playing row, send `{"id":"remove-1","action":"remove","generation":"...","revision":"...","entryId":"..."}`
+  from the latest snapshot. Alternatively provide the numeric zero-based `index`
+  instead of `entryId`. Use the entry ID for duplicate media.
+- To remove all other rows while keeping the playing row, send
+  `{"id":"clear-1","action":"clear","generation":"...","revision":"..."}`.
+- Copy the snapshot's exact string `generation` and `revision` to every mutation.
+  If the queue changes or a new file loads before the request applies, it fails with
+  `stale_queue`; list again. A successful mutation also returns the updated snapshot
+  and `changed` (false for a no-op clear).
+- Removing the playing row is rejected (`current_item`). M3U and audiobook queues
+  are protected (`protected_queue`); a queue not loaded or a standalone file is not
+  mutable (`not_ready`, `no_playlist`). Retry only after a new list reports
+  `mutable:true`. If the native lock is busy, a mutation may fail with `busy`.
+- These commands modify the temporary playback queue only, including during
+  background playback. They do not delete media files or edit saved playlists.
+
 
 ## HTTP bridge
 

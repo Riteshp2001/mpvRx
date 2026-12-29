@@ -1063,6 +1063,9 @@
     <string name="media_info_artwork_download">डाउनलोड करें</string>
     <string name="media_info_artwork_saved">आर्टवर्क सहेजा गया</string>
     <string name="media_info_artwork_save_failed">आर्टवर्क सहेजा नहीं जा सका</string>
+  <string name="media_info_export">फ़ाइल निकालें</string>
+  <string name="media_info_export_saved">%1$s को कॉन्फ़िगरेशन फ़ोल्डर में सहेजा गया।</string>
+  <string name="media_info_export_failed">इस ट्रैक या अटैचमेंट को नहीं निकाला जा सका।</string>
   <string name="player_unknown_video">अनजान वीडियो</string>
   <string name="ui_home">होम</string>
   <string name="ui_recents">रीसेंट्स</string>

@@ -504,9 +504,23 @@ fun PlaylistSheet(
                 val isDraggingPrev = remember { mutableStateOf(false) }
                 LaunchedEffect(isDragging) {
                   if (isDraggingPrev.value && !isDragging) {
-                    if (dragStartIndex != -1 && dragEndIndex != -1 && dragStartIndex != dragEndIndex) {
-                      pendingOrder = displayPlaylist.map { it.queueEntryId }
-                      onReorder.invoke(dragStartIndex, dragEndIndex)
+                    if (dragStartIndex in displayPlaylist.indices &&
+                      dragEndIndex in displayPlaylist.indices &&
+                      dragStartIndex != dragEndIndex
+                    ) {
+                      val desiredOrder = displayPlaylist.map { it.queueEntryId }
+                      val originalOrder = desiredOrder.toMutableList().apply {
+                        add(dragStartIndex, removeAt(dragEndIndex))
+                      }
+                      // A script can remove rows while the drag preview is frozen. Do not
+                      // apply old positional indexes to the changed native app queue.
+                      if (PlaybackSession.queue.value.items.map { it.queueEntryId } == originalOrder) {
+                        pendingOrder = desiredOrder
+                        onReorder.invoke(dragStartIndex, dragEndIndex)
+                      } else {
+                        pendingOrder = null
+                        displayPlaylist = playlist
+                      }
                     }
                     dragInProgress = false
                     dragStartIndex = -1
@@ -524,7 +538,11 @@ fun PlaylistSheet(
                   isAudioOnly = isAudioOnly,
                   displayPosition = index,
                   shape = rowShape,
-                  onRemove = { onRemove?.invoke(index) },
+                  onRemove = {
+                    if (PlaybackSession.queue.value.items.getOrNull(index)?.queueEntryId == item.queueEntryId) {
+                      onRemove?.invoke(index)
+                    }
+                  },
                   isSwipeRemovalEnabled = swipeRemovalEnabled,
                   dragHandle = {
                     DragHandle(
@@ -546,7 +564,11 @@ fun PlaylistSheet(
                 isAudioOnly = isAudioOnly,
                 displayPosition = index,
                 shape = rowShape,
-                onRemove = { onRemove?.invoke(index) },
+                onRemove = {
+                  if (PlaybackSession.queue.value.items.getOrNull(index)?.queueEntryId == item.queueEntryId) {
+                    onRemove?.invoke(index)
+                  }
+                },
                 isSwipeRemovalEnabled = swipeRemovalEnabled,
               )
             }

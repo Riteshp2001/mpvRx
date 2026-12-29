@@ -1269,6 +1269,9 @@
     <string name="media_info_artwork_download">Завантажити</string>
     <string name="media_info_artwork_saved">Обкладинку збережено</string>
     <string name="media_info_artwork_save_failed">Не вдалося зберегти обкладинку</string>
+  <string name="media_info_export">Витягти файл</string>
+  <string name="media_info_export_saved">%1$s збережено в папці конфігурації.</string>
+  <string name="media_info_export_failed">Не вдалося витягти цю доріжку або вкладення.</string>
   <string name="onboarding_skip">Пропустити</string>
   <string name="onboarding_get_started">Розпочати</string>
   <string name="onboarding_all_set_title">Усе готово</string>

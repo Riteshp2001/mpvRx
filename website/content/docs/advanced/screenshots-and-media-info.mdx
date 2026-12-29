@@ -54,3 +54,5 @@ The media information view organizes parsed metadata by kind:
 Images and embedded cover art receive image-specific fields such as resolution, format, bit depth, color space, compression, and orientation. Tap a value to open its complete selectable text and copy it without truncation.
 
 Use the Raw tab when preparing a codec/container report, but review paths, titles, server URLs, and tags for private information before sharing it.
+
+For a seekable local file, tap the download icon beside a supported embedded subtitle track or font/image attachment. The extracted file is saved to the root of the configuration folder selected in Advanced Settings. SRT, ASS, WebVTT and PGS are exported as `.srt`, `.ass`, `.vtt` and `.sup`; other compatible subtitle codecs are kept in a subtitle-only `.mks`, `.mp4` or `.mov` container without re-encoding. Font and image attachments are saved unchanged. Existing names are never overwritten. The icon is only shown when the actual local stream can be identified and exported; playback-only network snapshots and unsupported attachments do not offer extraction.

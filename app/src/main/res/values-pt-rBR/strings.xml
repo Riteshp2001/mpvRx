@@ -1142,6 +1142,9 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
     <string name="media_info_artwork_download">Baixar</string>
     <string name="media_info_artwork_saved">Capa salva</string>
     <string name="media_info_artwork_save_failed">Não foi possível salvar a capa</string>
+  <string name="media_info_export">Extrair arquivo</string>
+  <string name="media_info_export_saved">%1$s foi salvo na pasta de configuração.</string>
+  <string name="media_info_export_failed">Não foi possível extrair esta faixa ou anexo.</string>
   <string name="player_unknown_video">Vídeo desconhecido</string>
   <string name="ui_home">Início</string>
   <string name="ui_recents">Recentes</string>

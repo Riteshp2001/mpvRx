@@ -23,6 +23,38 @@ function(mpvrx_optimize_native_target target)
     target_link_options(${target} PRIVATE ${MPVRX_NATIVE_LINK_OPTIONS})
 endfunction()
 
+# Media Info export uses the public headers matching the FFmpeg already in mpvlib
+# (9.1 / libavformat 63). No second FFmpeg build or executable is packaged.
+# Share the verified header source between configurations/ABIs in this Gradle build.
+set(MPVRX_FFMPEG_HEADER_VERSION "9.1")
+set(MPVRX_FFMPEG_HEADER_SHA256 "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433")
+get_filename_component(MPVRX_FFMPEG_CACHE "${CMAKE_CURRENT_SOURCE_DIR}/../../../build/ffmpeg-export-headers" ABSOLUTE)
+file(MAKE_DIRECTORY "${MPVRX_FFMPEG_CACHE}")
+file(LOCK "${MPVRX_FFMPEG_CACHE}/download.lock" GUARD PROCESS TIMEOUT 180)
+set(MPVRX_FFMPEG_SOURCE "${MPVRX_FFMPEG_CACHE}/ffmpeg-${MPVRX_FFMPEG_HEADER_VERSION}")
+if(NOT EXISTS "${MPVRX_FFMPEG_SOURCE}/.verified-${MPVRX_FFMPEG_HEADER_SHA256}")
+    set(archive "${MPVRX_FFMPEG_CACHE}/ffmpeg-${MPVRX_FFMPEG_HEADER_VERSION}.tar.xz")
+    file(DOWNLOAD "https://ffmpeg.org/releases/ffmpeg-${MPVRX_FFMPEG_HEADER_VERSION}.tar.xz" "${archive}"
+        EXPECTED_HASH SHA256=${MPVRX_FFMPEG_HEADER_SHA256} TLS_VERIFY ON TIMEOUT 120)
+    file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${MPVRX_FFMPEG_CACHE}")
+    file(WRITE "${MPVRX_FFMPEG_SOURCE}/.verified-${MPVRX_FFMPEG_HEADER_SHA256}" "")
+    file(REMOVE "${archive}")
+endif()
+# These public configuration macros are all that the FFmpeg headers require.
+# Supported Android ABIs are little endian. Keep unaligned access conservative.
+file(MAKE_DIRECTORY "${MPVRX_FFMPEG_CACHE}/generated/libavutil")
+if(NOT EXISTS "${MPVRX_FFMPEG_CACHE}/generated/libavutil/avconfig.h")
+    file(WRITE "${MPVRX_FFMPEG_CACHE}/generated/libavutil/avconfig.h"
+        "#define AV_HAVE_BIGENDIAN 0\n#define AV_HAVE_FAST_UNALIGNED 0\n")
+endif()
+file(LOCK "${MPVRX_FFMPEG_CACHE}/download.lock" RELEASE)
+add_library(media_info_export SHARED media_info_export.c)
+target_include_directories(media_info_export PRIVATE "${MPVRX_FFMPEG_CACHE}/generated" "${MPVRX_FFMPEG_SOURCE}")
+target_compile_definitions(media_info_export PRIVATE _FILE_OFFSET_BITS=64)
+target_link_libraries(media_info_export PRIVATE dl)
+set_target_properties(media_info_export PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS ON)
+mpvrx_optimize_native_target(media_info_export)
+
 # Both targets exist only for yt-dlp. Gradle turns this off for flavors without yt-dlp (Play).
 option(MPVRX_ENABLE_YTDLP "Build the yt-dlp helper executables" ON)
 if(NOT MPVRX_ENABLE_YTDLP)

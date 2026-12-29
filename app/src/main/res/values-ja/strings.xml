@@ -1134,6 +1134,9 @@
     <string name="media_info_artwork_download">ダウンロード</string>
     <string name="media_info_artwork_saved">アートワークを保存しました</string>
     <string name="media_info_artwork_save_failed">アートワークを保存できませんでした</string>
+  <string name="media_info_export">ファイルを抽出</string>
+  <string name="media_info_export_saved">%1$s を設定フォルダーに保存しました。</string>
+  <string name="media_info_export_failed">このトラックまたは添付ファイルを抽出できませんでした。</string>
   <string name="player_unknown_video">不明な動画</string>
   <string name="ui_home">ホーム</string>
   <string name="ui_recents">最近</string>

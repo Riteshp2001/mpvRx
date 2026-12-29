@@ -12,12 +12,194 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.Assert.*
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackStatePersistenceTest {
+
+  private fun scriptQueue(): PlaybackQueueState {
+    val first = PlaybackItem("same", "file:///movie.mkv", title = "First", playlistItemId = 11)
+    val current = PlaybackItem("same", "file:///movie.mkv", title = "Playing", playlistItemId = 12)
+    val last =
+      PlaybackItem(
+        "third",
+        "https://example.invalid/stream?token=secret",
+        title = "https://example.invalid/stream?token=secret",
+        headers = mapOf("Authorization" to "secret"),
+        playlistItemId = 13,
+      )
+    return PlaybackQueueState(
+      items = listOf(first, current, last),
+      currentIndex = 1,
+      isExplicitQueue = true,
+      shuffleEnabled = true,
+      shuffleOrder = listOf(1, 0, 2),
+      shufflePosition = 0,
+    )
+  }
+
+  private fun queueSnapshot(queue: PlaybackQueueState, generation: Long = 4L): JsonObject =
+    Json.parseToJsonElement(
+      ScriptQueueCommands.execute(
+        """{"id":"list","action":"list"}""",
+        queue,
+        generation,
+        queue.currentItem?.queueEntryId,
+      ).response,
+    ).jsonObject.getValue("queue").jsonObject
+
+  private fun scriptMutation(
+    action: String,
+    snapshot: JsonObject,
+    index: Int? = null,
+    entryId: Long? = null,
+  ): String =
+    buildJsonObject {
+      put("id", "mutation")
+      put("action", action)
+      put("generation", snapshot.getValue("generation").jsonPrimitive.content)
+      put("revision", snapshot.getValue("revision").jsonPrimitive.content)
+      index?.let { put("index", it) }
+      entryId?.let { put("entryId", it.toString()) }
+    }.toString()
+
+  @Test
+  fun scriptsClearOtherRowsWithoutStoppingCurrentOrChangingSavedPlaylist() {
+    val queue = scriptQueue()
+    val outcome =
+      ScriptQueueCommands.execute(scriptMutation("clear", queueSnapshot(queue)), queue, 4, queue.currentItem!!.queueEntryId)
+    val updated = outcome.updatedQueue!!
+    assertEquals("true", Json.parseToJsonElement(outcome.response).jsonObject.getValue("ok").jsonPrimitive.content)
+    assertEquals(listOf(queue.currentItem!!.queueEntryId), updated.items.map { it.queueEntryId })
+    assertEquals(0, updated.currentIndex)
+    assertEquals(null, updated.currentItem!!.playlistItemId)
+    assertEquals(listOf(0), updated.shuffleOrder)
+    assertEquals(12, queue.currentItem!!.playlistItemId)
+  }
+
+  @Test
+  fun scriptsRemoveOneDuplicateMediaOccurrenceByQueueIdAndKeepShuffleOrder() {
+    val queue = scriptQueue()
+    val outcome =
+      ScriptQueueCommands.execute(
+        scriptMutation("remove", queueSnapshot(queue), entryId = queue.items[0].queueEntryId),
+        queue,
+        4,
+        queue.currentItem!!.queueEntryId,
+      )
+    val updated = outcome.updatedQueue!!
+    assertEquals(queue.currentItem!!.queueEntryId, updated.currentItem!!.queueEntryId)
+    assertEquals(listOf(queue.items[1].queueEntryId, queue.items[2].queueEntryId), updated.items.map { it.queueEntryId })
+    assertEquals(listOf(0, 1), updated.shuffleOrder)
+    assertEquals(0, updated.shufflePosition)
+  }
+
+  @Test
+  fun scriptQueueMutationRejectsStaleGenerationOrOrderButNotMetadataRefresh() {
+    val queue = scriptQueue()
+    val request = scriptMutation("remove", queueSnapshot(queue), index = 0)
+    val loaded = queue.currentItem!!.queueEntryId
+    val wrongGeneration = ScriptQueueCommands.execute(request, queue, 5, loaded)
+    val reordered = PlaybackQueueReducer.move(queue, 0, 2)!!
+    val wrongOrder = ScriptQueueCommands.execute(request, reordered, 4, loaded)
+    for (outcome in listOf(wrongGeneration, wrongOrder)) {
+      assertNull(outcome.updatedQueue)
+      assertTrue(outcome.response.contains("stale_queue"))
+      assertTrue(outcome.response.contains("mutation"))
+    }
+    val refreshed = queue.copy(items = queue.items.map { it.copy(title = "Updated title") })
+    assertNotNull(ScriptQueueCommands.execute(request, refreshed, 4, loaded).updatedQueue)
+  }
+
+  @Test
+  fun scriptQueueMutationRejectsPlayingRowProtectedQueueAndUnloadedTrack() {
+    val queue = scriptQueue()
+    val loaded = queue.currentItem!!.queueEntryId
+    val removeCurrent = ScriptQueueCommands.execute(
+      scriptMutation("remove", queueSnapshot(queue), index = queue.currentIndex),
+      queue, 4, loaded,
+    )
+    assertNull(removeCurrent.updatedQueue)
+    assertTrue(removeCurrent.response.contains("current_item"))
+    for (protected in listOf(queue.copy(isM3u = true), queue.copy(items = queue.items.map {
+      it.copy(audiobook = AudiobookPlaybackInfo(7L, 1L))
+    }))) {
+      val outcome = ScriptQueueCommands.execute(
+        scriptMutation("clear", queueSnapshot(protected)),
+        protected, 4, loaded,
+      )
+      assertNull(outcome.updatedQueue)
+      assertTrue(outcome.response.contains("protected_queue"))
+    }
+    val unready = ScriptQueueCommands.execute(
+      scriptMutation("clear", queueSnapshot(queue)),
+      queue, 4, null,
+    )
+    assertNull(unready.updatedQueue)
+    assertTrue(unready.response.contains("not_ready"))
+  }
+
+  @Test
+  fun scriptQueueSnapshotIsPagedAndOmitsRawUrisAndHeaders() {
+    val queue = scriptQueue()
+    val outcome = ScriptQueueCommands.execute(
+      """{"id":"page","action":"list","offset":1,"limit":2}""",
+      queue, 4, queue.currentItem!!.queueEntryId,
+    )
+    val snapshot = Json.parseToJsonElement(outcome.response).jsonObject.getValue("queue").jsonObject
+    assertEquals("3", snapshot.getValue("count").jsonPrimitive.content)
+    assertEquals("1", snapshot.getValue("currentIndex").jsonPrimitive.content)
+    assertEquals(2, snapshot.getValue("entries").jsonArray.size)
+    assertFalse(outcome.response.contains("secret"))
+    assertFalse(outcome.response.contains("Authorization"))
+    assertFalse(outcome.response.contains("https://"))
+    assertFalse(outcome.response.contains("file:///"))
+  }
+
+  @Test
+  fun scriptQueueHandlesNativeEncodedStringsAndDoesNotClearANewerRequest() {
+    val queue = scriptQueue()
+    val request = """{"id":"first","action":"list"}"""
+    val wrapped = JsonPrimitive(request).toString()
+    val stripped = wrapped.removeSurrounding("\"")
+    assertTrue(ScriptQueueCommands.matchesRequest(request, wrapped))
+    assertTrue(ScriptQueueCommands.matchesRequest(request, stripped))
+    assertFalse(ScriptQueueCommands.matchesRequest(request, """{"id":"next","action":"list"}"""))
+    val outcome =
+      ScriptQueueCommands.execute(stripped, queue, 4, queue.currentItem!!.queueEntryId)
+    assertEquals("true", Json.parseToJsonElement(outcome.response).jsonObject.getValue("ok").jsonPrimitive.content)
+  }
+
+  @Test
+  fun scriptQueueRejectsMalformedCommandsAndAmbiguousOrInvalidTargets() {
+    val queue = scriptQueue()
+    val loaded = queue.currentItem!!.queueEntryId
+    val snapshot = queueSnapshot(queue)
+    val requests = listOf(
+      "not JSON",
+      """{"id":"bad-page","action":"list","limit":501}""",
+      scriptMutation("remove", snapshot, index = 0, entryId = queue.items[0].queueEntryId),
+      scriptMutation("remove", snapshot, index = 999),
+      scriptMutation("remove", snapshot, index = -1),
+      scriptMutation("remove", snapshot),
+      scriptMutation("clear", snapshot, index = 0),
+    )
+    for (request in requests) {
+      val outcome = ScriptQueueCommands.execute(request, queue, 4, loaded)
+      assertNull(outcome.updatedQueue)
+      assertEquals("false", Json.parseToJsonElement(outcome.response).jsonObject.getValue("ok").jsonPrimitive.content)
+    }
+  }
   @Test
   fun inactiveAudioShowsAValidatedLayoutOrChannelCount() {
     val track = TrackNode(1, "audio", title = "Hindi DDP 5.1 640Kbps", demuxChannels = "unknown6")

@@ -243,7 +243,9 @@ object PlaybackSession : MPVLib.EventObserver {
     override fun eventProperty(
       property: String,
       value: String,
-    ) = enqueue { PlaybackSession.eventProperty(property, value) }
+    ) = enqueue(coreEvent = property == SCRIPT_QUEUE_REQUEST_PROPERTY) {
+      PlaybackSession.eventProperty(property, value)
+    }
 
     override fun eventProperty(
       property: String,
@@ -341,6 +343,9 @@ object PlaybackSession : MPVLib.EventObserver {
   private const val PLAYBACK_TRANSITION_START_HOLD_FAILSAFE_MS = 1500L
   private const val AMBIENT_SHADER_PREFIX = "ambient_"
   private const val AMBIENT_SHADER_SUFFIX = ".glsl"
+  private const val SCRIPT_QUEUE_REQUEST_PROPERTY = "user-data/mpvrx/queue_request"
+  private const val SCRIPT_QUEUE_RESPONSE_PROPERTY = "user-data/mpvrx/queue_response"
+  private const val SCRIPT_QUEUE_LOCK_TIMEOUT_MS = 1500L
   private const val STATISTICS_REQUEST_PROPERTY = "user-data/mpvrx/statistics-request"
   private const val STATISTICS_STATE_PROPERTY = "user-data/mpvrx/statistics-state"
   private const val STATISTICS_ANDROID_PROPERTY = "user-data/mpvrx/statistics-android"
@@ -559,6 +564,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private var rendererOutputReady = false
   private var pictureRecoveryRevision = 0L
   private val surfaceCallbackHandler = Handler(Looper.getMainLooper())
+  private val scriptQueueHandler = Handler(Looper.getMainLooper())
   private var activeNetworkStream: NetworkStreamRegistration? = null
   private val auxiliaryNetworkStreams = linkedMapOf<String, NetworkStreamRegistration>()
   private var suspendedVideoTrack: SuspendedVideoTrack? = null
@@ -901,6 +907,7 @@ object PlaybackSession : MPVLib.EventObserver {
           observeProperties()
           initialized = true
           observeProperty(STATISTICS_STATE_PROPERTY, MPVLib.MpvFormat.MPV_FORMAT_NODE)
+          observeProperty(SCRIPT_QUEUE_REQUEST_PROPERTY, MPVLib.MpvFormat.MPV_FORMAT_STRING)
           observeProperty("audio-params", MPVLib.MpvFormat.MPV_FORMAT_NODE)
           observeProperty("audio-out-params", MPVLib.MpvFormat.MPV_FORMAT_NODE)
           observeProperty("volume-max", MPVLib.MpvFormat.MPV_FORMAT_INT64)
@@ -2294,6 +2301,61 @@ object PlaybackSession : MPVLib.EventObserver {
   fun clearQueue() {
     videoBrightness.reset()
     replaceQueue(emptyList(), -1)
+  }
+
+  /**
+   * Coordinate script mutations with foreground and detached UI transport actions on Main,
+   * but never block that thread waiting for the native lock or write JNI properties on it.
+   * A core observer token and the command's generation/revision prevent delayed mutations or
+   * responses from crossing into another playback session.
+   */
+  private fun scheduleScriptQueueRequest(raw: String) {
+    val observer = nativeObserver ?: return
+    val deadline = SystemClock.elapsedRealtime() + SCRIPT_QUEUE_LOCK_TIMEOUT_MS
+    fun publish(response: String) {
+      nativeEvents.launch {
+        nativeLock.withLock {
+          if (!nativeCoreReady || nativeObserver !== observer) return@withLock
+          // Clear only this request. A second script may have written a newer one already.
+          if (ScriptQueueCommands.matchesRequest(MPVLib.getPropertyString(SCRIPT_QUEUE_REQUEST_PROPERTY), raw)) {
+            MPVLib.setPropertyString(SCRIPT_QUEUE_REQUEST_PROPERTY, "")
+          }
+          MPVLib.setPropertyString(SCRIPT_QUEUE_RESPONSE_PROPERTY, response)
+        }
+      }
+    }
+    fun attempt() {
+      if (!nativeLock.tryLock()) {
+        if (SystemClock.elapsedRealtime() < deadline) {
+          scriptQueueHandler.postDelayed({ attempt() }, 32L)
+        } else {
+          publish(ScriptQueueCommands.busyResponse(raw))
+        }
+        return
+      }
+      val outcome =
+        try {
+          if (!nativeCoreReady || nativeObserver !== observer) return
+          val current = _state.value
+          val restoringLoadedItem =
+            current.phase == PlaybackPhase.LOADING && pendingPositionRestoreGeneration == current.generation
+          val loadedEntryId = loadedPlaybackItem?.queueEntryId?.takeIf {
+            loadedGeneration == current.generation &&
+              current.activeGeneration == current.generation &&
+              current.currentItem?.queueEntryId == it &&
+              (current.phase in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) || restoringLoadedItem)
+          }
+          ScriptQueueCommands.execute(raw, _queue.value, current.generation, loadedEntryId).also { result ->
+            // The selected/loaded file is unchanged. Do not replace the resolved playback item,
+            // change its timeline or trigger a new native load; queue observers update the UI.
+            result.updatedQueue?.let { _queue.value = it }
+          }
+        } finally {
+          nativeLock.unlock()
+        }
+      publish(outcome.response)
+    }
+    scriptQueueHandler.post { attempt() }
   }
 
   /**
@@ -4266,6 +4328,11 @@ object PlaybackSession : MPVLib.EventObserver {
     property: String,
     value: String,
   ) {
+    if (property == SCRIPT_QUEUE_REQUEST_PROPERTY) {
+      if (value.isNotBlank()) scheduleScriptQueueRequest(value)
+      // Core-owned command: never forward to an Activity, which could handle/clear it twice.
+      return
+    }
     propString.emit(property, value)
     observerSnapshot().forEach { observer -> val _ = runCatching { observer.eventProperty(property, value) } }
   }

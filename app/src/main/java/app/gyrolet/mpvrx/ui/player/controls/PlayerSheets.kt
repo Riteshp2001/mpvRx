@@ -823,7 +823,11 @@ private fun PlayerSheetContent(
             playlist = playlistImmutable,
             onDismissRequest = onDismissRequest,
             onItemClick = { item ->
-              viewModel.playPlaylistItem(item.index)
+              if (PlaybackSession.queue.value.items.getOrNull(item.index)?.queueEntryId == item.queueEntryId) {
+                viewModel.playPlaylistItem(item.index)
+              } else {
+                viewModel.refreshPlaylistItems()
+              }
             },
             onReorder = { from, to ->
               viewModel.reorderPlaylistItem(from, to)

@@ -1142,6 +1142,9 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
     <string name="media_info_artwork_download">Descargar</string>
     <string name="media_info_artwork_saved">Carátula guardada</string>
     <string name="media_info_artwork_save_failed">No se pudo guardar la carátula</string>
+  <string name="media_info_export">Extraer archivo</string>
+  <string name="media_info_export_saved">Se guardó %1$s en la carpeta de configuración.</string>
+  <string name="media_info_export_failed">No se pudo extraer esta pista o archivo adjunto.</string>
   <string name="player_unknown_video">Video desconocido</string>
   <string name="ui_home">Inicio</string>
   <string name="ui_recents">Recientes</string>

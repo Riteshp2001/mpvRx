@@ -1158,6 +1158,9 @@
     <string name="media_info_artwork_download">Скачать</string>
     <string name="media_info_artwork_saved">Обложка сохранена</string>
     <string name="media_info_artwork_save_failed">Не удалось сохранить обложку</string>
+  <string name="media_info_export">Извлечь файл</string>
+  <string name="media_info_export_saved">%1$s сохранён в папке конфигурации.</string>
+  <string name="media_info_export_failed">Не удалось извлечь эту дорожку или вложение.</string>
   <string name="player_unknown_video">Неизвестное видео</string>
   <string name="ui_home">Главная</string>
   <string name="ui_recents">Недавние</string>

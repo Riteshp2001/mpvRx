@@ -1142,6 +1142,9 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
     <string name="media_info_artwork_download">Herunterladen</string>
     <string name="media_info_artwork_saved">Cover gespeichert</string>
     <string name="media_info_artwork_save_failed">Cover konnte nicht gespeichert werden</string>
+  <string name="media_info_export">Datei extrahieren</string>
+  <string name="media_info_export_saved">%1$s wurde im Konfigurationsordner gespeichert.</string>
+  <string name="media_info_export_failed">Diese Spur oder Anlage konnte nicht extrahiert werden.</string>
   <string name="player_unknown_video">Unbekanntes Video</string>
   <string name="ui_home">Startseite</string>
   <string name="ui_recents">Zuletzt</string>

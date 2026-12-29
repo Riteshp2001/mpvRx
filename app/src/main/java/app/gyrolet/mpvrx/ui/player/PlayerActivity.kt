@@ -2439,11 +2439,14 @@ class PlayerActivity :
       }
     }
     lifecycleScope.launch {
+      var observedCurrentEntryId: Long? = null
       repeatOnLifecycle(Lifecycle.State.STARTED) {
         PlaybackSession.queue
           .collect { queueState ->
             val index = queueState.currentIndex
             val item = queueState.currentItem
+            val samePlayingRow = item != null && item.queueEntryId == observedCurrentEntryId
+            observedCurrentEntryId = item?.queueEntryId
             val queueChanged =
               playlist.size != queueState.items.size ||
                 playlist.indices.any { position ->
@@ -2457,6 +2460,9 @@ class PlayerActivity :
             if (item == null || index < 0 || index == playlistIndex) return@collect
 
             playlistIndex = index
+            // Removing a preceding row (for example via a script) moves the current index,
+            // not the playing file. Preserve its readiness and loaded metadata.
+            if (samePlayingRow) return@collect
             networkPlaylistConnectionId = item.networkSource?.connectionId ?: -1L
             fileName = item.title?.takeIf { it.isNotBlank() } ?: getFileNameFromUri(Uri.parse(item.originalUri))
             legacyMediaIdentifier = PlaybackIdentity.forUri(item.originalUri)

@@ -1601,6 +1601,9 @@
   <string name="media_info_artwork_download">Download</string>
   <string name="media_info_artwork_saved">Artwork saved</string>
   <string name="media_info_artwork_save_failed">Couldn\'t save the artwork</string>
+  <string name="media_info_export">Extract file</string>
+  <string name="media_info_export_saved">Saved %1$s to the configuration folder.</string>
+  <string name="media_info_export_failed">Could not extract this track or attachment.</string>
   <string name="audio_information_title">Audio information</string>
   <string name="audio_info_loading">Loading audio information…</string>
   <string name="audio_info_unavailable">Audio information is not available until the current track has loaded.</string>

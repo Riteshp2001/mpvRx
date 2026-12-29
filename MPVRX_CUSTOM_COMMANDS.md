@@ -11,8 +11,8 @@ user-data/mpvrx/*
 
 mpvRx observes those properties and performs the corresponding player action.
 Writable command properties are cleared after dispatch, except `curl_request`,
-which remains available while its asynchronous request is handled.
-`curl_response` is a read-only output property and is not cleared automatically.
+which remains available while its asynchronous request is handled. A queue request is cleared after handling if no newer request has replaced it.
+`curl_response` and `queue_response` are read-only output properties and are not cleared automatically.
 
 The examples below use public no-auth API endpoints from:
 
@@ -27,6 +27,7 @@ The examples below use public no-auth API endpoints from:
 - [Full Working Lua Example](#full-working-lua-example)
 - [Full Working JavaScript Example](#full-working-javascript-example)
 - [Command Reference](#command-reference)
+- [Playback queue scripting](#playback-queue-scripting)
 - [Curl Bridge](#curl-bridge)
 - [Custom Buttons](#custom-buttons)
 - [Android Telemetry Properties](#android-telemetry-properties)
@@ -73,12 +74,14 @@ mpvRx also syncs `script-opts/` from the selected mpv config folder.
 | `user-data/mpvrx/seek_by_with_text` | `seconds|message` | Relative seek with overlay text. |
 | `user-data/mpvrx/software_keyboard` | `show`, `hide`, `toggle` | Controls the Android software keyboard. |
 | `user-data/mpvrx/curl_request` | JSON object encoded as a string | Runs an async HTTP request through the mpvRx HTTP bridge. |
+| `user-data/mpvrx/queue_request` | JSON object encoded as a string | Reads or modifies the temporary app-owned playback queue. |
 
 ### Read-only Output
 
 | Property | Value | What it does |
 | --- | --- | --- |
 | `user-data/mpvrx/curl_response` | JSON string | Receives the latest completed curl response. Observe it; do not write to it. |
+| `user-data/mpvrx/queue_response` | JSON string | Receives the latest queue request result. Match its request ID. |
 | `user-data/mpvrx/original-path` | String | The original network path (e.g. `smb://host/share/path/video.mp4`) for the current playback item. Built from the stored connection details; falls back to the raw URI when the connection is unavailable. |
 
 ### Supported Panel IDs
@@ -444,6 +447,39 @@ JavaScript:
 ```javascript
 mp.set_property("user-data/mpvrx/software_keyboard", "hide");
 ```
+
+
+## Playback queue scripting
+
+mpvRx owns the playback queue shown in its playlist sheet. mpv's native
+`playlist-remove` and `playlist-clear` do not edit that app queue. Use the
+asynchronous JSON-string bridge instead:
+
+- Write a request to `user-data/mpvrx/queue_request` with a unique string `id`.
+- Observe or read `user-data/mpvrx/queue_response`; match its `id` to your request.
+  It contains `ok` and either a `queue` snapshot or an `error` code.
+  Send one request at a time; the response property is shared by all scripts.
+- `{"id":"list-1","action":"list"}` reads the queue. Optional zero-based `offset`
+  and `limit` (1–500, default 100) select a page. The snapshot contains `count`,
+  `currentIndex`, `generation`, `revision`, `mutable`, and `entries` with
+  zero-based `index`, per-occurrence string `entryId`, `current`, and an optional
+  display `title`. It does not expose source URIs or request headers.
+- To remove one non-playing row, send `{"id":"remove-1","action":"remove","generation":"...","revision":"...","entryId":"..."}`
+  from the latest snapshot. Alternatively provide the numeric zero-based `index`
+  instead of `entryId`. Use the entry ID for duplicate media.
+- To remove all other rows while keeping the playing row, send
+  `{"id":"clear-1","action":"clear","generation":"...","revision":"..."}`.
+- Copy the snapshot's exact string `generation` and `revision` to every mutation.
+  If the queue changes or a new file loads before the request applies, it fails with
+  `stale_queue`; list again. A successful mutation also returns the updated snapshot
+  and `changed` (false for a no-op clear).
+- Removing the playing row is rejected (`current_item`). M3U and audiobook queues
+  are protected (`protected_queue`); a queue not loaded or a standalone file is not
+  mutable (`not_ready`, `no_playlist`). Retry only after a new list reports
+  `mutable:true`. If the native lock is busy, a mutation may fail with `busy`.
+- These commands modify the temporary playback queue only, including during
+  background playback. They do not delete media files or edit saved playlists.
+
 
 ## Curl Bridge
 

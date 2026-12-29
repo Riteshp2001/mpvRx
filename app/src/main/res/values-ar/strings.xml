@@ -1174,6 +1174,9 @@
     <string name="media_info_artwork_download">تنزيل</string>
     <string name="media_info_artwork_saved">تم حفظ صورة الغلاف</string>
     <string name="media_info_artwork_save_failed">تعذر حفظ صورة الغلاف</string>
+  <string name="media_info_export">استخراج الملف</string>
+  <string name="media_info_export_saved">تم حفظ %1$s في مجلد الإعدادات.</string>
+  <string name="media_info_export_failed">تعذر استخراج هذا المسار أو المرفق.</string>
   <string name="player_unknown_video">فيديو غير معروف</string>
   <string name="ui_home">الرئيسية</string>
   <string name="ui_recents">الأخيرة</string>

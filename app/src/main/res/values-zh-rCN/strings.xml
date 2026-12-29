@@ -1136,6 +1136,9 @@
     <string name="media_info_artwork_download">下载</string>
     <string name="media_info_artwork_saved">封面图已保存</string>
     <string name="media_info_artwork_save_failed">无法保存封面图</string>
+  <string name="media_info_export">提取文件</string>
+  <string name="media_info_export_saved">已将 %1$s 保存到配置文件夹。</string>
+  <string name="media_info_export_failed">无法提取此轨道或附件。</string>
   <string name="player_unknown_video">未知视频</string>
   <string name="ui_home">主页</string>
   <string name="ui_recents">最近</string>
