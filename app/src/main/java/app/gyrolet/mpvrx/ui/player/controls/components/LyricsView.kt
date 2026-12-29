@@ -58,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -114,6 +115,9 @@ import app.gyrolet.mpvrx.ui.liquidglass.drawShapeTint
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassEffects
 import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
@@ -291,6 +295,19 @@ fun LyricsView(
   val hasEmbedded = state.embeddedLyrics != null && state.embeddedLyrics?.isValid() == true
   val hasLyrics = state.lyrics?.let { !it.synced.isNullOrEmpty() || !it.plain.isNullOrEmpty() } == true
   val lyricsBackdrop = rememberHazeState()
+  val lyricsGlassEnabled = liquidGlassActive()
+  val parentBackdrop = LocalKyantPlayerBackdrop.current
+  val lyricsLayerBackdrop = rememberLayerBackdrop()
+  val floatingGlassBackdrop =
+    if (lyricsGlassEnabled) {
+      if (parentBackdrop != null) {
+        rememberCombinedBackdrop(parentBackdrop, lyricsLayerBackdrop)
+      } else {
+        lyricsLayerBackdrop
+      }
+    } else {
+      null
+    }
 
   Surface(
     modifier =
@@ -313,6 +330,7 @@ fun LyricsView(
               lyricsViewportPx = it.height
               lyricsViewportWidthPx = it.width
             }
+            .then(if (lyricsGlassEnabled) Modifier.layerBackdrop(lyricsLayerBackdrop) else Modifier)
             .then(if (hasLyrics) Modifier.hazeSource(lyricsBackdrop).lyricsEdgeFade() else Modifier),
         contentAlignment = Alignment.Center,
       ) {
@@ -885,6 +903,7 @@ fun LyricsView(
       }
 
       // Optional title and source chips sit on top of the lyrics.
+      CompositionLocalProvider(LocalKyantPlayerBackdrop provides floatingGlassBackdrop) {
       Column(
         modifier =
           Modifier
@@ -1042,8 +1061,10 @@ fun LyricsView(
           }
         }
       }
+      }
 
       // Error line and the edit / translate / sync footer sit on top of the lyrics.
+      CompositionLocalProvider(LocalKyantPlayerBackdrop provides floatingGlassBackdrop) {
       Column(
         modifier =
           Modifier
@@ -1542,11 +1563,14 @@ fun LyricsView(
         // tall, which 16.dp of bottom padding lines up with.
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
       ) {
-        JumpToActiveLineButton(
-          listState = listState,
-          activeLineIndex = activeLineIndex,
-          onClick = jumpToActiveLine,
-        )
+        CompositionLocalProvider(LocalKyantPlayerBackdrop provides floatingGlassBackdrop) {
+          JumpToActiveLineButton(
+            listState = listState,
+            activeLineIndex = activeLineIndex,
+            onClick = jumpToActiveLine,
+          )
+        }
+      }
       }
     }
   }
@@ -1635,12 +1659,26 @@ private fun JumpToActiveLineButton(
   onClick: () -> Unit,
 ) {
   val activeAbove = activeLineIndex >= 0 && activeLineIndex < listState.firstVisibleItemIndex
+  val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(50),
-    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-    shadowElevation = 2.dp,
-    modifier = Modifier.height(28.dp),
+    color = if (glassEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+    shadowElevation = if (glassEnabled) 0.dp else 2.dp,
+    modifier =
+      Modifier
+        .height(28.dp)
+        .then(
+          if (glassEnabled) {
+            Modifier.lyricsLiquidGlassSurface(
+              shape = CircleShape,
+              tintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f),
+              shadowElevation = 4.dp,
+            )
+          } else {
+            Modifier
+          },
+        ),
   ) {
     Row(
       modifier = Modifier.padding(horizontal = 9.dp),
