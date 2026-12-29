@@ -2532,7 +2532,7 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="hall_of_fame_featured_subtitle">Großartige Menschen, die dieses Projekt verbessern</string>
   <string name="hall_of_fame_view_all">Alle anzeigen</string>
   <string name="hall_of_fame_contributor_badge">Mitwirkende</string>
-  <string name="hall_of_fame_tester_badge">Testende</string>
+  <string name="hall_of_fame_reporter_badge">Meldende</string>
   <string name="hall_of_fame_show_section">Anzeigen</string>
   <string name="hall_of_fame_hide_section">Ausblenden</string>
   <string name="media_widget_name">mpvRx-Wiedergabe</string>

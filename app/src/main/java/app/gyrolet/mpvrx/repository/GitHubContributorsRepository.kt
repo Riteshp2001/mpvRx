@@ -108,53 +108,28 @@ internal class GitHubContributorsRepository(
     }
 
   suspend fun communityMembers(forceRefresh: Boolean = false): Result<List<GitHubCommunityMember>> =
-    cachedCredits("community", GitHubCommunityMember.serializer(), forceRefresh) {
-      val since = Instant.now().minus(RECENT_WINDOW_DAYS, ChronoUnit.DAYS).toString()
-      val issues =
-        fetchPages(
-          "issues",
-          GitHubIssueResponse.serializer(),
-          mapOf("state" to "all", "since" to since),
-          maxPages = CREDIT_PAGE_LIMIT,
-        ).filter { it.pullRequest == null }.distinctBy { it.number }
-      val issueNumbers = issues.mapTo(mutableSetOf()) { it.number }
-      val members = linkedMapOf<String, GitHubCommunityMember>()
-
-      fun credit(
-        user: GitHubUserResponse?,
-        issue: Boolean,
-      ) {
-        if (user == null || !user.isPerson()) return
-        val key = user.login.lowercase(Locale.ROOT)
-        val member =
-          members[key] ?: GitHubCommunityMember(
-            login = user.login,
-            avatarUrl = avatarThumbnail(user.avatarUrl),
-            profileUrl = "https://github.com/${user.login}",
-          )
-        members[key] =
-          if (issue) {
-            member.copy(issuesReported = member.issuesReported + 1)
-          } else {
-            member.copy(feedbackComments = member.feedbackComments + 1)
-          }
+    cachedCredits("community_all_time_v2", GitHubCommunityMember.serializer(), forceRefresh) {
+      // The Hall of Fame shows project-wide totals. GitHub's `since` filter refers to
+      // updated_at, and a fixed page cap silently drops older reports and feedback.
+      val issues = fetchPages("issues", GitHubIssueResponse.serializer(), mapOf("state" to "all"))
+        .filter { it.pullRequest == null }
+      val comments = fetchPages("issues/comments", GitHubCommentResponse.serializer())
+      val credits = CommunityCreditCounter()
+      issues.forEach { issue ->
+        credits.recordIssue(issue.number, issue.user?.toCreditActor())
       }
-
-      issues.forEach { credit(it.user, issue = true) }
-      fetchPages(
-        "issues/comments",
-        GitHubCommentResponse.serializer(),
-        mapOf("since" to since),
-        maxPages = CREDIT_PAGE_LIMIT,
-      )
-        .distinctBy { it.id }
-        .filter { it.issueUrl.substringAfterLast('/').toIntOrNull() in issueNumbers }
-        .forEach { credit(it.user, issue = false) }
-      members.values.sortedWith(
-        compareByDescending<GitHubCommunityMember> { it.issuesReported }
-          .thenByDescending { it.feedbackComments }
-          .thenBy { it.login.lowercase(Locale.ROOT) },
-      )
+      comments.forEach { comment ->
+        credits.recordComment(comment.id, comment.issueUrl.substringAfterLast('/').toIntOrNull(), comment.user?.toCreditActor())
+      }
+      credits.members().map { member ->
+        GitHubCommunityMember(
+          login = member.actor.login,
+          avatarUrl = avatarThumbnail(member.actor.avatarUrl),
+          profileUrl = "https://github.com/${member.actor.login}",
+          issuesReported = member.issuesReported,
+          feedbackComments = member.feedbackComments,
+        )
+      }
     }
 
   private fun avatarThumbnail(url: String?): String? =
@@ -208,23 +183,24 @@ internal class GitHubContributorsRepository(
   ): List<T> {
     val entries = mutableListOf<T>()
     var pageNumber = 1
+    val initialUrl =
+      "$API_URL/$endpoint"
+        .toHttpUrl()
+        .newBuilder()
+        .addQueryParameter("per_page", PAGE_SIZE.toString())
+        .addQueryParameter("page", pageNumber.toString())
+    parameters.forEach { (name, value) -> initialUrl.addQueryParameter(name, value) }
+    var nextUrl = initialUrl.build()
     do {
-      val url =
-        "$API_URL/$endpoint"
-          .toHttpUrl()
-          .newBuilder()
-          .addQueryParameter("per_page", PAGE_SIZE.toString())
-          .addQueryParameter("page", pageNumber.toString())
-      parameters.forEach { (name, value) -> url.addQueryParameter(name, value) }
       val request =
         Request
           .Builder()
-          .url(url.build())
+          .url(nextUrl)
           .header("Accept", "application/vnd.github+json")
           .header("X-GitHub-Api-Version", "2022-11-28")
           .header("User-Agent", "mpvRx-Android")
           .build()
-      val hasNextPage =
+      val next =
         client.newCall(request).awaitResponse().use { response ->
           check(response.isSuccessful && response.code != 202) {
             if (response.header("x-ratelimit-remaining") == "0") {
@@ -236,14 +212,22 @@ internal class GitHubContributorsRepository(
           val pageEntries = json.decodeFromString(ListSerializer(serializer), response.body.string())
           entries += pageEntries
           val linkHeader = response.header("Link")
-          pageEntries.isNotEmpty() &&
-            (
-              linkHeader?.contains("rel=\"next\"") == true ||
-                (linkHeader == null && pageEntries.size == PAGE_SIZE)
-            )
+          val nextLink = nextGitHubCreditPage(linkHeader)
+          when {
+            pageEntries.isEmpty() -> null
+            nextLink != null -> nextLink.toHttpUrlOrNull()
+              ?.takeIf { it.isHttps && it.host == "api.github.com" }
+              ?: error("Invalid GitHub credits pagination link")
+            linkHeader == null && pageEntries.size == PAGE_SIZE ->
+              initialUrl.setQueryParameter("page", (pageNumber + 1).toString()).build()
+            else -> null
+          }
         }
       pageNumber++
-    } while (hasNextPage && pageNumber <= maxPages)
+      if (next == null || pageNumber > maxPages) break
+      check(next != nextUrl) { "Repeated GitHub credits page" }
+      nextUrl = next
+    } while (true)
     return entries
   }
 
@@ -262,7 +246,9 @@ internal class GitHubContributorsRepository(
     val type: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
   ) {
-    fun isPerson(): Boolean = login.isNotBlank() && !type.equals("Bot", true) && !login.endsWith("[bot]")
+    fun isPerson(): Boolean = login.isNotBlank() && !type.equals("Bot", true) && !login.endsWith("[bot]", ignoreCase = true)
+
+    fun toCreditActor(): CommunityCreditActor? = if (isPerson()) CommunityCreditActor(login, avatarUrl) else null
   }
 
   @Serializable

@@ -2523,7 +2523,7 @@
   <string name="hall_of_fame_featured_subtitle">让这个项目变得更好的优秀伙伴</string>
   <string name="hall_of_fame_view_all">查看全部</string>
   <string name="hall_of_fame_contributor_badge">贡献者</string>
-  <string name="hall_of_fame_tester_badge">测试者</string>
+  <string name="hall_of_fame_reporter_badge">报告者</string>
   <string name="hall_of_fame_show_section">显示</string>
   <string name="hall_of_fame_hide_section">隐藏</string>
   <string name="media_widget_name">mpvRx 播放</string>

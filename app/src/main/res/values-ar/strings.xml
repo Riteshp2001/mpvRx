@@ -2602,7 +2602,7 @@
   <string name="hall_of_fame_featured_subtitle">أشخاص رائعون يجعلون هذا المشروع أفضل</string>
   <string name="hall_of_fame_view_all">عرض الكل</string>
   <string name="hall_of_fame_contributor_badge">مساهم</string>
-  <string name="hall_of_fame_tester_badge">مختبِر</string>
+  <string name="hall_of_fame_reporter_badge">مُبلّغ</string>
   <string name="hall_of_fame_show_section">إظهار</string>
   <string name="hall_of_fame_hide_section">إخفاء</string>
   <string name="media_widget_name">تشغيل mpvRx</string>

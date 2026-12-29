@@ -606,7 +606,7 @@ private fun HallOfFameActiveBento(entries: List<GitHubContributor>) {
 private fun HallOfFameExpressiveReporters(entries: List<GitHubCommunityMember>) {
   if (entries.isEmpty()) return
   val colors = MaterialTheme.colorScheme
-  val badge = stringResource(R.string.hall_of_fame_tester_badge)
+  val badge = stringResource(R.string.hall_of_fame_reporter_badge)
   Column(
     modifier =
       Modifier

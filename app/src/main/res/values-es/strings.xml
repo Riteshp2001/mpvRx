@@ -2532,7 +2532,7 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="hall_of_fame_featured_subtitle">Personas increíbles que mejoran este proyecto</string>
   <string name="hall_of_fame_view_all">Ver todos</string>
   <string name="hall_of_fame_contributor_badge">Colaborador</string>
-  <string name="hall_of_fame_tester_badge">Evaluador</string>
+  <string name="hall_of_fame_reporter_badge">Informante</string>
   <string name="hall_of_fame_show_section">Mostrar</string>
   <string name="hall_of_fame_hide_section">Ocultar</string>
   <string name="media_widget_name">Reproducción de mpvRx</string>

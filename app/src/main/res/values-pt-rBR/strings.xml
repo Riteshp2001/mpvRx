@@ -2539,7 +2539,7 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="hall_of_fame_featured_subtitle">Pessoas incríveis que tornam este projeto melhor</string>
   <string name="hall_of_fame_view_all">Ver todos</string>
   <string name="hall_of_fame_contributor_badge">Colaborador</string>
-  <string name="hall_of_fame_tester_badge">Testador</string>
+  <string name="hall_of_fame_reporter_badge">Relator</string>
   <string name="hall_of_fame_show_section">Mostrar</string>
   <string name="hall_of_fame_hide_section">Ocultar</string>
   <string name="media_widget_name">Reprodução do mpvRx</string>
