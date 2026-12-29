@@ -13,6 +13,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
 import android.provider.OpenableColumns
 import android.text.format.Formatter
 import androidx.activity.compose.setContent
@@ -617,38 +618,59 @@ internal object MediaInfoDetails {
         imageSections
       }
 
-    // Determine available tabs
+    // The 32-bit framework report cannot enumerate every subtitle codec or any
+    // attachment. Discover the real file inventory once as the report opens, even
+    // when there is no existing Subtitles/Other tab to trigger a lazy probe.
+    // Full MediaInfo reports retain the existing lazy probe, and snapshots never probe.
+    val canProbeExports = !playbackSnapshot && fileUri?.scheme in setOf("file", "content")
+    val frameworkFallback = !Process.is64Bit()
+    var requestedTab by rememberSaveable(fileUri, fileName) { mutableStateOf(InfoTab.OVERVIEW) }
+    val shouldProbe = canProbeExports && (frameworkFallback ||
+      requestedTab == InfoTab.SUBTITLES && subtitleSections.isNotEmpty() ||
+      requestedTab == InfoTab.OTHER && (otherSections.isNotEmpty() || attachmentNames.isNotEmpty()))
+    val embeddedExports by produceState<Pair<Uri, List<MediaInfoOps.EmbeddedExport>>?>(null, fileUri, shouldProbe) {
+      value = null
+      if (shouldProbe && fileUri != null) value = fileUri to MediaInfoOps.listEmbeddedExports(context, fileUri)
+    }
+    val exports = embeddedExports?.takeIf { canProbeExports && it.first == fileUri }?.second.orEmpty()
+    val subtitleExports = exports.filter { it.isSubtitle }
+    val attachmentExports = exports.filter { it.isAttachment }
+    val fallbackSubtitles = if (frameworkFallback) {
+      MediaInfoExportPolicy.fallbackSubtitleExports(exports, subtitleSections.size)
+    } else emptyList()
+    val fallbackAttachments = if (frameworkFallback) {
+      MediaInfoExportPolicy.fallbackAttachmentExports(exports, attachmentNames)
+    } else emptyList()
+    val shownSubtitles = if (fallbackSubtitles.isNotEmpty()) {
+      fallbackSubtitles.map { entry ->
+        InfoSection("Text", MediaInfoExportPolicy.subtitleExportProperties(entry))
+      }
+    } else subtitleSections
+    val shownAttachments = if (fallbackAttachments.isNotEmpty()) {
+      fallbackAttachments.map { entry -> entry.name.ifBlank { MediaInfoExportPolicy.exportBaseName(fileName, entry) + "." + entry.extension } }
+    } else attachmentNames
+
+    // Artwork and the fallback inventory can add tabs after the report appears.
     val availableTabs =
-      remember(sections, currentArtwork != null) {
+      remember(sections, currentArtwork != null, shownSubtitles.isNotEmpty(), shownAttachments.isNotEmpty()) {
         buildList {
           add(InfoTab.OVERVIEW)
           if (videoSections.isNotEmpty()) add(InfoTab.VIDEO)
           if (audioSections.isNotEmpty()) add(InfoTab.AUDIO)
-          if (subtitleSections.isNotEmpty()) add(InfoTab.SUBTITLES)
+          if (shownSubtitles.isNotEmpty()) add(InfoTab.SUBTITLES)
           if (imageSections.isNotEmpty() || currentArtwork != null) add(InfoTab.IMAGE)
           if (menuSections.isNotEmpty()) add(InfoTab.CHAPTERS)
-          if (otherSections.isNotEmpty() || attachmentNames.isNotEmpty()) add(InfoTab.OTHER)
+          if (otherSections.isNotEmpty() || shownAttachments.isNotEmpty()) add(InfoTab.OTHER)
           add(InfoTab.RAW)
         }
       }
 
-    // Artwork discovery can add a tab after the report is already visible.
-    var requestedTab by rememberSaveable(fileUri, fileName) { mutableStateOf(InfoTab.OVERVIEW) }
     val selectedTab = requestedTab.takeIf { it in availableTabs } ?: InfoTab.OVERVIEW
     val advancedPreferences = koinInject<AdvancedPreferences>()
     val scope = rememberCoroutineScope()
     var activeExport by remember(fileUri) { mutableStateOf<Int?>(null) }
     var exportJob by remember(fileUri) { mutableStateOf<Job?>(null) }
     DisposableEffect(fileUri) { onDispose { exportJob?.cancel() } }
-    val showExports = !playbackSnapshot && fileUri?.scheme in setOf("file", "content") &&
-      selectedTab in setOf(InfoTab.SUBTITLES, InfoTab.OTHER)
-    val embeddedExports by produceState<Pair<Uri, List<MediaInfoOps.EmbeddedExport>>?>(null, fileUri, showExports) {
-      value = null
-      if (showExports && fileUri != null) value = fileUri to MediaInfoOps.listEmbeddedExports(context, fileUri)
-    }
-    val exports = embeddedExports?.takeIf { it.first == fileUri }?.second.orEmpty()
-    val subtitleExports = exports.filter { it.isSubtitle }
-    val attachmentExports = exports.filter { it.isAttachment }
 
     fun extract(entry: MediaInfoOps.EmbeddedExport) {
       val source = fileUri ?: return
@@ -699,7 +721,7 @@ internal object MediaInfoDetails {
               sections,
               videoSections.size,
               audioSections.size,
-              subtitleSections.size,
+              shownSubtitles.size,
               menuSections.firstOrNull()?.properties?.size ?: 0,
               filePath,
               fileHistory,
@@ -709,14 +731,18 @@ internal object MediaInfoDetails {
           InfoTab.VIDEO -> StreamTabContent(videoSections, "Video Stream", contentTopPadding)
           InfoTab.AUDIO -> StreamTabContent(audioSections, "Audio Stream", contentTopPadding)
           InfoTab.SUBTITLES -> StreamTabContent(
-            subtitleSections,
+            shownSubtitles,
             "Subtitle Track",
             contentTopPadding,
             exportAction = { index, section, tint ->
               val reportId = section.properties.firstOrNull { it.first.equals("ID", ignoreCase = true) }?.second?.toIntOrNull()
               // Matroska's FFmpeg stream IDs may be zero. Only fall back to the track ordinal
               // for a complete file report when both demuxers see the same subtitle count.
-              val item = MediaInfoExportPolicy.matchSubtitleExport(subtitleExports, subtitleSections.size, index, reportId)
+              val item = if (fallbackSubtitles.isNotEmpty()) {
+                fallbackSubtitles.getOrNull(index)
+              } else {
+                MediaInfoExportPolicy.matchSubtitleExport(subtitleExports, subtitleSections.size, index, reportId)
+              }
               if (item != null && item.canExport) {
                 MediaExportButton(item.index == activeExport, activeExport == null, tint) { extract(item) }
               }
@@ -742,10 +768,14 @@ internal object MediaInfoDetails {
           InfoTab.CHAPTERS -> ChaptersTabContent(menuSections, contentTopPadding)
           InfoTab.OTHER -> OtherTabContent(
             otherSections,
-            attachmentNames,
+            shownAttachments,
             contentTopPadding,
             attachmentAction = { index, name ->
-              val item = MediaInfoExportPolicy.matchAttachmentExport(attachmentExports, attachmentNames, index, name)
+              val item = if (fallbackAttachments.isNotEmpty()) {
+                fallbackAttachments.getOrNull(index)
+              } else {
+                MediaInfoExportPolicy.matchAttachmentExport(attachmentExports, attachmentNames, index, name)
+              }
               if (item != null && item.canExport) {
                 MediaExportButton(item.index == activeExport, activeExport == null, MaterialTheme.colorScheme.onSurface) { extract(item) }
               }

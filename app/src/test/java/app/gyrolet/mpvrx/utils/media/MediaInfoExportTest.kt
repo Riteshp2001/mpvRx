@@ -20,6 +20,43 @@ class MediaInfoExportTest {
   }
 
   @Test
+  fun `framework report missing PGS retains exact native subtitle indices`() {
+    val pgs = export("s|3|0|0|94214|sup|656e67")
+    val ass = export("s|4|1|0|94230|ass|6a706e")
+    val font = export("a|6|0|0|98304|ttf|666f6e742e747466")
+    val entries = listOf(pgs, ass, font)
+    assertEquals(listOf(pgs, ass), MediaInfoExportPolicy.fallbackSubtitleExports(entries, 0))
+    // A partial report cannot safely map its single row to either stream by ordinal.
+    assertEquals(listOf(pgs, ass), MediaInfoExportPolicy.fallbackSubtitleExports(entries, 1))
+    assertTrue(MediaInfoExportPolicy.fallbackSubtitleExports(entries, 2).isEmpty())
+    assertTrue(MediaInfoExportPolicy.fallbackSubtitleExports(emptyList(), 1).isEmpty())
+    assertEquals(
+      listOf("Format" to "PGS", "Language" to "eng", "Export format" to "SUP"),
+      MediaInfoExportPolicy.subtitleExportProperties(pgs),
+    )
+  }
+
+  @Test
+  fun `framework report with no attachment inventory discovers every supported native attachment`() {
+    val pgs = export("s|3|0|0|94214|sup|656e67")
+    val a = export("a|5|0|0|98304|ttf|666f6e742e747466")
+    val b = export("a|6|0|0|98304|ttf|666f6e742e747466")
+    val cover = export("a|7|0|0|7|jpg|")
+    val items = listOf(pgs, a, b, cover)
+    assertEquals(listOf(a, b, cover), MediaInfoExportPolicy.fallbackAttachmentExports(items, emptyList()))
+    assertTrue(MediaInfoExportPolicy.fallbackAttachmentExports(items, listOf("font.ttf")).isEmpty())
+  }
+
+  @Test
+  fun `fallback labels never claim an unknown codec is an export container`() {
+    val unknown = export("s|2|0|5|94299|mks|")
+    assertEquals(
+      listOf("ID" to "5", "Export format" to "MKS"),
+      MediaInfoExportPolicy.subtitleExportProperties(unknown),
+    )
+  }
+
+  @Test
   fun `never uses an unsupported extension or malformed descriptor`() {
     assertNull(MediaInfoExportPolicy.parseExportDescriptor("a|1|0|0|1|exe|6161"))
     assertNull(MediaInfoExportPolicy.parseExportDescriptor("a|1|0|0|1|ttf|zz"))

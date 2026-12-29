@@ -157,7 +157,13 @@ object MediaInfoOps {
           complete = true
           savedName
         } finally {
-          if (!complete && document.uri !in existingUris) runCatching { document.delete() }
+          if (!complete && document.uri !in existingUris) {
+            try {
+              document.delete()
+            } catch (error: Exception) {
+              Log.w(TAG, "Unable to remove incomplete media export", error)
+            }
+          }
         }
       } finally {
         staged.delete()
@@ -966,6 +972,33 @@ internal object MediaInfoExportPolicy {
   }
 
   val exportExtensions = setOf("srt", "ass", "vtt", "sup", "mks", "mp4", "mov", "ttf", "otf", "ttc", "woff", "woff2", "png", "jpg", "gif", "webp", "bmp")
+
+  // The framework extractor may omit PGS/ASS tracks. Never try to attach a native
+  // export to an incomplete report row by position; present the actual inventory instead.
+  fun fallbackSubtitleExports(
+    entries: List<MediaInfoOps.EmbeddedExport>, reportCount: Int,
+  ): List<MediaInfoOps.EmbeddedExport> =
+    entries.filter { it.isSubtitle }.takeIf { it.size != reportCount }.orEmpty()
+
+  fun fallbackAttachmentExports(
+    entries: List<MediaInfoOps.EmbeddedExport>, reportNames: List<String>,
+  ): List<MediaInfoOps.EmbeddedExport> =
+    if (reportNames.isEmpty()) entries.filter { it.isAttachment } else emptyList()
+
+  fun subtitleExportProperties(entry: MediaInfoOps.EmbeddedExport): List<Pair<String, String>> =
+    buildList {
+      val format = when (entry.extension) {
+        "srt" -> "SubRip"
+        "ass" -> "ASS"
+        "vtt" -> "WebVTT"
+        "sup" -> "PGS"
+        else -> null
+      }
+      format?.let { add("Format" to it) }
+      if (entry.trackId > 0) add("ID" to entry.trackId.toString())
+      if (entry.name.isNotBlank()) add("Language" to entry.name)
+      if (entry.extension.isNotBlank()) add("Export format" to entry.extension.uppercase(Locale.ROOT))
+    }
 
   fun matchSubtitleExport(
     entries: List<MediaInfoOps.EmbeddedExport>, reportCount: Int, ordinal: Int, reportId: Int?,
