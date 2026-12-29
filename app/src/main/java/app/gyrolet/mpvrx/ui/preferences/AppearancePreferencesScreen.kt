@@ -451,6 +451,26 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
 
                     PreferenceDivider()
 
+                    val suggestClipboardLinks by browserPreferences.suggestClipboardLinks.collectAsState()
+                    SwitchPreference(
+                      modifier = Modifier.settingsSearchTarget(R.string.pref_clipboard_links_title),
+                      value = suggestClipboardLinks,
+                      onValueChange = browserPreferences.suggestClipboardLinks::set,
+                      title = {
+                        Text(
+                          text = stringResource(id = R.string.pref_clipboard_links_title),
+                        )
+                      },
+                      summary = {
+                        Text(
+                          text = stringResource(id = R.string.pref_clipboard_links_summary),
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      },
+                    )
+
+                    PreferenceDivider()
+
                     val useSystemFont by preferences.useSystemFont.collectAsState()
                     val googleFontFamily by preferences.googleFontFamily.collectAsState()
                     val activeFontName =

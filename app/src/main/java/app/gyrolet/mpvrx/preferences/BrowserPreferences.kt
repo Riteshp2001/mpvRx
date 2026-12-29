@@ -236,6 +236,12 @@ class BrowserPreferences(
 
   // When deleting a folder, delete all files instead of only media files
   val deleteFolderAllContents = preferenceStore.getBoolean("delete_folder_all_contents", false)
+
+  // Offer to play a direct link found on the clipboard when the app launches
+  val suggestClipboardLinks = preferenceStore.getBoolean("suggest_clipboard_links", true)
+
+  // Last link the launch prompt offered, so the same clipboard link does not nag on every launch
+  val lastOfferedClipboardLink = preferenceStore.getString("last_offered_clipboard_link", "")
 }
 
 class BrowserPageViewPreferences internal constructor(

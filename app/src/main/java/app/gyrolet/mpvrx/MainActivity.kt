@@ -122,6 +122,9 @@ import app.gyrolet.mpvrx.utils.device.VulkanCapabilities
 import app.gyrolet.mpvrx.utils.device.appUiScaleOverrideConfiguration
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.permission.PermissionRecovery
+import app.gyrolet.mpvrx.ui.components.ClipboardLinkPromptHost
+import app.gyrolet.mpvrx.ui.preferences.NetworkConfigurationPreferencesScreen
+import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.utils.permission.PermissionUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -725,6 +728,14 @@ open class MainActivity : AppCompatActivity() {
         if (onboardingCompleted && showWelcomeAfterSetup && typedBackstack.lastOrNull() == MainScreen) {
           PlayStoreWelcomeDialog(onDismiss = { showWelcomeAfterSetup = false })
         }
+      }
+
+      if (typedBackstack.lastOrNull() == MainScreen) {
+        ClipboardLinkPromptHost(
+          onOpenNetworkSettings = {
+            typedBackstack.navigateTo(NetworkConfigurationPreferencesScreen)
+          },
+        )
       }
 
       // One call site preserves sheet state across loading, selection, errors and completion.
