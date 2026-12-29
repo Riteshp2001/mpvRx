@@ -246,7 +246,7 @@ fun LyricsEditorSheet(
     PlayerSheet(
       onDismiss,
       title = stringResource(R.string.lyrics_editor_title),
-      useFrostedGlass = false,
+      useFrostedGlass = true,
     ) {
       Text(stringResource(R.string.lyrics_editor_unavailable), modifier = Modifier.padding(20.dp))
     }
@@ -370,7 +370,7 @@ fun LyricsEditorSheet(
     customMaxWidth = if (compactHeight) 720.dp else null,
     dragToDismiss = false,
     confirmDismiss = confirmClose,
-    useFrostedGlass = false,
+    useFrostedGlass = true,
   ) {
     Column(
       modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
