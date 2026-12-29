@@ -579,6 +579,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private var detachedDecoderRestore: DetachedDecoderOptions? = null
   @Volatile private var pausedSurfacePosition: PausedSurfacePosition? = null
   private var deferredVideoSelectionGeneration: Long? = null
+  private var deferredVideoSelectionAwaitingSeekGeneration = 0L
   private var pendingStopClearQueue = false
   private var supersededStopGeneration = 0L
   private var desiredPaused = true
@@ -862,6 +863,7 @@ object PlaybackSession : MPVLib.EventObserver {
         pausedSurfacePosition = null
         rendererOutputReady = false
         deferredVideoSelectionGeneration = null
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
         pendingStopClearQueue = false
         supersededStopGeneration = 0L
         desiredPaused = true
@@ -935,6 +937,7 @@ object PlaybackSession : MPVLib.EventObserver {
           activeUserScriptsKey = null
           suspendedVideoTrack = null
           deferredVideoSelectionGeneration = null
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
           pendingStopClearQueue = false
           supersededStopGeneration = 0L
           desiredPaused = true
@@ -2031,6 +2034,7 @@ object PlaybackSession : MPVLib.EventObserver {
     suspendedVideoTrack = null
     pausedSurfacePosition = null
     deferredVideoSelectionGeneration = null
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
     desiredPaused = true
     loadedGeneration = 0L
     pendingPositionRestoreGeneration = 0L
@@ -2225,6 +2229,7 @@ object PlaybackSession : MPVLib.EventObserver {
     resetDecoderAvailabilityLocked()
     pausedSurfacePosition = null
     deferredVideoSelectionGeneration = null
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
     pendingStopClearQueue = false
     supersededStopGeneration = 0L
     clearPlaybackTransitionAudioGuardLocked(restoreMute = false)
@@ -2745,6 +2750,15 @@ object PlaybackSession : MPVLib.EventObserver {
       val selectVideoForNewFile = videoSelection == PlaybackVideoSelection.IMMEDIATE
       val deferVideoSelectionUntilSurface =
         selectVideoForNewFile && !rendererOutputReady
+      // A hardware decoder that flushes during its CSD window (SPS/PPS still in flight) can
+      // permanently wedge MediaTek Codec2 ("CSD work not found" → pipelineFull). The load-time
+      // resume seek (start=) triggers exactly that flush. Defer the video track until after the
+      // seek completes so the decoder initialises at the correct position with no flush race.
+      val deferVideoSelectionUntilSeek =
+        selectVideoForNewFile &&
+          initialPositionSeconds != null &&
+          !"no".equals(MPVLib.getPropertyString("hwdec")?.trim(), ignoreCase = true)
+      val deferVideoSelection = deferVideoSelectionUntilSurface || deferVideoSelectionUntilSeek
       // MPV's ytdl_hook checks options/vid during extraction. Passing vid=no while the
       // Surface is pending makes yt-dlp request bestaudio only; restoring vid later cannot
       // recover the video formats that were never extracted. Preserve video selection for
@@ -2803,7 +2817,9 @@ object PlaybackSession : MPVLib.EventObserver {
       requestedStartPositionSeconds = initialPosition ?: 0.0
       val holdForPositionRestore = pendingPositionRestoreGeneration == generation
       deferredVideoSelectionGeneration =
-        generation.takeIf { deferVideoSelectionUntilSurface }
+        generation.takeIf { deferVideoSelection }
+      deferredVideoSelectionAwaitingSeekGeneration =
+        generation.takeIf { deferVideoSelectionUntilSeek } ?: 0L
       updateState {
         it.copy(
           phase = PlaybackPhase.LOADING,
@@ -2866,7 +2882,7 @@ object PlaybackSession : MPVLib.EventObserver {
           if (!continuesCrossfade) add("pause=yes")
           add(
             if (selectVideoForNewFile &&
-              (!deferVideoSelectionUntilSurface || ytdlVideoRequiresSelection)
+              (!deferVideoSelection || ytdlVideoRequiresSelection)
             ) {
               "vid=auto"
             } else {
@@ -2952,7 +2968,14 @@ object PlaybackSession : MPVLib.EventObserver {
 
   fun completePositionRestore(generation: Long) {
     nativeLock.withLock {
-      if (pendingPositionRestoreGeneration != generation) return@withLock
+      // The initial seek is done (or not needed); release the video-track deferral gate.
+      if (deferredVideoSelectionAwaitingSeekGeneration == generation) {
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
+      }
+      if (pendingPositionRestoreGeneration != generation) {
+        applyDeferredVideoSelectionLocked()
+        return@withLock
+      }
       pendingPositionRestoreGeneration = 0L
       if (pendingPositionRestoreOverride?.first == generation) pendingPositionRestoreOverride = null
       if (initialPositionGeneration == generation) initialPositionGeneration = 0L
@@ -2964,6 +2987,10 @@ object PlaybackSession : MPVLib.EventObserver {
         return@withLock
       }
 
+      // Select the video track before unpausing so the decoder starts at the seeked position
+      // rather than racing the resume seek inside its CSD window.
+      restoreSuspendedVideoTrackLocked()
+      applyDeferredVideoSelectionLocked()
       MPVLib.setPropertyBoolean("pause", desiredPaused)
       updateState {
         it.copy(
@@ -2972,10 +2999,6 @@ object PlaybackSession : MPVLib.EventObserver {
           error = null,
         )
       }
-      // A Surface can return while the saved position is still restoring. Its ready callback
-      // cannot restore a suspended track in LOADING; retry once this generation is READY.
-      restoreSuspendedVideoTrackLocked()
-      applyDeferredVideoSelectionLocked()
       applyAutoEqLocked()
       publishTimelinePropertiesLocked()
       propBoolean.emit("pause", desiredPaused)
@@ -3353,6 +3376,7 @@ object PlaybackSession : MPVLib.EventObserver {
         onExplicitVideoSelectionLocked(value.toString())
         suspendedVideoTrack = null
         deferredVideoSelectionGeneration = null
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
         if (value > 0 && !rendererOutputReady && loadedGeneration == _state.value.generation) {
           suspendedVideoTrack = SuspendedVideoTrack(value, _state.value.generation)
           return@withCore
@@ -4210,6 +4234,7 @@ object PlaybackSession : MPVLib.EventObserver {
         // no video must not have the previously suspended track silently restored on return.
         suspendedVideoTrack = null
         deferredVideoSelectionGeneration = null
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
         if (!rendererOutputReady) {
           val selected = value.toIntOrNull()
           if (selected != null && selected > 0 && loadedGeneration == _state.value.generation) {
@@ -5089,8 +5114,12 @@ object PlaybackSession : MPVLib.EventObserver {
     val current = _state.value
     if (deferredVideoSelectionGeneration != current.generation) return
     if (!rendererOutputReady || !current.surfaceAttached || loadedGeneration != current.generation) return
+    // A resume seek must complete before the decoder initialises, or its flush lands inside
+    // the CSD window and wedges MediaTek Codec2.
+    if (deferredVideoSelectionAwaitingSeekGeneration == current.generation) return
     MPVLib.setPropertyString("vid", "auto")
     deferredVideoSelectionGeneration = null
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
   }
 
   /**
@@ -5368,6 +5397,7 @@ object PlaybackSession : MPVLib.EventObserver {
     }.onSuccess {
       suspendedVideoTrack = null
       deferredVideoSelectionGeneration = null
+        deferredVideoSelectionAwaitingSeekGeneration = 0L
       Log.d(TAG, "Restored video track ${suspended.id} after Surface reattachment")
     }.onFailure { error ->
       Log.w(TAG, "Failed to restore video track ${suspended.id} after Surface reattachment", error)
