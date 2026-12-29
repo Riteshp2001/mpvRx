@@ -357,6 +357,7 @@ fun LuaScriptToggleCard(
   val overlay = LocalOverlayStyle.current
   val containerColor =
     when {
+      overlay && selected && !active -> colors.primary.copy(alpha = 0.14f)
       overlay -> playerSheetSelectionColor(active)
       active -> colors.primaryContainer.copy(alpha = 0.78f)
       selected -> colors.secondaryContainer.copy(alpha = 0.55f)

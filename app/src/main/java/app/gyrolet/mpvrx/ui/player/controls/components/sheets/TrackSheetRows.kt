@@ -90,12 +90,8 @@ internal fun playerSheetSelectionColor(
     val surface =
       if (selected) lerp(colors.surfaceContainerHighest, colors.onSurface, 0.04f)
       else colors.surfaceContainerHigh
-    // Keep unselected surfaces more translucent; give the active choice a firmer fill.
-    val opacity = if (frosted) {
-      if (selected) 0.60f else 0.42f
-    } else {
-      if (selected) 0.78f else 0.62f
-    }
+    // Equal opacity keeps the selected state distinguishable across dark and bright frames.
+    val opacity = if (frosted) 0.50f else 0.70f
     return surface.copy(alpha = opacity)
   }
   val color =
@@ -109,7 +105,7 @@ private fun playerSheetOutlineColor(
   frosted: Boolean = LocalPlayerGlassSurfaceActive.current,
 ): Color? =
   if (LocalOverlayStyle.current || frosted) {
-    MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 0.48f else 0.26f)
+    MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 0.24f else 0.14f)
   } else {
     null
   }
