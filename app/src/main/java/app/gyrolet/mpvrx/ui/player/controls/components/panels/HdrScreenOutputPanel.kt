@@ -138,7 +138,6 @@ private fun HdrPipelineUnavailableStatus(modifier: Modifier = Modifier) {
     modifier = modifier.fillMaxWidth(),
     shape = TrackShape,
     color = containerColor,
-    border = playerSheetBorder(selected && enabled),
     contentColor = contentColor,
     border = BorderStroke(1.dp, contentColor.copy(alpha = 0.16f)),
   ) {
