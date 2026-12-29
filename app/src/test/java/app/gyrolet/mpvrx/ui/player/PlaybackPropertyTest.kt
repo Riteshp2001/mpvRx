@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 package app.gyrolet.mpvrx.ui.player
 
+import app.gyrolet.mpvrx.preferences.SubtitleJustification
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
@@ -50,6 +51,30 @@ class PlaybackPropertyTest {
       worker.shutdownNow()
       caller.shutdownNow()
     }
+  }
+
+  @Test
+  fun subtitleJustificationIsSafeBeforeFirstNativeValueAndTracksUpdates() {
+    var registration: (() -> Unit)? = null
+    val property = PlaybackProperty(1, { "left" }) { _, _, seed -> registration = seed }
+    val flow = property["sub-justify"]
+
+    assertNull(flow.value)
+    assertEquals(SubtitleJustification.Auto, SubtitleJustification.fromMpvValue(flow.value))
+    registration!!()
+    assertEquals(SubtitleJustification.Left, SubtitleJustification.fromMpvValue(flow.value))
+
+    for (justification in SubtitleJustification.entries) {
+      property.emit("sub-justify", justification.value)
+      assertEquals(justification, SubtitleJustification.fromMpvValue(flow.value))
+    }
+    for (unavailable in listOf(null, "", "unknown", "future-mode")) {
+      property.emit("sub-justify", unavailable)
+      assertEquals(SubtitleJustification.Auto, SubtitleJustification.fromMpvValue(flow.value))
+    }
+    property.emit("sub-justify", "right")
+    assertEquals(SubtitleJustification.Right, SubtitleJustification.fromMpvValue(flow.value))
+    assertSame(flow, property["sub-justify"])
   }
 
   @Test

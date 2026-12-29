@@ -128,4 +128,11 @@ enum class SubtitleJustification(
   Center("center", Icons.RoundedFilled.FormatAlignCenter),
   Right("right", Icons.RoundedFilled.FormatAlignRight),
   Auto("auto", Icons.RoundedFilled.FormatAlignJustify),
+  ;
+
+  companion object {
+    /** The first asynchronous observation can be null; unrecognized native values select no override. */
+    fun fromMpvValue(value: String?): SubtitleJustification =
+      entries.firstOrNull { it.value == value } ?: Auto
+  }
 }

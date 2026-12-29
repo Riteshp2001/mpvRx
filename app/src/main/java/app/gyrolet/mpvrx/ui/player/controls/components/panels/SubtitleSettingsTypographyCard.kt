@@ -149,9 +149,7 @@ fun SubtitleSettingsTypographyCard(
       val isBold by PlaybackSession.propBoolean["sub-bold"].collectAsState()
       val isItalic by PlaybackSession.propBoolean["sub-italic"].collectAsState()
       val mpvJustify by PlaybackSession.propString["sub-justify"].collectAsState()
-      val justify by remember {
-        derivedStateOf { SubtitleJustification.entries.first { it.value == mpvJustify } }
-      }
+      val justify = SubtitleJustification.fromMpvValue(mpvJustify)
       val font by PlaybackSession.propString["sub-font"].collectAsState()
       val fontSize by PlaybackSession.propInt["sub-font-size"].collectAsState()
       val mpvBorderStyle by PlaybackSession.propString["sub-border-style"].collectAsState()
