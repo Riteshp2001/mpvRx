@@ -84,15 +84,7 @@ internal fun playerSheetSelectionColor(
 ): Color {
   val colors = MaterialTheme.colorScheme
   if (LocalOverlayStyle.current || frosted) {
-    // Use tonal surfaces, not a bright accent wash across the video. The selected
-    // row is slightly elevated; switches, checks and other controls retain their accent.
-    // Less additional tint is needed when a frosted backing is already present.
-    val surface =
-      if (selected) lerp(colors.surfaceContainerHighest, colors.onSurface, 0.04f)
-      else colors.surfaceContainerHigh
-    // Equal opacity keeps the selected state distinguishable across dark and bright frames.
-    val opacity = if (frosted) 0.50f else 0.70f
-    return surface.copy(alpha = opacity)
+    return if (selected) colors.primary.copy(alpha = 0.27f) else colors.onSurface.copy(alpha = 0.08f)
   }
   val color =
     if (selected) colors.secondaryContainer else colors.surfaceContainerHigh
@@ -149,7 +141,7 @@ internal fun animatedPlayerSheetSelectionColorState(
         androidx.compose.ui.graphics
           .lerp(
             baseColor,
-            if (frosted || LocalOverlayStyle.current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+            if (frosted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
             0.10f,
           )
       } else {
@@ -205,12 +197,7 @@ internal fun trackInk(selected: Boolean): Color =
 @Composable
 internal fun trackSurface(selected: Boolean, pressed: Boolean = false): Color =
   playerSheetSelectionColor(selected).let { base ->
-    if (pressed) {
-      val ink = if (LocalOverlayStyle.current || LocalPlayerGlassSurfaceActive.current) {
-        MaterialTheme.colorScheme.onSurface
-      } else MaterialTheme.colorScheme.primary
-      lerp(base, ink, 0.10f)
-    } else base
+    if (pressed) lerp(base, MaterialTheme.colorScheme.primary, 0.10f) else base
   }
 
 @Composable
@@ -419,7 +406,8 @@ internal fun PlayerConnectedOption(
   val colors = MaterialTheme.colorScheme
   val color = when {
     selected -> playerSheetSelectionColor(true)
-    customPreset && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current -> colors.tertiaryContainer
+    customPreset && LocalOverlayStyle.current -> colors.tertiary.copy(alpha = 0.15f)
+    customPreset && !LocalPlayerGlassSurfaceActive.current -> colors.tertiaryContainer
     else -> playerSheetSelectionColor(false)
   }
   val ink = if (customPreset && !selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
