@@ -120,9 +120,13 @@
         <activity
             android:name=".ui.torrent.TorrentSelectionActivity"
             android:exported="true"
+            android:icon="@mipmap/ic_torrent_entry"
+            android:label="@string/entry_torrent_label"
             android:grantUriPermissions="true"
             android:theme="@style/Theme.mpvrx">
-            <intent-filter>
+            <intent-filter
+                android:icon="@mipmap/ic_torrent_entry"
+                android:label="@string/entry_torrent_label">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -131,7 +135,9 @@
                 <data android:scheme="magnet" />
                 <data android:scheme="torrent" />
             </intent-filter>
-            <intent-filter>
+            <intent-filter
+                android:icon="@mipmap/ic_torrent_entry"
+                android:label="@string/entry_torrent_label">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -145,7 +151,9 @@
                 <data android:mimeType="application/x-torrent" />
                 <data android:mimeType="application/torrent" />
             </intent-filter>
-            <intent-filter>
+            <intent-filter
+                android:icon="@mipmap/ic_torrent_entry"
+                android:label="@string/entry_torrent_label">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -163,7 +171,9 @@
                 <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.torrent" />
                 <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\.torrent" />
             </intent-filter>
-            <intent-filter>
+            <intent-filter
+                android:icon="@mipmap/ic_torrent_entry"
+                android:label="@string/entry_torrent_label">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
 

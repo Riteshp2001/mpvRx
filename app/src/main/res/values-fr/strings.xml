@@ -1369,6 +1369,8 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="ui_no_android">Pas Android</string>
   <string name="ui_script_runtime">Environnement d’exécution des scripts</string>
   <string name="ui_newly_enabled_scripts_can_load_during_playback_scripts_you_turn">Les scripts activés se chargent maintenant. Rouvrez la vidéo pour arrêter ceux désactivés.</string>
+  <string name="entry_editor_label">Éditeur mpvRx</string>
+  <string name="entry_torrent_label">Torrent mpvRx</string>
   <string name="ui_media_info">Informations du média</string>
   <string name="media_info_playback_snapshot">Les informations affichées proviennent du flux lu par le lecteur. Certains détails du fichier peuvent manquer.</string>
   <string name="media_info_unavailable">Aucune information de média disponible pour cette source.</string>

@@ -1272,9 +1272,13 @@
         <activity
             android:name=".ui.editor.ExternalTextEditorActivity"
             android:exported="true"
+            android:icon="@mipmap/ic_editor_entry"
+            android:label="@string/entry_editor_label"
             android:theme="@style/Theme.mpvrx"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
+            <intent-filter
+                android:icon="@mipmap/ic_editor_entry"
+                android:label="@string/entry_editor_label">
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.EDIT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -1592,7 +1596,9 @@
             android:enabled="true"
             android:icon="@mipmap/ic_media_info"
             android:label="@string/ui_media_info">
-            <intent-filter>
+            <intent-filter
+                android:icon="@mipmap/ic_media_info"
+                android:label="@string/ui_media_info">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
 
@@ -1613,7 +1619,9 @@
                 <data android:mimeType="application/vnd.apple.mpegurl" />
                 <data android:mimeType="application/*" />
             </intent-filter>
-            <intent-filter>
+            <intent-filter
+                android:icon="@mipmap/ic_media_info"
+                android:label="@string/ui_media_info">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
