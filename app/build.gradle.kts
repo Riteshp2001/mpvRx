@@ -61,7 +61,7 @@ val sideloadDistributions = setOf("standard", "noVulkan", "fongmi")
 // AGP cannot build an app bundle while ABI splits produce multiple APKs (issuetracker 402800800).
 val isBundleBuild =
   gradle.startParameter.taskNames.any { it.substringAfterLast(':').startsWith("bundle") }
-val releaseVersionCode = 309
+val releaseVersionCode = 310
 val versionCodeBandSize = 10_000
 val stableVersionCode = releaseVersionCode * versionCodeBandSize + (versionCodeBandSize - 1)
 val ciUpdateBaseCode =
@@ -109,7 +109,7 @@ android {
     targetSdk = 36
     // Stable occupies the top of its version band.
     versionCode = stableVersionCode
-    versionName = "3.5.0"
+    versionName = "3.5.1"
 
     vectorDrawables {
       useSupportLibrary = true

@@ -69,7 +69,9 @@ fun UpdateSheet(
 
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
-    dismissEnabled = !busy,
+    // Always dismissible: closing mid-download hands progress to the top banner instead
+    // of trapping the user in the sheet until the download finishes.
+    dismissEnabled = true,
     title =
       stringResource(
         when {

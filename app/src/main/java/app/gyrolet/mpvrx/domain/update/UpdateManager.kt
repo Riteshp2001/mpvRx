@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.domain.update
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.content.pm.PackageInfoCompat
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.network.awaitResponse
@@ -333,11 +334,18 @@ class UpdateManager(
 
           if (totalBytesRead > 0L) emit(progressOf(totalBytesRead, totalBytes))
 
+          // Progress drives the sheet, the top banner and a notification: report it at most
+          // every 150 ms instead of once per 8 KiB read.
+          var lastReportAt = SystemClock.elapsedRealtime()
           while (inputStream.read(buffer).also { bytesRead = it } != -1) {
             currentCoroutineContext().ensureActive()
             outputStream.write(buffer, 0, bytesRead)
             totalBytesRead += bytesRead
-            emit(progressOf(totalBytesRead, totalBytes))
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastReportAt >= 150L || totalBytesRead == totalBytes) {
+              emit(progressOf(totalBytesRead, totalBytes))
+              lastReportAt = now
+            }
           }
           outputStream.flush()
           outputStream.close()

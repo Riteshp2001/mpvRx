@@ -35,9 +35,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One state keeps the download sheet mounted while checking, downloading and installing. */
+/**
+ * One state keeps the download sheet mounted while checking, downloading and installing.
+ * [bannerVisible] is the separate top-bar banner shown when no sheet is open: an automatic
+ * check or a running download surfaces there instead of opening the sheet unasked, and
+ * tapping it opens the sheet.
+ */
 data class UpdateUiState(
   val visible: Boolean = false,
+  val bannerVisible: Boolean = false,
   val release: Release? = null,
   val asset: Asset? = null,
   val checking: Boolean = false,
@@ -76,6 +82,8 @@ class UpdateViewModel(
   private var selectionJob: Job? = null
   private var lastCiCheckAt: Long? = null
   private var lastOfferedCiTag: String? = null
+  private var sheetOpenedFromBanner = false
+  private var dismissedBannerTag: String? = null
 
   init {
     if (BuildConfig.ENABLE_UPDATE_FEATURE) {
@@ -118,6 +126,8 @@ class UpdateViewModel(
     _uiState.value = UpdateUiState()
     lastCiCheckAt = null
     lastOfferedCiTag = null
+    sheetOpenedFromBanner = false
+    dismissedBannerTag = null
     if (!enabled) UpdateWork.dismissBetaOffer(getApplication())
     UpdateWork.schedule(getApplication())
     if (enabled || _isAutoUpdateEnabled.value) checkForUpdate()
@@ -137,16 +147,41 @@ class UpdateViewModel(
   fun showPendingUpdate() {
     applyTask(UpdateWork.state(getApplication()).value)
     if (_uiState.value.release != null) {
-      _uiState.update { it.copy(visible = true) }
+      sheetOpenedFromBanner = false
+      _uiState.update { it.copy(visible = true, bannerVisible = false) }
     } else {
       checkForUpdate(manual = true)
     }
   }
 
+  /** Tapping the top-bar banner opens the same sheet a manual check from About uses. */
+  fun openUpdateSheetFromBanner() {
+    if (!BuildConfig.ENABLE_UPDATE_FEATURE) return
+    if (_uiState.value.release == null) {
+      checkForUpdate(manual = true)
+      return
+    }
+    sheetOpenedFromBanner = true
+    _uiState.update { it.copy(visible = true, bannerVisible = false) }
+  }
+
+  /** The banner close button hides the banner for this release until the next manual check. */
+  fun dismissBanner() {
+    val state = _uiState.value
+    val release = state.release ?: return
+    if (busy() || state.isInstalling) return
+    dismissedBannerTag = release.tagName
+    if (release.isCiBuild) lastOfferedCiTag = release.tagName
+    _uiState.update { it.copy(bannerVisible = false) }
+  }
+
   fun checkForUpdate(manual: Boolean = false) {
     if (!BuildConfig.ENABLE_UPDATE_FEATURE) return
     if (busy() || _uiState.value.awaitingApproval || _uiState.value.selecting) {
-      if (manual) _uiState.update { it.copy(visible = true) }
+      if (manual) {
+        sheetOpenedFromBanner = false
+        _uiState.update { it.copy(visible = true, bannerVisible = false) }
+      }
       return
     }
     if (!manual && _uiState.value.visible) return
@@ -156,7 +191,11 @@ class UpdateViewModel(
       lastCiCheckAt = now
     }
     checkJob?.cancel()
-    if (manual) _uiState.value = UpdateUiState(visible = true, checking = true)
+    if (manual) {
+      sheetOpenedFromBanner = false
+      dismissedBannerTag = null
+      _uiState.value = UpdateUiState(visible = true, checking = true)
+    }
     checkJob =
       viewModelScope.launch {
         try {
@@ -171,7 +210,15 @@ class UpdateViewModel(
               if (!manual && lastOfferedCiTag == release.tagName) return@launch
               lastOfferedCiTag = release.tagName
             }
-            _uiState.value = UpdateUiState(visible = true, release = release, asset = asset, selecting = true)
+            // A manual check opens the sheet; an automatic one only raises the top banner.
+            _uiState.value =
+              UpdateUiState(
+                visible = manual,
+                bannerVisible = !manual && dismissedBannerTag != release.tagName,
+                release = release,
+                asset = asset,
+                selecting = true,
+              )
             val file = updateManager.getApkFile(release)
             ensureActive()
             _uiState.update { it.copy(readyToInstall = file != null, selecting = false) }
@@ -198,7 +245,19 @@ class UpdateViewModel(
     if (state.asset == null) return
     checkJob?.cancel()
     // Guard synchronously, before launching: repeated taps must never start parallel writers.
-    _uiState.update { it.copy(isDownloading = true, checking = false, progress = 0f, downloadError = false) }
+    // The sheet closes and the top banner takes over the progress; tapping it reopens the sheet.
+    sheetOpenedFromBanner = false
+    _uiState.update {
+      it.copy(
+        visible = false,
+        bannerVisible = true,
+        isDownloading = true,
+        queued = true,
+        checking = false,
+        progress = 0f,
+        downloadError = false,
+      )
+    }
     viewModelScope.launch {
       try {
         if (!UpdateWork.enqueue(getApplication(), release)) {
@@ -207,7 +266,9 @@ class UpdateViewModel(
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
-        _uiState.update { it.copy(isDownloading = false, readyToInstall = false, downloadError = true) }
+        _uiState.update {
+          it.copy(isDownloading = false, queued = false, readyToInstall = false, downloadError = true)
+        }
       }
     }
   }
@@ -252,19 +313,38 @@ class UpdateViewModel(
   }
 
   fun dismiss() {
-    if (busy()) return
+    if (busy()) {
+      // The download/install continues in WorkManager; the banner keeps showing its progress.
+      sheetOpenedFromBanner = false
+      _uiState.update { it.copy(visible = false, bannerVisible = it.release != null) }
+      return
+    }
     stopChecking()
+    val fromBanner = sheetOpenedFromBanner
+    sheetOpenedFromBanner = false
     // Retain verified APKs and partials when closing; the next download prunes other versions.
-    _uiState.update { it.copy(visible = false, checking = false, selecting = false) }
+    // A sheet opened from the banner returns to it; a manual check's sheet does not spawn one.
+    _uiState.update {
+      it.copy(
+        visible = false,
+        checking = false,
+        selecting = false,
+        bannerVisible = fromBanner && it.release != null && it.asset != null,
+      )
+    }
   }
 
   fun ignoreVersion() {
     if (busy() || _uiState.value.awaitingApproval) return
-    _uiState.value.release?.let { release ->
-      updateManager.ignoreVersion(release)
-      if (release.isCiBuild) UpdateWork.dismissBetaOffer(getApplication(), release.tagName)
+    val release = _uiState.value.release
+    release?.let { ignored ->
+      updateManager.ignoreVersion(ignored)
+      if (ignored.isCiBuild) UpdateWork.dismissBetaOffer(getApplication(), ignored.tagName)
     }
-    dismiss()
+    dismissedBannerTag = release?.tagName
+    sheetOpenedFromBanner = false
+    stopChecking()
+    _uiState.value = UpdateUiState()
   }
 
   private fun stopChecking() {
@@ -281,8 +361,23 @@ class UpdateViewModel(
     }
     val release = task.release ?: return
     _uiState.update { current ->
+      // WorkManager progress never opens the sheet on its own: the banner carries it at the
+      // top, and the sheet stays open only while the user is looking at it.
+      val showBanner =
+        when (task.stage) {
+          UpdateStage.QUEUED,
+          UpdateStage.DOWNLOADING,
+          UpdateStage.READY,
+          UpdateStage.INSTALLING,
+          UpdateStage.APPROVAL,
+          UpdateStage.PERMISSION,
+          UpdateStage.FAILED ->
+            true
+          else -> current.bannerVisible && dismissedBannerTag != release.tagName
+        }
       current.copy(
-        visible = current.visible || !task.automatic,
+        visible = current.visible,
+        bannerVisible = if (current.visible) false else showBanner,
         release = release,
         asset = updateManager.selectUpdateAsset(release),
         checking = false,

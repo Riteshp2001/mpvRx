@@ -28,15 +28,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
@@ -110,6 +113,7 @@ import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
 import app.gyrolet.mpvrx.ui.theme.rememberThemeTransitionState
 import app.gyrolet.mpvrx.ui.tv.TvSafeArea
 import app.gyrolet.mpvrx.ui.tv.startForResultOrToast
+import app.gyrolet.mpvrx.ui.update.UpdateBannerHost
 import app.gyrolet.mpvrx.ui.update.UpdateSheet
 import app.gyrolet.mpvrx.ui.update.UpdateUiState
 import app.gyrolet.mpvrx.ui.update.UpdateViewModel
@@ -498,226 +502,268 @@ open class MainActivity : AppCompatActivity() {
       if (hasNavEntries) {
         val miniPlayerBackdrop = rememberLiquidGlassBackdrop()
         var browserRootLeft by remember { mutableStateOf(0f) }
-        BoxWithConstraints(
-          modifier =
-            Modifier.fillMaxSize().onGloballyPositioned {
-              browserRootLeft =
-                it.positionInRoot().x
-            },
-        ) {
-          val density = LocalDensity.current
-          val layoutDirection = LocalLayoutDirection.current
-          val safeInsets =
-            WindowInsets.systemBars
-              .union(WindowInsets.displayCutout)
-              .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-          val leftInset = with(density) { safeInsets.getLeft(density, layoutDirection).toDp() }
-          val rightInset = with(density) { safeInsets.getRight(density, layoutDirection).toDp() }
-          val isMainScreen = typedBackstack.lastOrNull() == MainScreen
-          val isDualPane = isMainScreen && !legacyNavigationBar && NavigationBarState.isDualPaneLayout
-          val isNavBarVisible = isMainScreen && NavigationBarState.isNavBarVisible
-          val spacing = NavigationBarState.floatingBarSpacing
-          val canPlaceBeside =
-            isNavBarVisible &&
-              !legacyNavigationBar &&
-              !isDualPane &&
-              !DeviceFormFactor.isTelevision(context) &&
-              NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth - leftInset - rightInset)
-          val dockedPlayer =
-            connectedMiniPlayerNavigation &&
+        // Nuvio-style top banner: it sits below the status bar and pushes the browser
+        // down instead of opening the update sheet unasked. Tapping it opens the sheet,
+        // and a running download fills its background with progress. The status-bar
+        // inset stays consumed until the exit animation finishes so content does not jump.
+        val showUpdateBanner =
+          BuildConfig.ENABLE_UPDATE_FEATURE &&
+            updateState.bannerVisible &&
+            !updateState.visible &&
+            updateState.release != null &&
+            updateState.asset != null &&
+            !updateState.checking &&
+            !updateState.noUpdate &&
+            !updateState.checkError
+        val bannerReducedMotion = AppMotion.shouldReduceMotion()
+        var updateBannerComposed by remember { mutableStateOf(false) }
+        LaunchedEffect(showUpdateBanner) {
+          if (showUpdateBanner) {
+            updateBannerComposed = true
+          } else {
+            delay(if (bannerReducedMotion) 0L else 240L)
+            updateBannerComposed = false
+          }
+        }
+        Column(modifier = Modifier.fillMaxSize()) {
+          if (BuildConfig.ENABLE_UPDATE_FEATURE && updateViewModel != null) {
+            UpdateBannerHost(
+              state = updateState,
+              onOpenSheet = updateViewModel::openUpdateSheetFromBanner,
+              onDownload = updateViewModel::downloadUpdate,
+              onInstall = updateViewModel::installUpdate,
+              onDismissBanner = updateViewModel::dismissBanner,
+            )
+          }
+          BoxWithConstraints(
+            modifier =
+              Modifier
+                .weight(1f)
+                .then(
+                  if (updateBannerComposed) {
+                    Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                  } else {
+                    Modifier
+                  },
+                ).onGloballyPositioned {
+                  browserRootLeft =
+                    it.positionInRoot().x
+                },
+            ) {
+            val density = LocalDensity.current
+            val layoutDirection = LocalLayoutDirection.current
+            val safeInsets =
+              WindowInsets.systemBars
+                .union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            val leftInset = with(density) { safeInsets.getLeft(density, layoutDirection).toDp() }
+            val rightInset = with(density) { safeInsets.getRight(density, layoutDirection).toDp() }
+            val isMainScreen = typedBackstack.lastOrNull() == MainScreen
+            val isDualPane = isMainScreen && !legacyNavigationBar && NavigationBarState.isDualPaneLayout
+            val isNavBarVisible = isMainScreen && NavigationBarState.isNavBarVisible
+            val spacing = NavigationBarState.floatingBarSpacing
+            val canPlaceBeside =
               isNavBarVisible &&
-              !legacyNavigationBar &&
-              !isDualPane &&
-              !canPlaceBeside &&
-              !DeviceFormFactor.isTelevision(context) &&
-              NavigationBarState.isMiniPlayerVisible &&
-              NavigationBarState.miniPlayerConnectionEnabled
-          val reducedMotion = AppMotion.shouldReduceMotion()
-          val dockFraction by animateFloatAsState(
-            targetValue = if (dockedPlayer) 1f else 0f,
-            animationSpec = if (reducedMotion) snap() else tween(320, easing = FastOutSlowInEasing),
-            label = "mini_player_dock_placement",
-          )
-          val navigationStart =
-            if (layoutDirection == LayoutDirection.Ltr) {
-              NavigationBarState.navbarLeftOffset - leftInset
-            } else {
-              maxWidth - NavigationBarState.navbarLeftOffset - NavigationBarState.navbarWidth - rightInset
-            }
-          val dockLeft = NavigationBarState.navbarLeftOffset - with(density) { browserRootLeft.toDp() }
-          val dockStart =
-            if (layoutDirection == LayoutDirection.Ltr) {
-              dockLeft
-            } else {
-              maxWidth - dockLeft - NavigationBarState.navbarWidth
-            }
-          val targetBesideStartSpacing = spacing + NavigationBarState.navbarWidth + spacing
-          val currentBesideStartSpacing = (navigationStart + NavigationBarState.navbarWidth + spacing).coerceAtLeast(spacing)
-          val besideSlideOffset =
-            if (canPlaceBeside) {
-              (currentBesideStartSpacing - targetBesideStartSpacing).coerceAtLeast(0.dp)
-            } else {
-              0.dp
-            }
-          val besideNavigation = canPlaceBeside
-          SideEffect {
-            NavigationBarState.isMiniPlayerBesideNavigation = besideNavigation
-            NavigationBarState.isMiniPlayerDocked = dockedPlayer
-            NavigationBarState.dockProgress = dockFraction
-          }
-          val miniPlayerShape = rememberMiniPlayerShape()
-
-          CompositionLocalProvider(
-            LocalNavigationBarHeight provides NavigationBarState.bottomOverlayClearance,
-          ) {
-            ScreenNavDisplay(
-              modifier =
-                Modifier
-                  .fillMaxSize()
-                  .coveredByInAppMusicSheet(musicSheet)
-                  .playerSheetBackdrop()
-                  .captureLiquidGlassBackdrop(miniPlayerBackdrop, liquidGlassEnabled),
-              backStack = typedBackstack,
-              opaqueFrom = app.gyrolet.mpvrx.ui.preferences.PreferencesScreen,
-              tvSafeArea = true,
-              bottomOverlayClearance = NavigationBarState.miniPlayerClearance,
-              bottomOverlayExempt = setOf(MainScreen, RecentlyPlayedScreen),
-              onBack = {
-                if (typedBackstack.size <= 1 || !typedBackstack.popSafely()) {
-                  this@MainActivity.finish()
-                }
-              },
+                !legacyNavigationBar &&
+                !isDualPane &&
+                !DeviceFormFactor.isTelevision(context) &&
+                NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth - leftInset - rightInset)
+            val dockedPlayer =
+              connectedMiniPlayerNavigation &&
+                isNavBarVisible &&
+                !legacyNavigationBar &&
+                !isDualPane &&
+                !canPlaceBeside &&
+                !DeviceFormFactor.isTelevision(context) &&
+                NavigationBarState.isMiniPlayerVisible &&
+                NavigationBarState.miniPlayerConnectionEnabled
+            val reducedMotion = AppMotion.shouldReduceMotion()
+            val dockFraction by animateFloatAsState(
+              targetValue = if (dockedPlayer) 1f else 0f,
+              animationSpec = if (reducedMotion) snap() else tween(320, easing = FastOutSlowInEasing),
+              label = "mini_player_dock_placement",
             )
-          }
+            val navigationStart =
+              if (layoutDirection == LayoutDirection.Ltr) {
+                NavigationBarState.navbarLeftOffset - leftInset
+              } else {
+                maxWidth - NavigationBarState.navbarLeftOffset - NavigationBarState.navbarWidth - rightInset
+              }
+            val dockLeft = NavigationBarState.navbarLeftOffset - with(density) { browserRootLeft.toDp() }
+            val dockStart =
+              if (layoutDirection == LayoutDirection.Ltr) {
+                dockLeft
+              } else {
+                maxWidth - dockLeft - NavigationBarState.navbarWidth
+              }
+            val targetBesideStartSpacing = spacing + NavigationBarState.navbarWidth + spacing
+            val currentBesideStartSpacing = (navigationStart + NavigationBarState.navbarWidth + spacing).coerceAtLeast(spacing)
+            val besideSlideOffset =
+              if (canPlaceBeside) {
+                (currentBesideStartSpacing - targetBesideStartSpacing).coerceAtLeast(0.dp)
+              } else {
+                0.dp
+              }
+            val besideNavigation = canPlaceBeside
+            SideEffect {
+              NavigationBarState.isMiniPlayerBesideNavigation = besideNavigation
+              NavigationBarState.isMiniPlayerDocked = dockedPlayer
+              NavigationBarState.dockProgress = dockFraction
+            }
+            val miniPlayerShape = rememberMiniPlayerShape()
 
-          // Soft readability gradient behind the 3-button navigation bar on sub-screens
-          // (MainScreen already renders ProgressiveNavigationBackdrop behind the pill navbar).
-          val tappableBottomPx = WindowInsets.tappableElement.getBottom(density)
-          if (!isMainScreen && tappableBottomPx > 0) {
-            val scrimColor = MaterialTheme.colorScheme.background
-            val navBarHeightDp = with(density) { tappableBottomPx.toDp() }
-            Box(
-              modifier =
-                Modifier
-                  .align(Alignment.BottomCenter)
-                  .fillMaxWidth()
-                  .height(navBarHeightDp + 36.dp)
-                  .background(
-                    Brush.verticalGradient(
-                      0f to Color.Transparent,
-                      0.50f to scrimColor.copy(alpha = 0.28f),
-                      1f to scrimColor.copy(alpha = 0.65f),
-                    ),
-                  ),
-            )
-          }
-
-          val playerHandoff =
-            PlayerSheetTransitions.motion != null ||
-              PlayerSheetTransitions.collapsedMediaId != null ||
-              PlayerSheetTransitions.expandingMediaId != null
-          val placementAnimation =
-            if (reducedMotion || playerHandoff) {
-              snap()
-            } else {
-              tween<Float>(
-                durationMillis = 320,
-                easing = FastOutSlowInEasing,
+            CompositionLocalProvider(
+              LocalNavigationBarHeight provides NavigationBarState.bottomOverlayClearance,
+            ) {
+              ScreenNavDisplay(
+                modifier =
+                  Modifier
+                    .fillMaxSize()
+                    .coveredByInAppMusicSheet(musicSheet)
+                    .playerSheetBackdrop()
+                    .captureLiquidGlassBackdrop(miniPlayerBackdrop, liquidGlassEnabled),
+                backStack = typedBackstack,
+                opaqueFrom = app.gyrolet.mpvrx.ui.preferences.PreferencesScreen,
+                tvSafeArea = true,
+                bottomOverlayClearance = NavigationBarState.miniPlayerClearance,
+                bottomOverlayExempt = setOf(MainScreen, RecentlyPlayedScreen),
+                onBack = {
+                  if (typedBackstack.size <= 1 || !typedBackstack.popSafely()) {
+                    this@MainActivity.finish()
+                  }
+                },
               )
             }
-          val targetLift =
-            when {
-              NavigationBarState.isInSelectionMode -> NavigationBarState.selectionBarClearance - spacing
-              isNavBarVisible && !besideNavigation && !isDualPane ->
-                NavigationBarState.navigationBarClearance - spacing -
-                  (spacing - NavigationBarState.connectedDockSpacing) * dockFraction
-              else -> 0.dp
-            }
-          var lastLift by remember { mutableStateOf(targetLift) }
-          SideEffect {
-            if (targetLift > 0.dp) lastLift = targetLift
-          }
-          val liftFraction by animateFloatAsState(
-            targetValue = if (targetLift > 0.dp) 1f else 0f,
-            animationSpec = placementAnimation,
-            label = "mini_player_bottom_clearance",
-          )
-          // Animate visibility changes, not heights that the navigation is already animating.
-          val miniPlayerLift = (if (targetLift > 0.dp) targetLift else lastLift) * liftFraction
-          // Follow the measured navigation edge directly, including its alignment animation.
-          val startInset =
-            if (isDualPane) {
-              0.dp
-            } else if (layoutDirection ==
-              LayoutDirection.Ltr
-            ) {
-              leftInset
-            } else {
-              rightInset
-            }
-          val endInset =
-            if (isDualPane) {
-              0.dp
-            } else if (layoutDirection == LayoutDirection.Ltr) {
-              rightInset
-            } else {
-              leftInset
-            }
-          val standaloneStart = startInset + if (besideNavigation) targetBesideStartSpacing else spacing
-          val standaloneEnd = endInset + spacing
-          val dockEnd = (maxWidth - dockStart - NavigationBarState.navbarWidth).coerceAtLeast(0.dp)
-          val startSpacing = standaloneStart * (1f - dockFraction) + dockStart.coerceAtLeast(0.dp) * dockFraction
-          val endSpacing = standaloneEnd * (1f - dockFraction) + dockEnd * dockFraction
 
-          val miniPlayerModifier =
-            if (DeviceFormFactor.isTelevision(context)) {
-              // TV: a compact card in the bottom-end corner, inside the overscan-safe area and clear
-              // of the side rail, instead of a full-width bar covering the rail's Settings item.
-              Modifier
-                .align(Alignment.BottomEnd)
-                .padding(
-                  start = TvSideNavigationDefaults.CollapsedWidth + spacing,
-                  end = TvSafeArea.Horizontal,
-                  bottom = TvSafeArea.Vertical,
-                ).widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .offset(y = -miniPlayerLift)
-            } else {
-              Modifier
-                .align(if (isDualPane) Alignment.BottomEnd else Alignment.BottomStart)
-                .fillMaxWidth(if (isDualPane) 0.6f else 1f)
-                .windowInsetsPadding(
-                  if (isDualPane) {
-                    safeInsets.only(WindowInsetsSides.End + WindowInsetsSides.Bottom)
-                  } else {
-                    safeInsets.only(WindowInsetsSides.Bottom)
-                  },
-                ).padding(start = startSpacing, end = endSpacing, bottom = spacing)
-                .graphicsLayer {
-                  val offsetPx = besideSlideOffset.toPx()
-                  translationX = if (layoutDirection == LayoutDirection.Ltr) offsetPx else -offsetPx
-                }.offset(y = -miniPlayerLift)
+            // Soft readability gradient behind the 3-button navigation bar on sub-screens
+            // (MainScreen already renders ProgressiveNavigationBackdrop behind the pill navbar).
+            val tappableBottomPx = WindowInsets.tappableElement.getBottom(density)
+            if (!isMainScreen && tappableBottomPx > 0) {
+              val scrimColor = MaterialTheme.colorScheme.background
+              val navBarHeightDp = with(density) { tappableBottomPx.toDp() }
+              Box(
+                modifier =
+                  Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(navBarHeightDp + 36.dp)
+                    .background(
+                      Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.50f to scrimColor.copy(alpha = 0.28f),
+                        1f to scrimColor.copy(alpha = 0.65f),
+                      ),
+                    ),
+              )
             }
 
-          Box(
-            modifier =
-              miniPlayerModifier
-                .height(NavigationBarState.miniPlayerHeight)
-                .playerSheetMiniPlacement(
-                  miniPlayerShape,
-                  androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
-                    .copy(alpha = 0.96f),
-                ),
-          )
-          ProvideLiquidGlassBackdrop(
-            backdrop = NavigationBarState.dockBackdrop?.takeIf { dockFraction > 0f } ?: miniPlayerBackdrop,
-            enabled = liquidGlassEnabled,
-          ) {
-            MiniPlayer(
-              modifier = miniPlayerModifier.inAppMusicSheetMiniSource(musicSheet, miniPlayerShape),
+            val playerHandoff =
+              PlayerSheetTransitions.motion != null ||
+                PlayerSheetTransitions.collapsedMediaId != null ||
+                PlayerSheetTransitions.expandingMediaId != null
+            val placementAnimation =
+              if (reducedMotion || playerHandoff) {
+                snap()
+              } else {
+                tween<Float>(
+                  durationMillis = 320,
+                  easing = FastOutSlowInEasing,
+                )
+              }
+            val targetLift =
+              when {
+                NavigationBarState.isInSelectionMode -> NavigationBarState.selectionBarClearance - spacing
+                isNavBarVisible && !besideNavigation && !isDualPane ->
+                  NavigationBarState.navigationBarClearance - spacing -
+                    (spacing - NavigationBarState.connectedDockSpacing) * dockFraction
+                else -> 0.dp
+              }
+            var lastLift by remember { mutableStateOf(targetLift) }
+            SideEffect {
+              if (targetLift > 0.dp) lastLift = targetLift
+            }
+            val liftFraction by animateFloatAsState(
+              targetValue = if (targetLift > 0.dp) 1f else 0f,
+              animationSpec = placementAnimation,
+              label = "mini_player_bottom_clearance",
             )
+            // Animate visibility changes, not heights that the navigation is already animating.
+            val miniPlayerLift = (if (targetLift > 0.dp) targetLift else lastLift) * liftFraction
+            // Follow the measured navigation edge directly, including its alignment animation.
+            val startInset =
+              if (isDualPane) {
+                0.dp
+              } else if (layoutDirection ==
+                LayoutDirection.Ltr
+              ) {
+                leftInset
+              } else {
+                rightInset
+              }
+            val endInset =
+              if (isDualPane) {
+                0.dp
+              } else if (layoutDirection == LayoutDirection.Ltr) {
+                rightInset
+              } else {
+                leftInset
+              }
+            val standaloneStart = startInset + if (besideNavigation) targetBesideStartSpacing else spacing
+            val standaloneEnd = endInset + spacing
+            val dockEnd = (maxWidth - dockStart - NavigationBarState.navbarWidth).coerceAtLeast(0.dp)
+            val startSpacing = standaloneStart * (1f - dockFraction) + dockStart.coerceAtLeast(0.dp) * dockFraction
+            val endSpacing = standaloneEnd * (1f - dockFraction) + dockEnd * dockFraction
+
+            val miniPlayerModifier =
+              if (DeviceFormFactor.isTelevision(context)) {
+                // TV: a compact card in the bottom-end corner, inside the overscan-safe area and clear
+                // of the side rail, instead of a full-width bar covering the rail's Settings item.
+                Modifier
+                  .align(Alignment.BottomEnd)
+                  .padding(
+                    start = TvSideNavigationDefaults.CollapsedWidth + spacing,
+                    end = TvSafeArea.Horizontal,
+                    bottom = TvSafeArea.Vertical,
+                  ).widthIn(max = 480.dp)
+                  .fillMaxWidth()
+                  .offset(y = -miniPlayerLift)
+              } else {
+                Modifier
+                  .align(if (isDualPane) Alignment.BottomEnd else Alignment.BottomStart)
+                  .fillMaxWidth(if (isDualPane) 0.6f else 1f)
+                  .windowInsetsPadding(
+                    if (isDualPane) {
+                      safeInsets.only(WindowInsetsSides.End + WindowInsetsSides.Bottom)
+                    } else {
+                      safeInsets.only(WindowInsetsSides.Bottom)
+                    },
+                  ).padding(start = startSpacing, end = endSpacing, bottom = spacing)
+                  .graphicsLayer {
+                    val offsetPx = besideSlideOffset.toPx()
+                    translationX = if (layoutDirection == LayoutDirection.Ltr) offsetPx else -offsetPx
+                  }.offset(y = -miniPlayerLift)
+              }
+
+            Box(
+              modifier =
+                miniPlayerModifier
+                  .height(NavigationBarState.miniPlayerHeight)
+                  .playerSheetMiniPlacement(
+                    miniPlayerShape,
+                    androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+                      .copy(alpha = 0.96f),
+                  ),
+            )
+            ProvideLiquidGlassBackdrop(
+              backdrop = NavigationBarState.dockBackdrop?.takeIf { dockFraction > 0f } ?: miniPlayerBackdrop,
+              enabled = liquidGlassEnabled,
+            ) {
+              MiniPlayer(
+                modifier = miniPlayerModifier.inAppMusicSheetMiniSource(musicSheet, miniPlayerShape),
+              )
+            }
+            PlayerSheetTransitionOverlay(PlayerSheetDestination.MINI, Modifier.matchParentSize())
           }
-          PlayerSheetTransitionOverlay(PlayerSheetDestination.MINI, Modifier.matchParentSize())
         }
       }
 
