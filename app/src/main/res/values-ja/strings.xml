@@ -2775,7 +2775,7 @@
     <string name="update_ci_rollback_warning">このビルドは古いアプリコードに戻します。インストールする前にリリースノートを確認し、設定をバックアップしてください。</string>
   <string name="update_download_and_install">ダウンロードしてインストール</string>
   <string name="update_background_downloading">アプリの更新をダウンロード中…</string>
-  <string name="update_installing">更新をインストール中…</string>
+  <string name="update_preparing">更新を準備中…</string>
   <string name="update_approval_required">インストールを完了するには Android での承認が必要です。「インストールを確認」をタップしてください。</string>
   <string name="update_confirm_install">インストールを確認</string>
   <string name="update_install_complete">更新をインストールしました。タップして mpvRx を開きます。</string>

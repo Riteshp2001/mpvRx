@@ -2799,7 +2799,7 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
     <string name="update_ci_rollback_warning">Cette version restaure un code plus ancien de l’application. Consultez les notes de version et sauvegardez vos paramètres avant l’installation.</string>
   <string name="update_download_and_install">Télécharger et installer</string>
   <string name="update_background_downloading">Téléchargement de la mise à jour…</string>
-  <string name="update_installing">Installation de la mise à jour…</string>
+  <string name="update_preparing">Préparation de la mise à jour…</string>
   <string name="update_approval_required">Android demande votre accord pour terminer l’installation. Appuyez sur Confirmer l’installation.</string>
   <string name="update_confirm_install">Confirmer l’installation</string>
   <string name="update_install_complete">Mise à jour installée. Appuyez pour ouvrir mpvRx.</string>

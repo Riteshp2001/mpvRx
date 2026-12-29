@@ -21,6 +21,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -504,8 +505,8 @@ open class MainActivity : AppCompatActivity() {
         var browserRootLeft by remember { mutableStateOf(0f) }
         // Nuvio-style top banner: it sits below the status bar and pushes the browser
         // down instead of opening the update sheet unasked. Tapping it opens the sheet,
-        // and a running download fills its background with progress. The status-bar
-        // inset stays consumed until the exit animation finishes so content does not jump.
+        // and a running download fills its background with progress. Only the banner
+        // body animates: the status-bar inset stays outside the shrinking layout.
         val showUpdateBanner =
           BuildConfig.ENABLE_UPDATE_FEATURE &&
             updateState.bannerVisible &&
@@ -515,20 +516,18 @@ open class MainActivity : AppCompatActivity() {
             !updateState.checking &&
             !updateState.noUpdate &&
             !updateState.checkError
-        val bannerReducedMotion = AppMotion.shouldReduceMotion()
-        var updateBannerComposed by remember { mutableStateOf(false) }
-        LaunchedEffect(showUpdateBanner) {
-          if (showUpdateBanner) {
-            updateBannerComposed = true
-          } else {
-            delay(if (bannerReducedMotion) 0L else 240L)
-            updateBannerComposed = false
-          }
-        }
+        val bannerVisibility = remember { MutableTransitionState(false) }
+        bannerVisibility.targetState = showUpdateBanner
+        // Transfer the inset back to the browser in the same layout pass that the
+        // banner finishes exiting, including interrupted/reversed animations.
+        val reserveStatusBarInset =
+          showUpdateBanner || bannerVisibility.currentState || !bannerVisibility.isIdle
         Column(modifier = Modifier.fillMaxSize()) {
           if (BuildConfig.ENABLE_UPDATE_FEATURE && updateViewModel != null) {
             UpdateBannerHost(
               state = updateState,
+              visibilityState = bannerVisibility,
+              reserveStatusBarInset = reserveStatusBarInset,
               onOpenSheet = updateViewModel::openUpdateSheetFromBanner,
               onDownload = updateViewModel::downloadUpdate,
               onInstall = updateViewModel::installUpdate,
@@ -540,7 +539,7 @@ open class MainActivity : AppCompatActivity() {
               Modifier
                 .weight(1f)
                 .then(
-                  if (updateBannerComposed) {
+                  if (reserveStatusBarInset) {
                     Modifier.consumeWindowInsets(WindowInsets.statusBars)
                   } else {
                     Modifier

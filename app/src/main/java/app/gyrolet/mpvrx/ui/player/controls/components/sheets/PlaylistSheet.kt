@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,10 +65,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -730,40 +736,38 @@ fun PlaylistTrackListItem(
     ).value
 
   val rowHorizontalInset = MaterialTheme.spacing.medium
-  val rowHorizontalInsetPx = with(density) { rowHorizontalInset.toPx() }
+  val rowHorizontalInsetPx = with(density) { rowHorizontalInset.roundToPx().toFloat() }
 
   Box(
     modifier = modifier.fillMaxWidth().clip(shape),
   ) {
     if (isSwipeRemovalEnabled && swipeOffset != 0f) {
-      // Only draw the exposed strip, including in translucent player themes. Keep the
-      // icon behind the moving row so swiping either direction communicates removal.
-      // Monet primaryContainer (not error red, so removal is not read as deleting the
-      // file) and full-bleed to the sheet edge, so the strip blends into the row with
-      // no floating gap where the inset row used to start.
+      // Extend the backing strip underneath the moving row's rounded corners,
+      // masking its actual outline so translucent rows don't pick up a solid tint.
+      // Limiting it to the exposed side also keeps the opposite inset unchanged.
       Box(
         modifier = Modifier.matchParentSize().drawWithContent {
-          val left =
-            if (swipeOffset < 0f) {
-              (size.width - rowHorizontalInsetPx + swipeOffset).coerceAtLeast(0f)
-            } else {
-              0f
-            }
-          val right =
-            if (swipeOffset > 0f) {
-              (rowHorizontalInsetPx + swipeOffset).coerceAtMost(size.width)
-            } else {
-              size.width
-            }
-          clipRect(left = left, right = right) { this@drawWithContent.drawContent() }
+          val rowWidth = (size.width - 2f * rowHorizontalInsetPx).coerceAtLeast(0f)
+          val rowLeft = rowHorizontalInsetPx + swipeOffset
+          val rowMiddle = (rowLeft + rowWidth / 2f).coerceIn(0f, size.width)
+          val rowPath = Path().apply {
+            addOutline(shape.createOutline(Size(rowWidth, size.height), layoutDirection, this@drawWithContent))
+            translate(Offset(rowLeft, 0f))
+          }
+          clipRect(
+            left = if (swipeOffset < 0f) rowMiddle else 0f,
+            right = if (swipeOffset > 0f) rowMiddle else size.width,
+          ) {
+            clipPath(rowPath, ClipOp.Difference) { this@drawWithContent.drawContent() }
+          }
         }.background(MaterialTheme.colorScheme.primaryContainer, shape),
       ) {
         Box(
           modifier = Modifier
             .align(if (swipeOffset > 0f) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-            .padding(
-              start = if (swipeOffset > 0f) rowHorizontalInset else 0.dp,
-              end = if (swipeOffset < 0f) rowHorizontalInset else 0.dp,
+            .absolutePadding(
+              left = if (swipeOffset > 0f) rowHorizontalInset else 0.dp,
+              right = if (swipeOffset < 0f) rowHorizontalInset else 0.dp,
             ).width(with(density) { abs(swipeOffset).toDp() }),
           contentAlignment = Alignment.Center,
         ) {

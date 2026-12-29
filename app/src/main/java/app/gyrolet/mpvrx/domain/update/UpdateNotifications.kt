@@ -135,7 +135,7 @@ object UpdateNotifications {
   ) {
     val text =
       when (stage) {
-        UpdateStage.INSTALLING -> R.string.update_installing
+        UpdateStage.INSTALLING -> R.string.update_preparing
         UpdateStage.APPROVAL -> R.string.update_approval_required
         UpdateStage.PERMISSION -> R.string.update_install_permission
         UpdateStage.COMPLETE -> R.string.update_install_complete

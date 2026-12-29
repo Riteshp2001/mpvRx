@@ -2799,7 +2799,7 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
     <string name="update_ci_rollback_warning">Dieser Build stellt älteren App-Code wieder her. Lies vor der Installation die Versionshinweise und sichere deine Einstellungen.</string>
   <string name="update_download_and_install">Herunterladen und installieren</string>
   <string name="update_background_downloading">App-Update wird heruntergeladen…</string>
-  <string name="update_installing">Update wird installiert…</string>
+  <string name="update_preparing">Update wird vorbereitet…</string>
   <string name="update_approval_required">Android benötigt deine Bestätigung, um die Installation abzuschließen. Tippe auf Installation bestätigen.</string>
   <string name="update_confirm_install">Installation bestätigen</string>
   <string name="update_install_complete">Update installiert. Tippe, um mpvRx zu öffnen.</string>

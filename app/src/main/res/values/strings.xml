@@ -3389,7 +3389,7 @@
   <string name="update_action">Update</string>
   <string name="update_downloading_progress">Downloading… %1$d%%</string>
   <string name="update_background_downloading">Downloading app update…</string>
-  <string name="update_installing">Installing update…</string>
+  <string name="update_preparing">Preparing update…</string>
   <string name="update_approval_required">Android needs your approval to finish installing. Tap Confirm installation.</string>
   <string name="update_confirm_install">Confirm installation</string>
   <string name="update_install_complete">Update installed. Tap to open mpvRx.</string>

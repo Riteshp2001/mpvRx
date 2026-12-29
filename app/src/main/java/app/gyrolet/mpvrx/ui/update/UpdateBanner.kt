@@ -10,12 +10,14 @@
 package app.gyrolet.mpvrx.ui.update
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,8 +41,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.Asset
 import app.gyrolet.mpvrx.domain.update.Release
+import app.gyrolet.mpvrx.ui.browser.components.browserHeaderColor
 import app.gyrolet.mpvrx.ui.icons.Icon as AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
@@ -63,45 +66,56 @@ import app.gyrolet.mpvrx.utils.storage.VideoScanUtils
 @Composable
 fun UpdateBannerHost(
   state: UpdateUiState,
+  visibilityState: MutableTransitionState<Boolean>,
+  reserveStatusBarInset: Boolean,
   onOpenSheet: () -> Unit,
   onDownload: () -> Unit,
   onInstall: () -> Unit,
   onDismissBanner: () -> Unit,
 ) {
-  val showBanner =
-    state.bannerVisible &&
-      !state.visible &&
-      state.release != null &&
-      state.asset != null &&
-      !state.checking &&
-      !state.noUpdate &&
-      !state.checkError
   val reducedMotion = AppMotion.shouldReduceMotion()
+  val containerColor =
+    browserHeaderColor().let {
+      if (it == Color.Transparent) MaterialTheme.colorScheme.surfaceContainerHigh else it
+    }
 
-  AnimatedVisibility(
-    visible = showBanner,
-    enter =
-      expandVertically(
-        expandFrom = Alignment.Top,
-        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 300),
-      ) + fadeIn(animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180)),
-    exit =
-      shrinkVertically(
-        shrinkTowards = Alignment.Top,
-        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 240),
-      ) + fadeOut(animationSpec = tween(durationMillis = if (reducedMotion) 0 else 150)),
+  // Insets are not part of the animated height. The browser consumes this same
+  // inset only while the banner hosts it, so the header never slides under the
+  // system status bar or snaps down at the end of the transition.
+  Column(
+    modifier =
+      if (reserveStatusBarInset) {
+        Modifier.fillMaxWidth().background(containerColor).windowInsetsPadding(WindowInsets.statusBars)
+      } else {
+        Modifier
+      },
   ) {
-    val release = state.release ?: return@AnimatedVisibility
-    val asset = state.asset ?: return@AnimatedVisibility
-    AppUpdateBanner(
-      state = state,
-      release = release,
-      asset = asset,
-      onOpenSheet = onOpenSheet,
-      onDownload = onDownload,
-      onInstall = onInstall,
-      onDismissBanner = onDismissBanner,
-    )
+    AnimatedVisibility(
+      visibleState = visibilityState,
+      enter =
+        expandVertically(
+          expandFrom = Alignment.Top,
+          animationSpec = tween(durationMillis = if (reducedMotion) 0 else 300),
+        ) + fadeIn(animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180)),
+      exit =
+        shrinkVertically(
+          shrinkTowards = Alignment.Top,
+          animationSpec = tween(durationMillis = if (reducedMotion) 0 else 240),
+        ) + fadeOut(animationSpec = tween(durationMillis = if (reducedMotion) 0 else 150)),
+    ) {
+      val release = state.release ?: return@AnimatedVisibility
+      val asset = state.asset ?: return@AnimatedVisibility
+      AppUpdateBanner(
+        state = state,
+        release = release,
+        asset = asset,
+        containerColor = containerColor,
+        onOpenSheet = onOpenSheet,
+        onDownload = onDownload,
+        onInstall = onInstall,
+        onDismissBanner = onDismissBanner,
+      )
+    }
   }
 }
 
@@ -110,6 +124,7 @@ private fun AppUpdateBanner(
   state: UpdateUiState,
   release: Release,
   asset: Asset,
+  containerColor: Color,
   onOpenSheet: () -> Unit,
   onDownload: () -> Unit,
   onInstall: () -> Unit,
@@ -128,9 +143,7 @@ private fun AppUpdateBanner(
       animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180),
       label = "updateBannerProgress",
     )
-  val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
   val progressColor = MaterialTheme.colorScheme.primary
-  val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
 
   val subtitle =
     when {
@@ -138,7 +151,7 @@ private fun AppUpdateBanner(
       state.installError -> stringResource(R.string.update_install_failed)
       state.installPermissionRequired -> stringResource(R.string.update_install_permission)
       state.awaitingApproval -> stringResource(R.string.update_approval_required)
-      state.isInstalling -> stringResource(R.string.update_installing)
+      state.isInstalling -> stringResource(R.string.update_preparing)
       state.queued -> stringResource(R.string.update_download_waiting)
       state.isDownloading && state.progress >= 0f ->
         stringResource(R.string.update_downloading_progress, state.progress.toInt().coerceIn(0, 100))
@@ -173,12 +186,7 @@ private fun AppUpdateBanner(
               size = Size(width = size.width * progress, height = size.height),
             )
           }
-          drawRect(
-            color = dividerColor,
-            topLeft = Offset(0f, size.height - 1.dp.toPx()),
-            size = Size(width = size.width, height = 1.dp.toPx()),
-          )
-        }.windowInsetsPadding(WindowInsets.statusBars)
+        }
         .tvFocusHighlight(RoundedCornerShape(8.dp), clipToShape = false)
         .clickable(onClick = onOpenSheet),
   ) {

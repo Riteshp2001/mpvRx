@@ -2775,7 +2775,7 @@
     <string name="update_ci_rollback_warning">此构建会恢复较旧的应用代码。安装前请查看发行说明并备份设置。</string>
   <string name="update_download_and_install">下载并安装</string>
   <string name="update_background_downloading">正在下载应用更新…</string>
-  <string name="update_installing">正在安装更新…</string>
+  <string name="update_preparing">正在准备更新…</string>
   <string name="update_approval_required">Android 需要您确认才能完成安装。请点按“确认安装”。</string>
   <string name="update_confirm_install">确认安装</string>
   <string name="update_install_complete">更新已安装。点按以打开 mpvRx。</string>

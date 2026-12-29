@@ -2772,7 +2772,7 @@
     <string name="update_ci_rollback_warning">Ця збірка повертає старіший код додатка. Перегляньте примітки до випуску та створіть резервну копію налаштувань перед встановленням.</string>
   <string name="update_download_and_install">Завантажити й установити</string>
   <string name="update_background_downloading">Завантаження оновлення застосунку…</string>
-  <string name="update_installing">Установлення оновлення…</string>
+  <string name="update_preparing">Підготовка оновлення…</string>
   <string name="update_approval_required">Android потрібен ваш дозвіл для завершення встановлення. Натисніть «Підтвердити встановлення».</string>
   <string name="update_confirm_install">Підтвердити встановлення</string>
   <string name="update_install_complete">Оновлення встановлено. Натисніть, щоб відкрити mpvRx.</string>

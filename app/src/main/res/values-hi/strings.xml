@@ -2718,7 +2718,7 @@
     <string name="update_ci_rollback_warning">यह बिल्ड पुराना ऐप कोड वापस लाता है। इंस्टॉल करने से पहले रिलीज़ नोट्स देखें और अपनी सेटिंग्स का बैकअप लें।</string>
   <string name="update_download_and_install">डाउनलोड और इंस्टॉल करें</string>
   <string name="update_background_downloading">ऐप अपडेट डाउनलोड हो रहा है…</string>
-  <string name="update_installing">अपडेट इंस्टॉल हो रहा है…</string>
+  <string name="update_preparing">अपडेट तैयार किया जा रहा है…</string>
   <string name="update_approval_required">इंस्टॉलेशन पूरा करने के लिए Android को आपकी अनुमति चाहिए। इंस्टॉलेशन की पुष्टि करें पर टैप करें।</string>
   <string name="update_confirm_install">इंस्टॉलेशन की पुष्टि करें</string>
   <string name="update_install_complete">अपडेट इंस्टॉल हो गया। mpvRx खोलने के लिए टैप करें।</string>

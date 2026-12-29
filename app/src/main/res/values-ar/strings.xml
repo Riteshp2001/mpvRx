@@ -2897,7 +2897,7 @@
     <string name="update_ci_rollback_warning">يستعيد هذا الإصدار شيفرة أقدم للتطبيق. راجع ملاحظات الإصدار واحفظ نسخة من إعداداتك قبل التثبيت.</string>
   <string name="update_download_and_install">تنزيل وتثبيت</string>
   <string name="update_background_downloading">جارٍ تنزيل تحديث التطبيق…</string>
-  <string name="update_installing">جارٍ تثبيت التحديث…</string>
+  <string name="update_preparing">جارٍ تحضير التحديث…</string>
   <string name="update_approval_required">يحتاج Android إلى موافقتك لإكمال التثبيت. اضغط على تأكيد التثبيت.</string>
   <string name="update_confirm_install">تأكيد التثبيت</string>
   <string name="update_install_complete">تم تثبيت التحديث. اضغط لفتح mpvRx.</string>
