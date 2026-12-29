@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Media Info: the mpvRx ribbon's purple, rounded geometry and diamond detail. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:scaleX="0.64" android:scaleY="0.64"
+        android:translateX="56.32" android:translateY="20.16">
+        <path android:fillColor="#884AFB"
+            android:pathData="M 704.33 588.06 C709.13,590.24 716.86,590.50 722.03,588.65 C727.56,586.67 797.44,539.36 801.55,534.82 C803.57,532.58 806.64,527.77 808.36,524.12 C811.23,518.07 811.50,516.64 811.50,507.50 C811.50,498.75 811.17,496.79 808.82,491.79 C804.72,483.03 801.54,479.66 788.00,469.74 C781.12,464.70 764.47,452.49 751.00,442.62 C725.93,424.24 721.78,421.96 713.59,422.04 C705.44,422.12 700.85,424.87 679.40,442.50 C668.02,451.85 654.69,462.77 649.76,466.78 C615.41,494.71 611.94,498.54 613.49,506.82 C614.59,512.65 616.40,515.13 624.61,522.00 C628.88,525.58 636.01,531.67 640.44,535.54 C671.16,562.37 700.05,586.12 704.33,588.06 Z"/>
+    </group>
+    <path android:fillColor="#884AFB"
+        android:pathData="M 476,439 C 488,432 513,423 535,415 C 554,408 574,420 574,441 L 574,673 C 574,694 563,708 545,719 L 489,752 C 472,762 450,749 450,730 L 450,476 C 450,458 460,447 476,439 Z"/>
+</vector>

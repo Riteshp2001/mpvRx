@@ -1581,6 +1581,7 @@
         <activity
             android:name=".ui.mediainfo.MediaInfoActivity"
             android:exported="true"
+            android:icon="@mipmap/ic_media_info"
             android:theme="@style/Theme.mpvrx"
             android:label="@string/ui_media_info" />
 
@@ -1589,6 +1590,7 @@
             android:targetActivity=".ui.mediainfo.MediaInfoActivity"
             android:exported="true"
             android:enabled="true"
+            android:icon="@mipmap/ic_media_info"
             android:label="@string/ui_media_info">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
