@@ -35,6 +35,13 @@ class AndroidPreferenceStore(
   context: Context,
   private val sharedPreferences: SharedPreferences = context.defaultSharedPreferences(),
 ) : PreferenceStore {
+  init {
+    // Clean up versions that wrote an unaccepted URL. Do not read or log its value.
+    if (sharedPreferences.contains(LEGACY_CLIPBOARD_LINK_KEY)) {
+      sharedPreferences.edit().remove(LEGACY_CLIPBOARD_LINK_KEY).apply()
+    }
+  }
+
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
   // Collectors are numerous — a single browser grid observes a dozen preferences per card — and the

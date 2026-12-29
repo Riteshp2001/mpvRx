@@ -9,7 +9,13 @@
 
 package app.gyrolet.mpvrx.utils.clipboard
 
+import app.gyrolet.mpvrx.preferences.BrowserPreferences
+import app.gyrolet.mpvrx.preferences.preference.LEGACY_CLIPBOARD_LINK_KEY
+import app.gyrolet.mpvrx.preferences.preference.isRetiredPreference
+import app.gyrolet.mpvrx.sync.SyncSettingsFilter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -52,9 +58,48 @@ class ClipboardLinkDetectorTest {
   }
 
   @Test
-  fun skipsTheLinkAlreadyOffered() {
-    val url = "https://example.com/video.mp4"
-    assertNull(ClipboardLinkDetector.detect(url, lastOfferedUrl = url))
-    assertEquals(url, ClipboardLinkDetector.detect(url, lastOfferedUrl = "https://example.com/other.mp4"))
+  fun cancelOnlyDeduplicatesInTheCurrentProcess() {
+    val url = "https://example.com/video.mp4?token=synthetic-only"
+    val session = ClipboardLinkDetector.PromptSession()
+    assertEquals(url, session.offer(enabled = true) { url })
+    // Cancel discards the offered URL; the session keeps only an in-memory fingerprint.
+    assertNull(session.offer(enabled = true) { url })
+    val newProcess = ClipboardLinkDetector.PromptSession()
+    assertEquals(url, newProcess.offer(enabled = true) { url })
+    assertEquals("https://example.com/other.mp4", session.offer(enabled = true) { "https://example.com/other.mp4" })
+  }
+
+  @Test
+  fun disabledSuggestionDoesNotReadClipboard() {
+    val session = ClipboardLinkDetector.PromptSession()
+    var reads = 0
+    assertNull(session.offer(enabled = false) {
+      reads++
+      "https://example.com/video.mp4"
+    })
+    assertEquals(0, reads)
+  }
+
+  @Test
+  fun originLabelNeverShowsCredentialsOrTokenizedPath() {
+    val candidate = "https://user:pass@example.com:8443/private-token/video.m3u8?token=abc#secret"
+    assertEquals(candidate, ClipboardLinkDetector.detect(candidate))
+    assertEquals("https://example.com:8443", ClipboardLinkDetector.displayOrigin(candidate))
+    assertEquals("http://[::1]:8080", ClipboardLinkDetector.displayOrigin("http://[::1]:8080/path"))
+  }
+
+  @Test
+  fun legacyClipboardUrlNeverTravelsInBackupOrSyncRegardlessOfCredentialConsent() {
+    assertTrue(isRetiredPreference(LEGACY_CLIPBOARD_LINK_KEY))
+    assertFalse(SyncSettingsFilter.isSyncable(LEGACY_CLIPBOARD_LINK_KEY, includeSecrets = false))
+    assertFalse(SyncSettingsFilter.isSyncable(LEGACY_CLIPBOARD_LINK_KEY, includeSecrets = true))
+    assertFalse(isRetiredPreference("show_folder_path"))
+    assertTrue(SyncSettingsFilter.isSyncable("show_folder_path", includeSecrets = false))
+  }
+
+  @Test
+  fun clipboardOptInIsLocalToTheDevice() {
+    assertFalse(SyncSettingsFilter.isSyncable(BrowserPreferences.SUGGEST_CLIPBOARD_LINKS_KEY, includeSecrets = false))
+    assertFalse(SyncSettingsFilter.isSyncable(BrowserPreferences.SUGGEST_CLIPBOARD_LINKS_KEY, includeSecrets = true))
   }
 }

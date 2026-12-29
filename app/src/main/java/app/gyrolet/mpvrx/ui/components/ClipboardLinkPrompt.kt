@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,8 +52,8 @@ import org.koin.compose.koinInject
 
 /**
  * On launch, if the clipboard holds a single stream link the player can open directly, offer to
- * play it. Reads the clipboard once per app start, after the screen is resumed (Android 10+ only
- * allows clipboard access to the focused app), and never offers the same link twice.
+ * play it only when enabled. Wait for a resumed, focused screen, and deduplicate offers in memory
+ * for this process. The URL is held only for the active dialog until the user confirms playback.
  */
 @Composable
 fun ClipboardLinkPromptHost(
@@ -67,7 +68,7 @@ fun ClipboardLinkPromptHost(
   val lifecycleOwner = LocalLifecycleOwner.current
 
   val suggestClipboardLinks by browserPreferences.suggestClipboardLinks.collectAsState()
-  val lastOfferedClipboardLink by browserPreferences.lastOfferedClipboardLink.collectAsState()
+  val windowFocused = LocalWindowInfo.current.isWindowFocused
 
   var offeredUrl by remember { mutableStateOf<String?>(null) }
   var pendingYtdlpUrl by remember { mutableStateOf<String?>(null) }
@@ -78,19 +79,17 @@ fun ClipboardLinkPromptHost(
   var ytdlpInstallJob by remember { mutableStateOf<Job?>(null) }
   val clipboardChecked = remember { mutableStateOf(false) }
 
-  LaunchedEffect(suggestClipboardLinks) {
-    if (!suggestClipboardLinks) return@LaunchedEffect
+  LaunchedEffect(suggestClipboardLinks, windowFocused, lifecycleOwner) {
+    if (!suggestClipboardLinks) {
+      offeredUrl = null
+      return@LaunchedEffect
+    }
+    if (!windowFocused) return@LaunchedEffect
     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       if (clipboardChecked.value) return@repeatOnLifecycle
       clipboardChecked.value = true
-      val candidate =
-        ClipboardLinkDetector.detect(
-          rawText = readPrimaryClipText(context),
-          lastOfferedUrl = lastOfferedClipboardLink,
-        )
-      if (candidate != null) {
-        offeredUrl = candidate
-        browserPreferences.lastOfferedClipboardLink.set(candidate)
+      offeredUrl = ClipboardLinkDetector.promptSession.offer(enabled = suggestClipboardLinks) {
+        readPrimaryClipText(context)
       }
     }
   }
@@ -134,7 +133,7 @@ fun ClipboardLinkPromptHost(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = url,
+            text = ClipboardLinkDetector.displayOrigin(url),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
@@ -212,10 +211,9 @@ fun ClipboardLinkPromptHost(
 private fun readPrimaryClipText(context: Context): String? =
   runCatching {
     val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return null
-    if (!clipboard.hasPrimaryClip()) return null
     val clip = clipboard.primaryClip ?: return null
-    if (clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) == true) {
+    if (clip.itemCount != 1 || clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) == true) {
       return null
     }
-    clip.getItemAt(0)?.coerceToText(context)?.toString()
+    clip.getItemAt(0)?.text?.toString()
   }.getOrNull()

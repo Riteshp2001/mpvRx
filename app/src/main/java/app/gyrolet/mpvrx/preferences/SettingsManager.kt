@@ -22,6 +22,7 @@ import app.gyrolet.mpvrx.domain.network.NetworkProtocol
 import app.gyrolet.mpvrx.preferences.preference.PreferenceKind
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.defaultSharedPreferences
+import app.gyrolet.mpvrx.preferences.preference.isRetiredPreference
 import app.gyrolet.mpvrx.sync.SyncSettingsFilter
 import app.gyrolet.mpvrx.ui.theme.saveWallpaperCopy
 import app.gyrolet.mpvrx.utils.media.findChildIgnoreCase
@@ -323,6 +324,7 @@ class SettingsManager(
         key != AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY &&
         key != AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY &&
         key != LEGACY_MEASURE_ENABLED_KEY &&
+        !isRetiredPreference(key) &&
         keyFilter(key) &&
         value != null
       ) {
@@ -499,6 +501,7 @@ class SettingsManager(
                   key != AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY &&
                   key != AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY &&
                   key != LEGACY_MEASURE_ENABLED_KEY &&
+                  !isRetiredPreference(key) &&
                   (key == null || acceptKey(key))
                 ) {
                   try {

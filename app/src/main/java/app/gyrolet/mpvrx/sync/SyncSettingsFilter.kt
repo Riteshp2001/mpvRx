@@ -3,6 +3,7 @@ package app.gyrolet.mpvrx.sync
 
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.BrowserPreferences
+import app.gyrolet.mpvrx.preferences.preference.isRetiredPreference
 
 /** Decides which preference keys travel in a settings sync. */
 internal object SyncSettingsFilter {
@@ -30,7 +31,10 @@ internal object SyncSettingsFilter {
 
   /** Never leaves a device: storage locations, and the secure folder's PIN and recovery data. */
   fun isDeviceSpecific(key: String): Boolean =
-    key == BrowserPreferences.ONBOARDING_COMPLETED_KEY ||
+    isRetiredPreference(key) ||
+      key == BrowserPreferences.ONBOARDING_COMPLETED_KEY ||
+      // Clipboard access is a choice on the receiving device, not a remote setting.
+      key == BrowserPreferences.SUGGEST_CLIPBOARD_LINKS_KEY ||
       key == AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY ||
       key == AdvancedPreferences.AUTO_BACKUP_FOLDER_URI_KEY ||
       key in deviceKeys ||
