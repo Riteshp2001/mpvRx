@@ -67,6 +67,7 @@ class TrackSelector(
     savedSubtitlesOff: Boolean = false,
     audioAlreadyDecided: Boolean = false,
     subtitlesAlreadyDecided: Boolean = false,
+    onSubtitlesHiddenByEmbed: () -> Unit = {},
   ) = withContext(Dispatchers.IO) {
     val tracks = awaitTracks(expectedGeneration) ?: return@withContext
     if (tracks.none { it.type == "video" && !it.image }) return@withContext
@@ -80,6 +81,17 @@ class TrackSelector(
       !MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.SUBTITLE_TRACK_SELECTION)
     ) {
       ensureSubtitleTrackSelected(tracks, hasState, expectedGeneration, savedSubtitlesOff)
+    }
+    // MediaCodec embed skips mpv's renderer, and only FongMi's mpvlib draws subtitles on its
+    // overlay Surface. When this file has embedded subtitles and one is now selected but the
+    // build cannot draw it, let the caller explain the missing subtitles instead of leaving a
+    // silent mystery. Rendering capability is orthogonal to selection, so mpv.conf ownership
+    // does not gate this.
+    if (MediaCodecEmbed.hidesSubtitles() &&
+      tracks.any { it.type == "sub" && !it.external } &&
+      (getTrackSelectionId("sid") > 0 || getTrackSelectionId("secondary-sid") > 0)
+    ) {
+      onSubtitlesHiddenByEmbed()
     }
   }
 
