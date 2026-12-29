@@ -141,6 +141,14 @@ class PlaybackProperty<T> internal constructor(
 
   internal fun cachedValue(property: String): T? = states[property]?.value
 
+  internal fun clearMatching(matches: (String) -> Boolean) {
+    states.forEach { (property, state) -> if (matches(property)) state.value = null }
+  }
+
+  internal fun refreshMatching(matches: (String) -> Boolean, read: (String) -> T?) {
+    states.forEach { (property, state) -> if (matches(property)) state.value = read(property) }
+  }
+
   internal fun reobserve() {
     states.forEach { (property, state) ->
       PlaybackSession.observeProperty(property, format)
@@ -584,7 +592,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private var supersededStopGeneration = 0L
   private var desiredPaused = true
   private var startWhenLoadedGeneration: Long? = null
-  private var loadedGeneration = 0L
+  @Volatile private var loadedGeneration = 0L
   private var loadedPlaybackItem: PlaybackItem? = null
 
   @Volatile
@@ -2062,7 +2070,7 @@ object PlaybackSession : MPVLib.EventObserver {
       )
     }
     propBoolean.emit("pause", true)
-    clearTimelinePropertiesLocked()
+    clearFileScopedPropertiesLocked()
     PlaybackPerformanceTrace.mark("MPV_STOP_SENT", "generation=$nextGeneration")
 
     if (previousPhase !in setOf(PlaybackPhase.LOADING, PlaybackPhase.READY, PlaybackPhase.BACKGROUND)) {
@@ -2144,7 +2152,7 @@ object PlaybackSession : MPVLib.EventObserver {
       )
     }
     propBoolean.emit("pause", true)
-    clearTimelinePropertiesLocked()
+    clearFileScopedPropertiesLocked()
   }
 
   /**
@@ -2271,7 +2279,7 @@ object PlaybackSession : MPVLib.EventObserver {
     streamingOptionsApplied = false
     activeCoreConfigurationKey = null
     activeUserScriptsKey = null
-    clearTimelinePropertiesLocked()
+    clearFileScopedPropertiesLocked()
     updateState {
       PlaybackSessionState(
         phase = PlaybackPhase.UNINITIALIZED,
@@ -2820,6 +2828,7 @@ object PlaybackSession : MPVLib.EventObserver {
         generation.takeIf { deferVideoSelection }
       deferredVideoSelectionAwaitingSeekGeneration =
         generation.takeIf { deferVideoSelectionUntilSeek } ?: 0L
+      propString.clearMatching(::isFileMetadataProperty)
       updateState {
         it.copy(
           phase = PlaybackPhase.LOADING,
@@ -2831,7 +2840,7 @@ object PlaybackSession : MPVLib.EventObserver {
           playbackStartedAtMs = null,
         )
       }
-      clearTimelinePropertiesLocked()
+      clearFileScopedPropertiesLocked()
       // URL-specific headers are request metadata, not a global mpv preference. Always apply the
       // media UA, then restore the post-mpv.conf default for a headerless item. Both writes are
       // skipped when the value already matches what is applied, so a local file after another
@@ -2939,7 +2948,7 @@ object PlaybackSession : MPVLib.EventObserver {
       desiredPaused = true
       updateState { it.copy(phase = PlaybackPhase.ERROR, paused = true, error = message) }
       propBoolean.emit("pause", true)
-      clearTimelinePropertiesLocked()
+      clearFileScopedPropertiesLocked()
       true
     }
 
@@ -3944,8 +3953,12 @@ object PlaybackSession : MPVLib.EventObserver {
     }
 
   fun getPropertyString(property: String): String? {
+    val fileMetadata = isFileMetadataProperty(property)
+    if (fileMetadata && !isFileMetadataReady()) return null
     cachedPropertyOnMain(propString, property)?.let { return it }
-    return readProperty(property) { MPVLib.getPropertyString(property) }
+    return readProperty(property) {
+      if (fileMetadata && !isFileMetadataReady()) null else MPVLib.getPropertyString(property)
+    }
   }
 
   /**
@@ -4404,7 +4417,11 @@ object PlaybackSession : MPVLib.EventObserver {
       // Core-owned command: never forward to an Activity, which could handle/clear it twice.
       return
     }
-    propString.emit(property, value)
+    // A load may deliver outgoing tags before FILE_LOADED. The current file's observed
+    // tags are explicitly refreshed there, including null for unavailable tags.
+    if (!isFileMetadataProperty(property) || isFileMetadataReady()) {
+      propString.emit(property, value)
+    }
     observerSnapshot().forEach { observer -> val _ = runCatching { observer.eventProperty(property, value) } }
   }
 
@@ -4479,6 +4496,9 @@ object PlaybackSession : MPVLib.EventObserver {
             }
             supersededStopGeneration = 0L
             loadedGeneration = current.generation
+            // Even if mpv coalesced or skipped a property notification, every subscribed tag
+            // now reflects this file (including absent fields). No extra metadata/file probe.
+            propString.refreshMatching(::isFileMetadataProperty) { MPVLib.getPropertyString(it) }
             pendingEofSeekGeneration = null
             loadedPlaybackItem = current.currentItem
             applyAudioVolumeLimitLocked(loadedItemIsAudioOnlyLocked(current.currentItem))
@@ -4658,7 +4678,7 @@ object PlaybackSession : MPVLib.EventObserver {
                   )
                 }
                 propBoolean.emit("pause", true)
-                clearTimelinePropertiesLocked()
+                clearFileScopedPropertiesLocked()
               }
             }
             true
@@ -4767,7 +4787,20 @@ object PlaybackSession : MPVLib.EventObserver {
   private fun shouldSuppressTimelineUpdate(property: String): Boolean =
     property in TIMELINE_PROPERTIES && _state.value.phase == PlaybackPhase.LOADING
 
-  private fun clearTimelinePropertiesLocked() {
+  private fun isFileMetadataProperty(property: String): Boolean = property.startsWith("metadata/")
+
+  private fun isFileMetadataReady(): Boolean {
+    val current = _state.value
+    return current.generation > 0L && loadedGeneration == current.generation &&
+      (current.phase == PlaybackPhase.LOADING ||
+        current.phase == PlaybackPhase.READY ||
+        current.phase == PlaybackPhase.BACKGROUND)
+  }
+
+  private fun clearFileScopedPropertiesLocked() {
+    // A tag which is absent in the next file may never send another available-value event.
+    // Keep the subscribed flows, but never carry a song's metadata into a different file.
+    propString.clearMatching(::isFileMetadataProperty)
     cachedTimelinePositionSeconds = null
     TIMELINE_PROPERTIES.forEach { property ->
       propInt.emit(property, null)
