@@ -336,7 +336,7 @@ internal object CrashMonitor {
       else -> "Abnormal exit ($reason)"
     }
 
-  /** ANR traces are text; native crash tombstones are protobuf, so only their readable text is kept. */
+  /** ANR traces are text; prefer the actual crashing thread from native protobuf tombstones. */
   @RequiresApi(Build.VERSION_CODES.R)
   private fun readTrace(exit: ApplicationExitInfo): String? =
     runCatching {
@@ -352,7 +352,8 @@ internal object CrashMonitor {
           buffer.toByteArray()
         } ?: return@runCatching null
       if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
-        "Native crash details (readable text from the tombstone):\n" + readableText(bytes)
+        NativeTombstoneSummary.parse(bytes) ?:
+          ("Native crash details (readable text from the tombstone):\n" + readableText(bytes))
       } else {
         bytes.toString(Charsets.UTF_8)
       }

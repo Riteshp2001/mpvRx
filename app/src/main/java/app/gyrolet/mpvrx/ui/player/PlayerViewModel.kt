@@ -8702,7 +8702,7 @@ class PlayerViewModel(
       _supportedHdrScreenModes.value = emptySet()
       return HdrScreenMode.OFF
     }
-    val gpuApi = if (videoOutput == "gpu-next") PlaybackSession.getPropertyString("gpu-api").orEmpty() else ""
+    val gpuApi = if (videoOutput == "gpu-next" || videoOutput == "gpu") PlaybackSession.getPropertyString("gpu-api").orEmpty() else ""
     _supportedHdrScreenModes.value =
       HdrScreenMode.selectableModes.filterTo(linkedSetOf()) { it.isSupportedBy(videoOutput, gpuApi) }
     return mode.resolveForRenderer(videoOutput, gpuApi)

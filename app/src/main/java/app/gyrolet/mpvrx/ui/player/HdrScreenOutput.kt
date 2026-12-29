@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.ui.player
 
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.view.Display
 import androidx.annotation.StringRes
 import app.gyrolet.mpvrx.R
@@ -80,6 +81,16 @@ enum class HdrScreenMode(
 }
 
 internal fun HdrScreenMode.isSupportedBy(
+  videoOutput: String,
+  gpuApi: String,
+): Boolean =
+  when {
+    this == HdrScreenMode.OFF -> true
+    blocksHdrScreenOutput(Build.MANUFACTURER, Build.MODEL, gpuApi) -> false
+    else -> isSupportedByRenderer(videoOutput, gpuApi)
+  }
+
+private fun HdrScreenMode.isSupportedByRenderer(
   videoOutput: String,
   gpuApi: String,
 ): Boolean =
