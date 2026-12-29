@@ -2882,6 +2882,18 @@ object PlaybackSession : MPVLib.EventObserver {
             add("demuxer-lavf-probesize=4MiB")
             add("demuxer-lavf-analyzeduration=5")
           }
+          // Keep Matroska hardware decoding off demux_mkv's H264 probe flush, which wedges
+          // MediaTek Codec2 into an ANR; see MatroskaDemuxerRouting.
+          if (
+            MatroskaDemuxerRouting.shouldForceLavf(
+              item = resolvedItem,
+              loadUri = playableUri,
+              hwdecSetting = MPVLib.getPropertyString("hwdec"),
+              mpvConfText = advancedPreferences.mpvConf.get(),
+            )
+          ) {
+            add("demuxer=lavf")
+          }
           if (flattenEditions && !MpvConfigOverridePolicy.isOwnedByMpvConf("flatten-editions")) {
             add("flatten-editions=yes")
           }
