@@ -193,11 +193,10 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.LiquidIconButton
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
 import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
-import app.gyrolet.mpvrx.ui.liquidglass.drawShapeTint
+import app.gyrolet.mpvrx.ui.liquidglass.controlLiquidGlassSurface
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
-import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassEffects
+import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassTint
 import app.gyrolet.mpvrx.ui.liquidglass.outsideShadow
-import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
 import app.gyrolet.mpvrx.ui.player.AudioQuality
 import app.gyrolet.mpvrx.ui.player.BEST_PART_MIN_DURATION_MS
 import app.gyrolet.mpvrx.ui.player.EmbeddedMotionArtwork
@@ -2028,7 +2027,7 @@ fun AudioPlayerControls(
               onClick = headerNavClick,
               title = headerNavLabel,
               tint = headerTint,
-              surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f),
+              surfaceColor = liquidGlassTint(),
               size = audioHeaderSize,
               iconSize = if (showInPlaceLyrics || isLyricsFullscreen) 26.dp else 30.dp,
               modifier = Modifier.align(Alignment.CenterStart),
@@ -2113,7 +2112,7 @@ fun AudioPlayerControls(
                 onLongClick = { if (!isShortLandscape) onOpenSheet(Sheets.AudioProperties) },
                 title = stringResource(R.string.ui_media_info),
                 tint = headerTint,
-                surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f),
+                surfaceColor = liquidGlassTint(),
                 size = audioHeaderSize,
                 iconSize = 24.dp,
               )
@@ -2805,8 +2804,7 @@ fun AudioPlayerControls(
                   ) {
                     val loopAColor =
                       when {
-                        liquidGlassEnabled && abLoopA != null -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
-                        liquidGlassEnabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
+                        liquidGlassEnabled -> liquidGlassTint(selected = abLoopA != null)
                         abLoopA != null -> MaterialTheme.colorScheme.primaryContainer
                         else -> MaterialTheme.colorScheme.surfaceVariant
                       }
@@ -2844,11 +2842,7 @@ fun AudioPlayerControls(
                       }
                     }
                     val loopClearColor =
-                      if (liquidGlassEnabled) {
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
-                      } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                      }
+                      if (liquidGlassEnabled) liquidGlassTint() else MaterialTheme.colorScheme.surfaceVariant
                     Surface(
                       shape = CircleShape,
                       color = if (liquidGlassEnabled) Color.Transparent else loopClearColor,
@@ -2882,8 +2876,7 @@ fun AudioPlayerControls(
                     }
                     val loopBColor =
                       when {
-                        liquidGlassEnabled && abLoopB != null -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
-                        liquidGlassEnabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
+                        liquidGlassEnabled -> liquidGlassTint(selected = abLoopB != null)
                         abLoopB != null -> MaterialTheme.colorScheme.primaryContainer
                         else -> MaterialTheme.colorScheme.surfaceVariant
                       }
@@ -2926,7 +2919,7 @@ fun AudioPlayerControls(
                   val useCollapsedGlassPill = liquidGlassEnabled && hasAnyLoop
                   val abPillColor =
                     when {
-                      useCollapsedGlassPill -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
+                      useCollapsedGlassPill -> liquidGlassTint(selected = true)
                       liquidGlassEnabled -> Color.Transparent
                       hasAnyLoop -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
                       else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
@@ -2953,7 +2946,7 @@ fun AudioPlayerControls(
                       modifier = Modifier.size(30.dp),
                       tint =
                         when {
-                          liquidGlassEnabled && hasAnyLoop -> MaterialTheme.colorScheme.onSurface
+                          liquidGlassEnabled && hasAnyLoop -> MaterialTheme.colorScheme.primary
                           hasAnyLoop -> MaterialTheme.colorScheme.primary
                           else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -3448,29 +3441,25 @@ fun AudioPlayerControls(
               Box(Modifier.height(28.dp).widthIn(max = 200.dp), contentAlignment = Alignment.Center) {
                 audioFormatInfo?.let { format ->
                   val chipShape = RoundedCornerShape(8.dp)
-                  val pillBg = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                  val pillBg =
+                    if (liquidGlassEnabled) {
+                      MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    } else {
+                      MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                    }
                   val pillFg =
                     if (liquidGlassEnabled) {
-                      MaterialTheme.colorScheme.onSurface
+                      MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                       MaterialTheme.colorScheme.onSecondaryContainer
                     }
                   Surface(
                     shape = chipShape,
-                    color = if (liquidGlassEnabled) Color.Transparent else pillBg,
+                    color = pillBg,
                     modifier =
                       Modifier
-                        .then(
-                          if (liquidGlassEnabled) {
-                            Modifier.audioLiquidGlassSurface(
-                              shape = chipShape,
-                              tintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f),
-                              shadowElevation = 4.dp,
-                            )
-                          } else {
-                            Modifier
-                          },
-                        ).combinedClickable(
+                        .clip(chipShape)
+                        .combinedClickable(
                         // Tap flips the chip between the plain codec text and the full details;
                         // the audio information panel is the long press.
                         onClick = { showAudioFormatDetails = !showAudioFormatDetails },
@@ -3655,7 +3644,7 @@ fun AudioPlayerControls(
             AnimatedIcon(
               imageVector = if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
               contentDescription = stringResource(if (isPlaying) R.string.audiobook_pause else R.string.ui_play),
-              tint = if (liquidGlassEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
+              tint = MaterialTheme.colorScheme.onPrimary,
               modifier = Modifier.size(if (isPortrait || useDualPane) 34.dp else 28.dp),
               reduceMotion = AppMotion.playerReducedMotion(),
             )
@@ -4917,49 +4906,14 @@ private fun Modifier.audioLiquidGlassSurface(
   shadowElevation: Dp = 8.dp,
   glowStrength: Float = 1f,
   shapeProvider: (() -> Shape)? = null,
-): Modifier {
-  val backdrop = LocalKyantPlayerBackdrop.current ?: return this
-  val glassSettings = rememberLiquidGlassSettings()
-  val reducedMotion = AppMotion.playerReducedMotion()
-  val highlightAlpha = (if (reducedMotion) 0.28f else 0.52f) * glowStrength
-  val currentShape = shapeProvider ?: { shape }
-  return drawBackdrop(
-    backdrop = backdrop,
-    shape = currentShape,
-    effects = {
-      liquidGlassEffects(
-        glassSettings,
-        blurRadius = 10.dp.toPx(),
-        refractionHeight = 16.dp.toPx(),
-        refractionAmount = 22.dp.toPx(),
-        vibrant = true,
-        refractionEnabled = !reducedMotion,
-      )
-    },
-    highlight = {
-      glassSettings.highlight(Highlight.Ambient.copy(alpha = highlightAlpha))
-    },
-    shadow = {
-      Shadow(
-        radius = shadowElevation,
-        color = Color.Black.copy(alpha = 0.16f * glowStrength),
-      )
-    },
-    innerShadow = {
-      InnerShadow(
-        radius = 2.dp,
-        color = Color.White.copy(alpha = 0.14f * glowStrength),
-      )
-    },
-    onDrawSurface = {
-      drawShapeTint(currentShape(), glassSettings.surfaceColor(tintColor))
-    },
-  ).connectedGlassRim(
+): Modifier =
+  controlLiquidGlassSurface(
     shape = shape,
-    joinedAtTop = false,
-    strength = glowStrength * glassSettings.highlightStrength.coerceAtMost(1f),
+    tintColor = tintColor,
+    shadowElevation = shadowElevation,
+    glowStrength = glowStrength,
+    shapeProvider = shapeProvider,
   )
-}
 
 @Composable
 private fun ExpressiveTransportSideButton(
@@ -4990,12 +4944,7 @@ private fun ExpressiveTransportSideButton(
   val containerColor by animateColorAsState(
     targetValue =
       if (useGlass) {
-        when {
-          !enabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.20f)
-          active -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
-          pressed -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f)
-          else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
-        }
+        liquidGlassTint(selected = active, pressed = pressed, enabled = enabled)
       } else {
         when {
           // A disabled button dims as a whole, not just its icon.
@@ -5097,9 +5046,9 @@ private fun ExpressivePlayPauseButton(
             useGlass ->
               Modifier.audioLiquidGlassSurface(
                 shape = shape,
-                tintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (pressed) 0.55f else 0.46f),
-                shadowElevation = 10.dp,
-                glowStrength = 1.15f,
+                tintColor = liquidGlassTint(prominent = true, pressed = pressed),
+                shadowElevation = 12.dp,
+                glowStrength = 1.25f,
                 shapeProvider = shapeProvider,
               )
             useGlassRim -> Modifier.connectedGlassRim(shape = shape, joinedAtTop = false, strength = 0.75f)
@@ -5165,11 +5114,7 @@ private fun RowScope.ExpressiveConnectedBarButton(
   val containerColor by animateColorAsState(
     targetValue =
       if (useGlass) {
-        if (selected) {
-          MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
-        } else {
-          MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
-        }
+        liquidGlassTint(selected = selected, pressed = pressed, enabled = enabled)
       } else {
         if (selected) {
           MaterialTheme.colorScheme.secondaryContainer

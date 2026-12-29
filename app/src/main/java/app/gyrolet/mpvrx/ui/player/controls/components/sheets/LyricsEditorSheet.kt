@@ -78,15 +78,9 @@ import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
-import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
-import app.gyrolet.mpvrx.ui.liquidglass.drawShapeTint
+import app.gyrolet.mpvrx.ui.liquidglass.controlLiquidGlassSurface
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
-import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassEffects
-import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
+import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassTint
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
@@ -132,8 +126,6 @@ fun LyricsEditAction(
     val pressed by interactionSource.collectIsPressedAsState()
     val backdrop = LocalKyantPlayerBackdrop.current
     val glassEnabled = liquidGlassActive()
-    val glassSettings = rememberLiquidGlassSettings()
-    val reducedMotion = AppMotion.playerReducedMotion()
     val shape =
       rememberConnectedShape(
         connectedIndex,
@@ -144,43 +136,16 @@ fun LyricsEditAction(
       )
     val glowStrength = if (enabled) 1f else 0.45f
     if (glassEnabled && backdrop != null) {
-      val tintColor =
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (pressed) 0.42f else 0.34f)
+      val tintColor = liquidGlassTint(pressed = pressed, enabled = enabled)
       Box(
         modifier =
           modifier
             .appPressFeedback(interactionSource, enabled, pressedScale = 0.95f)
-            .drawBackdrop(
-              backdrop = backdrop,
-              shape = { shape },
-              effects = {
-                liquidGlassEffects(
-                  glassSettings,
-                  blurRadius = 8.dp.toPx(),
-                  refractionHeight = 8.dp.toPx(),
-                  refractionAmount = 14.dp.toPx(),
-                  vibrant = true,
-                  refractionEnabled = !reducedMotion,
-                )
-              },
-              highlight = {
-                glassSettings.highlight(
-                  Highlight.Ambient.copy(alpha = (if (reducedMotion) 0.28f else 0.52f) * glowStrength),
-                )
-              },
-              shadow = {
-                Shadow(radius = 3.dp, color = Color.Black.copy(alpha = 0.16f * glowStrength))
-              },
-              innerShadow = {
-                InnerShadow(radius = 2.dp, color = Color.White.copy(alpha = 0.14f * glowStrength))
-              },
-              onDrawSurface = {
-                drawShapeTint(shape, glassSettings.surfaceColor(tintColor))
-              },
-            ).connectedGlassRim(
+            .controlLiquidGlassSurface(
               shape = shape,
-              joinedAtTop = false,
-              strength = glowStrength * glassSettings.highlightStrength.coerceAtMost(1f),
+              tintColor = tintColor,
+              shadowElevation = 3.dp,
+              glowStrength = glowStrength,
             ).clip(shape)
             .clickable(
               interactionSource = interactionSource,
