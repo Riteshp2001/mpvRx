@@ -91,6 +91,9 @@ import java.util.Locale
 /** Contributor avatars are re-downloaded at most once every 72 hours. */
 private const val AVATAR_CACHE_TTL_MS = 72L * 60L * 60L * 1000L
 
+/** Tester/reporter section shows only the top 50, so the grid stays light to load. */
+private const val COMMUNITY_MEMBER_LIMIT = 50
+
 @Serializable
 object HallOfFameScreen : ScrollableSettingsScreen {
   @Composable
@@ -131,7 +134,10 @@ object HallOfFameScreen : ScrollableSettingsScreen {
           .onSuccess { entries ->
             community =
               CreditsState(
-                entries = entries.filterNot { it.login.lowercase(Locale.ROOT) in leadLogins },
+                entries =
+                  entries
+                    .filterNot { it.login.lowercase(Locale.ROOT) in leadLogins }
+                    .take(COMMUNITY_MEMBER_LIMIT),
                 loading = false,
               )
           }.onFailure { community = community.copy(loading = false, failed = true) }

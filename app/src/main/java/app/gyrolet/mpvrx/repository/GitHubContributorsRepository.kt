@@ -14,6 +14,8 @@ import android.util.Patterns
 import app.gyrolet.mpvrx.network.awaitResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -108,12 +110,30 @@ internal class GitHubContributorsRepository(
     }
 
   suspend fun communityMembers(forceRefresh: Boolean = false): Result<List<GitHubCommunityMember>> =
-    cachedCredits("community_all_time_v2", GitHubCommunityMember.serializer(), forceRefresh) {
-      // The Hall of Fame shows project-wide totals. GitHub's `since` filter refers to
-      // updated_at, and a fixed page cap silently drops older reports and feedback.
-      val issues = fetchPages("issues", GitHubIssueResponse.serializer(), mapOf("state" to "all"))
-        .filter { it.pullRequest == null }
-      val comments = fetchPages("issues/comments", GitHubCommentResponse.serializer())
+    cachedCredits("community_top50_v3", GitHubCommunityMember.serializer(), forceRefresh) {
+      // Tester/reporter section: fetching every issue comment (thousands of entries,
+      // dozens of sequential pages) stalled against GitHub's unauthenticated rate
+      // limit and left the section spinning. Bound the scan, fetch issues and
+      // comments in parallel, and keep only the top 50 by credit.
+      val (issues, comments) =
+        coroutineScope {
+          val issuesDeferred = async {
+            fetchPages(
+              "issues",
+              GitHubIssueResponse.serializer(),
+              mapOf("state" to "all"),
+              maxPages = COMMUNITY_ISSUES_PAGE_LIMIT,
+            ).filter { it.pullRequest == null }
+          }
+          val commentsDeferred = async {
+            fetchPages(
+              "issues/comments",
+              GitHubCommentResponse.serializer(),
+              maxPages = COMMUNITY_COMMENTS_PAGE_LIMIT,
+            )
+          }
+          issuesDeferred.await() to commentsDeferred.await()
+        }
       val credits = CommunityCreditCounter()
       issues.forEach { issue ->
         credits.recordIssue(issue.number, issue.user?.toCreditActor())
@@ -121,7 +141,7 @@ internal class GitHubContributorsRepository(
       comments.forEach { comment ->
         credits.recordComment(comment.id, comment.issueUrl.substringAfterLast('/').toIntOrNull(), comment.user?.toCreditActor())
       }
-      credits.members().map { member ->
+      credits.members().take(COMMUNITY_LIMIT).map { member ->
         GitHubCommunityMember(
           login = member.actor.login,
           avatarUrl = avatarThumbnail(member.actor.avatarUrl),
@@ -276,6 +296,9 @@ internal class GitHubContributorsRepository(
     const val PAGE_SIZE = 100
     const val RECENT_WINDOW_DAYS = 90L
     const val CREDIT_PAGE_LIMIT = 3
+    const val COMMUNITY_LIMIT = 50
+    const val COMMUNITY_ISSUES_PAGE_LIMIT = 10
+    const val COMMUNITY_COMMENTS_PAGE_LIMIT = 20
     const val CACHE_TTL_MS = 24L * 60L * 60L * 1_000L
     val contributorOrder =
       compareByDescending<GitHubContributor> { it.contributions }

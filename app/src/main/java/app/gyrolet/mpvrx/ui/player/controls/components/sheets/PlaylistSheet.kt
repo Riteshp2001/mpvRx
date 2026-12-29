@@ -729,29 +729,48 @@ fun PlaylistTrackListItem(
       animationSpec = tween(durationMillis = 120),
     ).value
 
+  val rowHorizontalInset = MaterialTheme.spacing.medium
+  val rowHorizontalInsetPx = with(density) { rowHorizontalInset.toPx() }
+
   Box(
-    modifier = modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.medium).clip(shape),
+    modifier = modifier.fillMaxWidth().clip(shape),
   ) {
     if (isSwipeRemovalEnabled && swipeOffset != 0f) {
       // Only draw the exposed strip, including in translucent player themes. Keep the
       // icon behind the moving row so swiping either direction communicates removal.
+      // Monet primaryContainer (not error red, so removal is not read as deleting the
+      // file) and full-bleed to the sheet edge, so the strip blends into the row with
+      // no floating gap where the inset row used to start.
       Box(
         modifier = Modifier.matchParentSize().drawWithContent {
-          val left = if (swipeOffset < 0f) (size.width + swipeOffset).coerceAtLeast(0f) else 0f
-          val right = if (swipeOffset > 0f) swipeOffset.coerceAtMost(size.width) else size.width
+          val left =
+            if (swipeOffset < 0f) {
+              (size.width - rowHorizontalInsetPx + swipeOffset).coerceAtLeast(0f)
+            } else {
+              0f
+            }
+          val right =
+            if (swipeOffset > 0f) {
+              (rowHorizontalInsetPx + swipeOffset).coerceAtMost(size.width)
+            } else {
+              size.width
+            }
           clipRect(left = left, right = right) { this@drawWithContent.drawContent() }
-        }.background(MaterialTheme.colorScheme.errorContainer, shape),
+        }.background(MaterialTheme.colorScheme.primaryContainer, shape),
       ) {
         Box(
           modifier = Modifier
             .align(if (swipeOffset > 0f) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-            .width(with(density) { abs(swipeOffset).toDp() }),
+            .padding(
+              start = if (swipeOffset > 0f) rowHorizontalInset else 0.dp,
+              end = if (swipeOffset < 0f) rowHorizontalInset else 0.dp,
+            ).width(with(density) { abs(swipeOffset).toDp() }),
           contentAlignment = Alignment.Center,
         ) {
           Icon(
             Icons.RoundedFilled.Delete,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onErrorContainer,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.size(24.dp).graphicsLayer {
               alpha = (abs(swipeOffset) / swipeThresholdPx).coerceIn(0f, 1f)
             },
@@ -763,6 +782,7 @@ fun PlaylistTrackListItem(
       modifier =
         Modifier
           .fillMaxWidth()
+          .padding(horizontal = rowHorizontalInset)
           .graphicsLayer { translationX = swipeOffset }
           .clickable(onClick = onClick)
           // Re-key on the row position: the gesture invokes the removal callback captured here, so a
