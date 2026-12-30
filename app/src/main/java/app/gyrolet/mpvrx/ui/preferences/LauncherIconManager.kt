@@ -86,7 +86,7 @@ internal class LauncherIcon(
         LauncherIcon(
           IconBackground.Black,
           IconMark.Solid,
-          R.mipmap.ic_launcher_black_solid,
+          R.mipmap.ic_launcher_re,
           R.style.Theme_mpvrx_Splash_BlackSolid,
         ),
         LauncherIcon(

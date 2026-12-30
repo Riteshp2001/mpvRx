@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_bg_black">#FF000000</color>
+    <!-- RE-MPVRX default launcher backdrop; distinct from mpvRx so both apps can be told apart. -->
+    <color name="icon_bg_re">#FF1B1B4B</color>
     <color name="icon_bg_white">#FFFFFFFF</color>
     <color name="icon_bg_charcoal">#FF1E2026</color>
     <color name="icon_bg_indigo">#FF1F2A6B</color>

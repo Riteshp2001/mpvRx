@@ -72,10 +72,10 @@
         android:appCategory="video"
         android:banner="@drawable/tv_banner_solid_purple"
         android:enableOnBackInvokedCallback="true"
-        android:icon="@mipmap/ic_launcher_solid_purple"
+        android:icon="@mipmap/ic_launcher_re"
         android:label="@string/app_name"
         android:requestLegacyExternalStorage="true"
-        android:roundIcon="@mipmap/ic_launcher_solid_purple_round"
+        android:roundIcon="@mipmap/ic_launcher_re"
         android:supportsRtl="true"
         android:theme="@style/Theme.mpvrx"
         android:largeHeap="true"
@@ -249,7 +249,7 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="true"
-            android:icon="@mipmap/ic_launcher_black_solid"
+            android:icon="@mipmap/ic_launcher_re"
             android:label="@string/app_name"
             android:banner="@drawable/tv_banner_solid_purple">
             <intent-filter>
