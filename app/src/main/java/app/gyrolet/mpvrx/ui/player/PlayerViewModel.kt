@@ -151,15 +151,10 @@ import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
-// ~45% opaque charcoal (#AARRGGBB): visible on bright scenes without hiding the video like solid black.
-private const val SUBTITLE_GESTURE_HIGHLIGHT_COLOR = "#73202429"
-private const val SUBTITLE_GESTURE_HIGHLIGHT_PADDING = 8f
-
-private data class SubtitleGestureBoxStyle(
-  val borderStyle: String?,
-  val backgroundColor: String?,
-  val shadowOffset: String?,
-)
+// mpv property writes block until the core handles them; gestures must never wait on that. One
+// process-wide serial queue: a highlight queued by a dying owner must run before the hand-back
+// queued by its successor, or the hand-back would read the stash before the highlight fills it.
+private val gesturePropertyDispatcher = Dispatchers.IO.limitedParallelism(1)
 
 /**
  * @param hostedInBrowser the in-app music sheet adopts a core owned by [MediaPlaybackService]. It
@@ -6973,15 +6968,36 @@ class PlayerViewModel(
     volumeSliderTimestamp.value = System.currentTimeMillis()
   }
 
-  // mpv property writes block until the core handles them; gestures must never wait on that.
-  private val gesturePropertyDispatcher = Dispatchers.IO.limitedParallelism(1)
   private var speedGestureJob: Job? = null
   private val pendingSubtitleProperties = ConcurrentHashMap<String, Float>()
   private val subtitleFlushQueued = AtomicBoolean(false)
 
-  @Volatile private var savedSubtitleBoxStyle: SubtitleGestureBoxStyle? = null
+  private val subtitleGestureHighlight =
+    SubtitleGestureHighlight(
+      getBooleanProperty = { PlaybackSession.getPropertyBoolean(it) },
+      setBooleanProperty = { property, value -> PlaybackSession.setPropertyBoolean(property, value) },
+      getStringProperty = { PlaybackSession.getPropertyString(it) },
+      setStringProperty = { property, value -> PlaybackSession.setPropertyString(property, value) },
+      setFloatProperty = { property, value -> PlaybackSession.setPropertyFloat(property, value) },
+      fallbackBoxStyle = {
+        SubtitleGestureBoxStyle(
+          subtitlesPreferences.borderStyle.get().value,
+          subtitlesPreferences.backgroundColor.get().toColorHexString(),
+          subtitlesPreferences.shadowOffset.get().toString(),
+        )
+      },
+      ownsBoxStyleOptions = {
+        MpvConfigOverridePolicy.ownsAny(setOf("sub-border-style", "sub-back-color", "sub-shadow-offset"))
+      },
+    )
 
-  @Volatile private var hiddenSubtitleVisibility: String? = null
+  init {
+    // The highlight stash is process-scoped because the core outlives this ViewModel; a restore
+    // dropped with a destroyed ViewModel would otherwise hide a subtitle track until the next
+    // app start. Hand any abandoned state back before this owner starts playing.
+    viewModelScope.launch(gesturePropertyDispatcher) { subtitleGestureHighlight.restore() }
+  }
+
   private var lastSubtitleGestureText: String? = null
 
   internal fun setGesturePlaybackSpeed(
@@ -7089,57 +7105,11 @@ class PlayerViewModel(
   ) {
     viewModelScope.launch(gesturePropertyDispatcher) {
       if (active) {
-        if (savedSubtitleBoxStyle != null) return@launch
-        if (MpvConfigOverridePolicy.ownsAny(setOf("sub-border-style", "sub-back-color", "sub-shadow-offset"))) {
-          return@launch
-        }
-        val style =
-          SubtitleGestureBoxStyle(
-            PlaybackSession.getPropertyString("sub-border-style"),
-            PlaybackSession.getPropertyString("sub-back-color"),
-            PlaybackSession.getPropertyString("sub-shadow-offset"),
-          )
-        savedSubtitleBoxStyle = style
-        // For background-box, mpv uses sub-shadow-offset as padding around all text lines.
-        // Keep larger user margins; restore the exact original value when the gesture ends.
-        val padding =
-          maxOf(
-            style.shadowOffset?.toFloatOrNull() ?: subtitlesPreferences.shadowOffset.get().toFloat(),
-            SUBTITLE_GESTURE_HIGHLIGHT_PADDING,
-          )
-        PlaybackSession.setPropertyFloat("sub-shadow-offset", padding)
-        PlaybackSession.setPropertyString("sub-border-style", "background-box")
-        PlaybackSession.setPropertyString("sub-back-color", SUBTITLE_GESTURE_HIGHLIGHT_COLOR)
-        val other = SubtitleGestureTarget.entries.firstOrNull { target != null && it != target }
-        val visibility = other?.let { "${it.prefix}-visibility" }
-        if (visibility != null && PlaybackSession.getPropertyBoolean(visibility) == true) {
-          PlaybackSession.setPropertyBoolean(visibility, false)
-          hiddenSubtitleVisibility = visibility
-        }
+        subtitleGestureHighlight.highlight(target)
       } else {
-        restoreSubtitleGestureHighlight()
+        subtitleGestureHighlight.restore()
       }
     }
-  }
-
-  private fun restoreSubtitleGestureHighlight() {
-    hiddenSubtitleVisibility?.let { PlaybackSession.setPropertyBoolean(it, true) }
-    hiddenSubtitleVisibility = null
-    val style = savedSubtitleBoxStyle ?: return
-    savedSubtitleBoxStyle = null
-    // mpv may not have reported a value at gesture start; fall back to the user's saved choice.
-    PlaybackSession.setPropertyString(
-      "sub-border-style",
-      style.borderStyle ?: subtitlesPreferences.borderStyle.get().value,
-    )
-    PlaybackSession.setPropertyString(
-      "sub-back-color",
-      style.backgroundColor ?: subtitlesPreferences.backgroundColor.get().toColorHexString(),
-    )
-    PlaybackSession.setPropertyString(
-      "sub-shadow-offset",
-      style.shadowOffset ?: subtitlesPreferences.shadowOffset.get().toString(),
-    )
   }
 
   private fun syncSubtitleLayout(
@@ -9897,7 +9867,7 @@ class PlayerViewModel(
       return
     }
     // The core can outlive this screen (background playback), so never leave the gesture style behind.
-    restoreSubtitleGestureHighlight()
+    subtitleGestureHighlight.restore()
     // Deterministic cleanup of resources that previously relied on GC.
     // viewModelScope is auto-cancelled by ViewModel, but the following
     // resources are not coroutine-scoped and need explicit release.
