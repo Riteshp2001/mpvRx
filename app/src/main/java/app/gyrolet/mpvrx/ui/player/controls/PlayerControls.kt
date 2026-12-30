@@ -158,6 +158,7 @@ import app.gyrolet.mpvrx.ui.player.MediaPlaybackService
 import app.gyrolet.mpvrx.ui.player.Panels
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
+import app.gyrolet.mpvrx.ui.player.customMediaTitleFormat
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PlayerControlsMotion
 import app.gyrolet.mpvrx.ui.player.PlayerUpdates
@@ -2740,7 +2741,7 @@ private fun rememberConfiguredVideoTitle(
   val format by PlaybackSession.propString["options/title"].collectAsStateWithLifecycle()
   val defaultFormat by PlaybackSession.propString["option-info/title/default-value"].collectAsStateWithLifecycle()
   // The built-in mpv format should not replace mpvRx's normal filename and queue titles.
-  val customFormat = format?.takeUnless { it == defaultFormat } ?: return null
+  val customFormat = customMediaTitleFormat(format, defaultFormat) ?: return null
   if ('$' !in customFormat) return customFormat
 
   val lifecycleOwner = LocalLifecycleOwner.current

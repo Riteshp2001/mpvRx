@@ -5868,7 +5868,7 @@ class PlayerActivity :
 
     if (shouldForceCurrentMediaTitle()) {
       val preferredTitle = getPreferredCurrentTitle()
-      PlaybackSession.setPropertyString("force-media-title", preferredTitle)
+      PlaybackSession.setFileMediaTitle(loadGeneration, preferredTitle)
       viewModel.setMediaTitle(preferredTitle)
     }
 
@@ -6049,7 +6049,7 @@ class PlayerActivity :
           // Update MPV title
           withContext(Dispatchers.Main) {
             if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return@withContext
-            PlaybackSession.setPropertyString("force-media-title", betterFilename)
+            PlaybackSession.setFileMediaTitle(loadGeneration, betterFilename)
             viewModel.setMediaTitle(betterFilename)
 
             // Update media session
@@ -7253,7 +7253,13 @@ class PlayerActivity :
             }
           val item =
             if (!isTorrentRequest) {
-              requestedQueueItem?.copy(playableUri = resolvedPlayableUri, headers = requestedHeaders)
+              requestedQueueItem?.copy(
+                playableUri = resolvedPlayableUri,
+                headers = requestedHeaders,
+                // A lazily populated queue may still have a null title even though navigation
+                // has already resolved this item's filename. Carry it into this very load.
+                title = playbackLoadTitle(requestedQueueItem.title, resolvedFileName),
+              )
             } else {
               null
             }
@@ -9136,13 +9142,14 @@ class PlayerActivity :
       getPlaylistItemByIndex(index)?.fileName?.isNotBlank() == true ||
         !(uri.toString().lowercase().contains(".m3u8") || uri.toString().lowercase().contains(".m3u"))
     if (shouldForceTitle) {
-      PlaybackSession.setPropertyString("force-media-title", fileName)
+      // Native title is scoped to loadfile/FILE_LOADED, not the outgoing native core.
       viewModel.setMediaTitle(fileName)
     }
 
-    // Update media session metadata and save recently played
+    // Update the selected queue presentation. Native metadata and history are saved only
+    // by handleFileLoaded: a 100 ms delay does not establish that a replacement has loaded.
     lifecycleScope.launch(Dispatchers.IO) {
-      kotlinx.coroutines.delay(100) // Wait for MPV to load the file
+      kotlinx.coroutines.delay(100)
       if (!isCurrentMediaRequest(requestGeneration)) return@launch
       withContext(Dispatchers.Main) {
         if (!isCurrentMediaRequest(requestGeneration)) return@withContext
@@ -9150,7 +9157,6 @@ class PlayerActivity :
         // Refresh playlist items to update the currently playing indicator
         viewModel.refreshPlaylistItems()
       }
-      saveRecentlyPlayedForUri(uri, fileName)
     }
   }
 

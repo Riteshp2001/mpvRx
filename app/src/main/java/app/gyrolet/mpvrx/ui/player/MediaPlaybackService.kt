@@ -2880,7 +2880,12 @@ class MediaPlaybackService :
     when (property) {
       "media-title" -> {
         if (value.isNotBlank()) {
+          val titleState = PlaybackSession.state.value
           serviceScope.launch {
+            val current = PlaybackSession.state.value
+            if (titleState.generation != current.generation ||
+              titleState.currentItem?.queueEntryId != current.currentItem?.queueEntryId
+            ) return@launch
             if (mediaTitle == value) return@launch
             mediaTitle = value
             updateMediaSessionMetadata()

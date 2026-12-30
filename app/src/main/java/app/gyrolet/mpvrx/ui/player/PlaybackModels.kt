@@ -106,6 +106,29 @@ data class PlaybackItem(
   }
 }
 
+/** A lazy queue entry may not yet have a name when next/previous selects it. */
+internal fun playbackLoadTitle(queuedTitle: String?, resolvedTitle: String?): String? =
+  sequenceOf(queuedTitle, resolvedTitle)
+    .filterNotNull()
+    .firstOrNull { it.isNotBlank() && !it.startsWith("fd://", ignoreCase = true) }
+
+/** Only descriptor transports lose the file name. A configured native title takes precedence. */
+internal fun descriptorLoadTitle(
+  loadUri: String,
+  title: String?,
+  configuredTitle: String?,
+  configOwnsTitle: Boolean,
+): String? =
+  title?.takeIf {
+    loadUri.startsWith("fd://", ignoreCase = true) &&
+      it.isNotBlank() && !it.startsWith("fd://", ignoreCase = true) &&
+      configuredTitle.isNullOrBlank() && !configOwnsTitle
+  }
+
+/** Wait for both asynchronous option values: the stock format is not a custom title. */
+internal fun customMediaTitleFormat(format: String?, defaultFormat: String?): String? =
+  format?.takeIf { defaultFormat != null && it != defaultFormat && it.isNotBlank() }
+
 internal enum class DeclaredPlaybackMediaKind {
   AUDIO,
   VIDEO,
