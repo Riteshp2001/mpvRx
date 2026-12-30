@@ -62,6 +62,7 @@ import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -543,6 +544,7 @@ fun SubtitlesSheet(
             LinearProgressIndicator(
               progress = { translationProgress.coerceIn(0f, 1f) },
               modifier = Modifier.fillMaxWidth(),
+              color = themeProgressColor(),
             )
           }
         }
@@ -564,6 +566,7 @@ fun SubtitlesSheet(
             LinearProgressIndicator(
               progress = { subtitleGenerationProgress.coerceIn(0f, 1f) },
               modifier = Modifier.fillMaxWidth(),
+              color = themeProgressColor(),
             )
           }
         }
@@ -585,6 +588,7 @@ fun SubtitlesSheet(
             LinearProgressIndicator(
               progress = { realtimeSubsProgress.coerceIn(0f, 1f) },
               modifier = Modifier.fillMaxWidth(),
+              color = themeProgressColor(),
             )
           }
         }

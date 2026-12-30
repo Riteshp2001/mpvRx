@@ -54,7 +54,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -129,11 +128,13 @@ import app.gyrolet.mpvrx.ui.browser.music.MusicSortField
 import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.browser.states.EmptyState
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusGroup
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
+import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 import app.gyrolet.mpvrx.ui.tv.TvScreenFocusHost
 import app.gyrolet.mpvrx.ui.tv.focusableWhen
 import app.gyrolet.mpvrx.ui.tv.isTelevision
@@ -1241,7 +1242,7 @@ fun JellyfinContent(
                 modifier = Modifier.tvFocusHighlight(CircleShape),
                 shape = CircleShape,
                 colors =
-                  FilterChipDefaults.filterChipColors(
+                  themedFilterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                   ),
@@ -1365,8 +1366,8 @@ fun JellyfinContent(
                   overflow = TextOverflow.Ellipsis,
                 )
               },
-              selectedContentColor = MaterialTheme.colorScheme.onSurface,
-              unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+              selectedContentColor = themeControlTextColor(true, MaterialTheme.colorScheme.onSurface),
+              unselectedContentColor = themeControlTextColor(false, MaterialTheme.colorScheme.onSurfaceVariant),
             )
           }
         }

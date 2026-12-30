@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.preferenceTheme
 
@@ -48,11 +49,11 @@ internal fun ProvideExpressivePreferenceLocals(
         verticalSpacing = 4.dp,
         iconContainerMinWidth = 52.dp,
         iconColor = colors.primary,
-        titleColor = colors.onSurface,
+        titleColor = themeControlTextColor(false, colors.onSurface),
         // Same title weight as SwitchPreference (bodyLargeEmphasized) so switch, list and
         // slider rows in one card do not alternate between Medium and SemiBold titles.
         titleTextStyle = typography.bodyLargeEmphasized,
-        summaryColor = colors.onSurfaceVariant,
+        summaryColor = themeControlTextColor(false, colors.onSurfaceVariant),
         summaryTextStyle = typography.bodyMedium,
         dividerHeight = 20.dp,
       ),

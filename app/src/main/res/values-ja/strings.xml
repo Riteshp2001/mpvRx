@@ -2049,7 +2049,7 @@
   <string name="pref_appearance_custom_wallpaper_preview_locked">プレビューがロックされています</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">プレビューのロックが解除されました</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">壁紙を調整</string><string name="pref_appearance_custom_wallpaper_zoom">ズーム</string><string name="pref_appearance_custom_wallpaper_horizontal">水平位置</string><string name="pref_appearance_custom_wallpaper_vertical">垂直位置</string><string name="pref_appearance_custom_wallpaper_save">壁紙を保存</string>
-  <string name="pref_appearance_custom_theme_new">新しいカスタムテーマ</string><string name="pref_appearance_custom_theme_edit_title">カスタムテーマを編集</string><string name="pref_appearance_custom_theme_preview">プレビュー</string><string name="pref_appearance_custom_theme_name_required">テーマ名を入力してください</string><string name="pref_appearance_custom_theme_name_duplicate">同じ名前のテーマが既にあります</string><string name="pref_appearance_custom_theme_hex_invalid">#6750A4 のような16進カラーを使用してください</string><string name="pref_appearance_custom_wallpaper_gesture_hint">ドラッグして位置を変更。ピンチしてズーム。</string><string name="pref_appearance_custom_wallpaper_reset">リセット</string>
+  <string name="pref_appearance_custom_theme_new">新しいカスタムテーマ</string><string name="pref_appearance_custom_theme_edit_title">カスタムテーマを編集</string><string name="pref_appearance_custom_theme_preview">プレビュー</string><string name="pref_appearance_custom_theme_name_required">テーマ名を入力してください</string><string name="pref_appearance_custom_theme_name_duplicate">同じ名前のテーマが既にあります</string><string name="pref_appearance_custom_theme_hex_invalid">#RRGGBB または #AARRGGBB を使用してください（例：#6750A4 または #806750A4）</string><string name="pref_appearance_custom_wallpaper_gesture_hint">ドラッグして位置を変更。ピンチしてズーム。</string><string name="pref_appearance_custom_wallpaper_reset">リセット</string>
   <string name="pref_appearance_custom_theme_light_secondary">ライトのセカンダリカラー</string><string name="pref_appearance_custom_theme_dark_secondary">ダークのセカンダリカラー</string><string name="pref_appearance_custom_theme_light_tertiary">ライトのターシャリカラー</string><string name="pref_appearance_custom_theme_dark_tertiary">ダークのターシャリカラー</string>
   <string name="pref_appearance_custom_wallpaper_fit">全体表示</string><string name="pref_appearance_custom_wallpaper_fill">画面を埋める</string><string name="pref_appearance_custom_wallpaper_replace_action">置換</string>  <string name="pref_appearance_custom_wallpaper_use_colors">壁紙の色を使用</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">この壁紙の色からアプリのテーマを生成します</string>
@@ -3539,4 +3539,23 @@
   <string name="pref_subtitles_match_size_portrait_summary">縦画面では細長いウィンドウではなく動画に合わせて字幕を拡大縮小し、テキスト字幕が大きくなりすぎないようにします</string>
   <string name="pref_subtitles_inside_video_title">字幕を動画内に表示</string>
   <string name="pref_subtitles_inside_video_summary">縦画面と横画面で黒帯ではなく映像上に字幕を表示します。SRT字幕に便利です</string>
+  <string name="theme_color_control_selected_text">選択中のコントロールの文字色</string>
+  <string name="theme_color_control_unselected_text">未選択のコントロールの文字色</string>
+  <string name="theme_color_progress">進捗の色</string>
+  <string name="pref_appearance_custom_theme_controls">コントロールと進捗</string>
+  <string name="pref_appearance_custom_theme_controls_desc">コントロールのラベル色と進捗インジケーターの色を個別に設定します。</string>
+  <string name="pref_appearance_custom_theme_automatic">自動</string>
+  <string name="pref_appearance_custom_theme_group_buttons">ボタンとアクセント</string>
+  <string name="pref_appearance_custom_theme_group_surfaces">背景とテキスト</string>
+  <string name="pref_appearance_custom_theme_group_borders">枠線とオーバーレイ</string>
+  <string name="pref_appearance_custom_theme_group_errors">エラー</string>
+  <string name="pref_appearance_custom_theme_group_fixed">固定アクセント</string>
+  <string name="pref_appearance_custom_theme_reset_auto">自動に戻す</string>
+  <string name="pref_appearance_custom_theme_progress_preview">進捗のプレビュー</string>
+  <string name="pref_appearance_custom_theme_share">テーマを共有</string>
+  <string name="pref_appearance_custom_theme_import">テーマをインポート</string>
+  <string name="pref_appearance_custom_theme_import_hint">mpvRx から共有されたテーマを貼り付けてください。</string>
+  <string name="pref_appearance_custom_theme_import_invalid">無効または未対応の mpvRx テーマです。</string>
+  <string name="pref_appearance_custom_theme_import_success">テーマをインポートしました</string>
+  <string name="pref_appearance_custom_theme_share_failed">このテーマを共有できませんでした。</string>
 </resources>

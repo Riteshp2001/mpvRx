@@ -2061,7 +2061,7 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Vista previa bloqueada</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Vista previa desbloqueada</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">Ajustar fondo</string><string name="pref_appearance_custom_wallpaper_zoom">Zoom</string><string name="pref_appearance_custom_wallpaper_horizontal">Posición horizontal</string><string name="pref_appearance_custom_wallpaper_vertical">Posición vertical</string><string name="pref_appearance_custom_wallpaper_save">Guardar fondo</string>
-  <string name="pref_appearance_custom_theme_new">Nuevo tema personalizado</string><string name="pref_appearance_custom_theme_edit_title">Editar tema personalizado</string><string name="pref_appearance_custom_theme_preview">Vista previa</string><string name="pref_appearance_custom_theme_name_required">Introduce un nombre para el tema</string><string name="pref_appearance_custom_theme_name_duplicate">Ya existe un tema con este nombre</string><string name="pref_appearance_custom_theme_hex_invalid">Usa un color hexadecimal como #6750A4</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Arrastra para mover. Pellizca para ampliar.</string><string name="pref_appearance_custom_wallpaper_reset">Restablecer</string>
+  <string name="pref_appearance_custom_theme_new">Nuevo tema personalizado</string><string name="pref_appearance_custom_theme_edit_title">Editar tema personalizado</string><string name="pref_appearance_custom_theme_preview">Vista previa</string><string name="pref_appearance_custom_theme_name_required">Introduce un nombre para el tema</string><string name="pref_appearance_custom_theme_name_duplicate">Ya existe un tema con este nombre</string><string name="pref_appearance_custom_theme_hex_invalid">Usa #RRGGBB o #AARRGGBB (por ejemplo, #6750A4 o #806750A4)</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Arrastra para mover. Pellizca para ampliar.</string><string name="pref_appearance_custom_wallpaper_reset">Restablecer</string>
   <string name="pref_appearance_custom_theme_light_secondary">Color secundario claro</string><string name="pref_appearance_custom_theme_dark_secondary">Color secundario oscuro</string><string name="pref_appearance_custom_theme_light_tertiary">Color terciario claro</string><string name="pref_appearance_custom_theme_dark_tertiary">Color terciario oscuro</string>
   <string name="pref_appearance_custom_wallpaper_fit">Ajustar</string><string name="pref_appearance_custom_wallpaper_fill">Rellenar</string><string name="pref_appearance_custom_wallpaper_replace_action">Reemplazar</string>  <string name="pref_appearance_custom_wallpaper_use_colors">Usar los colores del fondo</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">Generar el tema de la app a partir de los colores de este fondo</string>
@@ -3566,4 +3566,23 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="pref_subtitles_match_size_portrait_summary">En vertical, calcula el tamaño de los subtítulos a partir del vídeo en vez de la ventana alta para evitar subtítulos de texto demasiado grandes</string>
   <string name="pref_subtitles_inside_video_title">Mantener subtítulos dentro del vídeo</string>
   <string name="pref_subtitles_inside_video_summary">Coloca los subtítulos sobre la imagen en lugar de las bandas negras, en vertical y horizontal. Útil para subtítulos SRT</string>
+  <string name="theme_color_control_selected_text">Texto de controles seleccionados</string>
+  <string name="theme_color_control_unselected_text">Texto de controles no seleccionados</string>
+  <string name="theme_color_progress">Color del progreso</string>
+  <string name="pref_appearance_custom_theme_controls">Controles y progreso</string>
+  <string name="pref_appearance_custom_theme_controls_desc">Personaliza las etiquetas de los controles por separado y el color de los indicadores de progreso.</string>
+  <string name="pref_appearance_custom_theme_automatic">Automático</string>
+  <string name="pref_appearance_custom_theme_group_buttons">Botones y acentos</string>
+  <string name="pref_appearance_custom_theme_group_surfaces">Fondos y texto</string>
+  <string name="pref_appearance_custom_theme_group_borders">Bordes y superposiciones</string>
+  <string name="pref_appearance_custom_theme_group_errors">Errores</string>
+  <string name="pref_appearance_custom_theme_group_fixed">Acentos fijos</string>
+  <string name="pref_appearance_custom_theme_reset_auto">Restablecer a automático</string>
+  <string name="pref_appearance_custom_theme_progress_preview">Vista previa del progreso</string>
+  <string name="pref_appearance_custom_theme_share">Compartir tema</string>
+  <string name="pref_appearance_custom_theme_import">Importar tema</string>
+  <string name="pref_appearance_custom_theme_import_hint">Pega un tema compartido desde mpvRx.</string>
+  <string name="pref_appearance_custom_theme_import_invalid">Tema de mpvRx no válido o no compatible.</string>
+  <string name="pref_appearance_custom_theme_import_success">Tema importado</string>
+  <string name="pref_appearance_custom_theme_share_failed">No se pudo compartir este tema.</string>
 </resources>

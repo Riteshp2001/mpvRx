@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.utils.media.CopyPasteOps
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
@@ -292,7 +293,7 @@ private fun ProgressSection(
         Modifier
           .fillMaxWidth()
           .padding(horizontal = 8.dp),
-      color = MaterialTheme.colorScheme.primary,
+      color = themeProgressColor(),
       trackColor = MaterialTheme.colorScheme.surfaceVariant,
       stroke = WavyProgressIndicatorDefaults.linearIndicatorStroke,
       trackStroke = WavyProgressIndicatorDefaults.linearTrackStroke,

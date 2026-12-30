@@ -2074,7 +2074,7 @@
   <string name="pref_appearance_custom_wallpaper_preview_locked">预览已锁定</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">预览已解锁</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">调整壁纸</string><string name="pref_appearance_custom_wallpaper_zoom">缩放</string><string name="pref_appearance_custom_wallpaper_horizontal">水平位置</string><string name="pref_appearance_custom_wallpaper_vertical">垂直位置</string><string name="pref_appearance_custom_wallpaper_save">保存壁纸</string>
-  <string name="pref_appearance_custom_theme_new">新建自定义主题</string><string name="pref_appearance_custom_theme_edit_title">编辑自定义主题</string><string name="pref_appearance_custom_theme_preview">预览</string><string name="pref_appearance_custom_theme_name_required">请输入主题名称</string><string name="pref_appearance_custom_theme_name_duplicate">已存在同名主题</string><string name="pref_appearance_custom_theme_hex_invalid">请使用类似 #6750A4 的十六进制颜色</string><string name="pref_appearance_custom_wallpaper_gesture_hint">拖动以调整位置，双指捏合以缩放。</string><string name="pref_appearance_custom_wallpaper_reset">重置</string>
+  <string name="pref_appearance_custom_theme_new">新建自定义主题</string><string name="pref_appearance_custom_theme_edit_title">编辑自定义主题</string><string name="pref_appearance_custom_theme_preview">预览</string><string name="pref_appearance_custom_theme_name_required">请输入主题名称</string><string name="pref_appearance_custom_theme_name_duplicate">已存在同名主题</string><string name="pref_appearance_custom_theme_hex_invalid">请使用 #RRGGBB 或 #AARRGGBB（例如 #6750A4 或 #806750A4）</string><string name="pref_appearance_custom_wallpaper_gesture_hint">拖动以调整位置，双指捏合以缩放。</string><string name="pref_appearance_custom_wallpaper_reset">重置</string>
   <string name="pref_appearance_custom_theme_light_secondary">浅色辅助色</string><string name="pref_appearance_custom_theme_dark_secondary">深色辅助色</string><string name="pref_appearance_custom_theme_light_tertiary">浅色第三色</string><string name="pref_appearance_custom_theme_dark_tertiary">深色第三色</string>
   <string name="pref_appearance_custom_wallpaper_fit">适应</string><string name="pref_appearance_custom_wallpaper_fill">填充</string><string name="pref_appearance_custom_wallpaper_replace_action">替换</string>  <string name="pref_appearance_custom_wallpaper_use_colors">使用壁纸颜色</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">根据此壁纸的颜色生成应用主题</string>
@@ -3539,4 +3539,23 @@
   <string name="pref_subtitles_match_size_portrait_summary">竖屏时根据视频而非较高的窗口计算字幕大小，避免纯文本字幕过大</string>
   <string name="pref_subtitles_inside_video_title">将字幕保持在视频内</string>
   <string name="pref_subtitles_inside_video_summary">横屏和竖屏均将字幕显示在画面上而非黑边中，适用于 SRT 字幕</string>
+  <string name="theme_color_control_selected_text">选中控件文字颜色</string>
+  <string name="theme_color_control_unselected_text">未选中控件文字颜色</string>
+  <string name="theme_color_progress">进度颜色</string>
+  <string name="pref_appearance_custom_theme_controls">控件和进度</string>
+  <string name="pref_appearance_custom_theme_controls_desc">分别自定义控件标签和进度指示器的颜色。</string>
+  <string name="pref_appearance_custom_theme_automatic">自动</string>
+  <string name="pref_appearance_custom_theme_group_buttons">按钮和强调色</string>
+  <string name="pref_appearance_custom_theme_group_surfaces">背景和文字</string>
+  <string name="pref_appearance_custom_theme_group_borders">边框和叠加层</string>
+  <string name="pref_appearance_custom_theme_group_errors">错误</string>
+  <string name="pref_appearance_custom_theme_group_fixed">固定强调色</string>
+  <string name="pref_appearance_custom_theme_reset_auto">重置为自动</string>
+  <string name="pref_appearance_custom_theme_progress_preview">进度预览</string>
+  <string name="pref_appearance_custom_theme_share">分享主题</string>
+  <string name="pref_appearance_custom_theme_import">导入主题</string>
+  <string name="pref_appearance_custom_theme_import_hint">粘贴从 mpvRx 分享的主题。</string>
+  <string name="pref_appearance_custom_theme_import_invalid">无效或不受支持的 mpvRx 主题。</string>
+  <string name="pref_appearance_custom_theme_import_success">主题已导入</string>
+  <string name="pref_appearance_custom_theme_share_failed">无法分享此主题。</string>
 </resources>

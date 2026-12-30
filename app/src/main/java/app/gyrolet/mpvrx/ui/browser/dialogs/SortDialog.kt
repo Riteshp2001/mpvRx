@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.presentation.components.AppPickerSheet
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.components.themedSegmentedButtonColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -545,6 +546,7 @@ private fun ToggleChipRow(toggles: List<VisibilityToggle>) {
   ) {
     toggles.forEach { toggle ->
       FilterChip(
+        colors = themedFilterChipColors(),
         selected = toggle.checked,
         onClick = { toggle.onCheckedChange(!toggle.checked) },
         enabled = toggle.enabled,
@@ -601,7 +603,7 @@ private fun OptionChip(
       },
     shape = AppShapeScale.medium,
     colors =
-      FilterChipDefaults.filterChipColors(
+      themedFilterChipColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
         iconColor = MaterialTheme.colorScheme.onSurfaceVariant,

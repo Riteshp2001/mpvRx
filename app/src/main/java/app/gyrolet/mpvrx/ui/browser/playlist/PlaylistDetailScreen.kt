@@ -107,6 +107,7 @@ import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
 import app.gyrolet.mpvrx.ui.browser.filesystem.FileSystemBrowserScreen
 import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.ContainerGeometryProbe
@@ -1330,6 +1331,7 @@ private fun M3UPlaylistFilterRow(
   ) {
     item {
       FilterChip(
+        colors = themedFilterChipColors(),
         selected = selectedFilter == M3U_FILTER_ALL,
         onClick = { onFilterSelected(M3U_FILTER_ALL) },
         label = {
@@ -1344,6 +1346,7 @@ private fun M3UPlaylistFilterRow(
     if (hasFavorites) {
       item {
         FilterChip(
+          colors = themedFilterChipColors(),
           selected = selectedFilter == M3U_FILTER_FAVORITES,
           onClick = { onFilterSelected(M3U_FILTER_FAVORITES) },
           label = {
@@ -1358,6 +1361,7 @@ private fun M3UPlaylistFilterRow(
 
     items(categories, key = { it }) { category ->
       FilterChip(
+        colors = themedFilterChipColors(),
         selected = selectedFilter == category,
         onClick = { onFilterSelected(category) },
         label = {

@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
 import app.gyrolet.mpvrx.ui.liquidglass.playerGlassSurface
@@ -57,6 +58,8 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.LocalDarkThemeComponentOverrides
+import app.gyrolet.mpvrx.ui.theme.LocalThemeComponentOverrides
 
 // Keep video overlays readable over bright frames, independent of the library theme.
 internal val LocalPlaybackSheets = staticCompositionLocalOf { false }
@@ -89,6 +92,7 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
   val shapes = remember { Shapes(small = TrackShape, medium = TrackShape, large = TrackShape, extraLarge = RoundedCornerShape(16.dp)) }
   CompositionLocalProvider(
     LocalOverlayStyle provides true,
+    LocalThemeComponentOverrides provides LocalDarkThemeComponentOverrides.current,
     LocalCompactSheetControls provides true,
     LocalContentColor provides Color.White,
     LocalPlayerGlassSurfaceActive provides glass,
@@ -300,7 +304,7 @@ internal fun PlaybackOptions(
 
 @Composable
 internal fun playbackChipColors() = with(MaterialTheme.colorScheme) {
-  androidx.compose.material3.FilterChipDefaults.filterChipColors(
+  themedFilterChipColors(
     containerColor = playerSheetSelectionColor(false),
     labelColor = onSurface,
     selectedContainerColor = playerSheetSelectionColor(true),

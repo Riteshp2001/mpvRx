@@ -385,6 +385,10 @@ fun MpvrxTheme(
     LocalAppFontFamily provides resolvedFontFamily,
     LocalEmphasizedTypography provides emphasizedTypography,
     LocalDarkAppColorScheme provides darkColorScheme,
+    LocalThemeComponentOverrides provides
+      ((if (useDarkTheme) customThemeDefinition?.darkOverrides else customThemeDefinition?.lightOverrides)
+        .orEmpty().filterKeys { it.isComponentRole }),
+    LocalDarkThemeComponentOverrides provides customThemeDefinition?.darkOverrides.orEmpty().filterKeys { it.isComponentRole },
   ) {
     ThemeTransitionContent {
       MaterialExpressiveTheme(

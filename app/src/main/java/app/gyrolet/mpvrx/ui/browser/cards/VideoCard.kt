@@ -69,6 +69,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import app.gyrolet.mpvrx.utils.storage.VideoScanUtils
 import kotlinx.coroutines.Dispatchers
@@ -619,7 +620,7 @@ fun VideoCard(
                     Modifier
                       .fillMaxHeight()
                       .fillMaxWidth(progressPercentage)
-                      .background(MaterialTheme.colorScheme.primary),
+                      .background(themeProgressColor()),
                 )
               }
             }
@@ -935,7 +936,7 @@ fun VideoCard(
                     Modifier
                       .fillMaxHeight()
                       .fillMaxWidth(progressPercentage)
-                      .background(MaterialTheme.colorScheme.primary),
+                      .background(themeProgressColor()),
                 )
               }
             }

@@ -66,6 +66,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
@@ -386,12 +387,14 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           FilterChip(
+            colors = themedFilterChipColors(),
             selected = selectedLevels.size == DebugLogLevel.entries.size,
             onClick = { selectedLevels = DebugLogLevel.entries.toSet() },
             label = { Text("All ${sourceEntries.size}") },
           )
           DebugLogLevel.entries.forEach { level ->
             FilterChip(
+              colors = themedFilterChipColors(),
               selected = level in selectedLevels,
               onClick = {
                 selectedLevels =

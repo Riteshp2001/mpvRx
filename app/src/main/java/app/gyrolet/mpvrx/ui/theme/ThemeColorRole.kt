@@ -6,6 +6,9 @@ package app.gyrolet.mpvrx.ui.theme
 
 import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import app.gyrolet.mpvrx.R
@@ -14,6 +17,7 @@ import app.gyrolet.mpvrx.R
 enum class ThemeColorRole(
   val key: String,
   @StringRes val titleRes: Int,
+  val isComponentRole: Boolean = false,
 ) {
   Primary("primary", R.string.theme_color_primary),
   Secondary("secondary", R.string.theme_color_secondary),
@@ -62,6 +66,9 @@ enum class ThemeColorRole(
   TertiaryFixedDim("tertiary_fixed_dim", R.string.theme_color_tertiary_fixed_dim),
   OnTertiaryFixed("on_tertiary_fixed", R.string.theme_color_on_tertiary_fixed),
   OnTertiaryFixedVariant("on_tertiary_fixed_variant", R.string.theme_color_on_tertiary_fixed_variant),
+  ControlSelectedText("control_selected_text", R.string.theme_color_control_selected_text, isComponentRole = true),
+  ControlUnselectedText("control_unselected_text", R.string.theme_color_control_unselected_text, isComponentRole = true),
+  Progress("progress", R.string.theme_color_progress, isComponentRole = true),
   ;
 
   fun color(scheme: ColorScheme): Color =
@@ -111,10 +118,30 @@ enum class ThemeColorRole(
       OnSecondaryFixedVariant -> scheme.onSecondaryFixedVariant
       TertiaryFixed -> scheme.tertiaryFixed
       TertiaryFixedDim -> scheme.tertiaryFixedDim
+      ControlSelectedText -> scheme.onSecondaryContainer.withMinimumContrastAgainst(scheme.secondaryContainer)
+      ControlUnselectedText -> scheme.onSurface
+      Progress -> scheme.primary
       OnTertiaryFixed -> scheme.onTertiaryFixed
       OnTertiaryFixedVariant -> scheme.onTertiaryFixedVariant
     }
 }
+
+// App-specific roles must not change unrelated Material accents. The existing palette
+// serialization stores them like other overrides, and per-component fallbacks preserve old themes.
+internal val LocalThemeComponentOverrides = staticCompositionLocalOf<Map<ThemeColorRole, Color>> { emptyMap() }
+internal val LocalDarkThemeComponentOverrides = staticCompositionLocalOf<Map<ThemeColorRole, Color>> { emptyMap() }
+
+@Composable
+fun themeControlTextOverride(selected: Boolean): Color? =
+  LocalThemeComponentOverrides.current[if (selected) ThemeColorRole.ControlSelectedText else ThemeColorRole.ControlUnselectedText]
+
+@Composable
+fun themeControlTextColor(selected: Boolean, fallback: Color): Color =
+  themeControlTextOverride(selected) ?: fallback
+
+@Composable
+fun themeProgressColor(fallback: Color = MaterialTheme.colorScheme.primary): Color =
+  LocalThemeComponentOverrides.current[ThemeColorRole.Progress] ?: fallback
 
 internal fun ColorScheme.withOverrides(overrides: Map<ThemeColorRole, Color>): ColorScheme =
   copy(

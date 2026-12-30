@@ -54,6 +54,8 @@ import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColorState
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
+import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
+import app.gyrolet.mpvrx.ui.theme.withMinimumContrastAgainst
 import app.gyrolet.mpvrx.ui.tv.isTelevision
 
 /**
@@ -259,6 +261,7 @@ fun ExpressivePreferenceTile(
     modifier = modifier.fillMaxWidth(),
     shape = shape,
     color = containerColor,
+    contentColor = themeControlTextColor(selected, if (selected) colors.onSecondaryContainer.withMinimumContrastAgainst(colors.secondaryContainer) else colors.onSurface),
   ) {
     // The tile already owns the row surface and the 16dp group inset. Nested
     // ComposePreference rows (especially sliders) must not add another inset.
@@ -321,6 +324,7 @@ fun ExpressivePreferenceItem(
         ),
     shape = shape,
     color = color,
+    contentColor = themeControlTextColor(selected, if (selected) colors.onSecondaryContainer.withMinimumContrastAgainst(colors.secondaryContainer) else colors.onSurface),
   ) {
     content()
   }

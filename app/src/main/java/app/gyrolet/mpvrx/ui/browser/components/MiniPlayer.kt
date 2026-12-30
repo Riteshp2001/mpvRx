@@ -127,6 +127,7 @@ import app.gyrolet.mpvrx.ui.player.rememberMotionArtworkDrawable
 import app.gyrolet.mpvrx.ui.player.swipeUpToFullPlayer
 import app.gyrolet.mpvrx.ui.player.toObject
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import kotlinx.coroutines.Dispatchers
@@ -639,7 +640,7 @@ private fun MiniPlayerContent(
     fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
     connectionProgress = NavigationBarState.dockProgress,
   ) {
-    val progressColor = MaterialTheme.colorScheme.primary
+    val progressColor = themeProgressColor()
 
     // Audio Mini Player View
     Row(

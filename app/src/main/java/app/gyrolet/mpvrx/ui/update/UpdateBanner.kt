@@ -50,6 +50,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.Asset
 import app.gyrolet.mpvrx.domain.update.Release
 import app.gyrolet.mpvrx.ui.browser.components.browserHeaderColor
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.ui.icons.Icon as AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
@@ -90,7 +91,7 @@ fun UpdateBannerHost(
       animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180),
       label = "updateBannerProgress",
     )
-  val progressColor = MaterialTheme.colorScheme.primary
+  val progressColor = themeProgressColor()
   // Fade the fill with the banner on exit, while keeping the inset allocated.
   val fillVisibility by animateFloatAsState(
     targetValue = if (visibilityState.targetState) 1f else 0f,

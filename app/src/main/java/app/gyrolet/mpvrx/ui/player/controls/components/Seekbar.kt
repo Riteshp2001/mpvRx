@@ -117,6 +117,7 @@ import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberBackdrop
@@ -920,7 +921,7 @@ private fun SeekbarContent(
     // Shared by the seekbar track and the wave's front ribbon so the first layer always
     // matches the played-track colour instead of drifting apart from it. The white
     // seekbar preference (Rex) paints the played track white instead of the theme color.
-    val seekbarPlayedColor = if (whiteSeekBar) Color.White else MaterialTheme.colorScheme.primary
+    val seekbarPlayedColor = if (whiteSeekBar) Color.White else themeProgressColor()
     if (waveSeekbarActive) {
       val waveTrackHeight = if (seekbarStyle == SeekbarStyle.Wavy) 5.dp else overlayTrackHeight
       WaveVisualizerOverlay(
@@ -1249,7 +1250,7 @@ private fun NormalSeekbar(
   skipSpans: List<SeekbarSkipSpan> = emptyList(),
   isPaused: Boolean,
   isScrubbing: Boolean,
-  primaryColor: Color = MaterialTheme.colorScheme.primary,
+  primaryColor: Color = themeProgressColor(),
   loopStart: Float? = null,
   loopEnd: Float? = null,
   bufferDuration: Float? = null,
@@ -1371,7 +1372,7 @@ private fun SquigglySeekbar(
   loopEnd: Float? = null,
   bufferDuration: Float? = null,
   modifier: Modifier = Modifier,
-  primaryColor: Color = MaterialTheme.colorScheme.primary,
+  primaryColor: Color = themeProgressColor(),
 ) {
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
   val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
@@ -1795,7 +1796,7 @@ private fun SlimSeekbar(
   skipSpans: List<SeekbarSkipSpan> = emptyList(),
   isPaused: Boolean,
   isScrubbing: Boolean,
-  primaryColor: Color = MaterialTheme.colorScheme.primary,
+  primaryColor: Color = themeProgressColor(),
   loopStart: Float? = null,
   loopEnd: Float? = null,
   bufferDuration: Float? = null,
@@ -1916,7 +1917,7 @@ private fun LiquidSeekbar(
   skipSpans: List<SeekbarSkipSpan> = emptyList(),
   isPaused: Boolean,
   isScrubbing: Boolean,
-  primaryColor: Color = MaterialTheme.colorScheme.primary,
+  primaryColor: Color = themeProgressColor(),
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
   loopStart: Float? = null,
   loopEnd: Float? = null,
@@ -2182,7 +2183,7 @@ fun SeekbarStylePreview(
   useWavySeekbar: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
-  val primaryColor = MaterialTheme.colorScheme.primary
+  val primaryColor = themeProgressColor()
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
   val previewProgress = progress
 
@@ -2679,7 +2680,7 @@ fun StandardSeekbar(
   isPaused: Boolean = false,
   isScrubbing: Boolean = false,
   seekbarStyle: SeekbarStyle = SeekbarStyle.Standard,
-  primaryColor: Color = MaterialTheme.colorScheme.primary,
+  primaryColor: Color = themeProgressColor(),
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
   loopStart: Float? = null,
   loopEnd: Float? = null,
@@ -2710,7 +2711,7 @@ fun StandardSeekbar(
   isPaused: Boolean = false,
   isScrubbing: Boolean = false,
   seekbarStyle: SeekbarStyle = SeekbarStyle.Standard,
-  primaryColor: Color = MaterialTheme.colorScheme.primary,
+  primaryColor: Color = themeProgressColor(),
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
   loopStart: Float? = null,
   loopEnd: Float? = null,

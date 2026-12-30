@@ -40,6 +40,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.Release
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.ui.tv.tvScrollWhenFocusCannotMove
 import com.mikepenz.markdown.m3.Markdown
 import java.text.SimpleDateFormat
@@ -163,7 +164,7 @@ fun UpdateSheet(
         Text(stringResource(R.string.update_approval_required), style = MaterialTheme.typography.bodySmall)
       }
       if (state.isInstalling) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = themeProgressColor())
         Text(stringResource(R.string.update_preparing), style = MaterialTheme.typography.bodySmall)
       }
       if (state.queued) {
@@ -318,12 +319,12 @@ private fun DownloadProgressSection(progress: Float) {
     }
     Spacer(modifier = Modifier.height(8.dp))
     if (progress < 0f) {
-      LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = themeProgressColor())
     } else {
       LinearProgressIndicator(
         progress = { (progress / 100f).coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primary,
+        color = themeProgressColor(),
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
       )
     }

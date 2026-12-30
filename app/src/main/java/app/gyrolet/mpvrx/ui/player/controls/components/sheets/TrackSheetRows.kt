@@ -71,6 +71,7 @@ import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.connectedShape
+import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 
 /**
  * Shared Material 3 Expressive state colors for player selection sheets.
@@ -188,11 +189,14 @@ data class TrackBadge(
 
 @Composable
 internal fun trackInk(selected: Boolean): Color =
-  if (selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
-    MaterialTheme.colorScheme.onSecondaryContainer
-  } else {
-    MaterialTheme.colorScheme.onSurface
-  }
+  themeControlTextColor(
+    selected,
+    if (selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
+      MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+      MaterialTheme.colorScheme.onSurface
+    },
+  )
 
 @Composable
 internal fun trackSurface(selected: Boolean, pressed: Boolean = false): Color =
@@ -340,7 +344,7 @@ internal fun playbackSegmentColors() = with(MaterialTheme.colorScheme) {
     activeContentColor = trackInk(true),
     activeBorderColor = playerSheetOutlineColor(true) ?: onSurface.copy(alpha = 0.25f),
     inactiveContainerColor = playerSheetSelectionColor(false),
-    inactiveContentColor = onSurface,
+    inactiveContentColor = trackInk(false),
     inactiveBorderColor = playerSheetOutlineColor(false) ?: onSurface.copy(alpha = 0.12f),
   )
 }

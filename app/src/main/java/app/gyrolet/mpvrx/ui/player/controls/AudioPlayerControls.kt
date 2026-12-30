@@ -187,6 +187,7 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.ui.browser.dialogs.AddToPlaylistDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.toPlaylistCandidates
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.AnimatedIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -4331,7 +4332,7 @@ private fun DualPaneSidePanel(
         border = null,
         shape = RoundedCornerShape(12.dp),
         colors =
-          androidx.compose.material3.FilterChipDefaults.filterChipColors(
+          themedFilterChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -4345,7 +4346,7 @@ private fun DualPaneSidePanel(
         border = null,
         shape = RoundedCornerShape(12.dp),
         colors =
-          androidx.compose.material3.FilterChipDefaults.filterChipColors(
+          themedFilterChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,

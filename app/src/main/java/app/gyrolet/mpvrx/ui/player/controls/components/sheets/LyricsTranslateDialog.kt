@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -49,6 +48,7 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetSearchField
 import app.gyrolet.mpvrx.presentation.components.TrackShape
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
@@ -289,13 +289,13 @@ fun LyricsTranslateDialog(
 @Composable
 private fun displayModeChipColors() =
   if (LocalPlayerGlassSurfaceActive.current) {
-    FilterChipDefaults.filterChipColors(
+    themedFilterChipColors(
       containerColor = playerSheetSelectionColor(false),
       selectedContainerColor = playerSheetSelectionColor(true),
       selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
     )
   } else {
-    FilterChipDefaults.filterChipColors(
+    themedFilterChipColors(
       selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
       selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
     )

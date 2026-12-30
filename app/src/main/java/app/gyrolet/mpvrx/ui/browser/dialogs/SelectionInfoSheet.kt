@@ -101,6 +101,7 @@ import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.storage.VideoScanUtils
@@ -507,7 +508,7 @@ private fun SelectionInfoPage(
               verticalArrangement = Arrangement.spacedBy(20.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+              LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = themeProgressColor())
               Text(
                 stringResource(R.string.selection_info_scanning, scannedFolders, selection.folders.size),
                 style = MaterialTheme.typography.bodyLarge,

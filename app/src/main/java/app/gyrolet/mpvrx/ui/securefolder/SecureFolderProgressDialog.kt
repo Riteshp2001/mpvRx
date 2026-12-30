@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.database.repository.SecureFolderRepository
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 
 /**
  * Progress UI shown while a restore / delete-forever / move-in batch is running, driven by
@@ -62,6 +63,7 @@ fun SecureFolderProgressDialog(
         LinearProgressIndicator(
           progress = { progress.overallProgress.coerceIn(0f, 1f) },
           modifier = Modifier.fillMaxWidth(),
+          color = themeProgressColor(),
         )
         val totalFiles = progress.totalFiles
         Text(

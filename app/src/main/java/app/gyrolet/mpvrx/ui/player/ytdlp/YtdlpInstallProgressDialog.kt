@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 
 /**
  * Progress UI shown while [YtdlpManager.runInstall] runs, triggered from
@@ -51,7 +52,7 @@ fun YtdlpInstallProgressDialog(
     title = { Text(stringResource(R.string.ytdlp_installing)) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (error == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        if (error == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = themeProgressColor())
         if (lastLogLine.isNotBlank()) {
           Text(
             lastLogLine,

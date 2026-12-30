@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import androidx.compose.material3.SliderDefaults
 import app.gyrolet.mpvrx.presentation.components.PlaybackOverlayTheme
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
@@ -88,6 +89,7 @@ import app.gyrolet.mpvrx.ui.player.screenshot.FrameCaptureUnavailableException
 import app.gyrolet.mpvrx.ui.player.screenshot.ScreenshotSaver
 import app.gyrolet.mpvrx.ui.player.screenshot.ScreenshotSettings
 import app.gyrolet.mpvrx.ui.theme.spacing
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -760,6 +762,11 @@ private fun FrameReviewOverlay(
             onSeekToFrame(userSliderFrame, true)
           },
           valueRange = 0f..lastFrame.coerceAtLeast(1).toFloat(),
+          colors =
+            SliderDefaults.colors(
+              thumbColor = themeProgressColor(),
+              activeTrackColor = themeProgressColor(),
+            ),
           enabled = totalFrames > 1 && duration > 0.0 && !isSnapshotLoading && !isSaveSnapshotLoading,
           modifier =
             Modifier

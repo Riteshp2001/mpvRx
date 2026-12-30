@@ -2066,7 +2066,7 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="pref_appearance_custom_theme_preview">Prévia</string>
   <string name="pref_appearance_custom_theme_name_required">Digite um nome para o tema</string>
   <string name="pref_appearance_custom_theme_name_duplicate">Já existe um tema com esse nome</string>
-  <string name="pref_appearance_custom_theme_hex_invalid">Use uma cor hexadecimal como #6750A4</string>
+  <string name="pref_appearance_custom_theme_hex_invalid">Use #RRGGBB ou #AARRGGBB (por exemplo, #6750A4 ou #806750A4)</string>
   <string name="pref_appearance_custom_wallpaper_gesture_hint">Arraste para reposicionar. Faça pinça para ampliar.</string>
   <string name="pref_appearance_custom_wallpaper_reset">Redefinir</string>
   <string name="pref_appearance_custom_theme_light_secondary">Cor secundária clara</string><string name="pref_appearance_custom_theme_dark_secondary">Cor secundária escura</string><string name="pref_appearance_custom_theme_light_tertiary">Cor terciária clara</string><string name="pref_appearance_custom_theme_dark_tertiary">Cor terciária escura</string>
@@ -3561,4 +3561,23 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="pref_subtitles_match_size_portrait_summary">No modo retrato, dimensiona as legendas pelo vídeo em vez da janela alta, evitando legendas de texto muito grandes</string>
   <string name="pref_subtitles_inside_video_title">Manter legendas dentro do vídeo</string>
   <string name="pref_subtitles_inside_video_summary">Coloca as legendas sobre a imagem, em vez das barras pretas, nos modos retrato e paisagem. Útil para legendas SRT</string>
+  <string name="theme_color_control_selected_text">Texto dos controles selecionados</string>
+  <string name="theme_color_control_unselected_text">Texto dos controles não selecionados</string>
+  <string name="theme_color_progress">Cor do progresso</string>
+  <string name="pref_appearance_custom_theme_controls">Controles e progresso</string>
+  <string name="pref_appearance_custom_theme_controls_desc">Personalize separadamente os rótulos dos controles e a cor dos indicadores de progresso.</string>
+  <string name="pref_appearance_custom_theme_automatic">Automático</string>
+  <string name="pref_appearance_custom_theme_group_buttons">Botões e destaques</string>
+  <string name="pref_appearance_custom_theme_group_surfaces">Fundos e texto</string>
+  <string name="pref_appearance_custom_theme_group_borders">Bordas e sobreposições</string>
+  <string name="pref_appearance_custom_theme_group_errors">Erros</string>
+  <string name="pref_appearance_custom_theme_group_fixed">Destaques fixos</string>
+  <string name="pref_appearance_custom_theme_reset_auto">Restaurar automático</string>
+  <string name="pref_appearance_custom_theme_progress_preview">Prévia do progresso</string>
+  <string name="pref_appearance_custom_theme_share">Compartilhar tema</string>
+  <string name="pref_appearance_custom_theme_import">Importar tema</string>
+  <string name="pref_appearance_custom_theme_import_hint">Cole um tema compartilhado pelo mpvRx.</string>
+  <string name="pref_appearance_custom_theme_import_invalid">Tema do mpvRx inválido ou não compatível.</string>
+  <string name="pref_appearance_custom_theme_import_success">Tema importado</string>
+  <string name="pref_appearance_custom_theme_share_failed">Não foi possível compartilhar este tema.</string>
 </resources>

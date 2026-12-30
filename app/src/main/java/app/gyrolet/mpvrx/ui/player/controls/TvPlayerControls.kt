@@ -91,6 +91,7 @@ import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.controls.components.AnimatedPlayPauseIcon
 import app.gyrolet.mpvrx.ui.player.controls.components.PlaybackFormatBadgeRow
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import kotlin.math.abs
@@ -456,7 +457,7 @@ private fun TvSeekBar(
     tween(160),
     label = "tv_seekbar_track",
   )
-  val accent = MaterialTheme.colorScheme.primary
+  val accent = themeProgressColor()
   val description = stringResource(R.string.tv_player_seek_bar)
   // This is observed only while the seekbar is composed. Read its value in draw, not in the
   // full player composition, so cache updates do not wake the controls while they are hidden.

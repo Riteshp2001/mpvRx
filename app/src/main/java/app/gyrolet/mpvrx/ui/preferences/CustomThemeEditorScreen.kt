@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
@@ -113,7 +115,7 @@ data class CustomThemeEditorScreen(
     var editorMode by rememberSaveable { mutableStateOf(CustomThemeEditorMode.Light) }
     var selectedKey by rememberSaveable { mutableStateOf("primary") }
     var showValidationErrors by rememberSaveable { mutableStateOf(false) }
-    var advancedExpanded by rememberSaveable(themeName) { mutableStateOf(selectedKey.startsWith("override_")) }
+    var advancedExpanded by rememberSaveable(themeName) { mutableStateOf(false) }
     val baseOptions =
       remember(context, savedThemes) {
         AppTheme.entries.map { theme ->
@@ -143,14 +145,21 @@ data class CustomThemeEditorScreen(
     val canSave = trimmedName.isNotBlank() && !duplicateName && invalidLightKey == null && invalidDarkKey == null
     val previewTheme = initialTheme.withEditorColors(trimmedName, lightColors, darkColors)
     val colors = if (editorMode.isDark) darkColors else lightColors
-    val fields = editorFields()
-    val paletteFields = fields.take(4)
-    val advancedFields = fields.drop(4)
+    val fields = remember { editorFields() }
+    val paletteFields = fields.filter { it.role == null }
+    val componentFields = fields.filter { it.role?.isComponentRole == true }
+    val advancedFields = fields.filter { it.group != null }
     val selectedField = fields.firstOrNull { it.key == selectedKey } ?: fields.first()
-    val selectedRole = ThemeColorRole.entries.firstOrNull { "override_${it.key}" == selectedField.key }
+    val selectedRole = selectedField.role
+    val advancedGroup = selectedField.group ?: ThemeEditorGroup.Buttons
     // Edit the underlying dark palette even while previewing the AMOLED surface treatment.
     val editScheme = if (editorMode.isDark) previewTheme.darkColorScheme() else previewTheme.lightColorScheme()
+    val displayScheme =
+      if (editorMode.isDark) previewTheme.darkColorScheme(editorMode == CustomThemeEditorMode.Amoled) else editScheme
     val selectedHex = colors[selectedField.key] ?: selectedRole!!.color(editScheme).toEditorHex()
+
+    fun ThemeColorRole.previewColor(): Color =
+      colors["override_$key"]?.let(::parseThemeColor) ?: color(displayScheme)
 
     fun updateColors(updated: HashMap<String, String>) {
       if (editorMode.isDark) darkColors = updated else lightColors = updated
@@ -197,7 +206,7 @@ data class CustomThemeEditorScreen(
                       selectedKey = invalidDarkKey
                     }
                   }
-                  advancedExpanded = selectedKey.startsWith("override_")
+                  advancedExpanded = advancedFields.any { it.key == selectedKey }
                 }
                 scope.launch { listState.animateScrollToItem(if (invalidName) 0 else 3) }
                 return@TextButton
@@ -337,10 +346,49 @@ data class CustomThemeEditorScreen(
                   }
                 }
               }
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  stringResource(R.string.pref_appearance_custom_theme_controls),
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.SemiBold,
+                  modifier = Modifier.padding(top = 12.dp),
+                )
+                Text(
+                  stringResource(R.string.pref_appearance_custom_theme_controls_desc),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Column(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+                ) {
+                  componentFields.forEachIndexed { index, field ->
+                    val role = requireNotNull(field.role)
+                    ThemeComponentColorRow(
+                      role = role,
+                      scheme = displayScheme,
+                      color = role.previewColor(),
+                      valueLabel = colors[field.key] ?: stringResource(R.string.pref_appearance_custom_theme_automatic),
+                      selected = field.key == selectedField.key,
+                      onClick = {
+                        selectedKey = field.key
+                        advancedExpanded = false
+                        scope.launch { listState.animateScrollToItem(3) }
+                      },
+                      index = index,
+                      itemCount = componentFields.size,
+                    )
+                  }
+                }
+              }
               TextButton(
                 onClick = {
                   advancedExpanded = !advancedExpanded
-                  selectedKey = if (advancedExpanded) advancedFields.first().key else paletteFields.first().key
+                  if (advancedExpanded) {
+                    selectedKey = advancedFields.first { it.group == advancedGroup }.key
+                  } else if (selectedField.group != null) {
+                    selectedKey = paletteFields.first().key
+                  }
                 },
                 modifier = Modifier.fillMaxWidth(),
               ) {
@@ -355,54 +403,85 @@ data class CustomThemeEditorScreen(
               }
               if (advancedExpanded) {
                 AppComboBox(
-                  options = advancedFields,
-                  selected = selectedField,
-                  onSelect = { selectedKey = it.key },
+                  options = ThemeEditorGroup.entries,
+                  selected = advancedGroup,
+                  onSelect = { group -> selectedKey = advancedFields.first { it.group == group }.key },
+                  optionLabel = { stringResource(it.titleRes) },
+                  modifier = Modifier.fillMaxWidth(),
+                  label = stringResource(R.string.pref_appearance_custom_theme_advanced),
+                )
+                AppComboBox(
+                  options = advancedFields.filter { it.group == advancedGroup },
+                  selected = selectedField.takeIf { it.group == advancedGroup },
+                  onSelect = {
+                    selectedKey = it.key
+                    scope.launch { listState.animateScrollToItem(3) }
+                  },
                   optionLabel = { stringResource(it.titleRes) },
                   modifier = Modifier.fillMaxWidth(),
                   leadingIcon = {
-                    selectedRole?.let { ThemeRoleSwatch(it, editScheme, parseThemeColor(selectedHex)) }
+                    selectedRole?.takeUnless { it.isComponentRole }?.let {
+                      ThemeRoleSwatch(it, displayScheme, parseThemeColor(selectedHex))
+                    }
+                  },
+                  optionSupportingText = { field ->
+                    colors[field.key] ?: stringResource(R.string.pref_appearance_custom_theme_automatic)
                   },
                   optionLeadingIcon = { field ->
-                    val role = ThemeColorRole.entries.first { "override_${it.key}" == field.key }
-                    ThemeRoleSwatch(
-                      role,
-                      editScheme,
-                      colors[field.key]?.let(::parseThemeColor) ?: role.color(editScheme),
-                    )
+                    val role = requireNotNull(field.role)
+                    ThemeRoleSwatch(role, displayScheme, role.previewColor())
                   },
                 )
-                if (colors.keys.any { it.startsWith("override_") }) {
-                  TextButton(
-                    onClick = { updateColors(HashMap(colors.filterKeys { !it.startsWith("override_") })) },
-                    modifier = Modifier.align(Alignment.End),
-                  ) {
-                    Text(stringResource(R.string.pref_appearance_custom_theme_reset_all))
-                  }
+              }
+              if (advancedExpanded && colors.keys.any { it.startsWith("override_") }) {
+                TextButton(
+                  onClick = { updateColors(HashMap(colors.filterKeys { !it.startsWith("override_") })) },
+                  modifier = Modifier.align(Alignment.End),
+                ) {
+                  Text(stringResource(R.string.pref_appearance_custom_theme_reset_all))
                 }
               }
             }
           }
           item(key = "color") {
-            ThemeColorEditor(
-              title = stringResource(selectedField.titleRes),
-              hex = selectedHex,
-              onHexChange = { value ->
-                updateColors(
-                  HashMap(colors).apply {
-                    put(selectedField.key, value)
-                    if (!selectedField.key.startsWith("override_")) remove("override_${selectedField.key}")
-                  },
+            Column(
+              modifier = Modifier.fillMaxWidth(),
+              verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              if (selectedRole?.isComponentRole == true) {
+                ThemeControlsPreview(
+                  scheme = displayScheme,
+                  selectedText = ThemeColorRole.ControlSelectedText.previewColor(),
+                  unselectedText = ThemeColorRole.ControlUnselectedText.previewColor(),
+                  unselectedSummaryText =
+                    colors["override_${ThemeColorRole.ControlUnselectedText.key}"]?.let(::parseThemeColor)
+                      ?: displayScheme.onSurfaceVariant,
+                  progressColor = ThemeColorRole.Progress.previewColor(),
                 )
-              },
-              showValidationError = showValidationErrors,
-            )
-            if (selectedRole != null && colors.containsKey(selectedField.key)) {
-              TextButton(
-                onClick = { updateColors(HashMap(colors).apply { remove(selectedField.key) }) },
-                modifier = Modifier.fillMaxWidth(),
-              ) {
-                Text(stringResource(R.string.pref_appearance_custom_theme_reset_color))
+              }
+              ThemeColorEditor(
+                title = stringResource(selectedField.titleRes),
+                hex = selectedHex,
+                role = selectedRole,
+                scheme = displayScheme,
+                automatic = selectedRole != null && !colors.containsKey(selectedField.key),
+                onHexChange = { value ->
+                  updateColors(
+                    HashMap(colors).apply {
+                      put(selectedField.key, value)
+                      if (!selectedField.key.startsWith("override_")) remove("override_${selectedField.key}")
+                    },
+                  )
+                },
+                showValidationError = showValidationErrors,
+              )
+              if (selectedRole != null && colors.containsKey(selectedField.key)) {
+                TextButton(
+                  onClick = { updateColors(HashMap(colors).apply { remove(selectedField.key) }) },
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  Text(stringResource(R.string.pref_appearance_custom_theme_reset_auto))
+                }
               }
             }
           }
@@ -458,6 +537,156 @@ private fun ThemePaletteColor(
 }
 
 @Composable
+private fun ThemeComponentColorRow(
+  role: ThemeColorRole,
+  scheme: ColorScheme,
+  color: Color,
+  valueLabel: String,
+  selected: Boolean,
+  onClick: () -> Unit,
+  index: Int,
+  itemCount: Int,
+) {
+  val shape = rememberConnectedShape(index, itemCount, ConnectedLayout.Vertical, tokens = AppConnectedControlShapeTokens)
+  Surface(
+    modifier = Modifier.fillMaxWidth().clip(shape).selectable(selected, role = Role.RadioButton, onClick = onClick),
+    shape = shape,
+    color =
+      if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+    contentColor =
+      if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+    border =
+      BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+  ) {
+    Row(
+      modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      ThemeRoleSwatch(role, scheme, color)
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        Text(stringResource(role.titleRes), style = MaterialTheme.typography.titleSmall)
+        Text(valueLabel, style = MaterialTheme.typography.bodySmall)
+      }
+      Icon(Icons.RoundedFilled.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp))
+    }
+  }
+}
+
+@Composable
+private fun ThemeControlsPreview(
+  scheme: ColorScheme,
+  selectedText: Color,
+  unselectedText: Color,
+  unselectedSummaryText: Color,
+  progressColor: Color,
+) {
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(16.dp))
+        .background(scheme.surface)
+        .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp))
+        .padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text(
+      stringResource(R.string.pref_appearance_custom_theme_preview),
+      style = MaterialTheme.typography.titleSmall,
+      color = scheme.onSurface,
+    )
+    Column(
+      verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+      modifier = Modifier.clearAndSetSemantics {},
+    ) {
+      ThemeTogglePreviewRow(
+        scheme = scheme,
+        selected = true,
+        textColor = selectedText,
+        summaryColor = selectedText,
+        label = stringResource(R.string.pref_appearance_amoled_mode_title),
+        summary = stringResource(R.string.pref_appearance_amoled_mode_summary),
+      )
+      ThemeTogglePreviewRow(
+        scheme = scheme,
+        selected = false,
+        textColor = unselectedText,
+        summaryColor = unselectedSummaryText,
+        label = stringResource(R.string.pref_appearance_enable_bounce_animation_title),
+        summary = stringResource(R.string.pref_appearance_enable_bounce_animation_summary),
+      )
+    }
+    Text(
+      stringResource(R.string.pref_appearance_custom_theme_progress_preview),
+      color = scheme.onSurfaceVariant,
+      style = MaterialTheme.typography.bodySmall,
+    )
+    Box(
+      Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(scheme.surfaceVariant).clearAndSetSemantics {},
+    ) {
+      Box(Modifier.fillMaxWidth(0.65f).height(6.dp).clip(CircleShape).background(progressColor))
+    }
+  }
+}
+
+@Composable
+private fun ThemeTogglePreviewRow(
+  scheme: ColorScheme,
+  selected: Boolean,
+  textColor: Color,
+  summaryColor: Color,
+  label: String,
+  summary: String,
+) {
+  val shape =
+    rememberConnectedShape(
+      index = if (selected) 0 else 1,
+      itemCount = 2,
+      layout = ConnectedLayout.Vertical,
+      tokens = AppConnectedControlShapeTokens,
+    )
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .clip(shape)
+        .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow)
+        .padding(horizontal = 10.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Column(
+      modifier = Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Text(label, color = textColor, style = MaterialTheme.typography.labelLarge)
+      Text(summary, color = summaryColor, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    Box(
+      modifier =
+        Modifier
+          .size(width = 32.dp, height = 20.dp)
+          .clip(CircleShape)
+          .background(if (selected) scheme.primary else scheme.surfaceContainerHighest)
+          .border(1.dp, if (selected) scheme.primary else scheme.outline, CircleShape)
+          .padding(3.dp),
+      contentAlignment = if (selected) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+      Box(
+        Modifier
+          .size(14.dp)
+          .clip(CircleShape)
+          .background(if (selected) scheme.onPrimary else scheme.outline),
+      )
+    }
+  }
+}
+
+@Composable
 private fun ThemeColorSwatch(
   color: Color?,
   modifier: Modifier = Modifier,
@@ -490,7 +719,19 @@ private fun ThemeRoleSwatch(
   role: ThemeColorRole,
   scheme: ColorScheme,
   color: Color?,
+  swatchSize: Dp = 36.dp,
 ) {
+  if (role == ThemeColorRole.Progress) {
+    Box(
+      Modifier.size(swatchSize).clearAndSetSemantics {},
+      contentAlignment = Alignment.Center,
+    ) {
+      Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(scheme.surfaceVariant)) {
+        Box(Modifier.fillMaxWidth(0.65f).height(5.dp).clip(CircleShape).background(color ?: scheme.error))
+      }
+    }
+    return
+  }
   val background =
     when (role) {
       ThemeColorRole.OnPrimary -> scheme.primary
@@ -508,15 +749,17 @@ private fun ThemeRoleSwatch(
       ThemeColorRole.OnPrimaryFixed, ThemeColorRole.OnPrimaryFixedVariant -> scheme.primaryFixed
       ThemeColorRole.OnSecondaryFixed, ThemeColorRole.OnSecondaryFixedVariant -> scheme.secondaryFixed
       ThemeColorRole.OnTertiaryFixed, ThemeColorRole.OnTertiaryFixedVariant -> scheme.tertiaryFixed
+      ThemeColorRole.ControlSelectedText -> scheme.secondaryContainer
+      ThemeColorRole.ControlUnselectedText -> scheme.surfaceContainerHigh
       else -> null
     }
   if (background == null) {
-    ThemeColorSwatch(color, Modifier.size(24.dp))
+    ThemeColorSwatch(color, Modifier.size(swatchSize))
   } else {
     val shape = RoundedCornerShape(6.dp)
     Box(
       Modifier
-        .size(36.dp)
+        .size(swatchSize)
         .clip(shape)
         .background(background)
         .clearAndSetSemantics {}
@@ -551,9 +794,31 @@ private data class ThemeBaseOption(
   @StringRes val titleRes: Int? = null,
 )
 
+private enum class ThemeEditorGroup(
+  @StringRes val titleRes: Int,
+) {
+  Buttons(R.string.pref_appearance_custom_theme_group_buttons),
+  Surfaces(R.string.pref_appearance_custom_theme_group_surfaces),
+  Borders(R.string.pref_appearance_custom_theme_group_borders),
+  Errors(R.string.pref_appearance_custom_theme_group_errors),
+  Fixed(R.string.pref_appearance_custom_theme_group_fixed),
+}
+
+private fun ThemeColorRole.editorGroup(): ThemeEditorGroup? =
+  when {
+    isComponentRole -> null
+    "fixed" in key -> ThemeEditorGroup.Fixed
+    "error" in key -> ThemeEditorGroup.Errors
+    key.startsWith("outline") || key == "scrim" || key == "surface_tint" -> ThemeEditorGroup.Borders
+    "surface" in key || "background" in key -> ThemeEditorGroup.Surfaces
+    else -> ThemeEditorGroup.Buttons
+  }
+
 private data class ThemeEditorField(
   val key: String,
   @StringRes val titleRes: Int,
+  val role: ThemeColorRole? = null,
+  val group: ThemeEditorGroup? = null,
 )
 
 private fun editorFields(): List<ThemeEditorField> =
@@ -565,7 +830,7 @@ private fun editorFields(): List<ThemeEditorField> =
   ) +
     ThemeColorRole.entries
       .filterNot { it in listOf(ThemeColorRole.Primary, ThemeColorRole.Secondary, ThemeColorRole.Tertiary) }
-      .map { ThemeEditorField("override_${it.key}", it.titleRes) }
+      .map { ThemeEditorField("override_${it.key}", it.titleRes, role = it, group = it.editorGroup()) }
 
 private fun CustomThemeDefinition.editorColors(dark: Boolean): HashMap<String, String> =
   hashMapOf(
@@ -623,6 +888,9 @@ private fun AppTheme.editorDefinition(context: android.content.Context): CustomT
 private fun ThemeColorEditor(
   title: String,
   hex: String,
+  role: ThemeColorRole?,
+  scheme: ColorScheme,
+  automatic: Boolean,
   onHexChange: (String) -> Unit,
   showValidationError: Boolean,
 ) {
@@ -639,29 +907,39 @@ private fun ThemeColorEditor(
       horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      ThemeColorSwatch(color, Modifier.size(42.dp))
+      if (role != null) {
+        ThemeRoleSwatch(role, scheme, color, swatchSize = 42.dp)
+      } else {
+        ThemeColorSwatch(color, Modifier.size(42.dp))
+      }
       OutlinedTextField(
         value = hex,
         onValueChange = { value -> onHexChange(normalizeHexInput(value)) },
         modifier = Modifier.weight(1f),
         label = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingText =
-          if (invalid) ({ Text(stringResource(R.string.pref_appearance_custom_theme_hex_invalid)) }) else null,
+          when {
+            invalid -> ({ Text(stringResource(R.string.pref_appearance_custom_theme_hex_invalid)) })
+            automatic -> ({ Text(stringResource(R.string.pref_appearance_custom_theme_automatic)) })
+            else -> null
+          },
         isError = invalid,
         singleLine = true,
       )
     }
     ExpressiveColorPicker(
       color = argb,
-      onColorChange = { onHexChange(it.toOpaqueHex()) },
-      showAlpha = false,
+      onColorChange = { onHexChange(it.toEditorHex()) },
+      showAlpha = true,
     )
   }
 }
 
+private val themeHexPattern = Regex("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
+
 private fun parseThemeColor(value: String): Color? {
   val normalized = value.trim()
-  if (!normalized.matches(Regex("^#[0-9A-Fa-f]{6}$"))) return null
+  if (!normalized.matches(themeHexPattern)) return null
   return runCatching { Color(AndroidColor.parseColor(normalized)) }.getOrNull()
 }
 
@@ -669,12 +947,15 @@ private fun normalizeHexInput(value: String): String {
   val digits =
     value
       .filter { character ->
-        character.isDigit() || character.uppercaseChar() in 'A'..'F'
-      }.take(6)
+        character in '0'..'9' || character.uppercaseChar() in 'A'..'F'
+      }.take(8)
       .uppercase()
   return if (digits.isEmpty()) "" else "#$digits"
 }
 
-private fun Color.toEditorHex(): String = toArgb().toOpaqueHex()
+private fun Color.toEditorHex(): String = toArgb().toEditorHex()
 
-private fun Int.toOpaqueHex(): String = "#%06X".format(this and 0x00FFFFFF)
+// Keep the familiar RGB display for opaque colors, but retain existing alpha values unchanged.
+// Android's eight-digit form is ARGB (alpha first), consistent with theme serialization.
+private fun Int.toEditorHex(): String =
+  if ((this ushr 24) == 0xFF) "#%06X".format(this and 0x00FFFFFF) else "#%08X".format(this)

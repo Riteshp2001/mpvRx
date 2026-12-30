@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -62,8 +64,10 @@ fun ThemePicker(
   amoledMode: Boolean,
   onThemeSelected: (AppTheme, Offset) -> Unit,
   onAddCustomTheme: () -> Unit,
+  onImportCustomTheme: () -> Unit,
   onCustomThemeSelected: (CustomThemeDefinition, Offset) -> Unit,
   onEditCustomTheme: (String) -> Unit,
+  onShareCustomTheme: (CustomThemeDefinition) -> Unit,
   onDeleteCustomTheme: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -87,12 +91,21 @@ fun ThemePicker(
   Column(
     modifier = modifier.fillMaxWidth(),
   ) {
-    Text(
-      text = stringResource(R.string.pref_appearance_theme_picker_label),
-      style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.primary,
-      modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-    )
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(
+        text = stringResource(R.string.pref_appearance_theme_picker_label),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.weight(1f),
+      )
+      TextButton(onClick = onImportCustomTheme) {
+        Text(stringResource(R.string.pref_appearance_custom_theme_import))
+      }
+    }
 
     LazyRow(
       modifier = Modifier.fillMaxWidth().tvFocusGroup(),
@@ -140,6 +153,11 @@ fun ThemePicker(
                 icon = Icons.RoundedFilled.Edit,
                 contentDescription = stringResource(R.string.pref_appearance_custom_theme_edit),
                 onClick = { onEditCustomTheme(theme.name) },
+              )
+              ThemeCardAction(
+                icon = Icons.RoundedFilled.Share,
+                contentDescription = stringResource(R.string.pref_appearance_custom_theme_share),
+                onClick = { onShareCustomTheme(theme) },
               )
               ThemeCardAction(
                 icon = Icons.RoundedFilled.Delete,

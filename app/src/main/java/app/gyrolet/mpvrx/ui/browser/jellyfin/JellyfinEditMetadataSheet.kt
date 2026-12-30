@@ -84,6 +84,7 @@ import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.repository.JellyfinRepository
 import app.gyrolet.mpvrx.ui.components.AppToast
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
@@ -905,6 +906,7 @@ fun JellyfinEditMetadataSheet(
                 LOCKABLE_FIELDS.forEach { field ->
                   val isLocked = current.lockedFields.any { it.equals(field, ignoreCase = true) }
                   FilterChip(
+                    colors = themedFilterChipColors(),
                     selected = isLocked,
                     onClick = {
                       val next =

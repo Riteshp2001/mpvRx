@@ -147,6 +147,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAppBackgroundBackdrop
+import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 import app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor
 import app.gyrolet.mpvrx.ui.tv.RegisterTvContentFocus
 import app.gyrolet.mpvrx.ui.tv.TvEdgeToEdgeScreen
@@ -1234,9 +1235,9 @@ internal fun ExpressivePillNavigationBar(
 
   val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
   val accentColor = MaterialTheme.colorScheme.primary
-  val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+  val mutedColor = themeControlTextColor(false, MaterialTheme.colorScheme.onSurfaceVariant)
   val selectedSurface = MaterialTheme.colorScheme.secondaryContainer
-  val selectedContent = MaterialTheme.colorScheme.onSecondaryContainer
+  val selectedContent = themeControlTextColor(true, MaterialTheme.colorScheme.onSecondaryContainer)
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(

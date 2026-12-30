@@ -2085,7 +2085,7 @@
   <string name="pref_appearance_custom_wallpaper_preview_locked">Предпросмотр заблокирован</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Предпросмотр разблокирован</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">Настроить обои</string><string name="pref_appearance_custom_wallpaper_zoom">Масштаб</string><string name="pref_appearance_custom_wallpaper_horizontal">Горизонтальное положение</string><string name="pref_appearance_custom_wallpaper_vertical">Вертикальное положение</string><string name="pref_appearance_custom_wallpaper_save">Сохранить обои</string>
-  <string name="pref_appearance_custom_theme_new">Новая пользовательская тема</string><string name="pref_appearance_custom_theme_edit_title">Изменить пользовательскую тему</string><string name="pref_appearance_custom_theme_preview">Предпросмотр</string><string name="pref_appearance_custom_theme_name_required">Введите название темы</string><string name="pref_appearance_custom_theme_name_duplicate">Тема с таким названием уже существует</string><string name="pref_appearance_custom_theme_hex_invalid">Используйте HEX-цвет, например #6750A4</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Перетаскивайте для смещения. Сведите пальцы для масштаба.</string><string name="pref_appearance_custom_wallpaper_reset">Сбросить</string>
+  <string name="pref_appearance_custom_theme_new">Новая пользовательская тема</string><string name="pref_appearance_custom_theme_edit_title">Изменить пользовательскую тему</string><string name="pref_appearance_custom_theme_preview">Предпросмотр</string><string name="pref_appearance_custom_theme_name_required">Введите название темы</string><string name="pref_appearance_custom_theme_name_duplicate">Тема с таким названием уже существует</string><string name="pref_appearance_custom_theme_hex_invalid">Используйте #RRGGBB или #AARRGGBB (например, #6750A4 или #806750A4)</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Перетаскивайте для смещения. Сведите пальцы для масштаба.</string><string name="pref_appearance_custom_wallpaper_reset">Сбросить</string>
   <string name="pref_appearance_custom_theme_light_secondary">Светлый дополнительный цвет</string><string name="pref_appearance_custom_theme_dark_secondary">Тёмный дополнительный цвет</string><string name="pref_appearance_custom_theme_light_tertiary">Светлый третичный цвет</string><string name="pref_appearance_custom_theme_dark_tertiary">Тёмный третичный цвет</string>
   <string name="pref_appearance_custom_wallpaper_fit">Вписать</string><string name="pref_appearance_custom_wallpaper_fill">Заполнить</string><string name="pref_appearance_custom_wallpaper_replace_action">Заменить</string>  <string name="pref_appearance_custom_wallpaper_use_colors">Использовать цвета обоев</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">Создать тему приложения на основе цветов этих обоев</string>
@@ -3604,4 +3604,23 @@
   <string name="pref_subtitles_match_size_portrait_summary">В портретном режиме размер субтитров определяется видео, а не высоким окном, чтобы текстовые субтитры не были слишком крупными</string>
   <string name="pref_subtitles_inside_video_title">Размещать субтитры внутри видео</string>
   <string name="pref_subtitles_inside_video_summary">Показывать субтитры на изображении вместо чёрных полос в портретном и альбомном режимах. Полезно для субтитров SRT</string>
+  <string name="theme_color_control_selected_text">Текст выбранных элементов</string>
+  <string name="theme_color_control_unselected_text">Текст невыбранных элементов</string>
+  <string name="theme_color_progress">Цвет прогресса</string>
+  <string name="pref_appearance_custom_theme_controls">Элементы управления и прогресс</string>
+  <string name="pref_appearance_custom_theme_controls_desc">Настройте отдельно цвет подписей элементов управления и индикаторов прогресса.</string>
+  <string name="pref_appearance_custom_theme_automatic">Автоматически</string>
+  <string name="pref_appearance_custom_theme_group_buttons">Кнопки и акценты</string>
+  <string name="pref_appearance_custom_theme_group_surfaces">Фоны и текст</string>
+  <string name="pref_appearance_custom_theme_group_borders">Границы и наложения</string>
+  <string name="pref_appearance_custom_theme_group_errors">Ошибки</string>
+  <string name="pref_appearance_custom_theme_group_fixed">Фиксированные акценты</string>
+  <string name="pref_appearance_custom_theme_reset_auto">Сбросить на автоматический</string>
+  <string name="pref_appearance_custom_theme_progress_preview">Предпросмотр прогресса</string>
+  <string name="pref_appearance_custom_theme_share">Поделиться темой</string>
+  <string name="pref_appearance_custom_theme_import">Импортировать тему</string>
+  <string name="pref_appearance_custom_theme_import_hint">Вставьте тему, которой поделились из mpvRx.</string>
+  <string name="pref_appearance_custom_theme_import_invalid">Недействительная или неподдерживаемая тема mpvRx.</string>
+  <string name="pref_appearance_custom_theme_import_success">Тема импортирована</string>
+  <string name="pref_appearance_custom_theme_share_failed">Не удалось поделиться этой темой.</string>
 </resources>

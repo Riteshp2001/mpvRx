@@ -2061,7 +2061,7 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Vorschau gesperrt</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Vorschau entsperrt</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">Hintergrundbild anpassen</string><string name="pref_appearance_custom_wallpaper_zoom">Zoom</string><string name="pref_appearance_custom_wallpaper_horizontal">Horizontale Position</string><string name="pref_appearance_custom_wallpaper_vertical">Vertikale Position</string><string name="pref_appearance_custom_wallpaper_save">Hintergrundbild speichern</string>
-  <string name="pref_appearance_custom_theme_new">Neues benutzerdefiniertes Design</string><string name="pref_appearance_custom_theme_edit_title">Benutzerdefiniertes Design bearbeiten</string><string name="pref_appearance_custom_theme_preview">Vorschau</string><string name="pref_appearance_custom_theme_name_required">Designnamen eingeben</string><string name="pref_appearance_custom_theme_name_duplicate">Ein Design mit diesem Namen ist bereits vorhanden</string><string name="pref_appearance_custom_theme_hex_invalid">Hex-Farbe wie #6750A4 verwenden</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Zum Verschieben ziehen. Zum Zoomen zwei Finger verwenden.</string><string name="pref_appearance_custom_wallpaper_reset">Zurücksetzen</string>
+  <string name="pref_appearance_custom_theme_new">Neues benutzerdefiniertes Design</string><string name="pref_appearance_custom_theme_edit_title">Benutzerdefiniertes Design bearbeiten</string><string name="pref_appearance_custom_theme_preview">Vorschau</string><string name="pref_appearance_custom_theme_name_required">Designnamen eingeben</string><string name="pref_appearance_custom_theme_name_duplicate">Ein Design mit diesem Namen ist bereits vorhanden</string><string name="pref_appearance_custom_theme_hex_invalid">Verwende #RRGGBB oder #AARRGGBB (zum Beispiel #6750A4 oder #806750A4)</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Zum Verschieben ziehen. Zum Zoomen zwei Finger verwenden.</string><string name="pref_appearance_custom_wallpaper_reset">Zurücksetzen</string>
   <string name="pref_appearance_custom_theme_light_secondary">Helle Sekundärfarbe</string><string name="pref_appearance_custom_theme_dark_secondary">Dunkle Sekundärfarbe</string><string name="pref_appearance_custom_theme_light_tertiary">Helle Tertiärfarbe</string><string name="pref_appearance_custom_theme_dark_tertiary">Dunkle Tertiärfarbe</string>
   <string name="pref_appearance_custom_wallpaper_fit">Einpassen</string><string name="pref_appearance_custom_wallpaper_fill">Füllen</string><string name="pref_appearance_custom_wallpaper_replace_action">Ersetzen</string>  <string name="pref_appearance_custom_wallpaper_use_colors">Hintergrundfarben verwenden</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">App-Design aus den Farben dieses Hintergrundbilds erzeugen</string>
@@ -3561,4 +3561,23 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="pref_subtitles_match_size_portrait_summary">Im Hochformat die Untertitelgröße am Video statt am hohen Fenster ausrichten, damit Textuntertitel nicht zu groß werden</string>
   <string name="pref_subtitles_inside_video_title">Untertitel innerhalb des Videos halten</string>
   <string name="pref_subtitles_inside_video_summary">Untertitel im Hoch- und Querformat auf dem Bild statt in schwarzen Balken anzeigen. Nützlich für SRT-Untertitel</string>
+  <string name="theme_color_control_selected_text">Text ausgewählter Steuerelemente</string>
+  <string name="theme_color_control_unselected_text">Text nicht ausgewählter Steuerelemente</string>
+  <string name="theme_color_progress">Fortschrittsfarbe</string>
+  <string name="pref_appearance_custom_theme_controls">Steuerelemente und Fortschritt</string>
+  <string name="pref_appearance_custom_theme_controls_desc">Passe die Beschriftungen getrennt und die Farbe der Fortschrittsanzeigen an.</string>
+  <string name="pref_appearance_custom_theme_automatic">Automatisch</string>
+  <string name="pref_appearance_custom_theme_group_buttons">Schaltflächen und Akzente</string>
+  <string name="pref_appearance_custom_theme_group_surfaces">Hintergründe und Text</string>
+  <string name="pref_appearance_custom_theme_group_borders">Rahmen und Überlagerungen</string>
+  <string name="pref_appearance_custom_theme_group_errors">Fehler</string>
+  <string name="pref_appearance_custom_theme_group_fixed">Feste Akzente</string>
+  <string name="pref_appearance_custom_theme_reset_auto">Auf automatisch zurücksetzen</string>
+  <string name="pref_appearance_custom_theme_progress_preview">Fortschrittsvorschau</string>
+  <string name="pref_appearance_custom_theme_share">Design teilen</string>
+  <string name="pref_appearance_custom_theme_import">Design importieren</string>
+  <string name="pref_appearance_custom_theme_import_hint">Füge ein aus mpvRx geteiltes Design ein.</string>
+  <string name="pref_appearance_custom_theme_import_invalid">Ungültiges oder nicht unterstütztes mpvRx-Design.</string>
+  <string name="pref_appearance_custom_theme_import_success">Design importiert</string>
+  <string name="pref_appearance_custom_theme_share_failed">Dieses Design konnte nicht geteilt werden.</string>
 </resources>

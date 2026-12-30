@@ -1982,7 +1982,7 @@
   <string name="pref_appearance_custom_theme_preview">पूर्वावलोकन</string>
   <string name="pref_appearance_custom_theme_name_required">थीम का नाम दर्ज करें</string>
   <string name="pref_appearance_custom_theme_name_duplicate">इस नाम की थीम पहले से मौजूद है</string>
-  <string name="pref_appearance_custom_theme_hex_invalid">#6750A4 जैसा हेक्स रंग उपयोग करें</string>
+  <string name="pref_appearance_custom_theme_hex_invalid">#RRGGBB या #AARRGGBB का उपयोग करें (जैसे #6750A4 या #806750A4)</string>
   <string name="pref_appearance_custom_wallpaper_gesture_hint">स्थान बदलने के लिए खींचें। ज़ूम करने के लिए पिंच करें।</string>
   <string name="pref_appearance_custom_wallpaper_reset">रीसेट</string>
   <string name="pref_appearance_custom_theme_light_secondary">हल्का द्वितीयक रंग</string><string name="pref_appearance_custom_theme_dark_secondary">गहरा द्वितीयक रंग</string><string name="pref_appearance_custom_theme_light_tertiary">हल्का तृतीयक रंग</string><string name="pref_appearance_custom_theme_dark_tertiary">गहरा तृतीयक रंग</string>
@@ -3480,4 +3480,23 @@
   <string name="pref_subtitles_match_size_portrait_summary">पोर्ट्रेट में सबटाइटल का आकार लंबी विंडो के बजाय वीडियो के अनुसार रखें, ताकि टेक्स्ट सबटाइटल बहुत बड़े न हों</string>
   <string name="pref_subtitles_inside_video_title">सबटाइटल वीडियो के भीतर रखें</string>
   <string name="pref_subtitles_inside_video_summary">पोर्ट्रेट और लैंडस्केप में काली पट्टियों की जगह चित्र पर सबटाइटल दिखाएँ। SRT सबटाइटल के लिए उपयोगी</string>
+  <string name="theme_color_control_selected_text">चुने गए नियंत्रणों का टेक्स्ट</string>
+  <string name="theme_color_control_unselected_text">न चुने गए नियंत्रणों का टेक्स्ट</string>
+  <string name="theme_color_progress">प्रगति का रंग</string>
+  <string name="pref_appearance_custom_theme_controls">नियंत्रण और प्रगति</string>
+  <string name="pref_appearance_custom_theme_controls_desc">नियंत्रणों के लेबल और प्रगति संकेतकों का रंग अलग-अलग बदलें।</string>
+  <string name="pref_appearance_custom_theme_automatic">स्वचालित</string>
+  <string name="pref_appearance_custom_theme_group_buttons">बटन और एक्सेंट</string>
+  <string name="pref_appearance_custom_theme_group_surfaces">पृष्ठभूमि और टेक्स्ट</string>
+  <string name="pref_appearance_custom_theme_group_borders">बॉर्डर और ओवरले</string>
+  <string name="pref_appearance_custom_theme_group_errors">त्रुटियाँ</string>
+  <string name="pref_appearance_custom_theme_group_fixed">स्थिर एक्सेंट</string>
+  <string name="pref_appearance_custom_theme_reset_auto">स्वचालित पर रीसेट करें</string>
+  <string name="pref_appearance_custom_theme_progress_preview">प्रगति का पूर्वावलोकन</string>
+  <string name="pref_appearance_custom_theme_share">थीम साझा करें</string>
+  <string name="pref_appearance_custom_theme_import">थीम आयात करें</string>
+  <string name="pref_appearance_custom_theme_import_hint">mpvRx से साझा की गई थीम पेस्ट करें।</string>
+  <string name="pref_appearance_custom_theme_import_invalid">अमान्य या असमर्थित mpvRx थीम।</string>
+  <string name="pref_appearance_custom_theme_import_success">थीम आयात हो गई</string>
+  <string name="pref_appearance_custom_theme_share_failed">यह थीम साझा नहीं की जा सकी।</string>
 </resources>

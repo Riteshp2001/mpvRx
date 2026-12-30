@@ -65,6 +65,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -107,10 +108,13 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.media.model.Video
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.ui.components.IconSwitch
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -566,6 +570,8 @@ private fun CompressorConfigSurface(
           PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
             tabs.forEachIndexed { index, label ->
               Tab(
+                selectedContentColor = themeControlTextColor(true, LocalContentColor.current),
+                unselectedContentColor = themeControlTextColor(false, LocalContentColor.current),
                 selected = pagerState.currentPage == index,
                 onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
                 text = { Text(label) },
@@ -645,6 +651,7 @@ private fun CompressorDestinationCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         FilterChip(
+          colors = themedFilterChipColors(),
           selected = state.saveMode == VideoCompressorSaveMode.CURRENT_FOLDER,
           onClick = { onSetSaveMode(VideoCompressorSaveMode.CURRENT_FOLDER) },
           label = {
@@ -655,6 +662,7 @@ private fun CompressorDestinationCard(
           },
         )
         FilterChip(
+          colors = themedFilterChipColors(),
           selected = state.saveMode == VideoCompressorSaveMode.MOVIES_COMPRESSOR,
           onClick = { onSetSaveMode(VideoCompressorSaveMode.MOVIES_COMPRESSOR) },
           label = {
@@ -927,6 +935,7 @@ private fun CompressorPresetsTab(
         ) {
           sizePresets.forEach { preset ->
             FilterChip(
+              colors = themedFilterChipColors(),
               selected = state.targetSizeMb == preset.sizeMb,
               onClick = { onSetTargetSizePreset(preset.sizeMb) },
               label = {
@@ -1010,6 +1019,7 @@ private fun CompressorVideoTab(
     ) {
       if (state.supportedCodecs.contains(androidx.media3.common.MimeTypes.VIDEO_AV1)) {
         FilterChip(
+          colors = themedFilterChipColors(),
           selected = state.videoCodec == androidx.media3.common.MimeTypes.VIDEO_AV1,
           onClick = { onSetVideoCodec(androidx.media3.common.MimeTypes.VIDEO_AV1) },
           label = {
@@ -1022,6 +1032,7 @@ private fun CompressorVideoTab(
       }
       if (state.supportedCodecs.contains(androidx.media3.common.MimeTypes.VIDEO_H265)) {
         FilterChip(
+          colors = themedFilterChipColors(),
           selected = state.videoCodec == androidx.media3.common.MimeTypes.VIDEO_H265,
           onClick = { onSetVideoCodec(androidx.media3.common.MimeTypes.VIDEO_H265) },
           label = {
@@ -1033,6 +1044,7 @@ private fun CompressorVideoTab(
         )
       }
       FilterChip(
+        colors = themedFilterChipColors(),
         selected = state.videoCodec == androidx.media3.common.MimeTypes.VIDEO_H264,
         onClick = { onSetVideoCodec(androidx.media3.common.MimeTypes.VIDEO_H264) },
         label = {
@@ -1081,6 +1093,7 @@ private fun CompressorVideoTab(
         }
       options.forEach { (value, label) ->
         FilterChip(
+          colors = themedFilterChipColors(),
           selected =
             currentShortSide == value || (label == "Original" && state.targetResolutionHeight == state.originalHeight),
           onClick = { onSetResolution(value) },
@@ -1099,6 +1112,7 @@ private fun CompressorVideoTab(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       FilterChip(
+        colors = themedFilterChipColors(),
         selected = state.targetFps == 0,
         onClick = { onSetFps(0) },
         label = {
@@ -1109,6 +1123,7 @@ private fun CompressorVideoTab(
         },
       )
       FilterChip(
+        colors = themedFilterChipColors(),
         selected = state.targetFps == 60,
         enabled = state.originalFps >= 50f,
         onClick = { onSetFps(60) },
@@ -1120,6 +1135,7 @@ private fun CompressorVideoTab(
         },
       )
       FilterChip(
+        colors = themedFilterChipColors(),
         selected = state.targetFps == 30,
         onClick = { onSetFps(30) },
         label = {
@@ -1130,6 +1146,7 @@ private fun CompressorVideoTab(
         },
       )
       FilterChip(
+        colors = themedFilterChipColors(),
         selected = state.targetFps == 24,
         onClick = { onSetFps(24) },
         label = {
@@ -1194,6 +1211,7 @@ private fun CompressorAudioTab(
               val effective = if (state.audioBitrate == 0) state.originalAudioBitrate else state.audioBitrate
               val chipValue = if (bitrate == 0) state.originalAudioBitrate else bitrate
               FilterChip(
+                colors = themedFilterChipColors(),
                 selected = effective == chipValue,
                 onClick = { onSetAudioBitrate(bitrate) },
                 label = {
@@ -1335,6 +1353,7 @@ private fun CompressorProgressSurface(
                 Modifier
                   .fillMaxWidth()
                   .height(4.dp),
+              color = themeProgressColor(),
             )
           } else {
             LinearProgressIndicator(
@@ -1343,6 +1362,7 @@ private fun CompressorProgressSurface(
                 Modifier
                   .fillMaxWidth()
                   .height(4.dp),
+              color = themeProgressColor(),
             )
           }
           if (state.progressAvailable) {
@@ -2143,6 +2163,7 @@ private fun DefaultVideoConfigEditor(
       ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           FilterChip(
+            colors = themedFilterChipColors(),
             selected = codec == androidx.media3.common.MimeTypes.VIDEO_H265,
             onClick = { codec = androidx.media3.common.MimeTypes.VIDEO_H265 },
             label = {
@@ -2152,6 +2173,7 @@ private fun DefaultVideoConfigEditor(
             },
           )
           FilterChip(
+            colors = themedFilterChipColors(),
             selected = codec == androidx.media3.common.MimeTypes.VIDEO_H264,
             onClick = { codec = androidx.media3.common.MimeTypes.VIDEO_H264 },
             label = {

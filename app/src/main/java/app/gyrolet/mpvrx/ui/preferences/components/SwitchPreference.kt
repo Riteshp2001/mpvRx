@@ -49,6 +49,9 @@ import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColor
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
+import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
+import app.gyrolet.mpvrx.ui.theme.themeControlTextOverride
+import app.gyrolet.mpvrx.ui.theme.withMinimumContrastAgainst
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -129,6 +132,16 @@ fun SwitchPreference(
         },
       reduceMotion = lowEnd || AppMotion.shouldReduceMotion(),
     )
+  val colors = MaterialTheme.colorScheme
+  // Connected PreferenceCard paints the selected secondary container behind a transparent
+  // child Surface. Its text must follow that container, not the unselected surface.
+  val titleFallback =
+    if (value && !frostedGlass) colors.onSecondaryContainer.withMinimumContrastAgainst(colors.secondaryContainer)
+    else colors.onSurface
+  val summaryFallback = if (value && !frostedGlass) titleFallback else colors.onSurfaceVariant
+  val titleColor = themeControlTextColor(value, titleFallback)
+  val summaryColor = themeControlTextOverride(value) ?: summaryFallback
+  val contentAlpha = if (canChange) 1f else 0.38f
   Surface(
     modifier =
       modifier
@@ -142,6 +155,7 @@ fun SwitchPreference(
         ).tvFocusHighlight(shape, enabled = canChange, focusedScale = 1.01f),
     shape = shape,
     color = containerColor,
+    contentColor = titleColor.copy(alpha = titleColor.alpha * contentAlpha),
   ) {
     Row(
       modifier =
@@ -188,11 +202,11 @@ fun SwitchPreference(
             .padding(end = if (compact) 12.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
       ) {
-        ProvideTextStyle(value = titleStyle) {
+        ProvideTextStyle(value = titleStyle.copy(color = titleColor.copy(alpha = titleColor.alpha * contentAlpha))) {
           title()
         }
         if (effectiveSummary != null) {
-          ProvideTextStyle(value = summaryStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+          ProvideTextStyle(value = summaryStyle.copy(color = summaryColor.copy(alpha = summaryColor.alpha * contentAlpha))) {
             effectiveSummary()
           }
         }

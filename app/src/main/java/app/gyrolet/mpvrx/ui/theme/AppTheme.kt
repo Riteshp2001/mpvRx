@@ -228,8 +228,8 @@ data class CustomThemeDefinition(
         tertiaryDark = dark.tertiary,
         backgroundLight = light.background,
         backgroundDark = dark.background,
-        lightOverrides = ThemeColorRole.entries.associateWith { it.color(light) },
-        darkOverrides = ThemeColorRole.entries.associateWith { it.color(dark) },
+        lightOverrides = ThemeColorRole.entries.filterNot { it.isComponentRole }.associateWith { it.color(light) },
+        darkOverrides = ThemeColorRole.entries.filterNot { it.isComponentRole }.associateWith { it.color(dark) },
       )
 
     fun parse(serialized: String): CustomThemeDefinition? {
@@ -697,7 +697,7 @@ internal fun Color.accessibleContentColor(): Color {
   return if (blackContrast >= whiteContrast) Color.Black else Color.White
 }
 
-private fun Color.withMinimumContrastAgainst(background: Color): Color = withMinimumContrastAgainst(listOf(background))
+internal fun Color.withMinimumContrastAgainst(background: Color): Color = withMinimumContrastAgainst(listOf(background))
 
 private fun Color.withMinimumContrastAgainst(backgrounds: List<Color>): Color {
   if (backgrounds.minOf { background -> contrastRatio(background) } >= MINIMUM_TEXT_CONTRAST) return this

@@ -81,6 +81,7 @@ import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.ui.background.BackdropGate
+import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -98,6 +99,7 @@ import app.gyrolet.mpvrx.ui.theme.extractThemeFromWallpaper
 import app.gyrolet.mpvrx.ui.theme.isWallpaperLink
 import app.gyrolet.mpvrx.ui.theme.loadWallpaperBitmap
 import app.gyrolet.mpvrx.ui.theme.saveWallpaperCopy
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.coroutines.CancellationException
@@ -369,6 +371,7 @@ data class WallpaperEditorScreen(
             ) {
               items(ASPECT_RATIO_PRESETS, key = { it.label }) { preset ->
                 FilterChip(
+                  colors = themedFilterChipColors(),
                   selected = previewAspect == preset.ratio,
                   onClick = { previewAspect = preset.ratio },
                   label = {
@@ -755,7 +758,7 @@ private fun WallpaperLinkDialog(
           )
         }
         if (downloading) {
-          LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+          LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = themeProgressColor())
         }
       }
     },
