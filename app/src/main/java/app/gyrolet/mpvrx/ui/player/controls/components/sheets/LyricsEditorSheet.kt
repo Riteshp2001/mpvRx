@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -126,6 +127,7 @@ fun LyricsEditAction(
     val pressed by interactionSource.collectIsPressedAsState()
     val backdrop = LocalKyantPlayerBackdrop.current
     val glassEnabled = liquidGlassActive()
+    val hasSavedEdits = state.hasSavedEdits
     val shape =
       rememberConnectedShape(
         connectedIndex,
@@ -133,10 +135,13 @@ fun LyricsEditAction(
         ConnectedLayout.Vertical,
         tokens = AppConnectedControlShapeTokens,
         pressed = pressed,
+        selected = hasSavedEdits,
       )
+    val latestShape by rememberUpdatedState(shape)
+    val shapeProvider = remember { { latestShape } }
     val glowStrength = if (enabled) 1f else 0.45f
     if (glassEnabled && backdrop != null) {
-      val tintColor = liquidGlassTint(pressed = pressed, enabled = enabled)
+      val tintColor = liquidGlassTint(selected = hasSavedEdits, pressed = pressed, enabled = enabled)
       Box(
         modifier =
           modifier
@@ -146,6 +151,7 @@ fun LyricsEditAction(
               tintColor = tintColor,
               shadowElevation = 3.dp,
               glowStrength = glowStrength,
+              shapeProvider = shapeProvider,
             ).clip(shape)
             .clickable(
               interactionSource = interactionSource,
@@ -159,10 +165,10 @@ fun LyricsEditAction(
           Icons.RoundedFilled.Edit,
           contentDescription = stringResource(R.string.lyrics_editor_title),
           tint =
-            if (enabled) {
-              MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-              MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            when {
+              !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+              hasSavedEdits -> MaterialTheme.colorScheme.onSurface
+              else -> MaterialTheme.colorScheme.onSurfaceVariant
             },
           modifier = Modifier.size(22.dp),
         )
@@ -175,16 +181,17 @@ fun LyricsEditAction(
         interactionSource = interactionSource,
         color =
           animatedConnectedContainerColor(
-            selected = false,
+            selected = hasSavedEdits,
             pressed = pressed,
             enabled = enabled,
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
           ),
         contentColor =
-          if (enabled) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-          } else {
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+          when {
+            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            hasSavedEdits -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSecondaryContainer
           },
         modifier = modifier.appPressFeedback(interactionSource, enabled, pressedScale = 0.95f),
       ) {
@@ -211,7 +218,7 @@ fun LyricsEditorSheet(
     PlayerSheet(
       onDismiss,
       title = stringResource(R.string.lyrics_editor_title),
-      useFrostedGlass = true,
+      useFrostedGlass = liquidGlassActive(),
     ) {
       Text(stringResource(R.string.lyrics_editor_unavailable), modifier = Modifier.padding(20.dp))
     }
@@ -335,7 +342,7 @@ fun LyricsEditorSheet(
     customMaxWidth = if (compactHeight) 720.dp else null,
     dragToDismiss = false,
     confirmDismiss = confirmClose,
-    useFrostedGlass = true,
+    useFrostedGlass = liquidGlassActive(),
   ) {
     Column(
       modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),

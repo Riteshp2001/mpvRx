@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -169,7 +170,8 @@ fun Modifier.controlLiquidGlassSurface(
   val backdrop = LocalKyantPlayerBackdrop.current ?: return this
   val glassSettings = rememberLiquidGlassSettings()
   val reducedMotion = app.gyrolet.mpvrx.ui.theme.AppMotion.playerReducedMotion()
-  val currentShape = shapeProvider ?: { shape }
+  val latestShape by rememberUpdatedState(shape)
+  val currentShape: () -> Shape = remember(shapeProvider) { shapeProvider ?: { latestShape } }
   val highlight =
     remember(glassSettings, reducedMotion, glowStrength) {
       glassSettings.highlight(
