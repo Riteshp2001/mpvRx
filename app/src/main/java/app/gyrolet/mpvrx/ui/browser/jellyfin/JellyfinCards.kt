@@ -81,13 +81,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -108,6 +111,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -144,6 +148,8 @@ import app.gyrolet.mpvrx.ui.utils.LocalNavigationPageActive
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
@@ -755,59 +761,129 @@ private fun CarouselItemScope.JellyfinHeroSlide(
   }
 }
 
+private fun visibleDotCount(pageCount: Int, requestedDots: Int): Int =
+  when {
+    requestedDots >= pageCount -> pageCount
+    requestedDots % 2 == 0 -> requestedDots - 1
+    else -> requestedDots
+  }
+
+private fun dotWindowStart(pageFraction: Float, pageCount: Int, visibleDots: Int): Float =
+  (pageFraction - visibleDots / 2).coerceIn(0f, (pageCount - visibleDots).toFloat())
+
+private fun dotScale(
+  index: Int,
+  windowStart: Int,
+  pageCount: Int,
+  visibleDots: Int,
+  edgeScale: Float,
+): Float {
+  val windowEnd = windowStart + visibleDots - 1
+  return when {
+    index !in windowStart..windowEnd -> 0f
+    index == windowStart && windowStart > 0 -> edgeScale
+    index == windowEnd && windowEnd < pageCount - 1 -> edgeScale
+    else -> 1f
+  }
+}
+
+private fun wormStart(pageFraction: Float): Float {
+  val page = floor(pageFraction)
+  return page + ((pageFraction - page) * 2f - 1f).coerceIn(0f, 1f)
+}
+
+private fun wormEnd(pageFraction: Float): Float {
+  val page = floor(pageFraction)
+  return page + ((pageFraction - page) * 2f).coerceIn(0f, 1f)
+}
+
 @Composable
 private fun SlidingWormDotsIndicator(
   selectedItem: Int,
   pageCount: Int,
   modifier: Modifier = Modifier,
   visibleDotCount: Int = 5,
+  dotWidth: Dp = 6.dp,
+  dotHeight: Dp = 5.dp,
+  activeDotWidth: Dp = 18.dp,
+  activeDotHeight: Dp = 6.dp,
+  edgeDotScale: Float = 0.65f,
+  spacing: Dp = 5.dp,
 ) {
   if (pageCount <= 1) return
 
-  val fraction by animateFloatAsState(
+  val fractionState = animateFloatAsState(
     targetValue = selectedItem.coerceIn(0, pageCount - 1).toFloat(),
     animationSpec = tween(300),
     label = "jellyfin_carousel_indicator",
   )
 
-  val maxStart = (pageCount - visibleDotCount).coerceAtLeast(0).toFloat()
-  val windowStart = (fraction - (visibleDotCount - 1) / 2f).coerceIn(0f, maxStart)
+  val activeColor = MaterialTheme.colorScheme.primary
+  val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+  val dots = visibleDotCount(pageCount, visibleDotCount)
+  val extraWidth = (activeDotWidth - dotWidth).coerceAtLeast(0.dp)
 
-  Row(
-    modifier = modifier,
-    horizontalArrangement = Arrangement.spacedBy(5.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    val countToRender = visibleDotCount.coerceAtMost(pageCount)
-    repeat(countToRender) { dotIndex ->
-      val itemIndex = windowStart + dotIndex
-      val dist = kotlin.math.abs(fraction - itemIndex)
-      val activeFactor = (1f - dist).coerceIn(0f, 1f)
+  Spacer(
+    modifier =
+      modifier
+        .size(
+          width = dotWidth * dots + extraWidth + spacing * (dots - 1),
+          height = activeDotHeight,
+        )
+        .drawWithCache {
+          val dotWPx = dotWidth.toPx()
+          val dotHPx = dotHeight.toPx()
+          val activeHPx = activeDotHeight.toPx()
+          val extraPx = extraWidth.toPx()
+          val stepPx = dotWPx + spacing.toPx()
+          val wormRadius = CornerRadius(activeHPx / 2f)
+          val centerY = activeHPx / 2f
 
-      val isLeftEdge = dotIndex == 0 && windowStart > 0.1f
-      val isRightEdge = dotIndex == countToRender - 1 && windowStart < maxStart - 0.1f
-      val edgeScale = if (isLeftEdge || isRightEdge) 0.65f else 1.0f
+          onDrawBehind {
+            val pageFraction = fractionState.value.coerceIn(0f, (pageCount - 1).toFloat())
+            val windowStart = dotWindowStart(pageFraction, pageCount, dots)
+            val windowFloor = windowStart.toInt()
+            val windowProgress = windowStart - windowFloor
+            val lastDrawn = min(windowFloor + dots, pageCount - 1)
+            val isRtl = layoutDirection == LayoutDirection.Rtl
 
-      val dotWidth = (6f + 12f * activeFactor) * edgeScale
-      val dotHeight = (5f + 1f * activeFactor) * edgeScale
-      val dotAlpha = 0.35f + 0.65f * activeFactor
+            withTransform({
+              if (isRtl) scale(-1f, 1f)
+              translate(left = -windowStart * stepPx)
+            }) {
+              for (index in windowFloor..lastDrawn) {
+                val sizeFactor =
+                  lerp(
+                    dotScale(index, windowFloor, pageCount, dots, edgeDotScale),
+                    dotScale(index, windowFloor + 1, pageCount, dots, edgeDotScale),
+                    windowProgress,
+                  )
+                if (sizeFactor > 0f) {
+                  val shiftX = (index - pageFraction).coerceIn(0f, 1f) * extraPx
+                  val w = dotWPx * sizeFactor
+                  val h = dotHPx * sizeFactor
+                  val centerX = index * stepPx + shiftX + dotWPx / 2f
+                  drawRoundRect(
+                    color = inactiveColor,
+                    topLeft = Offset(centerX - w / 2f, centerY - h / 2f),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(h / 2f),
+                  )
+                }
+              }
 
-      Box(
-        modifier =
-          Modifier
-            .height(dotHeight.dp)
-            .width(dotWidth.dp)
-            .clip(CircleShape)
-            .background(
-              if (activeFactor > 0.4f) {
-                MaterialTheme.colorScheme.primary.copy(alpha = dotAlpha)
-              } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = dotAlpha)
-              },
-            ),
-      )
-    }
-  }
+              val start = wormStart(pageFraction)
+              val end = wormEnd(pageFraction)
+              drawRoundRect(
+                color = activeColor,
+                topLeft = Offset(start * stepPx, 0f),
+                size = Size((end - start) * stepPx + dotWPx + extraPx, activeHPx),
+                cornerRadius = wormRadius,
+              )
+            }
+          }
+        },
+  )
 }
 
 // ============================================================================
