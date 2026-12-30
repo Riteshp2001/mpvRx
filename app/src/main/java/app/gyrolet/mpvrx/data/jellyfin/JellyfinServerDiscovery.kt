@@ -31,6 +31,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -174,13 +175,14 @@ class JellyfinServerDiscovery(
       val obj = json.parseToJsonElement(payload).jsonObject
       val rawAddress = obj["Address"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
       val endpointAddress = obj["EndpointAddress"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-      val address =
+      val candidate =
         when {
           rawAddress.isNotBlank() -> rawAddress.trimEnd('/')
           endpointAddress.isNotBlank() -> endpointAddress.trimEnd('/')
           senderAddress?.hostAddress != null -> "http://${senderAddress.hostAddress}:8096"
           else -> return@runCatching null
         }
+      val address = normalizeDiscoveredAddress(candidate, senderAddress) ?: return@runCatching null
       val name = obj["Name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty().ifBlank { "Jellyfin Server" }
       val id = obj["Id"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
       DiscoveredJellyfinServer(
@@ -189,6 +191,32 @@ class JellyfinServerDiscovery(
         address = address,
       )
     }.getOrNull()
+
+  private fun normalizeDiscoveredAddress(
+    raw: String,
+    senderAddress: InetAddress?,
+  ): String? {
+    val withScheme =
+      if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+        raw
+      } else {
+        "http://$raw"
+      }
+    val uri = runCatching { URI(withScheme) }.getOrNull()
+    val host = uri?.host ?: senderAddress?.hostAddress ?: return null
+    val scheme = uri?.scheme?.lowercase() ?: "http"
+    val explicitPort = uri?.port ?: -1
+    val port =
+      when {
+        explicitPort > 0 -> explicitPort
+        scheme == "http" -> 8096
+        else -> null
+      }
+    val path = uri?.rawPath?.trimEnd('/').orEmpty()
+    val formattedHost = if (':' in host && !host.startsWith('[')) "[$host]" else host
+    val portSuffix = if (port != null) ":$port" else ""
+    return "$scheme://$formattedHost$portSuffix$path"
+  }
 
   private fun resolveBroadcastAddresses(): List<InetAddress> {
     val addresses = LinkedHashSet<InetAddress>()

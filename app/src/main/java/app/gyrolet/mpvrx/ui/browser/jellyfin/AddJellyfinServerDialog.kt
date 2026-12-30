@@ -10,7 +10,6 @@
 package app.gyrolet.mpvrx.ui.browser.jellyfin
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -219,11 +219,11 @@ private fun DiscoveredJellyfinServersSection(
       state.servers.forEach { server ->
         val isSelected = selectedUrl.trim().trimEnd('/').equals(server.address.trimEnd('/'), ignoreCase = true)
         Surface(
+          onClick = { onSelectServer(server) },
           modifier =
             Modifier
               .fillMaxWidth()
-              .tvFocusHighlight(RoundedCornerShape(12.dp), clipToShape = false)
-              .clickable { onSelectServer(server) },
+              .tvFocusHighlight(RoundedCornerShape(12.dp), clipToShape = false),
           shape = RoundedCornerShape(12.dp),
           color =
             if (isSelected) {
@@ -273,6 +273,11 @@ private fun DiscoveredJellyfinServersSection(
         }
       }
     }
+
+    HorizontalDivider(
+      modifier = Modifier.padding(top = 8.dp),
+      color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+    )
   }
 }
 
