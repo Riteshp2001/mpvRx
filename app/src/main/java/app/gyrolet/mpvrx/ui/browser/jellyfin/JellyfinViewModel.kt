@@ -2508,6 +2508,7 @@ class JellyfinViewModel(
     title: String,
     posterUrl: String?,
     backdropUrl: String?,
+    startPositionSeconds: Double? = null,
   ): Boolean {
     val download = downloadManager.playableForJellyfinItem(item.id) ?: return false
     MediaUtils.playFile(
@@ -2519,6 +2520,7 @@ class JellyfinViewModel(
       posterUrl = posterUrl,
       backdropUrl = backdropUrl,
       isAudio = item.isAudio,
+      startPositionSeconds = startPositionSeconds,
     )
     return true
   }
@@ -2669,6 +2671,7 @@ class JellyfinViewModel(
     context: Context,
     item: JellyfinItem,
     startFromBeginning: Boolean = false,
+    startPositionSeconds: Double? = null,
   ) {
     val server = _uiState.value.activeServer ?: return
     viewModelScope.launch(Dispatchers.IO) {
@@ -2754,6 +2757,7 @@ class JellyfinViewModel(
               title = itemTitle,
               posterUrl = posterUrl,
               backdropUrl = backdropUrl,
+              startPositionSeconds = startPositionSeconds,
             )
           }
           return@launch
@@ -2770,7 +2774,7 @@ class JellyfinViewModel(
 
       val freshItemDeferred =
         async {
-          if (!startFromBeginning) {
+          if (!startFromBeginning && startPositionSeconds == null) {
             jellyfinRepository.getItem(server, targetItem.id).getOrNull()
           } else {
             null
@@ -2790,14 +2794,14 @@ class JellyfinViewModel(
 
       val freshItem = freshItemDeferred.await() ?: targetItem
       val effectivePositionTicks =
-        if (!startFromBeginning) {
-          freshItem.playbackPositionTicks ?: targetItem.playbackPositionTicks ?: 0L
-        } else {
-          0L
+        when {
+          startPositionSeconds != null -> (startPositionSeconds * JellyfinClient.TICKS_PER_SECOND).toLong()
+          !startFromBeginning -> freshItem.playbackPositionTicks ?: targetItem.playbackPositionTicks ?: 0L
+          else -> 0L
         }
       val positionSeconds = (effectivePositionTicks / JellyfinClient.TICKS_PER_SECOND).toInt()
 
-      if (positionSeconds > 0 && !isAudio) {
+      if (startPositionSeconds == null && positionSeconds > 0 && !isAudio) {
         val durationSec = (freshItem.runTimeTicks ?: targetItem.runTimeTicks ?: 0L) / JellyfinClient.TICKS_PER_SECOND
         val _ =
           runCatching {
@@ -2975,6 +2979,7 @@ class JellyfinViewModel(
           playlistArtworkUrls = playlistArtworkUrls,
           isAudio = isAudio,
           playlistDurationsSeconds = playlistDurations,
+          startPositionSeconds = startPositionSeconds,
         )
       }
     }
