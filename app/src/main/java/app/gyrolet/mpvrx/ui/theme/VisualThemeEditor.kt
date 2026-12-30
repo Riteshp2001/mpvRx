@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -251,6 +252,9 @@ fun Modifier.themeTarget(vararg roles: ThemeColorRole): Modifier {
   }
 }
 
+// The handle's absoluteOffset and hit testing both measure x from the physical left edge.
+internal val visualThemeOverlayAlignment = AbsoluteAlignment.TopLeft
+
 /**
  * Wrap an app-owned Compose window (root activity or shared modal). The content hierarchy stays
  * identical when activating/cancelling the editor, avoiding remounts of the browser or player.
@@ -272,7 +276,7 @@ internal fun VisualThemeEditorHost(content: @Composable () -> Unit) {
       content()
     }
     if (active) {
-      Box(Modifier.matchParentSize()) {
+      Box(Modifier.matchParentSize(), contentAlignment = visualThemeOverlayAlignment) {
         VisualThemeTargetOverlay(registry, hostBounds)
       }
     }

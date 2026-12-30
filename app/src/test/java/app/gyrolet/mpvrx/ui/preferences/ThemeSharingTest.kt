@@ -7,12 +7,16 @@ package app.gyrolet.mpvrx.ui.preferences
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
 import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.VisualThemeDraft
 import app.gyrolet.mpvrx.ui.theme.VisualThemeTarget
 import app.gyrolet.mpvrx.ui.theme.clampIn
 import app.gyrolet.mpvrx.ui.theme.visualTargetsAt
+import app.gyrolet.mpvrx.ui.theme.visualThemeOverlayAlignment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -221,4 +225,19 @@ class ThemeSharingTest {
     assertEquals(Offset(314f, 700f), Offset(360f, 800f).clampIn(limits))
     assertEquals(Offset(20f, 40f), Offset(20f, 40f).clampIn(limits))
   }
+
+  @Test
+  fun visualOverlayAnchorRemainsPhysicalLeftInRightToLeftLayouts() {
+    val handle = IntSize(48, 48)
+    val viewport = IntSize(360, 800)
+    for (direction in LayoutDirection.entries) {
+      val anchor = visualThemeOverlayAlignment.align(handle, viewport, direction)
+      assertEquals(IntOffset.Zero, anchor)
+      // The right-hand start position and the physical hit-test center must coincide.
+      val x = anchor.x + 300
+      assertEquals(324, x + handle.width / 2)
+      assertTrue(x >= 0 && x + handle.width <= viewport.width)
+    }
+  }
+
 }
