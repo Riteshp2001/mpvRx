@@ -15,6 +15,7 @@ import android.os.Build
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.data.network.ServerUrlUtils
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinAuthResult
+import app.gyrolet.mpvrx.domain.jellyfin.JellyfinChapter
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinItem
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinPerson
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortOrder
@@ -29,6 +30,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -172,6 +174,20 @@ class JellyfinClient(
       val tagParam = if (!imageTag.isNullOrBlank()) "&tag=$imageTag" else ""
       val tokenParam = if (!token.isNullOrBlank()) "&api_key=$token" else ""
       return "$base/Items/$itemId/Images/Logo?format=png&maxWidth=$maxWidth$tagParam$tokenParam"
+    }
+
+    fun getChapterImageUrl(
+      serverUrl: String,
+      itemId: String,
+      imageIndex: Int,
+      imageTag: String? = null,
+      maxWidth: Int = 480,
+      token: String? = null,
+    ): String {
+      val base = normalizeUrl(serverUrl)
+      val tagParam = if (!imageTag.isNullOrBlank()) "&tag=$imageTag" else ""
+      val tokenParam = if (!token.isNullOrBlank()) "&api_key=$token" else ""
+      return "$base/Items/$itemId/Images/Chapter/$imageIndex?maxWidth=$maxWidth&quality=90$tagParam$tokenParam"
     }
   }
 
@@ -539,7 +555,7 @@ class JellyfinClient(
       runCatching {
         val base = normalizeUrl(serverUrl)
         val endpoint =
-          "$base/Users/$userId/Items/$itemId?Fields=Overview,PrimaryImageAspectRatio,UserData,SeriesName,SeriesId,SeriesPrimaryImageTag,SeasonName,IndexNumber,ParentIndexNumber,MediaSources,MediaStreams,Genres,OfficialRating,CommunityRating,CriticRating,ProductionYear,Taglines,ChildCount,PremiereDate,Status,People,RemoteTrailers"
+          "$base/Users/$userId/Items/$itemId?Fields=Overview,PrimaryImageAspectRatio,UserData,SeriesName,SeriesId,SeriesPrimaryImageTag,SeasonName,IndexNumber,ParentIndexNumber,MediaSources,MediaStreams,Genres,OfficialRating,CommunityRating,CriticRating,ProductionYear,Taglines,ChildCount,PremiereDate,Status,People,RemoteTrailers,Chapters"
         val request =
           Request
             .Builder()
@@ -1344,6 +1360,22 @@ class JellyfinClient(
         }
       } ?: emptyList()
 
+    val chaptersList =
+      obj["Chapters"]?.jsonArray?.mapIndexedNotNull { index, element ->
+        val chapterObj = element as? JsonObject ?: return@mapIndexedNotNull null
+        val startTicks = chapterObj["StartPositionTicks"]?.jsonPrimitive?.longOrNull ?: 0L
+        val chapterName = chapterObj["Name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val chapterImageTag = chapterObj["ImageTag"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val chapterImagePath = chapterObj["ImagePath"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val imageIndex = if (chapterImageTag != null || chapterImagePath != null) index else null
+        JellyfinChapter(
+          startPositionTicks = startTicks,
+          name = chapterName,
+          imageIndex = imageIndex,
+          imageTag = chapterImageTag,
+        )
+      } ?: emptyList()
+
     return JellyfinItem(
       id = id,
       name = name,
@@ -1392,6 +1424,7 @@ class JellyfinClient(
       audioSampleRate = audioSampleRate,
       audioBitDepth = audioBitDepth,
       audioBitRate = audioBitRate,
+      chapters = chaptersList,
     )
   }
 

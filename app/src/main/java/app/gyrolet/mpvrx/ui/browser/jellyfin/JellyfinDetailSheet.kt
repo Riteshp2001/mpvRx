@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -122,6 +124,7 @@ fun JellyfinDetailSheet(
   isEpisodesLoading: Boolean,
   onDismiss: () -> Unit,
   onPlay: (JellyfinItem, Boolean) -> Unit,
+  onChapterClick: ((JellyfinItem, Double) -> Unit)? = null,
   onSelectSeason: (String) -> Unit,
   onToggleFavorite: (JellyfinItem) -> Unit,
   onTogglePlayed: (JellyfinItem) -> Unit,
@@ -130,7 +133,6 @@ fun JellyfinDetailSheet(
   onDeleteItem: ((JellyfinItem) -> Unit)? = null,
   onEditMetadata: ((JellyfinItem) -> Unit)? = null,
   onIdentify: ((JellyfinItem) -> Unit)? = null,
-  onEditImages: ((JellyfinItem) -> Unit)? = null,
   onDownload: ((JellyfinItem) -> Unit)? = null,
   onCancelDownload: ((JellyfinItem) -> Unit)? = null,
   onDownloadSeason: (() -> Unit)? = null,
@@ -918,22 +920,6 @@ fun JellyfinDetailSheet(
               }
             }
 
-            // Edit Images (Cover / Backdrop Picker) Button
-            if (onEditImages != null) {
-              FilledTonalIconButton(
-                onClick = { onEditImages(item) },
-                shape = CircleShape,
-                modifier = Modifier.size(52.dp).tvFocusHighlight(CircleShape),
-              ) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.Image,
-                  contentDescription = "Edit Images",
-                  tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                  modifier = Modifier.size(22.dp),
-                )
-              }
-            }
-
             // Delete Media Button (Allowed if user/item has deletion permissions)
             if (onDeleteItem != null && item.canDelete) {
               var showDeleteDialog by remember { mutableStateOf(false) }
@@ -1223,6 +1209,46 @@ fun JellyfinDetailSheet(
           }
         }
 
+        // Chapters Section
+        if (item.isVideo && item.chapters.isNotEmpty()) {
+          Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = stringResource(R.string.media_info_tab_chapters),
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            LazyRow(
+              modifier = Modifier.bleedHorizontally(16.dp).tvFocusGroup().fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(JellyfinSpacing.RowItemGap),
+              contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+              itemsIndexed(
+                items = item.chapters,
+                key = { index, chapter -> "${chapter.startPositionTicks}_$index" },
+              ) { index, chapter ->
+                JellyfinChapterCard(
+                  chapter = chapter,
+                  index = index,
+                  itemId = item.id,
+                  server = server,
+                  onClick = {
+                    if (onChapterClick != null) {
+                      onChapterClick(item, chapter.startPositionSeconds)
+                    } else {
+                      onPlay(item, false)
+                    }
+                  },
+                )
+              }
+            }
+          }
+        }
+
         // Directors, Writers, Producers
         val directors = remember(item.people) { item.directors }
         val writers = remember(item.people) { item.writers }
@@ -1462,6 +1488,99 @@ fun JellyfinDetailSheet(
         Spacer(modifier = Modifier.height(24.dp))
       }
     }
+  }
+}
+
+@Composable
+private fun JellyfinChapterCard(
+  chapter: app.gyrolet.mpvrx.domain.jellyfin.JellyfinChapter,
+  index: Int,
+  itemId: String,
+  server: JellyfinServer,
+  onClick: () -> Unit,
+  cardWidth: androidx.compose.ui.unit.Dp = 180.dp,
+) {
+  val title = chapter.name ?: stringResource(R.string.audiobook_chapter_number, index + 1)
+  val imageUrl =
+    remember(server.serverUrl, server.accessToken, itemId, chapter.imageIndex, chapter.imageTag) {
+      chapter.imageIndex?.let { imageIndex ->
+        JellyfinClient.getChapterImageUrl(
+          serverUrl = server.serverUrl,
+          itemId = itemId,
+          imageIndex = imageIndex,
+          imageTag = chapter.imageTag,
+          token = server.accessToken,
+        )
+      }
+    }
+
+  Column(
+    modifier =
+      Modifier
+        .width(cardWidth)
+        .clip(RoundedCornerShape(12.dp))
+        .tvFocusHighlight(RoundedCornerShape(12.dp), clipToShape = false)
+        .clickable(onClick = onClick),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .aspectRatio(16f / 9f)
+          .clip(RoundedCornerShape(12.dp))
+          .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+      Icon(
+        imageVector = Icons.RoundedFilled.Movie,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.size(32.dp).align(Alignment.Center),
+      )
+      if (imageUrl != null) {
+        RemoteImage(
+          url = imageUrl,
+          contentDescription = title,
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.fillMaxSize(),
+        )
+      }
+
+      Surface(
+        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+        color = Color.Black.copy(alpha = 0.75f),
+        shape = RoundedCornerShape(4.dp),
+      ) {
+        Text(
+          text = formatChapterTimestamp(chapter.startPositionMs),
+          style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+          color = Color.White,
+          modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+        )
+      }
+    }
+
+    Text(
+      text = title,
+      style = MaterialTheme.typography.bodyMedium,
+      fontWeight = FontWeight.Medium,
+      color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.padding(horizontal = 2.dp),
+    )
+  }
+}
+
+private fun formatChapterTimestamp(positionMs: Long): String {
+  val totalSeconds = (positionMs / 1000L).coerceAtLeast(0L)
+  val hours = totalSeconds / 3600L
+  val minutes = (totalSeconds % 3600L) / 60L
+  val seconds = totalSeconds % 60L
+  return if (hours > 0L) {
+    "%d:%02d:%02d".format(hours, minutes, seconds)
+  } else {
+    "%d:%02d".format(minutes, seconds)
   }
 }
 
