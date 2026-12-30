@@ -1367,7 +1367,13 @@ class JellyfinClient(
         val chapterName = chapterObj["Name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val chapterImageTag = chapterObj["ImageTag"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val chapterImagePath = chapterObj["ImagePath"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-        val imageIndex = if (chapterImageTag != null || chapterImagePath != null) index else null
+        val chapterImageDateModified =
+          chapterObj["ImageDateModified"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val hasChapterImage =
+          chapterImageTag != null ||
+            chapterImagePath != null ||
+            (chapterImageDateModified != null && !chapterImageDateModified.startsWith("0001-01-01"))
+        val imageIndex = if (hasChapterImage) index else null
         JellyfinChapter(
           startPositionTicks = startTicks,
           name = chapterName,
