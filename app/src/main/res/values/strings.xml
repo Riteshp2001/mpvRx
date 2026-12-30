@@ -942,8 +942,8 @@
   <string name="pref_section_gestures_controls">Gestures &amp; Controls</string>
   <string name="pref_section_storage">Storage</string>
   <string name="pref_section_ai">AI</string>
-  <string name="pref_section_ai_title">AI Integration</string>
-  <string name="pref_section_ai_summary">AI rename, subtitle translation, speech-to-text (OpenCode/Groq/OpenAI)</string>
+  <string name="pref_section_ai_title">Speech &amp; AI</string>
+  <string name="pref_section_ai_summary">Offline captions and synced lyrics, optional text translation and renaming</string>
   <string name="pref_section_advanced">Advanced</string>
   <string name="pref_section_about">About</string>
 
@@ -1148,8 +1148,8 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <!-- AI Integration                                             -->
   <!-- ═══════════════════════════════════════════════════════════ -->
-  <string name="pref_ai_features_section">AI Features</string>
-  <string name="pref_ai_enabled_title">Enable AI Features</string>
+  <string name="pref_ai_features_section">Online text tools</string>
+  <string name="pref_ai_enabled_title">Use online text AI</string>
   <string name="pref_ai_provider_section">Provider</string>
   <string name="pref_ai_provider_title">AI Provider</string>
   <string name="pref_custom_openai_base_url_title">Custom OpenAI-compatible Base URL</string>
@@ -1175,7 +1175,6 @@
   <string name="pref_ai_rename_summary">Use AI to generate clean filenames for bulk rename operations</string>
   <string name="pref_ai_search_title">AI Search</string>
   <string name="pref_ai_search_summary">Auto-format video titles for Wyzie/SubHub subtitle search</string>
-  <string name="pref_stt_section">Speech-to-Text [Extreme Experimental]</string>
   <string name="pref_stt_title">Real-time Subtitle Generation</string>
   <string name="realtime_subtitles_label">Live captions</string>
   <string name="realtime_subtitles_processing">Live captions %1$d/%2$d</string>
@@ -1186,13 +1185,7 @@
   <string name="realtime_subtitles_stopped">Live captions stopped</string>
   <string name="realtime_subtitles_media_unavailable">Current media is unavailable for live captions</string>
   <string name="realtime_subtitles_update_failed">Could not update live captions</string>
-  <string name="subtitle_generation_audio_unavailable">Could not open the selected audio track</string>
   <string name="subtitle_generation_duration_unknown">Video duration is unavailable</string>
-  <string name="pref_stt_summary">Generate subtitles from audio while playing video</string>
-  <string name="pref_stt_output_format_title">Default Output Format</string>
-  <string name="pref_stt_provider_title">Speech-to-Text Provider</string>
-  <string name="ai_custom_stt_summary">%1$s · Uses the base URL and optional key from Custom OpenAI-compatible. Audio is sent to its audio/transcriptions endpoint.</string>
-  <string name="pref_stt_provider_summary">Used for both real-time streaming and batch subtitle generation</string>
   <string name="pref_audio_language_title">Audio Language</string>
   <string name="pref_translation_section">Subtitle Translation</string>
   <string name="pref_enable_translation_title">Enable Translation</string>
@@ -1219,7 +1212,7 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <string name="search_api_key_config_title">API Key Configuration</string>
   <string name="search_ai_model_selection_title">AI Model Selection</string>
-  <string name="search_stt_title">Speech-to-Text</string>
+  <string name="search_stt_title">Offline speech recognition</string>
   <string name="search_custom_ai_prompts_title">Custom AI Prompts</string>
 
   <!-- ═══════════════════════════════════════════════════════════ -->
@@ -3564,4 +3557,69 @@
   <string name="dynamic_crop">Dynamic crop</string>
   <string name="dynamic_crop_summary">Enlarge letterboxed scenes in landscape and return to Fit for full frames.</string>
   <string name="dynamic_crop_config">Video geometry is controlled by mpv.conf.</string>
+  <string name="tiny_save_error">Could not export transcript</string>
+  <string name="tiny_cancel_task">%1$s · Cancel</string>
+  <string name="tiny_stop">Stop live captions</string>
+  <string name="tiny_lyrics">Generate lyrics</string>
+  <string name="tiny_captions">Generate subtitles</string>
+  <string name="tiny_reopen">Load saved transcript</string>
+  <string name="tiny_export">Export a copy</string>
+  <string name="tiny_forget">Remove saved transcript</string>
+  <string name="tiny_generate_song">Generate synced lyrics</string>
+  <string name="tiny_live">Near-live captions</string>
+  <string name="tiny_full">Full subtitles</string>
+  <string name="tiny_privacy_note">TinyASR recognizes speech on this device. Files opened here use the first audio track. Singing may be less accurate.</string>
+  <string name="tiny_cancel">Cancel</string>
+  <string name="tiny_cancelled">Cancelled</string>
+  <string name="tiny_checking_language_pack">Checking language pack…</string>
+  <string name="tiny_could_not_install_model">Could not install model</string>
+  <string name="tiny_could_not_remove_model">Could not remove model</string>
+  <string name="tiny_detect">Detect and select spoken language</string>
+  <string name="tiny_download_language_detector_tinylid">Download language detector · TinyLID</string>
+  <string name="tiny_downloading_tinyasr">Downloading TinyASR…</string>
+  <string name="tiny_generate_lyrics_lrc">Generate lyrics (.lrc)</string>
+  <string name="tiny_generate_subtitles_srt">Generate subtitles (.srt)</string>
+  <string name="tiny_incomplete_or_invalid_model_download">Incomplete or invalid model download</string>
+  <string name="tiny_model_removed">Model removed</string>
+  <string name="tiny_offline_subtitles_lyrics">Offline subtitles &amp; lyrics</string>
+  <string name="tiny_operation_failed">Operation failed</string>
+  <string name="tiny_ready_for_offline_use">Ready for offline use</string>
+  <string name="tiny_ready_to_save">Ready to save</string>
+  <string name="tiny_remove_language_detector">Remove language detector</string>
+  <string name="tiny_save_subtitles">Save subtitles</string>
+  <string name="tiny_save_synced_lyrics">Save synced lyrics</string>
+  <string name="tiny_saved">Saved</string>
+  <string name="tiny_unavailable_in_this_build">TinyASR is unavailable in this build.</string>
+  <string name="tiny_unavailable_on_this_device">TinyASR is unavailable on this device</string>
+  <string name="tiny_transcribing_on_device">Transcribing on device…</string>
+  <string name="tiny_detector_ready">TinyLID installed</string>
+  <string name="tiny_language">Spoken language</string>
+  <string name="tiny_choose_file">Transcribe a file</string>
+  <string name="tiny_download_size">Download pack · %1$s</string>
+  <string name="tiny_manage">Manage offline packs · %1$s</string>
+  <string name="tiny_hide">Hide pack settings · %1$s</string>
+  <string name="tiny_remove_pack">Remove shared pack (%1$s)</string>
+  <string name="tiny_remove_title">Remove this download?</string>
+  <string name="tiny_remove_body">Saved lyrics and subtitles will stay on this device. To use this model again, you’ll need to download it.</string>
+  <string name="tiny_removing">Removing…</string>
+  <string name="tiny_saving">Saving…</string>
+  <string name="tiny_optional_ai">Send text to your provider for translation, file naming and search. Audio stays on this device.</string>
+  <string name="tiny_default">Default caption mode</string>
+  <string name="tiny_installed">Installed</string>
+  <string name="tiny_mode">Caption mode</string>
+  <string name="tiny_track">Audio track</string>
+  <string name="tiny_translate">Translate to English</string>
+  <string name="tiny_translation_note">Only the transcript is sent to your text provider.</string>
+  <string name="tiny_missing">Download a language pack in Speech &amp; AI to get started.</string>
+  <string name="tiny_start">Generate</string>
+  <string name="tiny_live_start">Start captions</string>
+  <string name="tiny_saved_label">Saved on this device</string>
+  <string name="tiny_remove_saved">Remove saved transcript?</string>
+  <string name="tiny_close">Close</string>
+  <string name="tiny_local_note">Audio stays on this device.</string>
+  <string name="tiny_delete_error">Could not remove transcript</string>
+  <string name="tiny_processed">Processed %1$d s</string>
+  <string name="tiny_detecting">Detecting spoken language…</string>
+  <string name="tiny_back">Back to tracks</string>
+  <string name="tiny_status">Recognition progress</string>
 </resources>

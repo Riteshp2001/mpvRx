@@ -621,8 +621,8 @@
   <string name="pref_section_gestures_controls">Gesten und Steuerelemente</string>
   <string name="pref_section_storage">Speicher</string>
   <string name="pref_section_ai">KI</string>
-  <string name="pref_section_ai_title">KI-Integration</string>
-  <string name="pref_section_ai_summary">KI-Umbenennung, Untertitelübersetzung, Sprache-zu-Text, Offline-Modelle (OpenCode/Groq/OpenAI)</string>
+  <string name="pref_section_ai_title">Sprache und KI</string>
+  <string name="pref_section_ai_summary">Offline-Untertitel und synchronisierte Liedtexte, optionale Übersetzung und Umbenennung</string>
   <string name="pref_section_advanced">Erweitert</string>
   <string name="pref_section_about">Über</string>
 
@@ -788,8 +788,8 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <!-- ═══════════════════════════════════════════════════════════ -->
   <!-- AI Integration                                             -->
   <!-- ═══════════════════════════════════════════════════════════ -->
-  <string name="pref_ai_features_section">KI-Funktionen</string>
-  <string name="pref_ai_enabled_title">KI-Funktionen aktivieren</string>
+  <string name="pref_ai_features_section">Online-Textwerkzeuge</string>
+  <string name="pref_ai_enabled_title">Online-KI für Texte verwenden</string>
   <string name="pref_ai_provider_section">Anbieter</string>
   <string name="pref_ai_provider_title">KI-Anbieter</string>
   <string name="pref_api_config_section">API-Konfiguration</string>
@@ -807,7 +807,6 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="pref_ai_rename_summary">KI verwenden, um saubere Dateinamen für Massenumbenennungen zu erzeugen</string>
   <string name="pref_ai_search_title">KI-Suche</string>
   <string name="pref_ai_search_summary">Videotitel automatisch für die Wyzie/SubHub-Untertitelsuche formatieren</string>
-  <string name="pref_stt_section">Sprache-zu-Text [extrem experimentell]</string>
   <string name="pref_stt_title">Untertitelerstellung in Echtzeit</string>
   <string name="realtime_subtitles_label">Live-Untertitel</string>
   <string name="realtime_subtitles_processing">Live-Untertitel %1$d/%2$d</string>
@@ -818,12 +817,7 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="realtime_subtitles_stopped">Live-Untertitel gestoppt</string>
   <string name="realtime_subtitles_media_unavailable">Das aktuelle Medium ist für Live-Untertitel nicht verfügbar</string>
   <string name="realtime_subtitles_update_failed">Live-Untertitel konnten nicht aktualisiert werden</string>
-  <string name="subtitle_generation_audio_unavailable">Die ausgewählte Audiospur konnte nicht geöffnet werden</string>
   <string name="subtitle_generation_duration_unknown">Die Videodauer ist nicht verfügbar</string>
-  <string name="pref_stt_summary">Während der Videowiedergabe Untertitel aus Audio erzeugen</string>
-  <string name="pref_stt_output_format_title">Standard-Ausgabeformat</string>
-  <string name="pref_stt_provider_title">Sprache-zu-Text-Anbieter</string>
-  <string name="pref_stt_provider_summary">Wird für Echtzeitstreaming und stapelweise Untertitelerstellung verwendet</string>
   <string name="pref_audio_language_title">Audiosprache</string>
   <string name="pref_translation_section">Untertitelübersetzung</string>
   <string name="pref_enable_translation_title">Übersetzung aktivieren</string>
@@ -850,7 +844,7 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <!-- ═══════════════════════════════════════════════════════════ -->
   <string name="search_api_key_config_title">API-Schlüsselkonfiguration</string>
   <string name="search_ai_model_selection_title">KI-Modellauswahl</string>
-  <string name="search_stt_title">Sprache-zu-Text</string>
+  <string name="search_stt_title">Offline-Spracherkennung</string>
   <string name="search_custom_ai_prompts_title">Benutzerdefinierte KI-Prompts</string>
 
   <!-- ═══════════════════════════════════════════════════════════ -->
@@ -3506,4 +3500,11 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="pref_subtitles_match_size_portrait_summary">Im Hochformat die Untertitelgröße am Video statt am hohen Fenster ausrichten, damit Textuntertitel nicht zu groß werden</string>
   <string name="pref_subtitles_inside_video_title">Untertitel innerhalb des Videos halten</string>
   <string name="pref_subtitles_inside_video_summary">Untertitel im Hoch- und Querformat auf dem Bild statt in schwarzen Balken anzeigen. Nützlich für SRT-Untertitel</string>
+  <string name="tiny_captions">Untertitel erstellen</string>
+  <string name="tiny_lyrics">Liedtext erstellen</string>
+  <string name="tiny_language">Gesprochene Sprache</string>
+  <string name="tiny_mode">Untertitelmodus</string>
+  <string name="tiny_full">Vollständige Untertitel</string>
+  <string name="tiny_live">Fast in Echtzeit</string>
+
 </resources>

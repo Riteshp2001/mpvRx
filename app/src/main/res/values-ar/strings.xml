@@ -625,8 +625,8 @@
   <string name="pref_section_gestures_controls">الإيماءات وعناصر التحكم</string>
   <string name="pref_section_storage">التخزين</string>
   <string name="pref_section_ai">الذكاء الاصطناعي</string>
-  <string name="pref_section_ai_title">تكامل الذكاء الاصطناعي</string>
-  <string name="pref_section_ai_summary">إعادة التسمية بالذكاء الاصطناعي، ترجمة الترجمة النصية، تحويل الكلام إلى نص، نماذج بلا اتصال (OpenCode/Groq/OpenAI)</string>
+  <string name="pref_section_ai_title">الكلام والذكاء الاصطناعي</string>
+  <string name="pref_section_ai_summary">ترجمة نصية وكلمات متزامنة دون اتصال، مع ترجمة وإعادة تسمية اختياريتين</string>
   <string name="pref_section_advanced">متقدم</string>
   <string name="pref_section_about">حول</string>
 
@@ -792,8 +792,8 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <!-- AI Integration                                             -->
   <!-- ═══════════════════════════════════════════════════════════ -->
-  <string name="pref_ai_features_section">ميزات الذكاء الاصطناعي</string>
-  <string name="pref_ai_enabled_title">تفعيل ميزات الذكاء الاصطناعي</string>
+  <string name="pref_ai_features_section">أدوات النص عبر الإنترنت</string>
+  <string name="pref_ai_enabled_title">استخدام الذكاء الاصطناعي للنصوص عبر الإنترنت</string>
   <string name="pref_ai_provider_section">المزوّد</string>
   <string name="pref_ai_provider_title">مزوّد الذكاء الاصطناعي</string>
   <string name="pref_api_config_section">إعداد API</string>
@@ -811,7 +811,6 @@
   <string name="pref_ai_rename_summary">استخدام الذكاء الاصطناعي لإنشاء أسماء ملفات مرتبة لعمليات إعادة التسمية الجماعية</string>
   <string name="pref_ai_search_title">بحث بالذكاء الاصطناعي</string>
   <string name="pref_ai_search_summary">تنسيق عناوين الفيديو تلقائيًا للبحث عن ترجمة Wyzie/SubHub</string>
-  <string name="pref_stt_section">تحويل الكلام إلى نص [تجريبي للغاية]</string>
   <string name="pref_stt_title">إنشاء ترجمة نصية في الوقت الفعلي</string>
   <string name="realtime_subtitles_label">تسميات توضيحية مباشرة</string>
   <string name="realtime_subtitles_processing">التسميات المباشرة %1$d/%2$d</string>
@@ -822,12 +821,7 @@
   <string name="realtime_subtitles_stopped">تم إيقاف التسميات المباشرة</string>
   <string name="realtime_subtitles_media_unavailable">الوسائط الحالية غير متاحة للتسميات المباشرة</string>
   <string name="realtime_subtitles_update_failed">تعذر تحديث التسميات المباشرة</string>
-  <string name="subtitle_generation_audio_unavailable">تعذر فتح المسار الصوتي المحدد</string>
   <string name="subtitle_generation_duration_unknown">مدة الفيديو غير متاحة</string>
-  <string name="pref_stt_summary">إنشاء ترجمة نصية من الصوت أثناء تشغيل الفيديو</string>
-  <string name="pref_stt_output_format_title">تنسيق الإخراج الافتراضي</string>
-  <string name="pref_stt_provider_title">مزوّد تحويل الكلام إلى نص</string>
-  <string name="pref_stt_provider_summary">يُستخدم للبث في الوقت الفعلي وإنشاء الترجمة النصية بالدُفعات</string>
   <string name="pref_audio_language_title">لغة الصوت</string>
   <string name="pref_translation_section">ترجمة الترجمة النصية</string>
   <string name="pref_enable_translation_title">تفعيل الترجمة</string>
@@ -854,7 +848,7 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <string name="search_api_key_config_title">إعداد مفتاح API</string>
   <string name="search_ai_model_selection_title">اختيار نموذج الذكاء الاصطناعي</string>
-  <string name="search_stt_title">تحويل الكلام إلى نص</string>
+  <string name="search_stt_title">التعرّف على الكلام دون اتصال</string>
   <string name="search_custom_ai_prompts_title">مطالبات ذكاء اصطناعي مخصّصة</string>
 
   <!-- ═══════════════════════════════════════════════════════════ -->
@@ -3608,4 +3602,11 @@
   <string name="pref_subtitles_match_size_portrait_summary">في الوضع العمودي، يُحسب حجم الترجمة وفق الفيديو بدلاً من النافذة الطويلة حتى لا تصبح الترجمة النصية كبيرة جدًا</string>
   <string name="pref_subtitles_inside_video_title">إبقاء الترجمة داخل الفيديو</string>
   <string name="pref_subtitles_inside_video_summary">عرض الترجمة فوق الصورة بدلاً من الأشرطة السوداء في الوضعين العمودي والأفقي. مفيد لترجمة SRT</string>
+  <string name="tiny_captions">إنشاء ترجمة نصية</string>
+  <string name="tiny_lyrics">إنشاء كلمات الأغنية</string>
+  <string name="tiny_language">اللغة المنطوقة</string>
+  <string name="tiny_mode">وضع الترجمة النصية</string>
+  <string name="tiny_full">ترجمة نصية كاملة</string>
+  <string name="tiny_live">ترجمة نصية شبه فورية</string>
+
 </resources>

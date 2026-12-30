@@ -621,8 +621,8 @@
   <string name="pref_section_gestures_controls">Gestos e controles</string>
   <string name="pref_section_storage">Armazenamento</string>
   <string name="pref_section_ai">IA</string>
-  <string name="pref_section_ai_title">Integração de IA</string>
-  <string name="pref_section_ai_summary">Renomeação por IA, tradução de legendas, fala para texto e modelos off-line (OpenCode/Groq/OpenAI)</string>
+  <string name="pref_section_ai_title">Fala e IA</string>
+  <string name="pref_section_ai_summary">Legendas e letras sincronizadas offline. Tradução e renomeação opcionais</string>
   <string name="pref_section_advanced">Avançado</string>
   <string name="pref_section_about">Sobre</string>
 
@@ -788,8 +788,8 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <!-- ═══════════════════════════════════════════════════════════ -->
   <!-- AI Integration                                             -->
   <!-- ═══════════════════════════════════════════════════════════ -->
-  <string name="pref_ai_features_section">Recursos de IA</string>
-  <string name="pref_ai_enabled_title">Ativar recursos de IA</string>
+  <string name="pref_ai_features_section">Ferramentas de texto online</string>
+  <string name="pref_ai_enabled_title">Usar IA de texto online</string>
   <string name="pref_ai_provider_section">Provedor</string>
   <string name="pref_ai_provider_title">Provedor de IA</string>
   <string name="pref_api_config_section">Configuração da API</string>
@@ -807,7 +807,6 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="pref_ai_rename_summary">Usar IA para gerar nomes de arquivo limpos em renomeações em massa</string>
   <string name="pref_ai_search_title">Pesquisa com IA</string>
   <string name="pref_ai_search_summary">Formatar automaticamente títulos de vídeo para pesquisa de legendas Wyzie/SubHub</string>
-  <string name="pref_stt_section">Fala para texto [extremamente experimental]</string>
   <string name="pref_stt_title">Geração de legendas em tempo real</string>
   <string name="realtime_subtitles_label">Legendas ao vivo</string>
   <string name="realtime_subtitles_processing">Legendas ao vivo %1$d/%2$d</string>
@@ -818,12 +817,7 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="realtime_subtitles_stopped">Legendas ao vivo interrompidas</string>
   <string name="realtime_subtitles_media_unavailable">A mídia atual não está disponível para legendas ao vivo</string>
   <string name="realtime_subtitles_update_failed">Não foi possível atualizar as legendas ao vivo</string>
-  <string name="subtitle_generation_audio_unavailable">Não foi possível abrir a faixa de áudio selecionada</string>
   <string name="subtitle_generation_duration_unknown">A duração do vídeo não está disponível</string>
-  <string name="pref_stt_summary">Gerar legendas a partir do áudio durante a reprodução</string>
-  <string name="pref_stt_output_format_title">Formato de saída padrão</string>
-  <string name="pref_stt_provider_title">Provedor de fala para texto</string>
-  <string name="pref_stt_provider_summary">Usado tanto para transmissão em tempo real quanto para geração de legendas em lote</string>
   <string name="pref_audio_language_title">Idioma do áudio</string>
   <string name="pref_translation_section">Tradução de legendas</string>
   <string name="pref_enable_translation_title">Ativar tradução</string>
@@ -850,7 +844,7 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <!-- ═══════════════════════════════════════════════════════════ -->
   <string name="search_api_key_config_title">Configuração da chave de API</string>
   <string name="search_ai_model_selection_title">Seleção do modelo de IA</string>
-  <string name="search_stt_title">Fala em texto</string>
+  <string name="search_stt_title">Reconhecimento de fala offline</string>
   <string name="search_custom_ai_prompts_title">Prompts de IA personalizados</string>
 
   <!-- ═══════════════════════════════════════════════════════════ -->
@@ -3500,4 +3494,11 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="pref_subtitles_match_size_portrait_summary">No modo retrato, dimensiona as legendas pelo vídeo em vez da janela alta, evitando legendas de texto muito grandes</string>
   <string name="pref_subtitles_inside_video_title">Manter legendas dentro do vídeo</string>
   <string name="pref_subtitles_inside_video_summary">Coloca as legendas sobre a imagem, em vez das barras pretas, nos modos retrato e paisagem. Útil para legendas SRT</string>
+  <string name="tiny_captions">Gerar legendas</string>
+  <string name="tiny_lyrics">Gerar letra</string>
+  <string name="tiny_language">Idioma falado</string>
+  <string name="tiny_mode">Modo de legenda</string>
+  <string name="tiny_full">Legendas completas</string>
+  <string name="tiny_live">Legendas quase em tempo real</string>
+
 </resources>

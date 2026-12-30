@@ -32,6 +32,7 @@ internal data class RealtimeMediaInput(
   val headers: Map<String, String> = emptyMap(),
   val audioTrackIndex: Int? = null,
   val audioTrackOrdinal: Int = 0,
+  val expectedTracks: Int? = null,
 )
 
 internal class RealtimeAudioChunkExtractor(
@@ -180,6 +181,7 @@ internal class RealtimeAudioChunkExtractor(
       (0 until extractor.trackCount).filter { index ->
         extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
       }
+    check(input.expectedTracks == null || audioTracks.size == input.expectedTracks) { "Audio tracks do not match" }
     return audioTracks.getOrNull(input.audioTrackOrdinal.coerceAtLeast(0))
       ?: audioTracks.firstOrNull()
       ?: error("No decodable audio stream found")

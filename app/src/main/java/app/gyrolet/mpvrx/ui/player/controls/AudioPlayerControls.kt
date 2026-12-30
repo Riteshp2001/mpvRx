@@ -3027,6 +3027,7 @@ fun AudioPlayerControls(
         app.gyrolet.mpvrx.ui.player.controls.components.LyricsSourceLine(
           preferredProvider = lyricsState.preferredProvider,
           onlineProvider = lyricsState.onlineProvider,
+          generatedOffline = lyricsState.originalLyrics?.generatedOffline == true,
           isLoading = lyricsState.isLoading,
           hasSavedEdits =
             lyricsState.hasSavedEdits &&

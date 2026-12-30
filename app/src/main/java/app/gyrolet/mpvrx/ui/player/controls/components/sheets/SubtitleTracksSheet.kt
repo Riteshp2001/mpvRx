@@ -84,6 +84,8 @@ sealed class SubtitleItem {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SubtitlesSheet(
+  captionPanel: @Composable (() -> Unit) -> Unit,
+  captionRunning: Boolean,
   tracks: ImmutableList<TrackNode>,
   onToggleSubtitle: (Int) -> Unit,
   isSubtitleSelected: (Int) -> Boolean,
@@ -94,25 +96,15 @@ fun SubtitlesSheet(
   onOpenOnlineSearch: () -> Unit,
   onDismissRequest: () -> Unit,
   onTranslateSubtitle: (TrackNode, String) -> Unit,
-  onGenerateSubtitle: () -> Unit,
-  onStartRealtimeSubtitle: (String) -> Unit,
-  onStopRealtimeSubtitle: () -> Unit,
   onCancelTranslation: () -> Unit,
   isTranslating: Boolean,
   translationProgress: Float,
   translationStatus: String,
-  realtimeSubsStatus: String,
   translationEnabled: Boolean,
-  isGeneratingSubtitles: Boolean,
-  isRealtimeSubsActive: Boolean,
-  realtimeSubsProgress: Float,
-  subtitleGenerationProgress: Float,
-  subtitleGenerationStatus: String,
   translatingTrackId: Int? = null,
   translatingTrackName: String = "",
   autoTranslateLanguages: String = "",
   aiEnabled: Boolean = true,
-  realtimeSubsEnabled: Boolean = true,
   subtitlesOff: Boolean = false,
   onDisableSubtitles: () -> Unit = {},
   modifier: Modifier = Modifier,
@@ -261,9 +253,8 @@ fun SubtitlesSheet(
 
   var langSearch by remember { mutableStateOf("") }
   var showLanguagePicker by remember { androidx.compose.runtime.mutableStateOf<TrackNode?>(null) }
-  var showRealtimeLanguagePicker by remember { mutableStateOf(false) }
 
-  if (showLanguagePicker != null || showRealtimeLanguagePicker) {
+  if (showLanguagePicker != null) {
     val languagesToShow =
       remember(configuredLanguages, langSearch) {
         val source =
@@ -281,7 +272,6 @@ fun SubtitlesSheet(
     AppPickerSheet(
       onDismissRequest = {
         showLanguagePicker = null
-        showRealtimeLanguagePicker = false
         langSearch = ""
       },
       title =
@@ -291,7 +281,6 @@ fun SubtitlesSheet(
       actions = {
         androidx.compose.material3.TextButton(onClick = {
           showLanguagePicker = null
-          showRealtimeLanguagePicker = false
           langSearch = ""
         }) {
           Text(
@@ -317,13 +306,8 @@ fun SubtitlesSheet(
                 Modifier
                   .fillMaxWidth()
                   .clickable {
-                    if (showRealtimeLanguagePicker) {
-                      onStartRealtimeSubtitle(lang)
-                    } else {
                       showLanguagePicker?.let { track -> onTranslateSubtitle(track, lang) }
-                    }
                     showLanguagePicker = null
-                    showRealtimeLanguagePicker = false
                     langSearch = ""
                   }.padding(MaterialTheme.spacing.medium),
             )
@@ -343,12 +327,14 @@ fun SubtitlesSheet(
     }
   }
 
+  var showCaptions by remember { androidx.compose.runtime.mutableStateOf(captionRunning) }
   TrackSheet(
     onDismissRequest = onDismissRequest,
+    detail = if (showCaptions) {{ captionPanel { showCaptions = false } }} else null,
     title = stringResource(R.string.btn_label_subtitles),
     modifier = modifier,
     adjustmentsFirst = true,
-    hasLanguages = languages.size > 1,
+    hasLanguages = !showCaptions && languages.size > 1,
     languages = { layout ->
       item { TrackSectionTitle(stringResource(R.string.pref_subtitles_search_languages)) }
       itemsIndexed(listOf<String?>(null) + languages, key = { _, code -> "lang:" + code.orEmpty() }) { index, code ->
@@ -469,7 +455,7 @@ fun SubtitlesSheet(
     adjustments = {
       item(key = "subtitle_actions") {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
-          val actionCount = if (aiEnabled && realtimeSubsEnabled) 5 else 3
+          val actionCount = 4
           PlaybackActionRow(
             Icons.RoundedFilled.Search,
             stringResource(R.string.pref_subtitle_search_title),
@@ -478,36 +464,18 @@ fun SubtitlesSheet(
           )
           PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_sub), onAddSubtitle, shape = connectedShape(1, actionCount, ConnectedLayout.Vertical))
           PlaybackActionRow(
+            Icons.RoundedFilled.Subtitles,
+            stringResource(R.string.tiny_captions),
+            { showCaptions = !showCaptions },
+            highlighted = showCaptions,
+            shape = connectedShape(2, actionCount, ConnectedLayout.Vertical),
+          )
+          PlaybackActionRow(
             Icons.RoundedFilled.Palette,
             stringResource(R.string.player_sheets_subtitles_settings_title),
             onOpenSubtitleSettings,
-            shape = connectedShape(2, actionCount, ConnectedLayout.Vertical),
+            shape = connectedShape(3, actionCount, ConnectedLayout.Vertical),
           )
-          if (aiEnabled && realtimeSubsEnabled) {
-            PlaybackActionRow(
-              shape = connectedShape(3, actionCount, ConnectedLayout.Vertical),
-              icon = if (isRealtimeSubsActive) Icons.RoundedFilled.Close else Icons.RoundedFilled.Translate,
-              label = stringResource(R.string.pref_stt_title),
-              onClick = {
-                if (isRealtimeSubsActive) {
-                  onStopRealtimeSubtitle()
-                } else if (configuredLanguages.isEmpty()) {
-                  onStartRealtimeSubtitle("")
-                } else if (configuredLanguages.size == 1) {
-                  onStartRealtimeSubtitle(codeToName[configuredLanguages.first()] ?: configuredLanguages.first())
-                } else {
-                  showRealtimeLanguagePicker = true
-                }
-              },
-            )
-            PlaybackActionRow(
-              shape = connectedShape(4, actionCount, ConnectedLayout.Vertical),
-              icon = Icons.RoundedFilled.Subtitles,
-              label = stringResource(R.string.ui_include_auto_generated_subtitles),
-              onClick = onGenerateSubtitle,
-              enabled = !isGeneratingSubtitles,
-            )
-          }
         }
       }
       item(key = "track_sync") {
@@ -548,47 +516,6 @@ fun SubtitlesSheet(
         }
       }
 
-      if (aiEnabled && isGeneratingSubtitles) {
-        item(key = "subtitle_generation_progress") {
-          androidx.compose.foundation.layout.Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(
-              "${subtitleGenerationStatus.ifBlank {
-                "Generating subtitles"
-              }}... ${(subtitleGenerationProgress * 100).toInt()}%",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.primary,
-            )
-            LinearProgressIndicator(
-              progress = { subtitleGenerationProgress.coerceIn(0f, 1f) },
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
-        }
-      }
-
-      if (aiEnabled && isRealtimeSubsActive) {
-        item(key = "realtime_subtitle_progress") {
-          Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(
-              realtimeSubsStatus.ifBlank { stringResource(R.string.pref_stt_title) },
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.primary,
-              maxLines = 2,
-              overflow = TextOverflow.Ellipsis,
-            )
-            LinearProgressIndicator(
-              progress = { realtimeSubsProgress.coerceIn(0f, 1f) },
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
-        }
-      }
     },
   )
 }

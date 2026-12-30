@@ -92,46 +92,6 @@ class AiService(
       }
     }
 
-  suspend fun fetchSpeechModelsForProvider(provider: AiProvider): Result<List<AiModelInfo>> =
-    withContext(Dispatchers.IO) {
-      if (provider !in setOf(AiProvider.GROQ, AiProvider.OPENAI, AiProvider.OPENROUTER)) {
-        return@withContext Result.failure(
-          IllegalArgumentException("$provider does not provide speech-to-text in mpvRx"),
-        )
-      }
-      val apiKey = getApiKey(provider)
-      if (apiKey.isBlank()) {
-        return@withContext Result.failure(Exception("API key not configured for $provider"))
-      }
-      val client = clients[provider] ?: return@withContext Result.failure(Exception("Unknown provider: $provider"))
-      client.fetchSpeechModels(apiKey).mapCatching { liveModels ->
-        AiModelCapabilities
-          .normalize(liveModels.ifEmpty { fallbackSpeechModels(provider) })
-          .also { models -> check(models.isNotEmpty()) { "$provider returned no speech-to-text models" } }
-      }
-    }
-
-  private fun fallbackSpeechModels(provider: AiProvider): List<AiModelInfo> =
-    when (provider) {
-      AiProvider.GROQ ->
-        listOf(
-          AiModelInfo("whisper-large-v3-turbo", "Whisper Large V3 Turbo"),
-          AiModelInfo("whisper-large-v3", "Whisper Large V3"),
-        )
-      AiProvider.OPENAI ->
-        listOf(
-          AiModelInfo("gpt-4o-mini-transcribe", "GPT-4o Mini Transcribe"),
-          AiModelInfo("gpt-4o-transcribe", "GPT-4o Transcribe"),
-          AiModelInfo("whisper-1", "Whisper"),
-        )
-      AiProvider.OPENROUTER ->
-        listOf(
-          AiModelInfo("openai/whisper-large-v3-turbo", "Whisper Large V3 Turbo"),
-          AiModelInfo("openai/whisper-large-v3", "Whisper Large V3"),
-        )
-      else -> emptyList()
-    }
-
   suspend fun verifyKey(provider: AiProvider = preferences.provider.get()): Result<String> =
     withContext(Dispatchers.IO) {
       val apiKey = getApiKey(provider)
@@ -149,6 +109,7 @@ class AiService(
     extraInstruction: String? = null,
   ): Result<String> =
     withContext(Dispatchers.IO) {
+      if (!preferences.enabled.get()) return@withContext Result.failure(IllegalStateException("Online text AI is disabled"))
       val provider = preferences.provider.get()
       val model = preferences.selectedModelFor(provider).get()
       val apiKey = getApiKey(provider)

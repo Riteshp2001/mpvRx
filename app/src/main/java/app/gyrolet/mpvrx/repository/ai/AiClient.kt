@@ -33,8 +33,6 @@ data class AiGeneratedContent(
 interface AiClient {
   suspend fun fetchModels(apiKey: String): Result<List<AiModelInfo>>
 
-  suspend fun fetchSpeechModels(apiKey: String): Result<List<AiModelInfo>> =
-    fetchModels(apiKey).map { models -> models.filter { AiModelCapabilities.isSpeechToTextModel(it.id) } }
 
   suspend fun verifyKey(apiKey: String): Result<String>
 
@@ -62,14 +60,6 @@ internal fun OkHttpClient.withAiChatTimeouts(): OkHttpClient =
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(120, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
-    .build()
-
-/** Longer read/write timeouts for audio uploads to transcription endpoints. */
-internal fun OkHttpClient.withAiUploadTimeouts(): OkHttpClient =
-  newBuilder()
-    .connectTimeout(60, TimeUnit.SECONDS)
-    .readTimeout(180, TimeUnit.SECONDS)
-    .writeTimeout(180, TimeUnit.SECONDS)
     .build()
 
 internal fun bearerGetRequest(

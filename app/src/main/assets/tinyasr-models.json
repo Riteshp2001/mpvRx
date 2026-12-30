@@ -1,0 +1,162 @@
+{
+  "am.tzf": {
+    "size": 36730123,
+    "blob": "16a7dd25be899759c681947841406842d7687f32"
+  },
+  "ar.tzf": {
+    "size": 31288207,
+    "blob": "e5b5af55e1ffcb6a8810ac80c3f84070c519e02d"
+  },
+  "be.tzf": {
+    "size": 36771925,
+    "blob": "4511fad2161cfce94c09f848f9a7ce9930f0c2af"
+  },
+  "bg-sr-hr-bs-sl-mk.tzf": {
+    "size": 36792926,
+    "blob": "b9ac452fb4267758da0232cb4420d6fa2fa7e804"
+  },
+  "bn.tzf": {
+    "size": 35834382,
+    "blob": "ee34ebaeaf5d2688142e9a1fb9daab21744f19a0"
+  },
+  "el.tzf": {
+    "size": 35845004,
+    "blob": "5818dac493899ecc51719473660717419e3ff072"
+  },
+  "en-es-it-pt.tzf": {
+    "size": 32201841,
+    "blob": "fa7fd4dd5521159511303a93b307cef17dfbd7b7"
+  },
+  "en-fa.tzf": {
+    "size": 30111631,
+    "blob": "7e05ada18689b74815f301c02157c898bbd855a5"
+  },
+  "en-km.tzf": {
+    "size": 30127841,
+    "blob": "d27d2c9df9ecf6fdb60a7a4f5a08e22a402c2264"
+  },
+  "en-ru-uk.tzf": {
+    "size": 33400935,
+    "blob": "b3c9fc7d8f0270eaeae847dfb85d43e81450308f"
+  },
+  "fa.tzf": {
+    "size": 35815700,
+    "blob": "548616f1c77cf1bc24e23b851b1d4f83310f2871"
+  },
+  "fr-de.tzf": {
+    "size": 32274593,
+    "blob": "12ade73014b8d33d2b7b12fa23b8e8fd5e9180e0"
+  },
+  "gu-bn-pa-si-or-as.tzf": {
+    "size": 38290793,
+    "blob": "55dd275c1bdfaf5ed1d01f5681bac8d145a0c1f2"
+  },
+  "he.tzf": {
+    "size": 37799563,
+    "blob": "31950e1a4d12af7f8964f91aefaf7d0b8449eb45"
+  },
+  "hi-mr-ur.tzf": {
+    "size": 31845599,
+    "blob": "27176a4e7ca0cb5f1b4fe709a5c60c257c372aeb"
+  },
+  "hu-fi-et.tzf": {
+    "size": 37774766,
+    "blob": "06470ed242f8447ce4fbd9ff5474ab6a1bc18161"
+  },
+  "id-ms.tzf": {
+    "size": 31307751,
+    "blob": "e62b09365ba24bfeb475a8704dd6c37104669bf6"
+  },
+  "ja.tzf": {
+    "size": 38764152,
+    "blob": "72c82e4d2acc91d8a00adabec8f50d2e7c1266e4"
+  },
+  "ka-hy.tzf": {
+    "size": 36813389,
+    "blob": "912d07579523bce90740b97f6c34507873ecd3dd"
+  },
+  "kk-ky.tzf": {
+    "size": 37766871,
+    "blob": "2c7ee4f5d434a94861f4b47bc2fa406a59605ee1"
+  },
+  "ko.tzf": {
+    "size": 37771646,
+    "blob": "f9bdfb76ffc02fc10a2ae16b1b759f62f5679b08"
+  },
+  "ku.tzf": {
+    "size": 36787172,
+    "blob": "de6b8d4792a4e1aaaba0ccf8cc228ff0fa72f65a"
+  },
+  "lt-lv.tzf": {
+    "size": 36807639,
+    "blob": "86b59bf69fd4cba0d93dbf651f8c6f20320f57d8"
+  },
+  "mn.tzf": {
+    "size": 36715471,
+    "blob": "a41a44c3da359041fa0ba9e0a9220cd4bd11a799"
+  },
+  "my.tzf": {
+    "size": 35838550,
+    "blob": "43675ed1906ef782fd3e6638925d9512b7a50d9a"
+  },
+  "nl-sv-no-da-is-af.tzf": {
+    "size": 38278216,
+    "blob": "3899856af968762647f00c6d296a93497e87b93b"
+  },
+  "pl-cs-sk.tzf": {
+    "size": 31813790,
+    "blob": "793fdfaa21522e330f0e2d62b8bd8154be4d40df"
+  },
+  "ro-sq.tzf": {
+    "size": 36809390,
+    "blob": "46092b338d97dc2892daa5025f33ea5ce5cccf6c"
+  },
+  "silero_vad.onnx": {
+    "size": 1936861,
+    "blob": "a7c248644718ed29544de783889463a292995045"
+  },
+  "ta-te-kn-ml.tzf": {
+    "size": 38749394,
+    "blob": "023013fca051f4992c716fc187a42eb3ffd15deb"
+  },
+  "tg.tzf": {
+    "size": 36742404,
+    "blob": "4890e8659d226ac50c34392eb592f522c1387aa7"
+  },
+  "th-lo.tzf": {
+    "size": 36804890,
+    "blob": "63c26a1290c918b402e7cb198f3a9e934bc73ff5"
+  },
+  "tinylid.bin": {
+    "size": 3878012,
+    "blob": "80dfd7679551ab9c2e8e4319e77810aeadea3dd8"
+  },
+  "tk.tzf": {
+    "size": 36778359,
+    "blob": "4747052681da3087fc354083ac8924fad98e2e24"
+  },
+  "tr-az.tzf": {
+    "size": 31313514,
+    "blob": "1aaa2c366bd33dc6d269f126d5704a2b4aecc2c7"
+  },
+  "tt-ba.tzf": {
+    "size": 37754690,
+    "blob": "a1416247f9cfb009222f5ae4fe6ee2463b132fdb"
+  },
+  "uz.tzf": {
+    "size": 34192850,
+    "blob": "c401f86636f691edb358866ac1deafed68cc812f"
+  },
+  "vi.tzf": {
+    "size": 36794081,
+    "blob": "eeb9ddeb0ea627bf6e808eb1381d3c5a2d6fd790"
+  },
+  "yue.tzf": {
+    "size": 39728127,
+    "blob": "072482a3ba57013df0d1028769ff7af8dfa1e42d"
+  },
+  "zh.tzf": {
+    "size": 37248441,
+    "blob": "ba43ae0609a817720c61a403bf7f7dd3039740b4"
+  }
+}

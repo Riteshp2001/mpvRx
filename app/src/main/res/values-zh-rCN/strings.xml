@@ -622,8 +622,8 @@
   <string name="pref_section_gestures_controls">手势和控制</string>
   <string name="pref_section_storage">存储</string>
   <string name="pref_section_ai">AI</string>
-  <string name="pref_section_ai_title">AI 集成</string>
-  <string name="pref_section_ai_summary">AI 重命名、字幕翻译、语音转文字、离线模型（OpenCode/Groq/OpenAI）</string>
+  <string name="pref_section_ai_title">语音与 AI</string>
+  <string name="pref_section_ai_summary">离线字幕与同步歌词，可选在线翻译和重命名</string>
   <string name="pref_section_advanced">高级</string>
   <string name="pref_section_about">关于</string>
 
@@ -789,8 +789,8 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <!-- AI Integration                                             -->
   <!-- ═══════════════════════════════════════════════════════════ -->
-  <string name="pref_ai_features_section">AI 功能</string>
-  <string name="pref_ai_enabled_title">启用 AI 功能</string>
+  <string name="pref_ai_features_section">在线文本工具</string>
+  <string name="pref_ai_enabled_title">使用在线文本 AI</string>
   <string name="pref_ai_provider_section">提供商</string>
   <string name="pref_ai_provider_title">AI 提供商</string>
   <string name="pref_api_config_section">API 配置</string>
@@ -808,7 +808,6 @@
   <string name="pref_ai_rename_summary">使用 AI 为批量重命名生成整洁的文件名</string>
   <string name="pref_ai_search_title">AI 搜索</string>
   <string name="pref_ai_search_summary">自动格式化视频标题，以便进行 Wyzie/SubHub 字幕搜索</string>
-  <string name="pref_stt_section">语音转文字［极度实验性］</string>
   <string name="pref_stt_title">实时字幕生成</string>
   <string name="realtime_subtitles_label">实时字幕</string>
   <string name="realtime_subtitles_processing">实时字幕 %1$d/%2$d</string>
@@ -819,12 +818,7 @@
   <string name="realtime_subtitles_stopped">实时字幕已停止</string>
   <string name="realtime_subtitles_media_unavailable">当前媒体无法用于实时字幕</string>
   <string name="realtime_subtitles_update_failed">无法更新实时字幕</string>
-  <string name="subtitle_generation_audio_unavailable">无法打开所选音轨</string>
   <string name="subtitle_generation_duration_unknown">无法获取视频时长</string>
-  <string name="pref_stt_summary">播放视频时从音频生成字幕</string>
-  <string name="pref_stt_output_format_title">默认输出格式</string>
-  <string name="pref_stt_provider_title">语音转文字提供商</string>
-  <string name="pref_stt_provider_summary">同时用于实时流处理和批量字幕生成</string>
   <string name="pref_audio_language_title">音频语言</string>
   <string name="pref_translation_section">字幕翻译</string>
   <string name="pref_enable_translation_title">启用翻译</string>
@@ -851,7 +845,7 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <string name="search_api_key_config_title">API 密钥配置</string>
   <string name="search_ai_model_selection_title">AI 模型选择</string>
-  <string name="search_stt_title">语音转文字</string>
+  <string name="search_stt_title">离线语音识别</string>
   <string name="search_custom_ai_prompts_title">自定义 AI 提示词</string>
 
   <!-- ═══════════════════════════════════════════════════════════ -->
@@ -3484,4 +3478,11 @@
   <string name="pref_subtitles_match_size_portrait_summary">竖屏时根据视频而非较高的窗口计算字幕大小，避免纯文本字幕过大</string>
   <string name="pref_subtitles_inside_video_title">将字幕保持在视频内</string>
   <string name="pref_subtitles_inside_video_summary">横屏和竖屏均将字幕显示在画面上而非黑边中，适用于 SRT 字幕</string>
+  <string name="tiny_captions">生成字幕</string>
+  <string name="tiny_lyrics">生成歌词</string>
+  <string name="tiny_language">语音语言</string>
+  <string name="tiny_mode">字幕模式</string>
+  <string name="tiny_full">完整字幕</string>
+  <string name="tiny_live">近实时字幕</string>
+
 </resources>

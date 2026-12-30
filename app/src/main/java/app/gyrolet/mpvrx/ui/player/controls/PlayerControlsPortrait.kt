@@ -60,6 +60,7 @@ fun TopPlayerControlsPortrait(
   isRealtimeSubsActive: Boolean = false,
   realtimeSubsLanguage: String = "",
   realtimeSubsStatus: String = "",
+  offlineStatus: String? = null,
   translationStatus: String = "",
   translatingTrackName: String = "",
 ) {
@@ -94,7 +95,7 @@ fun TopPlayerControlsPortrait(
       }
 
       androidx.compose.animation.AnimatedVisibility(
-        visible = isTranslatingSub || isRealtimeSubsActive,
+        visible = isTranslatingSub || isRealtimeSubsActive || offlineStatus != null,
         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it },
         exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it },
       ) {
@@ -111,7 +112,9 @@ fun TopPlayerControlsPortrait(
           )
           Text(
             text =
-              if (isRealtimeSubsActive) {
+              if (offlineStatus != null) {
+                offlineStatus
+              } else if (isRealtimeSubsActive) {
                 "${stringResource(
                   R.string.realtime_subtitles_label,
                 )}: ${realtimeSubsLanguage.ifBlank { "?" }} ${realtimeSubsStatus.ifBlank { "" }}"

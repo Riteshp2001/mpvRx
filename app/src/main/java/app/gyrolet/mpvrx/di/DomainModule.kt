@@ -23,13 +23,10 @@ import app.gyrolet.mpvrx.repository.ai.AiClient
 import app.gyrolet.mpvrx.repository.ai.AiService
 import app.gyrolet.mpvrx.repository.ai.AnthropicClient
 import app.gyrolet.mpvrx.repository.ai.GroqClient
-import app.gyrolet.mpvrx.repository.ai.GroqSpeechClient
 import app.gyrolet.mpvrx.repository.ai.OpenAiClient
 import app.gyrolet.mpvrx.repository.ai.OpenCodeClient
 import app.gyrolet.mpvrx.repository.ai.OpenRouterClient
-import app.gyrolet.mpvrx.repository.ai.OpenRouterSpeechClient
 import app.gyrolet.mpvrx.repository.ai.RealtimeSubtitleService
-import app.gyrolet.mpvrx.repository.ai.SubtitleGenerationService
 import app.gyrolet.mpvrx.repository.ai.TogetherClient
 import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitleFileStore
 import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitleOrchestrator
@@ -70,8 +67,6 @@ val domainModule =
     single { AnthropicClient(get(), get()) }
     single { OpenRouterClient(get(), get()) }
     single { TogetherClient(get(), get()) }
-    single { GroqSpeechClient(get(), get()) }
-    single { OpenRouterSpeechClient(get(), get()) }
     single<AiClient>(named("opencode")) { OpenCodeClient(get(), get()) }
     single<AiClient>(named("groq")) { GroqClient(get(), get()) }
     single<AiClient>(named("openai")) { OpenAiClient(get(), get()) }
@@ -88,8 +83,7 @@ val domainModule =
         compatible = true,
       )
     }
-    single { SubtitleGenerationService(androidContext(), get(), get(), get(), get(), get()) }
-    single { RealtimeSubtitleService(androidContext(), get(), get(), get(), get(), get(), get()) }
+    single { RealtimeSubtitleService(androidContext(), get()) }
     single {
       AiService(
         androidContext(),

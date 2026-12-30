@@ -333,7 +333,9 @@ fun LyricsView(
         ) { onTap?.invoke() },
     color = Color.Transparent,
   ) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      app.gyrolet.mpvrx.ui.player.OfflineAction(viewModel, true)
+      Box(modifier = Modifier.fillMaxSize()) {
       // Lyrics run edge to edge so they fill the sections the source chips and the
       // action footer used to reserve; those controls float above the text instead.
       Box(
@@ -1734,7 +1736,7 @@ fun LyricsView(
 
       // Compact way back to the sung line, sitting on the same row as the
       // translate / timer controls, and hidden while the timer controls are open.
-      AnimatedVisibility(
+      androidx.compose.animation.AnimatedVisibility(
         visible =
           !followingActiveLine &&
             !isSyncExpanded &&
@@ -1754,6 +1756,7 @@ fun LyricsView(
             onClick = jumpToActiveLine,
           )
         }
+      }
       }
       }
     }

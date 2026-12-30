@@ -19,6 +19,7 @@ data class Lyrics(
   val areFromRemote: Boolean = false,
   val sourceType: LyricsSourceType = LyricsSourceType.ONLINE,
   val songwriters: List<String>? = null,
+  @kotlinx.serialization.Transient val generatedOffline: Boolean = false,
 ) {
   fun isValid(): Boolean = synced.orEmpty().any { it.line.isNotBlank() } || plain.orEmpty().any { it.isNotBlank() }
 

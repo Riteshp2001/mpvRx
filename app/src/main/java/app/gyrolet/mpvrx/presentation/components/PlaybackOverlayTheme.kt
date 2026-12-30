@@ -219,6 +219,7 @@ internal fun TrackSheet(
   onDismissRequest: () -> Unit,
   modifier: Modifier,
   adjustmentsFirst: Boolean = false,
+  detail: (@Composable () -> Unit)? = null,
   languages: LazyListScope.(ConnectedLayout) -> Unit = {},
   hasLanguages: Boolean = false,
   tracks: LazyListScope.() -> Unit,
@@ -237,11 +238,17 @@ internal fun TrackSheet(
       if (maxWidth >= if (hasLanguages) 688.dp else 536.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
           LazyColumn(Modifier.weight(1f), contentPadding = padding, content = adjustments)
-          LazyColumn(Modifier.weight(1f), contentPadding = padding, content = tracks)
+          if (detail != null) {
+            Box(Modifier.weight(1f).padding(padding)) { detail() }
+          } else {
+            LazyColumn(Modifier.weight(1f), contentPadding = padding, content = tracks)
+          }
           if (hasLanguages) {
             LazyColumn(Modifier.width(152.dp), contentPadding = padding) { languages(ConnectedLayout.Vertical) }
           }
         }
+      } else if (detail != null) {
+        detail()
       } else {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = padding) {
           if (adjustmentsFirst) adjustments()

@@ -451,7 +451,6 @@ fun PlayerControls(
   val aiPreferences = koinInject<AiPreferences>()
   val showMediaExtensions by koinInject<BrowserPreferences>().showExtensionField.collectAsState()
   val aiEnabled by aiPreferences.enabled.collectAsState()
-  val realtimeSubsEnabled by aiPreferences.realtimeSubsEnabled.collectAsState()
   val liquidGlassPreference by appearancePreferences.liquidGlassEnabled.collectAsState()
   val glassInAudio by appearancePreferences.liquidGlassInAudioPlayer.collectAsState()
   val liquidGlassInVideoPlayer by appearancePreferences.liquidGlassInVideoPlayer.collectAsState()
@@ -1499,9 +1498,7 @@ fun PlayerControls(
               val isRealtimeSubsActive by viewModel.isRealtimeSubsActive.collectAsState()
               val realtimeSubsLanguage by viewModel.realtimeSubsLanguage.collectAsState()
               val realtimeSubsStatus by viewModel.realtimeSubsStatus.collectAsState()
-              val isGeneratingSubtitles by viewModel.isGeneratingSubtitles.collectAsState()
-              val subtitleGenerationProgress by viewModel.subtitleGenerationProgress.collectAsState()
-              val subtitleGenerationStatus by viewModel.subtitleGenerationStatus.collectAsState()
+              val offlineStatus by viewModel.offlineProgress.collectAsState()
 
               // Overlay visibility — Groups 2 & 5
               val showHoldSpeedOverlay by playerPreferences.showHoldSpeedOverlay.collectAsState()
@@ -2417,7 +2414,6 @@ fun PlayerControls(
                     exit = controlsMotion.left.exit,
                   ) {
                     val showAiIndicators = aiEnabled
-                    val showRealtimeSubs = aiEnabled && realtimeSubsEnabled
                     if (isPortrait) {
                       TopPlayerControlsPortrait(
                         mediaTitle = mediaTitle,
@@ -2425,9 +2421,10 @@ fun PlayerControls(
                         onOpenSheet = onOpenSheet,
                         viewModel = viewModel,
                         isTranslatingSub = showAiIndicators && isTranslatingSub,
-                        isRealtimeSubsActive = showRealtimeSubs && isRealtimeSubsActive,
+                        isRealtimeSubsActive = isRealtimeSubsActive,
                         realtimeSubsLanguage = realtimeSubsLanguage,
                         realtimeSubsStatus = realtimeSubsStatus,
+                        offlineStatus = offlineStatus,
                         translationStatus = translationStatus,
                         translatingTrackName = translatingTrackName,
                       )
@@ -2438,9 +2435,10 @@ fun PlayerControls(
                         onOpenSheet = onOpenSheet,
                         viewModel = viewModel,
                         isTranslatingSub = showAiIndicators && isTranslatingSub,
-                        isRealtimeSubsActive = showRealtimeSubs && isRealtimeSubsActive,
+                        isRealtimeSubsActive = isRealtimeSubsActive,
                         realtimeSubsLanguage = realtimeSubsLanguage,
                         realtimeSubsStatus = realtimeSubsStatus,
+                        offlineStatus = offlineStatus,
                         translationStatus = translationStatus,
                         translatingTrackName = translatingTrackName,
                       )

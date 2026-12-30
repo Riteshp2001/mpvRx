@@ -163,6 +163,7 @@ fun LyricsSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
+      app.gyrolet.mpvrx.ui.player.OfflineAction(viewModel, true)
       // Source Switcher Row (Embedded vs Online)
       Row(
         modifier = Modifier.fillMaxWidth(),

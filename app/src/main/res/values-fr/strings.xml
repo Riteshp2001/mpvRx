@@ -621,8 +621,8 @@
   <string name="pref_section_gestures_controls">Gestes et commandes</string>
   <string name="pref_section_storage">Stockage</string>
   <string name="pref_section_ai">IA</string>
-  <string name="pref_section_ai_title">Intégration de l’IA</string>
-  <string name="pref_section_ai_summary">Renommage par IA, traduction des sous-titres, reconnaissance vocale, modèles hors ligne (OpenCode/Groq/OpenAI)</string>
+  <string name="pref_section_ai_title">Voix et IA</string>
+  <string name="pref_section_ai_summary">Sous-titres et paroles synchronisées hors ligne, traduction et renommage facultatifs</string>
   <string name="pref_section_advanced">Avancé</string>
   <string name="pref_section_about">À propos</string>
 
@@ -788,8 +788,8 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <!-- ═══════════════════════════════════════════════════════════ -->
   <!-- AI Integration                                             -->
   <!-- ═══════════════════════════════════════════════════════════ -->
-  <string name="pref_ai_features_section">Fonctions IA</string>
-  <string name="pref_ai_enabled_title">Activer les fonctions IA</string>
+  <string name="pref_ai_features_section">Outils de texte en ligne</string>
+  <string name="pref_ai_enabled_title">Utiliser l’IA en ligne pour le texte</string>
   <string name="pref_ai_provider_section">Fournisseur</string>
   <string name="pref_ai_provider_title">Fournisseur d’IA</string>
   <string name="pref_api_config_section">Configuration de l’API</string>
@@ -807,7 +807,6 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="pref_ai_rename_summary">Utiliser l’IA pour générer des noms de fichiers propres lors des renommages en masse</string>
   <string name="pref_ai_search_title">Recherche par IA</string>
   <string name="pref_ai_search_summary">Mettre automatiquement en forme les titres vidéo pour la recherche de sous-titres Wyzie/SubHub</string>
-  <string name="pref_stt_section">Reconnaissance vocale [extrêmement expérimentale]</string>
   <string name="pref_stt_title">Génération de sous-titres en temps réel</string>
   <string name="realtime_subtitles_label">Sous-titres en direct</string>
   <string name="realtime_subtitles_processing">Sous-titres en direct %1$d/%2$d</string>
@@ -818,12 +817,7 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="realtime_subtitles_stopped">Sous-titres en direct arrêtés</string>
   <string name="realtime_subtitles_media_unavailable">Le média actuel n’est pas disponible pour les sous-titres en direct</string>
   <string name="realtime_subtitles_update_failed">Impossible de mettre à jour les sous-titres en direct</string>
-  <string name="subtitle_generation_audio_unavailable">Impossible d’ouvrir la piste audio sélectionnée</string>
   <string name="subtitle_generation_duration_unknown">La durée de la vidéo n’est pas disponible</string>
-  <string name="pref_stt_summary">Générer des sous-titres à partir de l’audio pendant la lecture</string>
-  <string name="pref_stt_output_format_title">Format de sortie par défaut</string>
-  <string name="pref_stt_provider_title">Fournisseur de reconnaissance vocale</string>
-  <string name="pref_stt_provider_summary">Utilisé pour le flux en temps réel et la génération de sous-titres par lots</string>
   <string name="pref_audio_language_title">Langue audio</string>
   <string name="pref_translation_section">Traduction des sous-titres</string>
   <string name="pref_enable_translation_title">Activer la traduction</string>
@@ -850,7 +844,7 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <!-- ═══════════════════════════════════════════════════════════ -->
   <string name="search_api_key_config_title">Configuration de la clé API</string>
   <string name="search_ai_model_selection_title">Sélection du modèle d’IA</string>
-  <string name="search_stt_title">Transcription vocale</string>
+  <string name="search_stt_title">Reconnaissance vocale hors ligne</string>
   <string name="search_custom_ai_prompts_title">Invites d’IA personnalisées</string>
 
   <!-- ═══════════════════════════════════════════════════════════ -->
@@ -3525,4 +3519,11 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="pref_subtitles_match_size_portrait_summary">En portrait, dimensionne les sous-titres selon la vidéo plutôt que la fenêtre haute, pour éviter des sous-titres texte trop grands</string>
   <string name="pref_subtitles_inside_video_title">Garder les sous-titres dans la vidéo</string>
   <string name="pref_subtitles_inside_video_summary">Affiche les sous-titres sur l’image plutôt que dans les bandes noires, en portrait et en paysage. Utile pour les sous-titres SRT</string>
+  <string name="tiny_captions">Générer les sous-titres</string>
+  <string name="tiny_lyrics">Générer les paroles</string>
+  <string name="tiny_language">Langue parlée</string>
+  <string name="tiny_mode">Mode de sous-titrage</string>
+  <string name="tiny_full">Sous-titres complets</string>
+  <string name="tiny_live">Sous-titres en léger différé</string>
+
 </resources>

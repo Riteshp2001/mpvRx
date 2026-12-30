@@ -620,8 +620,8 @@
   <string name="pref_section_gestures_controls">ジェスチャーと操作</string>
   <string name="pref_section_storage">ストレージ</string>
   <string name="pref_section_ai">AI</string>
-  <string name="pref_section_ai_title">AI連携</string>
-  <string name="pref_section_ai_summary">AIによる名前変更、字幕翻訳、音声認識、オフラインモデル（OpenCode/Groq/OpenAI）</string>
+  <string name="pref_section_ai_title">音声認識と AI</string>
+  <string name="pref_section_ai_summary">オフライン字幕と同期歌詞、任意の翻訳とファイル名変更</string>
   <string name="pref_section_advanced">詳細設定</string>
   <string name="pref_section_about">このアプリについて</string>
 
@@ -787,8 +787,8 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <!-- AI Integration                                             -->
   <!-- ═══════════════════════════════════════════════════════════ -->
-  <string name="pref_ai_features_section">AI機能</string>
-  <string name="pref_ai_enabled_title">AI機能を有効にする</string>
+  <string name="pref_ai_features_section">オンラインテキストツール</string>
+  <string name="pref_ai_enabled_title">テキストにオンライン AI を使う</string>
   <string name="pref_ai_provider_section">提供元</string>
   <string name="pref_ai_provider_title">AI提供元</string>
   <string name="pref_api_config_section">API設定</string>
@@ -806,7 +806,6 @@
   <string name="pref_ai_rename_summary">AIを使用して一括名前変更用の整ったファイル名を生成します</string>
   <string name="pref_ai_search_title">AI検索</string>
   <string name="pref_ai_search_summary">Wyzie/SubHub字幕検索用に動画タイトルを自動整形します</string>
-  <string name="pref_stt_section">音声認識［非常に試験的］</string>
   <string name="pref_stt_title">リアルタイム字幕生成</string>
   <string name="realtime_subtitles_label">ライブ字幕</string>
   <string name="realtime_subtitles_processing">ライブ字幕 %1$d/%2$d</string>
@@ -817,12 +816,7 @@
   <string name="realtime_subtitles_stopped">ライブ字幕を停止しました</string>
   <string name="realtime_subtitles_media_unavailable">現在のメディアではライブ字幕を利用できません</string>
   <string name="realtime_subtitles_update_failed">ライブ字幕を更新できませんでした</string>
-  <string name="subtitle_generation_audio_unavailable">選択した音声トラックを開けませんでした</string>
   <string name="subtitle_generation_duration_unknown">動画の長さを取得できません</string>
-  <string name="pref_stt_summary">動画再生中に音声から字幕を生成します</string>
-  <string name="pref_stt_output_format_title">デフォルト出力形式</string>
-  <string name="pref_stt_provider_title">音声認識の提供元</string>
-  <string name="pref_stt_provider_summary">リアルタイムストリーミングと一括字幕生成の両方で使用します</string>
   <string name="pref_audio_language_title">音声の言語</string>
   <string name="pref_translation_section">字幕翻訳</string>
   <string name="pref_enable_translation_title">翻訳を有効にする</string>
@@ -849,7 +843,7 @@
   <!-- ═══════════════════════════════════════════════════════════ -->
   <string name="search_api_key_config_title">APIキーの設定</string>
   <string name="search_ai_model_selection_title">AIモデルの選択</string>
-  <string name="search_stt_title">音声認識</string>
+  <string name="search_stt_title">オフライン音声認識</string>
   <string name="search_custom_ai_prompts_title">カスタムAIプロンプト</string>
 
   <!-- ═══════════════════════════════════════════════════════════ -->
@@ -3484,4 +3478,11 @@
   <string name="pref_subtitles_match_size_portrait_summary">縦画面では細長いウィンドウではなく動画に合わせて字幕を拡大縮小し、テキスト字幕が大きくなりすぎないようにします</string>
   <string name="pref_subtitles_inside_video_title">字幕を動画内に表示</string>
   <string name="pref_subtitles_inside_video_summary">縦画面と横画面で黒帯ではなく映像上に字幕を表示します。SRT字幕に便利です</string>
+  <string name="tiny_captions">字幕を生成</string>
+  <string name="tiny_lyrics">歌詞を生成</string>
+  <string name="tiny_language">音声の言語</string>
+  <string name="tiny_mode">字幕モード</string>
+  <string name="tiny_full">全編の字幕</string>
+  <string name="tiny_live">ほぼリアルタイムの字幕</string>
+
 </resources>

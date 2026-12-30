@@ -745,8 +745,8 @@
   <string name="pref_section_gestures_controls">Жести та керування</string>
   <string name="pref_section_storage">Сховище</string>
   <string name="pref_section_ai">ШІ</string>
-  <string name="pref_section_ai_title">Інтеграція ШІ</string>
-  <string name="pref_section_ai_summary">ШІ-перейменування, переклад субтитрів, розпізнавання мови (OpenCode/Groq/OpenAI)</string>
+  <string name="pref_section_ai_title">Мовлення та ШІ</string>
+  <string name="pref_section_ai_summary">Субтитри й синхронізовані тексти пісень офлайн, додатковий переклад і перейменування</string>
   <string name="pref_section_advanced">Розширені</string>
   <string name="pref_section_about">Про додаток</string>
   <string name="pref_section_animations">Анімації</string>
@@ -906,8 +906,8 @@
   <string name="pref_thumbnail_cache_confirm_subtitle">Це видалить збережені мініатюри зі сховища та оперативної пам\'яті.</string>
   <string name="pref_section_logging">Журнали, діагностика та конфіденційність</string>
   <string name="pref_export_failed_toast">Помилка експорту: %1$s</string>
-  <string name="pref_ai_features_section">Функції ШІ</string>
-  <string name="pref_ai_enabled_title">Увімкнути функції ШІ</string>
+  <string name="pref_ai_features_section">Онлайн-інструменти для тексту</string>
+  <string name="pref_ai_enabled_title">Використовувати онлайн-ШІ для тексту</string>
   <string name="pref_ai_provider_section">Провайдер</string>
   <string name="pref_ai_provider_title">Провайдер ШІ</string>
   <string name="pref_api_config_section">Налаштування API</string>
@@ -925,7 +925,6 @@
   <string name="pref_ai_rename_summary">Використовувати ШІ для створення охайних імен файлів під час масового перейменування</string>
   <string name="pref_ai_search_title">Пошук за допомогою ШІ</string>
   <string name="pref_ai_search_summary">Автоматично форматувати назви відео для пошуку субтитрів на Wyzie/SubHub</string>
-  <string name="pref_stt_section">Розпізнавання мови [Експериментально]</string>
   <string name="pref_stt_title">Генерація субтитрів у реальному часі</string>
   <string name="realtime_subtitles_label">Живі субтитри</string>
   <string name="realtime_subtitles_processing">Живі субтитри %1$d/%2$d</string>
@@ -936,12 +935,7 @@
   <string name="realtime_subtitles_stopped">Живі субтитри зупинено</string>
   <string name="realtime_subtitles_media_unavailable">Поточне медіа недоступне для живих субтитрів</string>
   <string name="realtime_subtitles_update_failed">Не вдалося оновити живі субтитри</string>
-  <string name="subtitle_generation_audio_unavailable">Не вдалося відкрити вибрану аудіодоріжку</string>
   <string name="subtitle_generation_duration_unknown">Тривалість відео невідома</string>
-  <string name="pref_stt_summary">Створювати субтитри з аудіо під час відтворення відео</string>
-  <string name="pref_stt_output_format_title">Формат виводу за замовчуванням</string>
-  <string name="pref_stt_provider_title">Провайдер розпізнавання мови</string>
-  <string name="pref_stt_provider_summary">Використовується як для потокової трансляції в реальному часі, так і для пакетової генерації</string>
   <string name="pref_audio_language_title">Мова аудіо</string>
   <string name="pref_translation_section">Переклад субтитрів</string>
   <string name="pref_enable_translation_title">Увімкнути переклад</string>
@@ -958,7 +952,7 @@
   <string name="pref_clear_content_desc">Очистити</string>
   <string name="search_api_key_config_title">Налаштування ключа API</string>
   <string name="search_ai_model_selection_title">Вибір моделі ШІ</string>
-  <string name="search_stt_title">Розпізнавання мови</string>
+  <string name="search_stt_title">Розпізнавання мовлення офлайн</string>
   <string name="search_custom_ai_prompts_title">Власні інструкції ШІ</string>
   <string name="pref_anime4k_link">github.com/bloc97/Anime4K</string>
   <string name="generic_hide_key">Сховати ключ</string>
@@ -3469,4 +3463,11 @@
   <string name="pref_subtitles_match_size_portrait_summary">У портретному режимі розмір субтитрів визначається відео, а не високим вікном, щоб текстові субтитри не були завеликими</string>
   <string name="pref_subtitles_inside_video_title">Розміщувати субтитри всередині відео</string>
   <string name="pref_subtitles_inside_video_summary">Показувати субтитри на зображенні замість чорних смуг у портретному й альбомному режимах. Корисно для субтитрів SRT</string>
+  <string name="tiny_captions">Створити субтитри</string>
+  <string name="tiny_lyrics">Створити текст пісні</string>
+  <string name="tiny_language">Мова аудіо</string>
+  <string name="tiny_mode">Режим субтитрів</string>
+  <string name="tiny_full">Повні субтитри</string>
+  <string name="tiny_live">Майже наживо</string>
+
 </resources>

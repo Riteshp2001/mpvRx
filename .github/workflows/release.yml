@@ -153,6 +153,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install TinyASR Android targets
+        run: rustup target add aarch64-linux-android thumbv7neon-linux-androideabi i686-linux-android x86_64-linux-android
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 

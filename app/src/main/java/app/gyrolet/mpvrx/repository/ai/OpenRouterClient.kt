@@ -68,7 +68,6 @@ class OpenRouterClient(
 
   override suspend fun fetchModels(apiKey: String) = catalog(apiKey, "models?output_modalities=text")
 
-  override suspend fun fetchSpeechModels(apiKey: String) = catalog(apiKey, "audio/transcriptions/models")
 
   private suspend fun catalog(apiKey: String, path: String): Result<List<AiModelInfo>> =
     withContext(Dispatchers.IO) {

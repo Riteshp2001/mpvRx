@@ -605,8 +605,8 @@
   <string name="pref_section_gestures_controls">जेस्चर और कंट्रोल्स</string>
   <string name="pref_section_storage">स्टोरेज</string>
   <string name="pref_section_ai">AI</string>
-  <string name="pref_section_ai_title">AI इंटीग्रेशन</string>
-  <string name="pref_section_ai_summary">AI रिनेम, सबटाइटल ट्रांसलेशन, स्पीच-टू-टेक्स्ट, ऑफलाइन मॉडल (OpenCode/Groq/OpenAI)</string>
+  <string name="pref_section_ai_title">वाक् पहचान और AI</string>
+  <string name="pref_section_ai_summary">ऑफ़लाइन सबटाइटल और सिंक किए गए गीत बोल, वैकल्पिक अनुवाद और नाम बदलना</string>
   <string name="pref_section_advanced">एडवांस्ड</string>
   <string name="pref_section_about">जानकारी</string>
   <string name="pref_section_animations">एनिमेशन</string>
@@ -734,8 +734,8 @@
   <string name="pref_thumbnail_cache_confirm_subtitle">इससे स्टोरेज और मेमोरी से कैश किए गए थंबनेल डिलीट हो जाएंगे।</string>
   <string name="pref_section_logging">लॉगिंग, निदान और गोपनीयता</string>
   <string name="pref_export_failed_toast">एक्सपोर्ट नाकाम: %1$s</string>
-  <string name="pref_ai_features_section">AI फीचर</string>
-  <string name="pref_ai_enabled_title">AI फीचर सक्षम करें</string>
+  <string name="pref_ai_features_section">ऑनलाइन टेक्स्ट टूल</string>
+  <string name="pref_ai_enabled_title">टेक्स्ट के लिए ऑनलाइन AI इस्तेमाल करें</string>
   <string name="pref_ai_provider_section">प्रोवाइडर</string>
   <string name="pref_ai_provider_title">AI प्रोवाइडर</string>
   <string name="pref_api_config_section">API कॉन्फ़िगरेशन</string>
@@ -753,7 +753,6 @@
   <string name="pref_ai_rename_summary">बल्क रिनेम ऑपरेशन के लिए साफ-सुथरे फाइलनेम जनरेट करने हेतु AI इस्तेमाल करें</string>
   <string name="pref_ai_search_title">AI खोज</string>
   <string name="pref_ai_search_summary">Wyzie/SubHub सबटाइटल खोज के लिए वीडियो टाइटल अपने आप फॉर्मेट करें</string>
-  <string name="pref_stt_section">स्पीच-टू-टेक्स्ट [अत्यंत प्रायोगिक]</string>
   <string name="pref_stt_title">रीयल-टाइम सबटाइटल जनरेशन</string>
   <string name="realtime_subtitles_label">लाइव कैप्शन</string>
   <string name="realtime_subtitles_processing">लाइव कैप्शन %1$d/%2$d</string>
@@ -764,12 +763,7 @@
   <string name="realtime_subtitles_stopped">लाइव कैप्शन रोक दिए गए</string>
   <string name="realtime_subtitles_media_unavailable">वर्तमान मीडिया लाइव कैप्शन के लिए उपलब्ध नहीं है</string>
   <string name="realtime_subtitles_update_failed">लाइव कैप्शन अपडेट नहीं किए जा सके</string>
-  <string name="subtitle_generation_audio_unavailable">चुना गया ऑडियो ट्रैक खोला नहीं जा सका</string>
   <string name="subtitle_generation_duration_unknown">वीडियो की अवधि उपलब्ध नहीं है</string>
-  <string name="pref_stt_summary">वीडियो चलाते समय ऑडियो से सबटाइटल जनरेट करें</string>
-  <string name="pref_stt_output_format_title">डिफ़ॉल्ट आउटपुट फॉर्मेट</string>
-  <string name="pref_stt_provider_title">स्पीच-टू-टेक्स्ट प्रोवाइडर</string>
-  <string name="pref_stt_provider_summary">रीयल-टाइम स्ट्रीमिंग और बैच सबटाइटल जनरेशन दोनों के लिए इस्तेमाल होता है</string>
   <string name="pref_audio_language_title">ऑडियो भाषा</string>
   <string name="pref_translation_section">सबटाइटल ट्रांसलेशन</string>
   <string name="pref_enable_translation_title">ट्रांसलेशन सक्षम करें</string>
@@ -786,7 +780,7 @@
   <string name="pref_clear_content_desc">साफ करें</string>
   <string name="search_api_key_config_title">API की कॉन्फ़िगरेशन</string>
   <string name="search_ai_model_selection_title">AI मॉडल चयन</string>
-  <string name="search_stt_title">स्पीच-टू-टेक्स्ट</string>
+  <string name="search_stt_title">ऑफ़लाइन वाक् पहचान</string>
   <string name="search_custom_ai_prompts_title">कस्टम AI प्रॉम्प्ट</string>
   <string name="pref_anime4k_link">github.com/bloc97/Anime4K</string>
   <string name="generic_hide_key">की छुपाएं</string>
@@ -3419,4 +3413,11 @@
   <string name="pref_subtitles_match_size_portrait_summary">पोर्ट्रेट में सबटाइटल का आकार लंबी विंडो के बजाय वीडियो के अनुसार रखें, ताकि टेक्स्ट सबटाइटल बहुत बड़े न हों</string>
   <string name="pref_subtitles_inside_video_title">सबटाइटल वीडियो के भीतर रखें</string>
   <string name="pref_subtitles_inside_video_summary">पोर्ट्रेट और लैंडस्केप में काली पट्टियों की जगह चित्र पर सबटाइटल दिखाएँ। SRT सबटाइटल के लिए उपयोगी</string>
+  <string name="tiny_captions">सबटाइटल बनाएँ</string>
+  <string name="tiny_lyrics">गीत के बोल बनाएँ</string>
+  <string name="tiny_language">बोली जाने वाली भाषा</string>
+  <string name="tiny_mode">सबटाइटल मोड</string>
+  <string name="tiny_full">पूरे सबटाइटल</string>
+  <string name="tiny_live">लगभग लाइव सबटाइटल</string>
+
 </resources>

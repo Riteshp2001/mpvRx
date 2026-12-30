@@ -94,21 +94,6 @@ class AiPreferences(
   private val togetherAvailableModels = preferenceStore.getString("ai_available_models_together", "[]")
   private val customOpenAiAvailableModels = preferenceStore.getString("ai_available_models_custom_openai", "[]")
 
-  val subtitleGenerationOutputFormat = preferenceStore.getString("ai_subtitle_generation_output_format", "srt")
-
-  // Speech-to-text (real-time subs + batch generation)
-  val sttProvider = preferenceStore.getEnum("ai_stt_provider", AiProvider.GROQ)
-  val sttModel = preferenceStore.getString("ai_stt_model", "")
-  val sttAvailableModels = preferenceStore.getString("ai_stt_available_models", "[]")
-  private val customSttModel = preferenceStore.getString("ai_stt_model_custom_openai", "")
-  private val groqSttModel = preferenceStore.getString("ai_stt_model_groq", "")
-  private val openAiSttModel = preferenceStore.getString("ai_stt_model_openai", "")
-  private val openRouterSttModel = preferenceStore.getString("ai_stt_model_openrouter", "")
-  private val groqSttAvailableModels = preferenceStore.getString("ai_stt_available_models_groq", "[]")
-  private val openAiSttAvailableModels = preferenceStore.getString("ai_stt_available_models_openai", "[]")
-  private val openRouterSttAvailableModels = preferenceStore.getString("ai_stt_available_models_openrouter", "[]")
-  val sttLanguage = preferenceStore.getString("ai_stt_language", "")
-
   // Auto-translate target languages (comma-separated codes: "en,es,fr")
   val autoTranslateLanguages = preferenceStore.getString("ai_auto_translate_languages", "")
 
@@ -122,8 +107,6 @@ class AiPreferences(
   val subtitleFormatWithAi = preferenceStore.getBoolean("ai_subtitle_format_enabled", true)
   val subtitleTranslationEnabled = preferenceStore.getBoolean("ai_subtitle_translation_enabled", false)
 
-  // Real-time subtitle generation (speech-to-text while playing)
-  val realtimeSubsEnabled = preferenceStore.getBoolean("ai_realtime_subs_enabled", true)
   val subtitleTranslationFirstTime = preferenceStore.getBoolean("ai_subtitle_translation_first_time", true)
 
   val lastVerified = preferenceStore.getLong("ai_last_verified", 0L)
@@ -139,15 +122,6 @@ class AiPreferences(
       if (providerModels.get() == "[]" && availableModels.get() != "[]") {
         providerModels.set(availableModels.get())
       }
-    }
-    val currentSttProvider = sttProvider.get()
-    val providerSttModel = sttModelFor(currentSttProvider)
-    if (currentSttProvider != AiProvider.CUSTOM_OPENAI && providerSttModel.get().isBlank() && sttModel.get().isNotBlank()) {
-      providerSttModel.set(sttModel.get())
-    }
-    val providerSttModels = sttAvailableModelsFor(currentSttProvider)
-    if (providerSttModels.get() == "[]" && sttAvailableModels.get() != "[]") {
-      providerSttModels.set(sttAvailableModels.get())
     }
   }
 
@@ -173,20 +147,4 @@ class AiPreferences(
       AiProvider.CUSTOM_OPENAI -> customOpenAiAvailableModels
     }
 
-  fun sttModelFor(provider: AiProvider): Preference<String> =
-    when (provider) {
-      AiProvider.GROQ -> groqSttModel
-      AiProvider.OPENAI -> openAiSttModel
-      AiProvider.OPENROUTER -> openRouterSttModel
-      AiProvider.CUSTOM_OPENAI -> customSttModel
-      else -> sttModel
-    }
-
-  fun sttAvailableModelsFor(provider: AiProvider): Preference<String> =
-    when (provider) {
-      AiProvider.GROQ -> groqSttAvailableModels
-      AiProvider.OPENAI -> openAiSttAvailableModels
-      AiProvider.OPENROUTER -> openRouterSttAvailableModels
-      else -> sttAvailableModels
-    }
 }

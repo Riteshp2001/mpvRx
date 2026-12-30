@@ -448,12 +448,12 @@ object PreferencesScreen : ScrollableSettingsScreen {
           listOf(
             SettingsDestination(
               title = stringResource(R.string.pref_section_ai_title),
-              summary = stringResource(R.string.pref_section_ai_summary),
+              summary = stringResource(if (app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD) R.string.tiny_offline_subtitles_lyrics else R.string.pref_section_ai_summary),
               icon = Icons.RoundedFilled.AutoAwesome,
               screen = AiIntegrationScreen,
             ),
           ),
-      ).takeUnless { app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD },
+      ),
       SettingsSection(
         title = stringResource(R.string.pref_section_advanced),
         tint = colorScheme.onPrimaryContainer,
