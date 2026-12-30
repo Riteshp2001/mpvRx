@@ -33,6 +33,7 @@ internal object SyncSettingsFilter {
   fun isDeviceSpecific(key: String): Boolean =
     isRetiredPreference(key) ||
       key == BrowserPreferences.ONBOARDING_COMPLETED_KEY ||
+      key == BrowserPreferences.JELLYFIN_LAST_SERVER_ID_KEY ||
       // Clipboard access is a choice on the receiving device, not a remote setting.
       key == BrowserPreferences.SUGGEST_CLIPBOARD_LINKS_KEY ||
       key == AdvancedPreferences.AUTO_BACKUP_ENABLED_KEY ||

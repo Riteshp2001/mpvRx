@@ -175,6 +175,16 @@ data class JellyfinUiState(
     get() = activeServer != null && libraries.any { JellyfinViewModel.isMusicLibrary(it) }
 }
 
+/** Prefer the live selection, then the remembered connection, then the previous default. */
+internal fun resolveJellyfinServer(
+  servers: List<JellyfinServer>,
+  currentId: Long?,
+  rememberedId: Long,
+): JellyfinServer? =
+  servers.firstOrNull { it.id == currentId }
+    ?: servers.firstOrNull { rememberedId > 0L && it.id == rememberedId }
+    ?: servers.firstOrNull()
+
 class JellyfinViewModel(
   application: Application,
 ) : AndroidViewModel(application),
@@ -255,52 +265,76 @@ class JellyfinViewModel(
     val server = _uiState.value.activeServer ?: return
     viewModelScope.launch(Dispatchers.IO) {
       delay(400) // Brief delay to ensure Jellyfin server has committed the stop/progress session data
+      if (_uiState.value.activeServer != server) return@launch
       offlineSyncManager.syncPending()
       val resumeResult = jellyfinRepository.getResumeItems(server, limit = 16).getOrNull()
       if (resumeResult != null) {
         val overlaidResume = offlineSyncManager.applyLocalStateOverlays(server.id, resumeResult)
-        _uiState.update { it.copy(resumeItems = deduplicateContinueWatching(overlaidResume, limit = 16)) }
+        _uiState.update { state ->
+          if (state.activeServer == server) {
+            state.copy(resumeItems = deduplicateContinueWatching(overlaidResume, limit = 16))
+          } else {
+            state
+          }
+        }
       }
 
-      val detail = _uiState.value.detailItem
+      val detailState = _uiState.value
+      if (detailState.activeServer != server) return@launch
+      val detail = detailState.detailItem
       if (detail != null) {
         val updatedDetail =
           jellyfinRepository.getItem(server, detail.id).getOrNull()?.let { fetched ->
             offlineSyncManager.applyLocalStateOverlays(server.id, listOf(fetched)).first()
+          } ?: offlineSyncManager.applyLocalStateOverlays(server.id, listOf(detail)).first()
+        _uiState.update { state ->
+          if (state.activeServer == server && state.detailItem?.id == detail.id) {
+            state.copy(detailItem = updatedDetail)
+          } else {
+            state
           }
-        if (updatedDetail != null) {
-          _uiState.update { it.copy(detailItem = updatedDetail) }
-        } else {
-          val overlaidCurrent = offlineSyncManager.applyLocalStateOverlays(server.id, listOf(detail)).first()
-          _uiState.update { it.copy(detailItem = overlaidCurrent) }
         }
-        val seasonId = _uiState.value.selectedDetailSeasonId
-        if (seasonId != null) {
+        val seasonId = detailState.selectedDetailSeasonId
+        if (seasonId != null && _uiState.value.activeServer == server) {
           val episodes = jellyfinRepository.getEpisodes(server, detail.id, seasonId).getOrNull()
-          val sourceEpisodes = episodes ?: _uiState.value.detailEpisodes
+          val sourceEpisodes = episodes ?: detailState.detailEpisodes
           if (sourceEpisodes.isNotEmpty()) {
             val overlaidEpisodes = offlineSyncManager.applyLocalStateOverlays(server.id, sourceEpisodes)
-            _uiState.update { it.copy(detailEpisodes = overlaidEpisodes) }
+            _uiState.update { state ->
+              if (state.activeServer == server && state.detailItem?.id == detail.id &&
+                state.selectedDetailSeasonId == seasonId
+              ) {
+                state.copy(detailEpisodes = overlaidEpisodes)
+              } else {
+                state
+              }
+            }
           }
         }
       }
 
-      val openLib = _uiState.value.openLibrary
-      if (openLib != null && _uiState.value.currentItems.isNotEmpty()) {
+      val libraryState = _uiState.value
+      if (libraryState.activeServer != server) return@launch
+      val openLib = libraryState.openLibrary
+      if (openLib != null && libraryState.currentItems.isNotEmpty()) {
         val updatedItems =
           jellyfinRepository
             .getItems(
               server = server,
               parentId = openLib.id,
-              limit =
-                _uiState.value.currentItems.size
-                  .coerceAtLeast(50),
-              sortBy = _uiState.value.sortBy,
-              sortOrder = _uiState.value.sortOrder,
+              limit = libraryState.currentItems.size.coerceAtLeast(50),
+              sortBy = libraryState.sortBy,
+              sortOrder = libraryState.sortOrder,
             ).getOrNull()
-        val sourceItems = updatedItems?.items?.takeIf { it.isNotEmpty() } ?: _uiState.value.currentItems
+        val sourceItems = updatedItems?.items?.takeIf { it.isNotEmpty() } ?: libraryState.currentItems
         val overlaidItems = offlineSyncManager.applyLocalStateOverlays(server.id, sourceItems)
-        _uiState.update { it.copy(currentItems = overlaidItems) }
+        _uiState.update { state ->
+          if (state.activeServer == server && state.openLibrary?.id == openLib.id) {
+            state.copy(currentItems = overlaidItems)
+          } else {
+            state
+          }
+        }
       }
     }
   }
@@ -308,39 +342,74 @@ class JellyfinViewModel(
   fun loadServers() {
     viewModelScope.launch {
       jellyfinRepository.allServers.collect { servers ->
-        _uiState.update { state ->
-          val active = state.activeServer?.let { cur -> servers.find { it.id == cur.id } } ?: servers.firstOrNull()
-          state.copy(
-            servers = servers,
-            activeServer = active,
-          )
-        }
-        val currentActive = _uiState.value.activeServer
-        if (currentActive != null && _uiState.value.libraries.isEmpty() && _uiState.value.heroItems.isEmpty()) {
-          loadHomeDashboard(currentActive)
+        val current = _uiState.value.activeServer
+        val active = resolveJellyfinServer(servers, current?.id, browserPreferences.jellyfinLastServerId.get())
+        if (active?.id != current?.id) {
+          activateServer(active, servers)
+        } else {
+          _uiState.update { it.copy(servers = servers, activeServer = active) }
+          rememberServer(active)
+          // Room can emit the same list while the initial dashboard is still loading.
+          if (active != null && loadDashboardJob?.isActive != true &&
+            _uiState.value.libraries.isEmpty() && _uiState.value.heroItems.isEmpty()
+          ) {
+            loadHomeDashboard(active)
+          }
         }
       }
     }
   }
 
+  private fun rememberServer(server: JellyfinServer?) {
+    val id = server?.id ?: 0L
+    if (browserPreferences.jellyfinLastServerId.get() != id) {
+      browserPreferences.jellyfinLastServerId.set(id)
+    }
+  }
+
   fun selectServer(server: JellyfinServer) {
-    _uiState.update {
-      it.copy(
+    val current = _uiState.value
+    val selected = current.servers.firstOrNull { it.id == server.id } ?: return
+    activateServer(selected, current.servers)
+  }
+
+  /** Reset only server-scoped state and keep the user's browser and music preferences. */
+  private fun activateServer(
+    server: JellyfinServer?,
+    servers: List<JellyfinServer>,
+  ) {
+    listOf(
+      loadDashboardJob,
+      loadItemsJob,
+      searchJob,
+      detailJob,
+      seasonEpisodesJob,
+      personJob,
+      musicLoadJob,
+      dynamicHydrationJob,
+    ).forEach { it?.cancel() }
+    dynamicDescriptors.clear()
+    hydratedDynamicSections.clear()
+    hydratingSectionKeys.clear()
+    renderedDynamicItemIds.clear()
+    loadedMusicHomeLibraryId = null
+    rememberServer(server)
+    _uiState.update { state ->
+      JellyfinUiState(
+        servers = servers,
         activeServer = server,
-        openLibrary = null,
-        currentItems = emptyList(),
-        resumeItems = emptyList(),
-        heroItems = emptyList(),
-        latestMovies = emptyList(),
-        latestShows = emptyList(),
-        librarySections = emptyList(),
-        recommendations = emptyList(),
-        searchQuery = "",
-        detailItem = null,
-        error = null,
+        sortBy = state.sortBy,
+        sortOrder = state.sortOrder,
+        isUnplayedOnly = state.isUnplayedOnly,
+        isAuthenticating = state.isAuthenticating,
+        authError = state.authError,
+        searchCategory = state.searchCategory,
+        musicViewMode = state.musicViewMode,
+        musicSortField = state.musicSortField,
+        musicSortOrder = state.musicSortOrder,
       )
     }
-    loadHomeDashboard(server)
+    if (server != null) loadHomeDashboard(server)
   }
 
   fun refresh() {
@@ -2439,6 +2508,7 @@ class JellyfinViewModel(
     title: String,
     posterUrl: String?,
     backdropUrl: String?,
+    startPositionSeconds: Double? = null,
   ): Boolean {
     val download = downloadManager.playableForJellyfinItem(item.id) ?: return false
     MediaUtils.playFile(
@@ -2450,6 +2520,7 @@ class JellyfinViewModel(
       posterUrl = posterUrl,
       backdropUrl = backdropUrl,
       isAudio = item.isAudio,
+      startPositionSeconds = startPositionSeconds,
     )
     return true
   }
@@ -2569,14 +2640,10 @@ class JellyfinViewModel(
             val id = jellyfinRepository.saveServer(serverToSave)
             serverToSave.copy(id = id)
           }
-        _uiState.update {
-          it.copy(
-            isAuthenticating = false,
-            authError = null,
-            activeServer = savedServer,
-          )
-        }
-        loadHomeDashboard(savedServer)
+        _uiState.update { it.copy(isAuthenticating = false, authError = null) }
+        val updatedServers = jellyfinRepository.allServers.firstOrNull().orEmpty()
+        val selected = resolveJellyfinServer(updatedServers, savedServer.id, browserPreferences.jellyfinLastServerId.get())
+        activateServer(selected, updatedServers)
         if (!appearancePreferences.showJellyfinTab.get()) {
           appearancePreferences.showJellyfinTab.set(true)
         }
@@ -2594,25 +2661,9 @@ class JellyfinViewModel(
 
   fun deleteServer(server: JellyfinServer) {
     viewModelScope.launch {
+      // The authoritative Room emission resolves the fallback once. Deleting an
+      // unrelated connection must not switch away from the current one.
       jellyfinRepository.deleteServer(server)
-      val remaining = jellyfinRepository.allServers.firstOrNull() ?: emptyList()
-      val newActive = remaining.firstOrNull { it.id != server.id }
-      _uiState.update {
-        it.copy(
-          activeServer = newActive,
-          openLibrary = null,
-          currentItems = emptyList(),
-          libraries = emptyList(),
-          resumeItems = emptyList(),
-          heroItems = emptyList(),
-          latestMovies = emptyList(),
-          latestShows = emptyList(),
-          librarySections = emptyList(),
-        )
-      }
-      if (newActive != null) {
-        loadHomeDashboard(newActive)
-      }
     }
   }
 
@@ -2620,6 +2671,7 @@ class JellyfinViewModel(
     context: Context,
     item: JellyfinItem,
     startFromBeginning: Boolean = false,
+    startPositionSeconds: Double? = null,
   ) {
     val server = _uiState.value.activeServer ?: return
     viewModelScope.launch(Dispatchers.IO) {
@@ -2705,6 +2757,7 @@ class JellyfinViewModel(
               title = itemTitle,
               posterUrl = posterUrl,
               backdropUrl = backdropUrl,
+              startPositionSeconds = startPositionSeconds,
             )
           }
           return@launch
@@ -2721,7 +2774,7 @@ class JellyfinViewModel(
 
       val freshItemDeferred =
         async {
-          if (!startFromBeginning) {
+          if (!startFromBeginning && startPositionSeconds == null) {
             jellyfinRepository.getItem(server, targetItem.id).getOrNull()
           } else {
             null
@@ -2741,14 +2794,14 @@ class JellyfinViewModel(
 
       val freshItem = freshItemDeferred.await() ?: targetItem
       val effectivePositionTicks =
-        if (!startFromBeginning) {
-          freshItem.playbackPositionTicks ?: targetItem.playbackPositionTicks ?: 0L
-        } else {
-          0L
+        when {
+          startPositionSeconds != null -> (startPositionSeconds * JellyfinClient.TICKS_PER_SECOND).toLong()
+          !startFromBeginning -> freshItem.playbackPositionTicks ?: targetItem.playbackPositionTicks ?: 0L
+          else -> 0L
         }
       val positionSeconds = (effectivePositionTicks / JellyfinClient.TICKS_PER_SECOND).toInt()
 
-      if (positionSeconds > 0 && !isAudio) {
+      if (startPositionSeconds == null && positionSeconds > 0 && !isAudio) {
         val durationSec = (freshItem.runTimeTicks ?: targetItem.runTimeTicks ?: 0L) / JellyfinClient.TICKS_PER_SECOND
         val _ =
           runCatching {
@@ -2926,6 +2979,7 @@ class JellyfinViewModel(
           playlistArtworkUrls = playlistArtworkUrls,
           isAudio = isAudio,
           playlistDurationsSeconds = playlistDurations,
+          startPositionSeconds = startPositionSeconds,
         )
       }
     }

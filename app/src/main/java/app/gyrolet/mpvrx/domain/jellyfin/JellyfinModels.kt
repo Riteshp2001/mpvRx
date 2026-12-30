@@ -119,6 +119,21 @@ data class JellyfinPerson(
 
 @Immutable
 @Serializable
+data class JellyfinChapter(
+  val startPositionTicks: Long,
+  val name: String? = null,
+  val imageIndex: Int? = null,
+  val imageTag: String? = null,
+) {
+  val startPositionMs: Long
+    get() = startPositionTicks / 10_000L
+
+  val startPositionSeconds: Double
+    get() = startPositionTicks / 10_000_000.0
+}
+
+@Immutable
+@Serializable
 data class JellyfinItem(
   val id: String,
   val name: String,
@@ -167,6 +182,7 @@ data class JellyfinItem(
   val audioSampleRate: Int? = null,
   val audioBitDepth: Int? = null,
   val audioBitRate: Long? = null,
+  val chapters: List<JellyfinChapter> = emptyList(),
 ) {
   val directors: List<JellyfinPerson>
     get() = people.filter { it.type.equals("Director", ignoreCase = true) }.distinctBy { it.id }
