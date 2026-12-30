@@ -45,12 +45,16 @@ import app.gyrolet.mpvrx.ui.preferences.playerSettingAvailability
 import app.gyrolet.mpvrx.ui.preferences.playerSettingSummary
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColor
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
-import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
-import app.gyrolet.mpvrx.ui.theme.themeControlTextOverride
+import app.gyrolet.mpvrx.ui.theme.themeTarget
+import app.gyrolet.mpvrx.ui.theme.themeToggleSubtitleColor
+import app.gyrolet.mpvrx.ui.theme.themeToggleSubtitleOverride
+import app.gyrolet.mpvrx.ui.theme.themeToggleTitleColor
+import app.gyrolet.mpvrx.ui.theme.themeToggleTitleOverride
 import app.gyrolet.mpvrx.ui.theme.withMinimumContrastAgainst
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 
@@ -139,8 +143,8 @@ fun SwitchPreference(
     if (value && !frostedGlass) colors.onSecondaryContainer.withMinimumContrastAgainst(colors.secondaryContainer)
     else colors.onSurface
   val summaryFallback = if (value && !frostedGlass) titleFallback else colors.onSurfaceVariant
-  val titleColor = themeControlTextColor(value, titleFallback)
-  val summaryColor = themeControlTextOverride(value) ?: summaryFallback
+  val titleColor = themeToggleTitleColor(value, titleFallback)
+  val summaryColor = themeToggleSubtitleColor(value, summaryFallback)
   val contentAlpha = if (canChange) 1f else 0.38f
   Surface(
     modifier =
@@ -199,16 +203,30 @@ fun SwitchPreference(
         modifier =
           Modifier
             .weight(1f)
-            .padding(end = if (compact) 12.dp else 16.dp),
+            .padding(end = if (compact) 12.dp else 16.dp)
+            .themeTarget(
+              ThemeColorRole.ToggleTitle,
+              ThemeColorRole.ToggleCheckedTitle,
+              ThemeColorRole.ToggleUncheckedTitle,
+              ThemeColorRole.ToggleSubtitle,
+              ThemeColorRole.ToggleCheckedSubtitle,
+              ThemeColorRole.ToggleUncheckedSubtitle,
+            ),
         verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
       ) {
-        ProvideTextStyle(value = titleStyle.copy(color = titleColor.copy(alpha = titleColor.alpha * contentAlpha))) {
-          title()
-        }
+        SwitchTextSlot(
+          style = titleStyle,
+          color = titleColor.copy(alpha = titleColor.alpha * contentAlpha),
+          explicitOverride = themeToggleTitleOverride(value) != null,
+          content = title,
+        )
         if (effectiveSummary != null) {
-          ProvideTextStyle(value = summaryStyle.copy(color = summaryColor.copy(alpha = summaryColor.alpha * contentAlpha))) {
-            effectiveSummary()
-          }
+          SwitchTextSlot(
+            style = summaryStyle,
+            color = summaryColor.copy(alpha = summaryColor.alpha * contentAlpha),
+            explicitOverride = themeToggleSubtitleOverride(value) != null,
+            content = effectiveSummary,
+          )
         }
       }
 
@@ -219,5 +237,30 @@ fun SwitchPreference(
         modifier = switchModifier,
       )
     }
+  }
+}
+
+// Legacy summary slots often explicitly read onSurfaceVariant rather than inheriting
+// ProvideTextStyle. Limit the color projection to this one text slot, only when a
+// toggle-specific override exists, so old themes and adjacent controls are unchanged.
+@Composable
+private fun SwitchTextSlot(
+  style: TextStyle,
+  color: Color,
+  explicitOverride: Boolean,
+  content: @Composable () -> Unit,
+) {
+  if (explicitOverride) {
+    MaterialTheme(
+      colorScheme = MaterialTheme.colorScheme.copy(onSurface = color, onSurfaceVariant = color),
+    ) {
+      androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides color,
+      ) {
+        ProvideTextStyle(style.copy(color = color), content = content)
+      }
+    }
+  } else {
+    ProvideTextStyle(style.copy(color = color), content = content)
   }
 }

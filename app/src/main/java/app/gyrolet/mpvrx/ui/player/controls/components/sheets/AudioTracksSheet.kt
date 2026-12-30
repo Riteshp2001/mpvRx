@@ -54,8 +54,12 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.connectedShape
+import app.gyrolet.mpvrx.ui.theme.themeTarget
+import app.gyrolet.mpvrx.ui.theme.themeToggleSubtitleColor
+import app.gyrolet.mpvrx.ui.theme.themeToggleTitleColor
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlinx.collections.immutable.ImmutableList
 import org.koin.compose.koinInject
@@ -222,9 +226,25 @@ internal fun PlaybackSwitchRow(
   ) {
     Column(Modifier.weight(1f)) {
       val alpha = if (enabled) 1f else 0.38f
-      Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+      val titleColor = themeToggleTitleColor(checked, MaterialTheme.colorScheme.onSurface)
+      Text(
+        label,
+        modifier = Modifier.themeTarget(
+          ThemeColorRole.ToggleTitle, ThemeColorRole.ToggleCheckedTitle, ThemeColorRole.ToggleUncheckedTitle,
+        ),
+        style = MaterialTheme.typography.bodyLarge,
+        color = titleColor.copy(alpha = titleColor.alpha * alpha),
+      )
       if (summary != null) {
-        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
+        val summaryColor = themeToggleSubtitleColor(checked, MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+          summary,
+          modifier = Modifier.themeTarget(
+            ThemeColorRole.ToggleSubtitle, ThemeColorRole.ToggleCheckedSubtitle, ThemeColorRole.ToggleUncheckedSubtitle,
+          ),
+          style = MaterialTheme.typography.bodySmall,
+          color = summaryColor.copy(alpha = summaryColor.alpha * alpha),
+        )
       }
     }
     IconSwitch(checked = checked, onCheckedChange = null, enabled = enabled)

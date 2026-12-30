@@ -113,8 +113,10 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -1350,7 +1352,7 @@ private fun CompressorProgressSurface(
           if (!state.progressAvailable) {
             LinearProgressIndicator(
               modifier =
-                Modifier
+                Modifier.themeTarget(ThemeColorRole.Progress)
                   .fillMaxWidth()
                   .height(4.dp),
               color = themeProgressColor(),
@@ -1359,7 +1361,7 @@ private fun CompressorProgressSurface(
             LinearProgressIndicator(
               progress = { state.currentItemProgress.coerceIn(0f, 1f) },
               modifier =
-                Modifier
+                Modifier.themeTarget(ThemeColorRole.Progress)
                   .fillMaxWidth()
                   .height(4.dp),
               color = themeProgressColor(),

@@ -1494,7 +1494,7 @@ class PlayerActivity :
     fun composeControls() {
       if (isDestroyed || isFinishing) return
       binding.controls.setContent {
-        MpvrxTheme {
+        MpvrxTheme(visualEditingEnabled = true) {
           Box(modifier = Modifier.fillMaxSize()) {
             if (playerControlsReady) {
               PlayerControls(
@@ -1531,7 +1531,7 @@ class PlayerActivity :
     // Pre-Android 11 stops inset dispatch at a consuming sibling, which would starve the controls of IME insets.
     binding.presentationArtwork.consumeWindowInsets = false
     binding.presentationArtwork.setContent {
-      MpvrxTheme {
+      MpvrxTheme(visualPreviewEnabled = true) {
         PresentationArtwork(viewModel) { presentationArtworkBackdrop = it }
       }
     }
@@ -1647,7 +1647,7 @@ class PlayerActivity :
             }
           },
         )
-      MpvrxTheme {
+      MpvrxTheme(visualPreviewEnabled = true) {
         // FongMi's OSD layer draws statistics above Ambient. Elsewhere mpv draws them into the video
         // Surface under it, so Ambient only steps back while a page is open to keep them readable.
         val fullOpacity = if (statisticsPage != 0 && !osdLayer) AMBIENT_OPACITY_WITH_STATISTICS else 1f

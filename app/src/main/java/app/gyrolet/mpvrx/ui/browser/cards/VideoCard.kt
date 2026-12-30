@@ -69,7 +69,10 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
+import app.gyrolet.mpvrx.ui.theme.themeComponentColor
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import app.gyrolet.mpvrx.utils.storage.VideoScanUtils
 import kotlinx.coroutines.Dispatchers
@@ -194,13 +197,16 @@ private fun VideoTopStartBadges(
       Box(
         modifier =
           Modifier
-            .cardOverlay(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+            .themeTarget(ThemeColorRole.NewBadgeFill, ThemeColorRole.NewBadgeLabel)
+            .cardOverlay(
+              containerColor = themeComponentColor(ThemeColorRole.NewBadgeFill, MaterialTheme.colorScheme.tertiaryContainer),
+            )
             .padding(horizontal = 8.dp, vertical = 3.dp),
       ) {
         Text(
           text = stringResource(R.string.video_label_new),
           style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-          color = MaterialTheme.colorScheme.onTertiaryContainer,
+          color = themeComponentColor(ThemeColorRole.NewBadgeLabel, MaterialTheme.colorScheme.onTertiaryContainer),
         )
       }
     }
@@ -612,7 +618,8 @@ fun VideoCard(
                   Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(4.dp),
+                    .height(4.dp)
+                    .themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress),
               ) {
                 Box(modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.6f)))
                 Box(
@@ -620,7 +627,7 @@ fun VideoCard(
                     Modifier
                       .fillMaxHeight()
                       .fillMaxWidth(progressPercentage)
-                      .background(themeProgressColor()),
+                      .background(themeProgressColor(role = ThemeColorRole.VideoProgress)),
                 )
               }
             }
@@ -921,7 +928,8 @@ fun VideoCard(
                   Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(4.dp),
+                    .height(4.dp)
+                    .themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress),
               ) {
                 // Background (unwatched portion)
                 Box(
@@ -936,7 +944,7 @@ fun VideoCard(
                     Modifier
                       .fillMaxHeight()
                       .fillMaxWidth(progressPercentage)
-                      .background(themeProgressColor()),
+                      .background(themeProgressColor(role = ThemeColorRole.VideoProgress)),
                 )
               }
             }

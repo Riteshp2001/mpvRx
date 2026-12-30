@@ -64,6 +64,9 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.preferences.ScrollableSettingsScreen
 import app.gyrolet.mpvrx.ui.preferences.SettingsTopAppBar
 import app.gyrolet.mpvrx.ui.preferences.settingsContentPadding
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
+import app.gyrolet.mpvrx.ui.theme.themeSwitchColors
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.tv.isTelevision
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
@@ -117,11 +120,12 @@ private fun TvRemoteSettings() {
             }
             Switch(
               checked = enabled,
+              colors = themeSwitchColors(),
               onCheckedChange = { checked ->
                 enabled = checked
                 TvRemoteServer.setEnabled(context, checked)
               },
-              modifier = Modifier.tvFocusHighlight(CircleShape, focusedScale = 1.05f),
+              modifier = Modifier.tvFocusHighlight(CircleShape, focusedScale = 1.05f).themeTarget(ThemeColorRole.ToggleCheckedThumb, ThemeColorRole.ToggleUncheckedThumb, ThemeColorRole.ToggleCheckedTrack, ThemeColorRole.ToggleUncheckedTrack),
             )
           }
         }

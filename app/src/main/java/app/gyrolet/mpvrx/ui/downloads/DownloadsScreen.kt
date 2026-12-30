@@ -97,8 +97,10 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.BottomOverlayAwareScreen
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
@@ -1146,12 +1148,12 @@ private fun DownloadMediaRow(
         }
       }
       if (indeterminate) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(6.dp), color = themeProgressColor())
+        LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress).fillMaxWidth().height(6.dp), color = themeProgressColor(role = ThemeColorRole.DownloadProgress))
       } else if (progress != null) {
         LinearProgressIndicator(
           progress = { progress.coerceIn(0f, 1f) },
-          modifier = Modifier.fillMaxWidth().height(6.dp),
-          color = themeProgressColor(),
+          modifier = Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress).fillMaxWidth().height(6.dp),
+          color = themeProgressColor(role = ThemeColorRole.DownloadProgress),
         )
       }
       if (showActions) {

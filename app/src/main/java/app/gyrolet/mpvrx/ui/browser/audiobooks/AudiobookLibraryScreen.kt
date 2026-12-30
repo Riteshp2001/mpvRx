@@ -127,8 +127,10 @@ import app.gyrolet.mpvrx.ui.preferences.MediaServersPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.PreferencesScreen
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
@@ -593,11 +595,11 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
             ) {
               LinearProgressIndicator(
                 progress = { progress.first.toFloat() / progress.second },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(),
                 color = themeProgressColor(),
               )
             } else {
-              LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = themeProgressColor())
+              LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(), color = themeProgressColor())
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
               if (progress.second >
@@ -1653,11 +1655,11 @@ private fun AudiobookGridCard(
           LinearProgressIndicator(
             progress = { progressPercent },
             modifier =
-              Modifier
+              Modifier.themeTarget(ThemeColorRole.MusicProgress, ThemeColorRole.Progress)
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(4.dp),
-            color = themeProgressColor(),
+            color = themeProgressColor(role = ThemeColorRole.MusicProgress),
           )
         }
       }
@@ -1770,8 +1772,8 @@ private fun AudiobookListRow(
         )
         LinearProgressIndicator(
           progress = { progressPercent },
-          modifier = Modifier.fillMaxWidth().height(3.dp),
-          color = themeProgressColor(),
+          modifier = Modifier.themeTarget(ThemeColorRole.MusicProgress, ThemeColorRole.Progress).fillMaxWidth().height(3.dp),
+          color = themeProgressColor(role = ThemeColorRole.MusicProgress),
         )
       }
       FilledTonalIconButton(onClick = onPlay, enabled = !opening, modifier = Modifier.size(48.dp)) {

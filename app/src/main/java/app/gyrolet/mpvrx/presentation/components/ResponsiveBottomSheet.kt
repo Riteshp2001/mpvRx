@@ -59,6 +59,9 @@ import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
 import app.gyrolet.mpvrx.ui.components.rememberPopupBlur
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
+import app.gyrolet.mpvrx.ui.theme.VisualThemeEditorHost
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.tv.TvSafeArea
 import app.gyrolet.mpvrx.ui.tv.isTelevision
 import kotlinx.coroutines.launch
@@ -294,52 +297,55 @@ internal fun ResponsiveBottomSheet(
         shouldDismissOnClickOutside = dismissEnabled,
       ),
   ) {
-    ResponsiveSheetContent(
-      window = window,
-      reservedTopInsets = WindowInsets.safeDrawing,
-      modifier =
-        Modifier
-          .then(popupBlur?.modifier ?: Modifier)
-          .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-          .then(if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier),
-    ) { resize ->
-      val diagnosticSheetName = title ?: "BottomSheet"
-      DisposableEffect(diagnosticSheetName) {
-        UiDiagnostics.onSheetEntered(diagnosticSheetName)
-        onDispose { UiDiagnostics.onSheetExited(diagnosticSheetName) }
-      }
-      val handle: @Composable () -> Unit = {
-        SheetOpeningHandle(
-          resize = resize,
-          showDragHandle = showDragHandle && !window.television && dismissEnabled,
-          gesturesEnabled = dismissEnabled,
-          resizeEnabled =
-            dismissEnabled &&
-              sheetState.currentValue == SheetValue.Expanded &&
-              sheetState.targetValue == SheetValue.Expanded &&
-              !sheetState.isAnimationRunning,
-        )
-      }
-      if (overlayDragHandle && title == null) {
-        Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
-          Column(modifier = Modifier.fillMaxWidth()) {
-            content()
-          }
-          Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            handle()
-          }
+    VisualThemeEditorHost {
+      ResponsiveSheetContent(
+        window = window,
+        reservedTopInsets = WindowInsets.safeDrawing,
+        modifier =
+          Modifier
+            .then(popupBlur?.modifier ?: Modifier)
+            .themeTarget(ThemeColorRole.SurfaceContainerHigh, ThemeColorRole.OnSurface)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+            .then(if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier),
+      ) { resize ->
+        val diagnosticSheetName = title ?: "BottomSheet"
+        DisposableEffect(diagnosticSheetName) {
+          UiDiagnostics.onSheetEntered(diagnosticSheetName)
+          onDispose { UiDiagnostics.onSheetExited(diagnosticSheetName) }
         }
-      } else {
-        handle()
-        if (title != null) {
-          PlayerSheetHeader(
-            title = title,
-            leadingContent = leadingContent ?: { SheetHeaderIcon(leadingIcon) },
-            subtitle = subtitle,
-            actions = actions,
+        val handle: @Composable () -> Unit = {
+          SheetOpeningHandle(
+            resize = resize,
+            showDragHandle = showDragHandle && !window.television && dismissEnabled,
+            gesturesEnabled = dismissEnabled,
+            resizeEnabled =
+              dismissEnabled &&
+                sheetState.currentValue == SheetValue.Expanded &&
+                sheetState.targetValue == SheetValue.Expanded &&
+                !sheetState.isAnimationRunning,
           )
         }
-        content()
+        if (overlayDragHandle && title == null) {
+          Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+              content()
+            }
+            Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(), contentAlignment = Alignment.Center) {
+              handle()
+            }
+          }
+        } else {
+          handle()
+          if (title != null) {
+            PlayerSheetHeader(
+              title = title,
+              leadingContent = leadingContent ?: { SheetHeaderIcon(leadingIcon) },
+              subtitle = subtitle,
+              actions = actions,
+            )
+          }
+          content()
+        }
       }
     }
   }

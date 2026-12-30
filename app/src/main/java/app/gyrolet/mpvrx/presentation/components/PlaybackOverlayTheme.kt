@@ -60,6 +60,9 @@ import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.LocalDarkThemeComponentOverrides
 import app.gyrolet.mpvrx.ui.theme.LocalThemeComponentOverrides
+import app.gyrolet.mpvrx.ui.theme.LocalVisualThemeDarkMode
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 
 // Keep video overlays readable over bright frames, independent of the library theme.
 internal val LocalPlaybackSheets = staticCompositionLocalOf { false }
@@ -69,7 +72,10 @@ internal val TrackShape = RoundedCornerShape(12.dp)
 @Composable
 internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), content: @Composable () -> Unit) {
   val primary = MaterialTheme.colorScheme.primary
-  val scheme = remember(primary) {
+  val componentOverrides = LocalDarkThemeComponentOverrides.current
+  val textOverride = componentOverrides[ThemeColorRole.PlayerText]
+  val panelOverride = componentOverrides[ThemeColorRole.PlayerPanel]
+  val scheme = remember(primary, textOverride, panelOverride) {
     val accent = if (primary.luminance() < 0.36f) lerp(primary, Color.White, 0.54f) else primary
     darkColorScheme(
       primary = accent,
@@ -80,9 +86,9 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
       onSecondary = Color.Black,
       secondaryContainer = lerp(Color(0xFF121215), accent, 0.22f),
       onSecondaryContainer = Color.White,
-      surface = Color(0xFF111114),
-      onSurface = Color.White,
-      onSurfaceVariant = Color(0xFFC6C6CE),
+      surface = panelOverride ?: Color(0xFF111114),
+      onSurface = textOverride ?: Color.White,
+      onSurfaceVariant = textOverride ?: Color(0xFFC6C6CE),
       surfaceContainerLow = Color(0xFF18181B),
       surfaceContainer = Color(0xFF212125),
       surfaceContainerHigh = Color(0xFF28282D),
@@ -93,8 +99,9 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
   CompositionLocalProvider(
     LocalOverlayStyle provides true,
     LocalThemeComponentOverrides provides LocalDarkThemeComponentOverrides.current,
+    LocalVisualThemeDarkMode provides true,
     LocalCompactSheetControls provides true,
-    LocalContentColor provides Color.White,
+    LocalContentColor provides (textOverride ?: Color.White),
     LocalPlayerGlassSurfaceActive provides glass,
   ) {
     MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
@@ -207,6 +214,7 @@ internal fun PlaybackOverlay(
                 if (reducedMotion) androidx.compose.animation.core.snap() else AppMotion.Spatial.StandardSize,
             )
             .then(material)
+            .themeTarget(ThemeColorRole.PlayerPanel, ThemeColorRole.PlayerText)
             .tvFocusGroup().tvInitialFocus(focus)
             .pointerInput(Unit) {}
             .semantics { dismiss { onDismissRequest(); true } },

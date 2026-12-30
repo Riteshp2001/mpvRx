@@ -72,9 +72,11 @@ import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.expressiveDisplayFontForText
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -730,7 +732,7 @@ private fun LeaderboardMediaRow(
         LinearProgressIndicator(
           progress = { progress },
           modifier =
-            Modifier
+            Modifier.themeTarget(ThemeColorRole.Progress)
               .fillMaxWidth()
               .height(4.dp)
               .clip(CircleShape),

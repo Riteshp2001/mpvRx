@@ -44,6 +44,9 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColor
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
+import app.gyrolet.mpvrx.ui.theme.themeTarget
+import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 
 /**
  * Connected settings row that opens another screen or runs an action, in the style of the main
@@ -83,6 +86,7 @@ internal fun SettingsNavigationRow(
         .appPressFeedback(interactionSource, enabled = interactive, pressedScale = 0.985f)
         .clip(shape)
         .background(containerColor)
+        .themeTarget(ThemeColorRole.SurfaceContainerLow, ThemeColorRole.OnSurface, ThemeColorRole.OnSurfaceVariant)
         .then(modifier)
         .clickable(
           enabled = interactive,
@@ -96,6 +100,7 @@ internal fun SettingsNavigationRow(
   ) {
     if (icon != null) {
       Surface(
+        modifier = Modifier.themeTarget(ThemeColorRole.PrimaryContainer, ThemeColorRole.OnPrimaryContainer),
         shape = MaterialTheme.shapes.largeIncreased,
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
@@ -112,6 +117,7 @@ internal fun SettingsNavigationRow(
     ) {
       Text(
         text = title,
+        modifier = Modifier.themeTarget(ThemeColorRole.OnSurface),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
@@ -121,6 +127,7 @@ internal fun SettingsNavigationRow(
       if (summary != null) {
         Text(
           text = summary,
+          modifier = Modifier.themeTarget(ThemeColorRole.OnSurfaceVariant),
           style = MaterialTheme.typography.bodyMedium,
           color = if (enabled) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.38f),
           maxLines = 3,
@@ -131,7 +138,11 @@ internal fun SettingsNavigationRow(
     when {
       busy -> {
         Spacer(modifier = Modifier.width(12.dp))
-        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        CircularProgressIndicator(
+          modifier = Modifier.size(20.dp).themeTarget(ThemeColorRole.Progress),
+          color = themeProgressColor(),
+          strokeWidth = 2.dp,
+        )
       }
       showChevron -> {
         Spacer(modifier = Modifier.width(8.dp))

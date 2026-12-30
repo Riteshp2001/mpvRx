@@ -161,9 +161,11 @@ import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
@@ -1316,8 +1318,8 @@ private fun RecentVideoCard(
     if (progress != null && progress > 0f) {
       LinearProgressIndicator(
         progress = { progress },
-        modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomCenter),
-        color = themeProgressColor(),
+        modifier = Modifier.themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress).fillMaxWidth().height(3.dp).align(Alignment.BottomCenter),
+        color = themeProgressColor(role = ThemeColorRole.VideoProgress),
         trackColor = Color.Black.copy(alpha = 0.35f),
       )
     }

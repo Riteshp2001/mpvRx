@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -35,8 +34,12 @@ import app.gyrolet.mpvrx.ui.liquidglass.liquidControlBackground
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.player.controls.PlayerButtonAlpha
 import app.gyrolet.mpvrx.ui.theme.LocalDarkAppColorScheme
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.controlColor
 import app.gyrolet.mpvrx.ui.theme.spacing
+import app.gyrolet.mpvrx.ui.theme.themeComponentColor
+import app.gyrolet.mpvrx.ui.theme.themeComponentSurfaceColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 
 @Suppress("CompositionLocalAllowlist")
 internal val LocalForceDarkPlayerButtonsBackground = staticCompositionLocalOf { false }
@@ -62,15 +65,21 @@ internal fun playerButtonColorScheme(
 
 @Composable
 internal fun playerButtonContainerColor(): Color =
-  playerButtonColorScheme().surfaceContainerHigh.copy(alpha = PlayerButtonAlpha.CONTAINER).asPlayerButtonBackground()
+  themeComponentSurfaceColor(
+    ThemeColorRole.PlayerButton,
+    playerButtonColorScheme().surfaceContainerHigh.copy(alpha = PlayerButtonAlpha.CONTAINER),
+  ).asPlayerButtonBackground()
 
 @Composable
 internal fun playerButtonContentColor(): Color =
-  if (!LocalBorderlessPlayerControls.current && LocalPlayerButtonsOpacity.current <= 0f && !liquidGlassActive()) {
-    controlColor
-  } else {
-    playerButtonColorScheme().onSurface
-  }
+  themeComponentColor(
+    ThemeColorRole.PlayerText,
+    if (!LocalBorderlessPlayerControls.current && LocalPlayerButtonsOpacity.current <= 0f && !liquidGlassActive()) {
+      controlColor
+    } else {
+      playerButtonColorScheme().onSurface
+    },
+  )
 
 @Composable
 internal fun playerButtonBorderColor(): Color =
@@ -83,12 +92,16 @@ internal fun PlayerControlSurface(
   baseColor: Color? = null,
   content: @Composable () -> Unit,
 ) {
-  Box(modifier) {
+  Box(
+    if (baseColor == null && LocalPlayerButtonsOpacity.current > 0f) {
+      modifier.themeTarget(ThemeColorRole.PlayerButton)
+    } else modifier,
+  ) {
     if (liquidGlassActive()) {
       val level = LocalPlayerButtonsOpacity.current
       val alpha = PlayerButtonAlpha.glassLayer(level)
       if (alpha > 0f) {
-        val base = baseColor ?: PlayerLiquidTokens.surfaceColor
+        val base = baseColor ?: themeComponentSurfaceColor(ThemeColorRole.PlayerButton, PlayerLiquidTokens.surfaceColor)
         val tint = base.copy(alpha = PlayerButtonAlpha.glassTint(base.alpha, level))
         val opacity =
           if (alpha < 1f) {
@@ -145,8 +158,7 @@ fun ControlsButton(
     icon = icon,
     onLongClick = onLongClick,
     title = title,
-    color =
-      color ?: if (LocalBorderlessPlayerControls.current) LocalContentColor.current else playerButtonContentColor(),
+    color = color,
     enabled = enabled,
     onLongClickLabel = onLongClickLabel,
     borderless = LocalBorderlessPlayerControls.current,

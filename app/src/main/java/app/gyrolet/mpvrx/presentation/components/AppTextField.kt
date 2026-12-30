@@ -36,6 +36,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import androidx.compose.material3.OutlinedSecureTextField as MaterialOutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField as MaterialOutlinedTextField
 
@@ -198,7 +200,15 @@ fun AppTextField(
   val interactions = interactionSource ?: remember { MutableInteractionSource() }
   MaterialOutlinedTextField(
     state = rememberTextFieldStateForValue(value, onValueChange),
-    modifier = modifier,
+    modifier =
+      modifier.themeTarget(
+        ThemeColorRole.OnSurface,
+        ThemeColorRole.OnSurfaceVariant,
+        ThemeColorRole.SurfaceContainerHigh,
+        ThemeColorRole.PrimaryContainer,
+        ThemeColorRole.Outline,
+        if (isError) ThemeColorRole.Error else ThemeColorRole.Primary,
+      ),
     enabled = enabled,
     readOnly = readOnly,
     textStyle = textStyle,
@@ -254,7 +264,15 @@ fun AppTextField(
   val interactions = interactionSource ?: remember { MutableInteractionSource() }
   MaterialOutlinedTextField(
     state = rememberTextFieldStateForValue(value, onValueChange),
-    modifier = modifier,
+    modifier =
+      modifier.themeTarget(
+        ThemeColorRole.OnSurface,
+        ThemeColorRole.OnSurfaceVariant,
+        ThemeColorRole.SurfaceContainerHigh,
+        ThemeColorRole.PrimaryContainer,
+        ThemeColorRole.Outline,
+        if (isError) ThemeColorRole.Error else ThemeColorRole.Primary,
+      ),
     enabled = enabled,
     readOnly = readOnly,
     textStyle = textStyle,
@@ -319,7 +337,15 @@ fun AppSecureTextField(
   val interactions = interactionSource ?: remember { MutableInteractionSource() }
   MaterialOutlinedSecureTextField(
     state = rememberTextFieldStateForValue(value, onValueChange),
-    modifier = modifier,
+    modifier =
+      modifier.themeTarget(
+        ThemeColorRole.OnSurface,
+        ThemeColorRole.OnSurfaceVariant,
+        ThemeColorRole.SurfaceContainerHigh,
+        ThemeColorRole.PrimaryContainer,
+        ThemeColorRole.Outline,
+        if (isError) ThemeColorRole.Error else ThemeColorRole.Primary,
+      ),
     enabled = enabled,
     textStyle = textStyle,
     label = label?.let { content -> @Composable { content() } },
@@ -364,7 +390,15 @@ fun AppSecureTextField(
   val interactions = interactionSource ?: remember { MutableInteractionSource() }
   MaterialOutlinedSecureTextField(
     state = rememberTextFieldStateForValue(value, onValueChange),
-    modifier = modifier,
+    modifier =
+      modifier.themeTarget(
+        ThemeColorRole.OnSurface,
+        ThemeColorRole.OnSurfaceVariant,
+        ThemeColorRole.SurfaceContainerHigh,
+        ThemeColorRole.PrimaryContainer,
+        ThemeColorRole.Outline,
+        if (isError) ThemeColorRole.Error else ThemeColorRole.Primary,
+      ),
     enabled = enabled,
     textStyle = textStyle,
     label = label?.let { content -> @Composable { content() } },

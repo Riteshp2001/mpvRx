@@ -248,6 +248,7 @@ import app.gyrolet.mpvrx.ui.player.visualizer.VisualizerPalette
 import app.gyrolet.mpvrx.ui.player.visualizer.rememberAudioVisualizerFeatures
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.DarkMode
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
 import app.gyrolet.mpvrx.ui.utils.ReorderFeedback
@@ -3416,6 +3417,7 @@ fun AudioPlayerControls(
 
         androidx.compose.runtime.key(audiobook?.book?.id ?: currentItem?.stableId) {
           SeekbarWithTimers(
+            progressRole = ThemeColorRole.MusicProgress,
             isLive = isLiveMedia,
             position = timelinePosition,
             duration = timelineDuration.coerceAtLeast(1f),

@@ -68,7 +68,9 @@ import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.controls.components.formatSpeed
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.tv.isTelevision
 import app.gyrolet.mpvrx.ui.tv.tvOverscanPadding
 import kotlinx.coroutines.delay
@@ -175,10 +177,10 @@ internal fun PersistentPlaybackProgressLine(
     } else {
       0f
     }
-  val color = themeProgressColor()
+  val color = themeProgressColor(role = ThemeColorRole.VideoProgress)
   val label = stringResource(R.string.pref_persistent_status_progress)
   Canvas(
-    modifier.fillMaxWidth().height(2.dp).semantics {
+    modifier.fillMaxWidth().height(2.dp).themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress).semantics {
       contentDescription = label
       progressBarRangeInfo =
         if (validDuration) ProgressBarRangeInfo(progress, 0f..1f) else ProgressBarRangeInfo.Indeterminate

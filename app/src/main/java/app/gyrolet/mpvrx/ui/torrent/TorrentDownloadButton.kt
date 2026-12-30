@@ -30,7 +30,9 @@ import app.gyrolet.mpvrx.domain.torrent.canonicalInfoHash
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -77,12 +79,12 @@ internal fun TorrentDownloadButton(
         if (download.status == AppDownloadStatus.RUNNING && download.entity.progress > 0) {
           CircularProgressIndicator(
             progress = { download.entity.progress / 100f },
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress).size(20.dp),
             strokeWidth = 2.dp,
-            color = themeProgressColor(),
+            color = themeProgressColor(role = ThemeColorRole.DownloadProgress),
           )
         } else {
-          CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = themeProgressColor())
+          CircularProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress).size(20.dp), strokeWidth = 2.dp, color = themeProgressColor(role = ThemeColorRole.DownloadProgress))
         }
       }
       else ->

@@ -115,9 +115,12 @@ import app.gyrolet.mpvrx.ui.player.visualizer.WaveVisualizerOverlay
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
+import app.gyrolet.mpvrx.ui.theme.themeComponentColor
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberBackdrop
@@ -501,6 +504,7 @@ internal fun SeekbarWithTimers(
   /** Live mpv `speed` for the speed-adjusted remaining clock; 1 keeps raw media time. */
   speed: Float = 1f,
   centerContent: @Composable () -> Unit = {},
+  progressRole: ThemeColorRole = ThemeColorRole.VideoProgress,
   modifier: Modifier = Modifier,
 ) {
   val clickEvent = LocalPlayerButtonsClickEvent.current
@@ -569,6 +573,7 @@ internal fun SeekbarWithTimers(
       scope = scope,
       animatedPosition = animatedPosition,
       whiteSeekBar = whiteSeekBar,
+      progressRole = progressRole,
       enableBounceAnimation = enableBounceAnimation,
       preventSeekbarTap = preventSeekbarTap,
       useRelativeSeeking = useRelativeSeeking,
@@ -644,6 +649,7 @@ internal fun SeekbarWithTimers(
         scope = scope,
         animatedPosition = animatedPosition,
         whiteSeekBar = whiteSeekBar,
+        progressRole = progressRole,
         enableBounceAnimation = enableBounceAnimation,
         preventSeekbarTap = preventSeekbarTap,
         useRelativeSeeking = useRelativeSeeking,
@@ -787,6 +793,7 @@ private fun SeekbarContent(
   scope: kotlinx.coroutines.CoroutineScope,
   animatedPosition: Animatable<Float, *>,
   whiteSeekBar: Boolean = false,
+  progressRole: ThemeColorRole = ThemeColorRole.VideoProgress,
   enableBounceAnimation: Boolean = false,
   preventSeekbarTap: Boolean = false,
   useRelativeSeeking: Boolean = true,
@@ -914,6 +921,7 @@ private fun SeekbarContent(
     modifier =
       modifier
         .then(seekKeyModifier)
+        .then(if (whiteSeekBar) Modifier else Modifier.themeTarget(progressRole, ThemeColorRole.Progress))
         .graphicsLayer { scaleY = squeezeAnim.value },
     contentAlignment = Alignment.Center,
   ) {
@@ -921,7 +929,7 @@ private fun SeekbarContent(
     // Shared by the seekbar track and the wave's front ribbon so the first layer always
     // matches the played-track colour instead of drifting apart from it. The white
     // seekbar preference (Rex) paints the played track white instead of the theme color.
-    val seekbarPlayedColor = if (whiteSeekBar) Color.White else themeProgressColor()
+    val seekbarPlayedColor = if (whiteSeekBar) Color.White else themeProgressColor(role = progressRole)
     if (waveSeekbarActive) {
       val waveTrackHeight = if (seekbarStyle == SeekbarStyle.Wavy) 5.dp else overlayTrackHeight
       WaveVisualizerOverlay(
@@ -1250,7 +1258,7 @@ private fun NormalSeekbar(
   skipSpans: List<SeekbarSkipSpan> = emptyList(),
   isPaused: Boolean,
   isScrubbing: Boolean,
-  primaryColor: Color = themeProgressColor(),
+  primaryColor: Color = themeProgressColor(role = ThemeColorRole.VideoProgress),
   loopStart: Float? = null,
   loopEnd: Float? = null,
   bufferDuration: Float? = null,
@@ -1372,7 +1380,7 @@ private fun SquigglySeekbar(
   loopEnd: Float? = null,
   bufferDuration: Float? = null,
   modifier: Modifier = Modifier,
-  primaryColor: Color = themeProgressColor(),
+  primaryColor: Color = themeProgressColor(role = ThemeColorRole.VideoProgress),
 ) {
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
   val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
@@ -1796,7 +1804,7 @@ private fun SlimSeekbar(
   skipSpans: List<SeekbarSkipSpan> = emptyList(),
   isPaused: Boolean,
   isScrubbing: Boolean,
-  primaryColor: Color = themeProgressColor(),
+  primaryColor: Color = themeProgressColor(role = ThemeColorRole.VideoProgress),
   loopStart: Float? = null,
   loopEnd: Float? = null,
   bufferDuration: Float? = null,
@@ -1917,7 +1925,7 @@ private fun LiquidSeekbar(
   skipSpans: List<SeekbarSkipSpan> = emptyList(),
   isPaused: Boolean,
   isScrubbing: Boolean,
-  primaryColor: Color = themeProgressColor(),
+  primaryColor: Color = themeProgressColor(role = ThemeColorRole.VideoProgress),
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
   loopStart: Float? = null,
   loopEnd: Float? = null,
@@ -2183,7 +2191,7 @@ fun SeekbarStylePreview(
   useWavySeekbar: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
-  val primaryColor = themeProgressColor()
+  val primaryColor = themeProgressColor(role = ThemeColorRole.VideoProgress)
   val (readAheadAlpha, emptyAlpha) = rememberSeekbarTrackAlphas()
   val previewProgress = progress
 
@@ -2659,9 +2667,10 @@ fun VideoTimer(
           ).focusProperties { canFocus = false }
           .padding(horizontal = 4.dp)
           .stableNumericWidth(timeText)
-          .wrapContentHeight(Alignment.CenterVertically),
+          .wrapContentHeight(Alignment.CenterVertically)
+          .themeTarget(ThemeColorRole.PlayerText),
       text = timeText,
-      color = textColor,
+      color = themeComponentColor(ThemeColorRole.PlayerText, textColor),
       textAlign = TextAlign.Center,
       style = MaterialTheme.typography.labelSmall.withTabularDigits(),
       maxLines = 1,
@@ -2680,7 +2689,7 @@ fun StandardSeekbar(
   isPaused: Boolean = false,
   isScrubbing: Boolean = false,
   seekbarStyle: SeekbarStyle = SeekbarStyle.Standard,
-  primaryColor: Color = themeProgressColor(),
+  primaryColor: Color = themeProgressColor(role = ThemeColorRole.VideoProgress),
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
   loopStart: Float? = null,
   loopEnd: Float? = null,
@@ -2711,7 +2720,7 @@ fun StandardSeekbar(
   isPaused: Boolean = false,
   isScrubbing: Boolean = false,
   seekbarStyle: SeekbarStyle = SeekbarStyle.Standard,
-  primaryColor: Color = themeProgressColor(),
+  primaryColor: Color = themeProgressColor(role = ThemeColorRole.VideoProgress),
   interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
   loopStart: Float? = null,
   loopEnd: Float? = null,

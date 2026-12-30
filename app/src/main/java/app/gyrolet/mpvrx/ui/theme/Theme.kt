@@ -282,6 +282,8 @@ fun MpvrxTheme(
   // It must not try to resolve GoogleFontsRepository while drawing the recovery UI.
   loadDownloadedFonts: Boolean = true,
   hostToasts: Boolean = true,
+  visualEditingEnabled: Boolean = false,
+  visualPreviewEnabled: Boolean = visualEditingEnabled,
   content: @Composable () -> Unit,
 ) {
   val preferences = koinInject<AppearancePreferences>()
@@ -350,11 +352,13 @@ fun MpvrxTheme(
       DarkMode.Light -> false
       DarkMode.System -> darkTheme
     }
-  val customThemeDefinition =
+  val savedThemeDefinition =
     CustomThemeDefinition
       .parseCollection(customTheme)
       .firstOrNull { it.name == selectedCustomThemeName }
       ?: CustomThemeDefinition.parse(customTheme).takeIf { selectedCustomThemeName.isBlank() }
+  val visualDraft = if (visualPreviewEnabled) VisualThemeSession.draft?.definition else null
+  val customThemeDefinition = visualDraft ?: savedThemeDefinition
 
   val darkColorScheme =
     resolveAppColorScheme(
@@ -385,6 +389,8 @@ fun MpvrxTheme(
     LocalAppFontFamily provides resolvedFontFamily,
     LocalEmphasizedTypography provides emphasizedTypography,
     LocalDarkAppColorScheme provides darkColorScheme,
+    LocalVisualThemeHostEnabled provides visualEditingEnabled,
+    LocalVisualThemeDarkMode provides useDarkTheme,
     LocalThemeComponentOverrides provides
       ((if (useDarkTheme) customThemeDefinition?.darkOverrides else customThemeDefinition?.lightOverrides)
         .orEmpty().filterKeys { it.isComponentRole }),
@@ -400,11 +406,13 @@ fun MpvrxTheme(
           ProvideTvFocusRipple {
             app.gyrolet.mpvrx.ui.utils.ProvideAppHaptics {
               PopupBackdropHost {
-                if (hostToasts) {
-                  app.gyrolet.mpvrx.ui.components
-                    .AppToastHost(content)
-                } else {
-                  content()
+                VisualThemeEditorHost {
+                  if (hostToasts) {
+                    app.gyrolet.mpvrx.ui.components
+                      .AppToastHost(content)
+                  } else {
+                    content()
+                  }
                 }
               }
             }

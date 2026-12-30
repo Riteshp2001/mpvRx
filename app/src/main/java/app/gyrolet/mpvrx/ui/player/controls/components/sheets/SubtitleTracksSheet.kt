@@ -59,10 +59,12 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -543,7 +545,7 @@ fun SubtitlesSheet(
             }
             LinearProgressIndicator(
               progress = { translationProgress.coerceIn(0f, 1f) },
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(),
               color = themeProgressColor(),
             )
           }
@@ -565,7 +567,7 @@ fun SubtitlesSheet(
             )
             LinearProgressIndicator(
               progress = { subtitleGenerationProgress.coerceIn(0f, 1f) },
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(),
               color = themeProgressColor(),
             )
           }
@@ -587,7 +589,7 @@ fun SubtitlesSheet(
             )
             LinearProgressIndicator(
               progress = { realtimeSubsProgress.coerceIn(0f, 1f) },
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(),
               color = themeProgressColor(),
             )
           }

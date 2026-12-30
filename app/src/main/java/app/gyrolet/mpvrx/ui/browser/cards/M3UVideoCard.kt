@@ -63,7 +63,9 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
@@ -344,6 +346,7 @@ fun M3UVideoCard(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .height(3.dp)
+                    .themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
               ) {
                 Box(
@@ -351,7 +354,7 @@ fun M3UVideoCard(
                     Modifier
                       .fillMaxWidth(progressPercentage.coerceIn(0f, 1f))
                       .height(3.dp)
-                      .background(themeProgressColor()),
+                      .background(themeProgressColor(role = ThemeColorRole.VideoProgress)),
                 )
               }
             }

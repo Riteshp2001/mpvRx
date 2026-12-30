@@ -47,7 +47,9 @@ import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.ui.browser.dialogs.AddXtreamPlaylistDialog
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.utils.media.SharedUrlExtractor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -181,7 +183,7 @@ fun PlaylistActionSheet(
             fontWeight = FontWeight.Medium,
           )
         }
-        if (isImportingZip) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = themeProgressColor())
+        if (isImportingZip) LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(), color = themeProgressColor())
       }
 
       // Action cards

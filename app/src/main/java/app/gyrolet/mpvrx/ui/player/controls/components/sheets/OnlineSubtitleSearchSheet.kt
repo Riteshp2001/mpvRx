@@ -85,9 +85,11 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.FormatBadge
 import app.gyrolet.mpvrx.ui.player.subtitleFormatBadge
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.utils.media.MediaInfoParser
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -288,7 +290,7 @@ fun OnlineSubtitleSearchSheet(
       }
       if (busy) {
         LinearProgressIndicator(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(2.dp),
+          modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth().padding(horizontal = 8.dp).height(2.dp),
           color = themeProgressColor(),
         )
       }

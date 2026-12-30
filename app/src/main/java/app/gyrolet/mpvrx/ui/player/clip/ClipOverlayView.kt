@@ -96,9 +96,11 @@ import app.gyrolet.mpvrx.ui.player.controls.components.panels.PanelControl
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.performAppHapticFeedback
 import java.util.Locale
 import kotlin.math.abs
@@ -973,7 +975,7 @@ private fun ClipEditorPanel(
             ) {
               LinearProgressIndicator(
                 progress = { state.progress / 100f },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(),
                 color = themeProgressColor(),
               )
               Text(

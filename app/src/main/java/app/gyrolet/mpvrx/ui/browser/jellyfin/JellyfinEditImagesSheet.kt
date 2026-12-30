@@ -83,7 +83,9 @@ import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -577,7 +579,7 @@ fun JellyfinEditImagesSheet(
 
       if (isBusy) {
         Spacer(Modifier.height(6.dp))
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = themeProgressColor())
+        LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(), color = themeProgressColor())
       }
 
       // Image type chips

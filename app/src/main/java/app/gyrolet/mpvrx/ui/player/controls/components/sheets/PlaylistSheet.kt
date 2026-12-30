@@ -106,6 +106,10 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.components.MiniAudioVisualizer
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
+import app.gyrolet.mpvrx.ui.theme.themePlayerTextColor
+import app.gyrolet.mpvrx.ui.theme.themeComponentSurfaceColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.theme.connectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.ReorderFeedback
@@ -904,18 +908,26 @@ fun PlaylistTrackListItem(
             MaterialTheme.typography.labelLarge.copy(
               fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Medium,
             ),
-          color =
+          color = themePlayerTextColor(
+            item.isPlaying,
             if (item.isPlaying) {
               accentColor
             } else {
               MaterialTheme.colorScheme.onSurfaceVariant
             },
+          ),
           maxLines = 1,
         )
 
         // Title and info
         Column(
-          modifier = Modifier.weight(1f),
+          modifier = Modifier.weight(1f).themeTarget(
+            ThemeColorRole.PlayerText,
+            ThemeColorRole.PlayerSelectedText,
+            ThemeColorRole.PlayerUnselectedText,
+            ThemeColorRole.PlayerPanel,
+            ThemeColorRole.PlayerSelectedPanel,
+          ),
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           Text(
@@ -923,7 +935,8 @@ fun PlaylistTrackListItem(
             style =
               MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Normal,
-                color =
+                color = themePlayerTextColor(
+                  item.isPlaying,
                   if (item.isPlaying) {
                     accentColor
                   } else if (item.isWatched) {
@@ -931,6 +944,7 @@ fun PlaylistTrackListItem(
                   } else {
                     MaterialTheme.colorScheme.onSurface
                   },
+                ),
               ),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -940,7 +954,7 @@ fun PlaylistTrackListItem(
             Text(
               text = item.artist,
               style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = themePlayerTextColor(item.isPlaying, MaterialTheme.colorScheme.onSurfaceVariant),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -963,7 +977,7 @@ fun PlaylistTrackListItem(
                     MaterialTheme.typography.labelSmall.copy(
                       fontSize = 10.sp,
                     ),
-                  color = if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = themePlayerTextColor(item.isPlaying, if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant),
                 )
               }
             } else if (item.metadataLoading) {
@@ -983,7 +997,7 @@ fun PlaylistTrackListItem(
                     MaterialTheme.typography.labelSmall.copy(
                       fontSize = 10.sp,
                     ),
-                  color = if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = themePlayerTextColor(item.isPlaying, if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant),
                 )
               }
             } else if (!item.isAudio && item.metadataLoading) {
@@ -1151,6 +1165,13 @@ fun PlaylistTrackGridItem(
 
       // Title and metadata
       Column(
+        modifier = Modifier.themeTarget(
+          ThemeColorRole.PlayerText,
+          ThemeColorRole.PlayerSelectedText,
+          ThemeColorRole.PlayerUnselectedText,
+          ThemeColorRole.PlayerPanel,
+          ThemeColorRole.PlayerSelectedPanel,
+        ),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         Text(
@@ -1160,7 +1181,8 @@ fun PlaylistTrackGridItem(
             MaterialTheme.typography.bodyMedium.copy(
               fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Medium,
               fontSize = 14.sp,
-              color =
+              color = themePlayerTextColor(
+                item.isPlaying,
                 if (item.isPlaying) {
                   accentColor
                 } else if (item.isWatched) {
@@ -1168,6 +1190,7 @@ fun PlaylistTrackGridItem(
                 } else {
                   MaterialTheme.colorScheme.onSurface
                 },
+              ),
             ),
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
@@ -1177,7 +1200,7 @@ fun PlaylistTrackGridItem(
           Text(
             text = item.artist,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = themePlayerTextColor(item.isPlaying, MaterialTheme.colorScheme.onSurfaceVariant),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -1196,12 +1219,14 @@ fun PlaylistTrackGridItem(
                 fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Medium,
                 fontSize = 11.sp,
               ),
-            color =
+            color = themePlayerTextColor(
+              item.isPlaying,
               if (item.isPlaying) {
                 accentColor
               } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
               },
+            ),
             maxLines = 1,
           )
 
@@ -1218,7 +1243,7 @@ fun PlaylistTrackGridItem(
                   MaterialTheme.typography.labelSmall.copy(
                     fontSize = 10.sp,
                   ),
-                color = if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = themePlayerTextColor(item.isPlaying, if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant),
               )
             }
           } else if (!item.isAudio) {
@@ -1324,7 +1349,7 @@ private fun playlistUnselectedRowColor(): Color =
   if (app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle.current || LocalPlayerGlassSurfaceActive.current) {
     playerSheetSelectionColor(false)
   } else {
-    MaterialTheme.colorScheme.surfaceContainerLow
+    themeComponentSurfaceColor(ThemeColorRole.PlayerPanel, MaterialTheme.colorScheme.surfaceContainerLow)
   }
 
 /** Small duration/resolution/status chips, translated the same way as the rows. */

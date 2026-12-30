@@ -140,8 +140,10 @@ import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.ConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.LocalDarkAppColorScheme
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.tv.focusableWhen
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import app.gyrolet.mpvrx.ui.utils.LocalNavigationPageActive
@@ -178,14 +180,14 @@ private fun WatchProgressOverlayBar(
   progress: Float,
   modifier: Modifier = Modifier,
 ) {
-  Box(modifier = modifier.height(4.dp)) {
+  Box(modifier = modifier.height(4.dp).themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress)) {
     Box(modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.6f)))
     Box(
       modifier =
         Modifier
           .fillMaxHeight()
           .fillMaxWidth(progress.coerceIn(0f, 1f))
-          .background(themeProgressColor((LocalDarkAppColorScheme.current ?: MaterialTheme.colorScheme).primary)),
+          .background(themeProgressColor((LocalDarkAppColorScheme.current ?: MaterialTheme.colorScheme).primary, ThemeColorRole.VideoProgress)),
     )
   }
 }
@@ -2596,7 +2598,7 @@ fun HotstarDownloadProgressCircle(
   modifier: Modifier = Modifier,
   strokeWidth: Dp = 2.5.dp,
   trackColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
-  progressColor: Color = themeProgressColor(),
+  progressColor: Color = themeProgressColor(role = ThemeColorRole.DownloadProgress),
   showStopSquare: Boolean = true,
 ) {
   val animatedProgress by animateFloatAsState(
@@ -2625,7 +2627,7 @@ fun HotstarDownloadProgressCircle(
     }
 
   Box(
-    modifier = modifier,
+    modifier = modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress),
     contentAlignment = Alignment.Center,
   ) {
     Canvas(modifier = Modifier.fillMaxSize()) {

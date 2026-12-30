@@ -125,7 +125,9 @@ import app.gyrolet.mpvrx.ui.player.controls.components.lyricSweepX
 import app.gyrolet.mpvrx.ui.player.controls.components.lyricWordSpans
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAppFontFamily
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -724,9 +726,9 @@ private fun PillProgress(
     )
   val track = remember { Path() }
   val played = remember { Path() }
-  val progressColor = themeProgressColor(Color.White)
+  val progressColor = themeProgressColor(Color.White, ThemeColorRole.MusicProgress)
   Spacer(
-    Modifier.fillMaxSize().drawWithContent {
+    Modifier.fillMaxSize().themeTarget(ThemeColorRole.MusicProgress, ThemeColorRole.Progress).drawWithContent {
       val model = state.model
       val shown = coverAlpha()
       if (shown <= 0f) return@drawWithContent

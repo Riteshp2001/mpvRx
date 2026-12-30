@@ -22,7 +22,10 @@ import app.gyrolet.mpvrx.ui.liquidglass.LiquidControlColors
 import app.gyrolet.mpvrx.ui.liquidglass.LiquidToggle
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
+import app.gyrolet.mpvrx.ui.theme.themeSwitchColors
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 
@@ -70,8 +73,16 @@ fun IconSwitch(
           }
         }
       },
-    modifier = modifier,
+    modifier = modifier.themeTarget(
+      ThemeColorRole.ToggleCheckedThumb,
+      ThemeColorRole.ToggleUncheckedThumb,
+      ThemeColorRole.ToggleCheckedTrack,
+      ThemeColorRole.ToggleUncheckedTrack,
+      ThemeColorRole.ToggleCheckedIcon,
+      ThemeColorRole.ToggleUncheckedIcon,
+    ),
     enabled = enabled,
+    colors = themeSwitchColors(),
     thumbContent = {
       AnimatedIcon(
         imageVector = if (checked) Icons.RoundedFilled.Check else Icons.RoundedFilled.Close,

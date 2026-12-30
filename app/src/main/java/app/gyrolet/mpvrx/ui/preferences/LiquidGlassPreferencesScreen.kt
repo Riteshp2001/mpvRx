@@ -53,7 +53,10 @@ import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassEffects
 import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.preferences.components.liquidGlassPreferences
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
+import app.gyrolet.mpvrx.ui.theme.themeSwitchColors
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -361,8 +364,9 @@ private fun LiquidGlassPreview(
           } else {
             Switch(
               checked = repeating,
+              colors = themeSwitchColors(),
               onCheckedChange = { repeating = it },
-              modifier = Modifier.width(64.dp).height(48.dp).semantics { contentDescription = repeatLabel },
+              modifier = Modifier.width(64.dp).height(48.dp).semantics { contentDescription = repeatLabel }.themeTarget(ThemeColorRole.ToggleCheckedThumb, ThemeColorRole.ToggleUncheckedThumb, ThemeColorRole.ToggleCheckedTrack, ThemeColorRole.ToggleUncheckedTrack),
             )
           }
         }

@@ -32,7 +32,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.themeProgressColor
+import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.utils.media.CopyPasteOps
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
@@ -55,6 +57,12 @@ fun FileOperationProgressDialog(
       is CopyPasteOps.OperationType.Move -> "Moving"
     }
 
+  // Copy sets up a copy transfer; a cut followed by paste is a move transfer.
+  val progressRole =
+    when (operationType) {
+      is CopyPasteOps.OperationType.Copy -> ThemeColorRole.CopyProgress
+      is CopyPasteOps.OperationType.Move -> ThemeColorRole.PasteProgress
+    }
   val isOperationComplete = progress.isComplete || progress.isCancelled || progress.error != null
 
   AlertDialog(
@@ -125,12 +133,14 @@ fun FileOperationProgressDialog(
             ProgressSection(
               label = "Current file",
               progress = progress.currentFileProgress,
+              progressRole = progressRole,
             )
 
             // Overall Progress
             ProgressSection(
               label = "Overall progress",
               progress = progress.overallProgress,
+              progressRole = progressRole,
             )
 
             // Size Information
@@ -269,6 +279,7 @@ private fun StatusCard(
 private fun ProgressSection(
   label: String,
   progress: Float,
+  progressRole: ThemeColorRole,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(
@@ -292,8 +303,9 @@ private fun ProgressSection(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(horizontal = 8.dp),
-      color = themeProgressColor(),
+          .padding(horizontal = 8.dp)
+          .themeTarget(progressRole, ThemeColorRole.Progress),
+      color = themeProgressColor(role = progressRole),
       trackColor = MaterialTheme.colorScheme.surfaceVariant,
       stroke = WavyProgressIndicatorDefaults.linearIndicatorStroke,
       trackStroke = WavyProgressIndicatorDefaults.linearTrackStroke,

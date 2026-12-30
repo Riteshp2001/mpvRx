@@ -5,8 +5,10 @@
 package app.gyrolet.mpvrx.ui.theme
 
 import androidx.annotation.StringRes
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -69,6 +71,34 @@ enum class ThemeColorRole(
   ControlSelectedText("control_selected_text", R.string.theme_color_control_selected_text, isComponentRole = true),
   ControlUnselectedText("control_unselected_text", R.string.theme_color_control_unselected_text, isComponentRole = true),
   Progress("progress", R.string.theme_color_progress, isComponentRole = true),
+  ToggleCheckedThumb("toggle_checked_thumb", R.string.theme_color_toggle_checked_thumb, isComponentRole = true),
+  ToggleUncheckedThumb("toggle_unchecked_thumb", R.string.theme_color_toggle_unchecked_thumb, isComponentRole = true),
+  ToggleCheckedTrack("toggle_checked_track", R.string.theme_color_toggle_checked_track, isComponentRole = true),
+  ToggleUncheckedTrack("toggle_unchecked_track", R.string.theme_color_toggle_unchecked_track, isComponentRole = true),
+  ToggleCheckedIcon("toggle_checked_icon", R.string.theme_color_toggle_checked_icon, isComponentRole = true),
+  ToggleUncheckedIcon("toggle_unchecked_icon", R.string.theme_color_toggle_unchecked_icon, isComponentRole = true),
+  ToggleTitle("toggle_title", R.string.theme_color_toggle_title, isComponentRole = true),
+  ToggleSubtitle("toggle_subtitle", R.string.theme_color_toggle_subtitle, isComponentRole = true),
+  ToggleCheckedTitle("toggle_checked_title", R.string.theme_color_toggle_checked_title, isComponentRole = true),
+  ToggleUncheckedTitle("toggle_unchecked_title", R.string.theme_color_toggle_unchecked_title, isComponentRole = true),
+  ToggleCheckedSubtitle("toggle_checked_subtitle", R.string.theme_color_toggle_checked_subtitle, isComponentRole = true),
+  ToggleUncheckedSubtitle("toggle_unchecked_subtitle", R.string.theme_color_toggle_unchecked_subtitle, isComponentRole = true),
+  NewBadgeLabel("new_badge_label", R.string.theme_color_new_badge_label, isComponentRole = true),
+  NewBadgeFill("new_badge_fill", R.string.theme_color_new_badge_fill, isComponentRole = true),
+  UpdateText("update_text", R.string.theme_color_update_text, isComponentRole = true),
+  UpdateActionText("update_action_text", R.string.theme_color_update_action_text, isComponentRole = true),
+  UpdateActionFill("update_action_fill", R.string.theme_color_update_action_fill, isComponentRole = true),
+  PlayerButton("player_button", R.string.theme_color_player_button, isComponentRole = true),
+  PlayerText("player_text", R.string.theme_color_player_text, isComponentRole = true),
+  PlayerSelectedText("player_selected_text", R.string.theme_color_player_selected_text, isComponentRole = true),
+  PlayerUnselectedText("player_unselected_text", R.string.theme_color_player_unselected_text, isComponentRole = true),
+  PlayerPanel("player_panel", R.string.theme_color_player_panel, isComponentRole = true),
+  PlayerSelectedPanel("player_selected_panel", R.string.theme_color_player_selected_panel, isComponentRole = true),
+  VideoProgress("video_progress", R.string.theme_color_video_progress, isComponentRole = true),
+  MusicProgress("music_progress", R.string.theme_color_music_progress, isComponentRole = true),
+  CopyProgress("copy_progress", R.string.theme_color_copy_progress, isComponentRole = true),
+  PasteProgress("paste_progress", R.string.theme_color_paste_progress, isComponentRole = true),
+  DownloadProgress("download_progress", R.string.theme_color_download_progress, isComponentRole = true),
   ;
 
   fun color(scheme: ColorScheme): Color =
@@ -121,6 +151,34 @@ enum class ThemeColorRole(
       ControlSelectedText -> scheme.onSecondaryContainer.withMinimumContrastAgainst(scheme.secondaryContainer)
       ControlUnselectedText -> scheme.onSurface
       Progress -> scheme.primary
+      ToggleCheckedThumb -> scheme.onPrimary
+      ToggleUncheckedThumb -> scheme.outline
+      ToggleCheckedTrack -> scheme.primary
+      ToggleUncheckedTrack -> scheme.surfaceContainerHighest
+      ToggleCheckedIcon -> scheme.onPrimaryContainer
+      ToggleUncheckedIcon -> scheme.surfaceContainerHighest
+      ToggleTitle -> scheme.onSurface
+      ToggleSubtitle -> scheme.onSurfaceVariant
+      ToggleCheckedTitle -> scheme.onSecondaryContainer
+      ToggleUncheckedTitle -> scheme.onSurface
+      ToggleCheckedSubtitle -> scheme.onSecondaryContainer
+      ToggleUncheckedSubtitle -> scheme.onSurfaceVariant
+      NewBadgeLabel -> scheme.onTertiaryContainer
+      NewBadgeFill -> scheme.tertiaryContainer
+      UpdateText -> scheme.onSurface
+      UpdateActionText -> scheme.onPrimary
+      UpdateActionFill -> scheme.primary
+      PlayerButton -> scheme.surfaceContainerHigh
+      PlayerText -> scheme.onSurface
+      PlayerSelectedText -> scheme.primary
+      PlayerUnselectedText -> scheme.onSurface
+      PlayerPanel -> scheme.surface
+      PlayerSelectedPanel -> scheme.primary
+      VideoProgress -> scheme.primary
+      MusicProgress -> scheme.primary
+      CopyProgress -> scheme.primary
+      PasteProgress -> scheme.primary
+      DownloadProgress -> scheme.primary
       OnTertiaryFixed -> scheme.onTertiaryFixed
       OnTertiaryFixedVariant -> scheme.onTertiaryFixedVariant
     }
@@ -140,8 +198,106 @@ fun themeControlTextColor(selected: Boolean, fallback: Color): Color =
   themeControlTextOverride(selected) ?: fallback
 
 @Composable
-fun themeProgressColor(fallback: Color = MaterialTheme.colorScheme.primary): Color =
-  LocalThemeComponentOverrides.current[ThemeColorRole.Progress] ?: fallback
+fun themeComponentOverride(role: ThemeColorRole): Color? =
+  LocalThemeComponentOverrides.current[role]
+
+@Composable
+fun themeComponentColor(role: ThemeColorRole, fallback: Color): Color =
+  themeComponentOverride(role) ?: fallback
+
+/** For translucent surfaces keep existing opacity/contrast behavior even with a custom hue. */
+@Composable
+fun themeComponentSurfaceColor(role: ThemeColorRole, fallback: Color): Color =
+  themeComponentOverride(role)?.let { it.copy(alpha = it.alpha * fallback.alpha) } ?: fallback
+
+/** Component overrides inherit the old shared role only when the new specific color is automatic. */
+internal fun inheritedThemeRoleOverride(
+  role: ThemeColorRole,
+  overrides: Map<ThemeColorRole, Color>,
+): Color? =
+  overrides[role] ?: when (role) {
+    ThemeColorRole.VideoProgress,
+    ThemeColorRole.MusicProgress,
+    ThemeColorRole.CopyProgress,
+    ThemeColorRole.PasteProgress,
+    ThemeColorRole.DownloadProgress,
+    -> overrides[ThemeColorRole.Progress]
+    ThemeColorRole.ToggleCheckedTitle -> overrides[ThemeColorRole.ToggleTitle] ?: overrides[ThemeColorRole.ControlSelectedText]
+    ThemeColorRole.ToggleUncheckedTitle -> overrides[ThemeColorRole.ToggleTitle] ?: overrides[ThemeColorRole.ControlUnselectedText]
+    ThemeColorRole.ToggleCheckedSubtitle -> overrides[ThemeColorRole.ToggleSubtitle] ?: overrides[ThemeColorRole.ControlSelectedText]
+    ThemeColorRole.ToggleUncheckedSubtitle -> overrides[ThemeColorRole.ToggleSubtitle] ?: overrides[ThemeColorRole.ControlUnselectedText]
+    ThemeColorRole.PlayerSelectedText, ThemeColorRole.PlayerUnselectedText -> overrides[ThemeColorRole.PlayerText]
+    else -> null
+  }
+
+internal fun effectiveThemeRoleColor(
+  role: ThemeColorRole,
+  scheme: ColorScheme,
+  overrides: Map<ThemeColorRole, Color>,
+): Color =
+  inheritedThemeRoleOverride(role, overrides)
+    ?: when (role) {
+      ThemeColorRole.UpdateActionText ->
+        scheme.onPrimary.withMinimumContrastAgainst(overrides[ThemeColorRole.UpdateActionFill] ?: scheme.primary)
+      else -> role.color(scheme)
+    }
+
+@Composable
+fun themeProgressColor(
+  fallback: Color = MaterialTheme.colorScheme.primary,
+  role: ThemeColorRole = ThemeColorRole.Progress,
+): Color = inheritedThemeRoleOverride(role, LocalThemeComponentOverrides.current) ?: fallback
+
+@Composable
+fun themeUpdateButtonColors() = MaterialTheme.colorScheme.let { scheme ->
+  val fill = themeComponentColor(ThemeColorRole.UpdateActionFill, scheme.primary)
+  // An automatic label remains readable even when a custom accent equals onPrimary.
+  val text = themeComponentOverride(ThemeColorRole.UpdateActionText)
+    ?: scheme.onPrimary.withMinimumContrastAgainst(fill)
+  ButtonDefaults.buttonColors(containerColor = fill, contentColor = text)
+}
+
+@Composable
+fun themeSwitchColors() =
+  SwitchDefaults.colors(
+    checkedThumbColor = themeComponentOverride(ThemeColorRole.ToggleCheckedThumb) ?: Color.Unspecified,
+    uncheckedThumbColor = themeComponentOverride(ThemeColorRole.ToggleUncheckedThumb) ?: Color.Unspecified,
+    checkedTrackColor = themeComponentOverride(ThemeColorRole.ToggleCheckedTrack) ?: Color.Unspecified,
+    uncheckedTrackColor = themeComponentOverride(ThemeColorRole.ToggleUncheckedTrack) ?: Color.Unspecified,
+    checkedIconColor = themeComponentOverride(ThemeColorRole.ToggleCheckedIcon) ?: Color.Unspecified,
+    uncheckedIconColor = themeComponentOverride(ThemeColorRole.ToggleUncheckedIcon) ?: Color.Unspecified,
+  )
+
+@Composable
+fun themePlayerTextColor(selected: Boolean, fallback: Color): Color =
+  inheritedThemeRoleOverride(
+    if (selected) ThemeColorRole.PlayerSelectedText else ThemeColorRole.PlayerUnselectedText,
+    LocalThemeComponentOverrides.current,
+  ) ?: fallback
+
+@Composable
+fun themeToggleTitleOverride(selected: Boolean): Color? =
+  themeComponentOverride(if (selected) ThemeColorRole.ToggleCheckedTitle else ThemeColorRole.ToggleUncheckedTitle)
+    ?: themeComponentOverride(ThemeColorRole.ToggleTitle)
+
+@Composable
+fun themeToggleSubtitleOverride(selected: Boolean): Color? =
+  themeComponentOverride(if (selected) ThemeColorRole.ToggleCheckedSubtitle else ThemeColorRole.ToggleUncheckedSubtitle)
+    ?: themeComponentOverride(ThemeColorRole.ToggleSubtitle)
+
+@Composable
+fun themeToggleTitleColor(selected: Boolean, fallback: Color): Color =
+  inheritedThemeRoleOverride(
+    if (selected) ThemeColorRole.ToggleCheckedTitle else ThemeColorRole.ToggleUncheckedTitle,
+    LocalThemeComponentOverrides.current,
+  ) ?: fallback
+
+@Composable
+fun themeToggleSubtitleColor(selected: Boolean, fallback: Color): Color =
+  inheritedThemeRoleOverride(
+    if (selected) ThemeColorRole.ToggleCheckedSubtitle else ThemeColorRole.ToggleUncheckedSubtitle,
+    LocalThemeComponentOverrides.current,
+  ) ?: fallback
 
 internal fun ColorScheme.withOverrides(overrides: Map<ThemeColorRole, Color>): ColorScheme =
   copy(
