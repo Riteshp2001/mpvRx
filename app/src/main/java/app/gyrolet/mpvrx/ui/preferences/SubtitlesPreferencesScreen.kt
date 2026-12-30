@@ -385,6 +385,22 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
+              val saveBesideMedia by preferences.saveBesideMedia.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_subtitles_save_beside_title),
+                value = saveBesideMedia,
+                onValueChange = { preferences.saveBesideMedia.set(it) },
+                title = { Text(stringResource(R.string.pref_subtitles_save_beside_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_subtitles_save_beside_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
+
               val overrideAss by preferences.overrideAssSubs.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.player_sheets_sub_override_ass),

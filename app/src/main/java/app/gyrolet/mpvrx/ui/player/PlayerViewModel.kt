@@ -6192,11 +6192,26 @@ class PlayerViewModel(
     )
   }
 
+  /**
+   * Local file path of the media being played, when it lives on a filesystem the app can
+   * write to. Network streams and content URIs are not eligible for beside-the-video saves.
+   */
+  private fun currentLocalMediaPath(): String? {
+    val candidate = host?.currentMediaLookupHint()?.takeIf { it.isNotBlank() } ?: return null
+    val path =
+      when {
+        candidate.startsWith("/") -> candidate
+        candidate.startsWith("file://") -> Uri.parse(candidate).path
+        else -> null
+      } ?: return null
+    return path.takeIf { File(it).isFile }
+  }
+
   fun downloadSubtitle(subtitle: OnlineSubtitle) {
     viewModelScope.launch {
       _isDownloadingSub.value = true
       onlineSubtitleOrchestrator
-        .download(subtitle, currentMediaTitle)
+        .download(subtitle, currentMediaTitle, currentLocalMediaPath())
         .onSuccess { uri ->
           if (subtitle.isHashMatch) {
             PlaybackSession.setPropertyDouble("sub-delay", 0.0)

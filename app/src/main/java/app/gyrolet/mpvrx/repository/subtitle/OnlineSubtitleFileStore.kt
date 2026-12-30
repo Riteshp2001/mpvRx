@@ -14,6 +14,7 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
 import app.gyrolet.mpvrx.utils.media.ChecksumUtils
+import app.gyrolet.mpvrx.utils.media.SidecarSubtitleNaming
 import app.gyrolet.mpvrx.utils.media.resolveSubtitleStorageDirectory
 import java.io.File
 import java.io.FileOutputStream
@@ -27,6 +28,7 @@ class OnlineSubtitleFileStore(
     bytes: ByteArray,
     subtitle: OnlineSubtitle,
     mediaTitle: String,
+    mediaPath: String? = null,
   ): Uri {
     if (SubtitleArchiveExtractor.looksLikeHtml(bytes)) {
       throw IllegalStateException("Downloaded file is HTML, not a subtitle")
@@ -68,6 +70,8 @@ class OnlineSubtitleFileStore(
         extension = extension,
       )
 
+    saveBesideMedia(payload, subtitle, extension, mediaPath)?.let { return it }
+
     if (saveFolderUri.isNotBlank()) {
       val parentDir = resolveSubtitleStorageDirectory(context, saveFolderUri, createIfMissing = true)
       if (parentDir?.exists() == true) {
@@ -89,6 +93,37 @@ class OnlineSubtitleFileStore(
     val file = File(movieDir, subFileName)
     FileOutputStream(file).use { it.write(payload) }
     return Uri.fromFile(file)
+  }
+
+  /**
+   * Saves [payload] beside the media file when enabled and the folder is writable.
+   *
+   * Returns null when the sidecar destination does not apply (toggle off, missing path,
+   * non-local media, unwritable folder) so the caller falls back to the storage folders.
+   */
+  private fun saveBesideMedia(
+    payload: ByteArray,
+    subtitle: OnlineSubtitle,
+    extension: String,
+    mediaPath: String?,
+  ): Uri? {
+    if (!preferences.saveBesideMedia.get()) return null
+    if (mediaPath.isNullOrBlank()) return null
+    val mediaFile = File(mediaPath)
+    if (!mediaFile.isFile) return null
+    val directory = mediaFile.parentFile ?: return null
+    if (!directory.canWrite()) return null
+    val language = subtitle.language?.takeIf { it.isNotBlank() } ?: subtitle.displayLanguage
+    val desiredName =
+      SidecarSubtitleNaming.fileName(
+        mediaPath = mediaPath,
+        language = language,
+        extension = extension,
+      )
+    val name = SidecarSubtitleNaming.uniqueFileName(directory, desiredName)
+    val target = File(directory, name)
+    FileOutputStream(target).use { it.write(payload) }
+    return Uri.fromFile(target)
   }
 
   fun delete(uri: Uri): Boolean {

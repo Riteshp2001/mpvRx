@@ -47,6 +47,7 @@ class OnlineSubtitleOrchestrator(
   suspend fun download(
     subtitle: OnlineSubtitle,
     mediaTitle: String,
+    mediaPath: String? = null,
   ): Result<Uri> {
     val provider =
       when (subtitle.provider) {
@@ -54,7 +55,7 @@ class OnlineSubtitleOrchestrator(
         SubtitleProvider.MPVRX_SUBTITLE_HUB -> subtitleHubProvider
       }
 
-    return provider.download(subtitle, mediaTitle)
+    return provider.download(subtitle, mediaTitle, mediaPath)
   }
 
   private suspend fun searchHybrid(

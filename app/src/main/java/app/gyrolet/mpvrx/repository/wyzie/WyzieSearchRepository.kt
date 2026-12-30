@@ -386,7 +386,8 @@ class WyzieSearchRepository(
   override suspend fun download(
     subtitle: OnlineSubtitle,
     mediaTitle: String,
-  ): Result<Uri> = download(subtitle.toWyzieSubtitle(), mediaTitle)
+    mediaPath: String?,
+  ): Result<Uri> = download(subtitle.toWyzieSubtitle(), mediaTitle, mediaPath)
 
   suspend fun search(
     query: String,
@@ -669,6 +670,7 @@ class WyzieSearchRepository(
   suspend fun download(
     subtitle: WyzieSubtitle,
     mediaTitle: String,
+    mediaPath: String?,
   ): Result<Uri> =
     withContext(Dispatchers.IO) {
       try {
@@ -678,7 +680,7 @@ class WyzieSearchRepository(
               Exception("Download failed: ${response.code}"),
             )
           }
-          Result.success(fileStore.save(response.body.bytes(), subtitle.toOnlineSubtitle(), mediaTitle))
+          Result.success(fileStore.save(response.body.bytes(), subtitle.toOnlineSubtitle(), mediaTitle, mediaPath))
         }
       } catch (cancellation: CancellationException) {
         throw cancellation

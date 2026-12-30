@@ -124,6 +124,7 @@ class MpvRxSubtitleHubRepository(
   override suspend fun download(
     subtitle: OnlineSubtitle,
     mediaTitle: String,
+    mediaPath: String?,
   ): Result<Uri> =
     withContext(Dispatchers.IO) {
       try {
@@ -139,7 +140,7 @@ class MpvRxSubtitleHubRepository(
             }.build()
         apiSources.clientForDownload(subtitle).newCall(request).execute().use { response ->
           if (!response.isSuccessful) return@withContext Result.failure(Exception("Download failed: ${response.code}"))
-          Result.success(fileStore.save(response.body.bytes(), subtitle, mediaTitle))
+          Result.success(fileStore.save(response.body.bytes(), subtitle, mediaTitle, mediaPath))
         }
       } catch (e: Exception) {
         Log.e(TAG, "mpvRx SubtitleHub download failed", e)

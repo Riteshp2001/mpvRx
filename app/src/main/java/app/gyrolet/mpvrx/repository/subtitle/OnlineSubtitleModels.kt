@@ -90,5 +90,6 @@ interface OnlineSubtitleProvider {
   suspend fun download(
     subtitle: OnlineSubtitle,
     mediaTitle: String,
+    mediaPath: String? = null,
   ): Result<Uri>
 }
