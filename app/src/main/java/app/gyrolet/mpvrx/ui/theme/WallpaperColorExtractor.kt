@@ -18,6 +18,17 @@ import androidx.palette.graphics.Palette
 /** Name used for the auto-generated, wallpaper-derived custom theme. */
 const val WALLPAPER_DERIVED_THEME_NAME = "__wallpaper__"
 
+/** Only the wallpaper-derived palette can override a built-in theme. */
+internal fun resolveSelectedWallpaperTheme(
+  serializedThemes: String,
+  selectedName: String,
+): CustomThemeDefinition? =
+  if (selectedName == WALLPAPER_DERIVED_THEME_NAME) {
+    CustomThemeDefinition.parseCollection(serializedThemes).firstOrNull { it.name == WALLPAPER_DERIVED_THEME_NAME }
+  } else {
+    null
+  }
+
 /**
  * Extracts a [CustomThemeDefinition] from a wallpaper bitmap using [Palette].
  *

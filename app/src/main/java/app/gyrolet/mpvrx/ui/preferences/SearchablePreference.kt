@@ -2524,56 +2524,6 @@ object SearchablePreferences {
           R.string.pref_appearance_app_font_title,
         ),
         SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_title,
-          listOf("custom", "theme", "colors", "palette"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_name,
-          listOf("custom", "theme", "name"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_light_primary,
-          listOf("custom", "theme", "light", "primary"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_light_secondary,
-          listOf("custom", "theme", "light", "secondary"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_light_tertiary,
-          listOf("custom", "theme", "light", "tertiary"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_light_background,
-          listOf("custom", "theme", "light", "background"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_dark_primary,
-          listOf("custom", "theme", "dark", "primary"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_dark_secondary,
-          listOf("custom", "theme", "dark", "secondary"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_dark_tertiary,
-          listOf("custom", "theme", "dark", "tertiary"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
-          R.string.pref_appearance_custom_theme_dark_background,
-          listOf("custom", "theme", "dark", "background"),
-          R.string.pref_appearance_category_theme,
-        ),
-        SearchEntrySpec(
           R.string.pref_appearance_custom_wallpaper_title,
           listOf("wallpaper", "background", "image", "photo"),
         ),

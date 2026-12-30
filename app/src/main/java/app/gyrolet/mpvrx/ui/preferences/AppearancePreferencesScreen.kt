@@ -63,10 +63,9 @@ import app.gyrolet.mpvrx.ui.preferences.components.PreferenceAction
 import app.gyrolet.mpvrx.ui.preferences.components.RestartRequiredDialog
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.preferences.components.ThemePicker
-import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.ui.theme.LocalThemeTransitionState
-import app.gyrolet.mpvrx.ui.theme.WALLPAPER_DERIVED_THEME_NAME
+import app.gyrolet.mpvrx.ui.theme.resolveSelectedWallpaperTheme
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
@@ -126,15 +125,14 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     val thumbnailCacheClearedMessage = stringResource(R.string.pref_thumbnail_cache_cleared)
 
     val thumbnailMode = storedThumbnailMode
-    val customThemes = remember(customTheme) { CustomThemeDefinition.parseCollection(customTheme) }
-    val selectedCustomTheme = customThemes.firstOrNull { it.name == selectedCustomThemeName }
-    // The wallpaper-derived theme is managed from the wallpaper editor, so it's hidden from the picker.
-    val pickerThemes = remember(customThemes) { customThemes.filterNot { it.name == WALLPAPER_DERIVED_THEME_NAME } }
+    val wallpaperTheme = remember(customTheme, selectedCustomThemeName) {
+      resolveSelectedWallpaperTheme(customTheme, selectedCustomThemeName)
+    }
     val selectedThemeLabel =
-      if (selectedCustomTheme?.name == WALLPAPER_DERIVED_THEME_NAME) {
+      if (wallpaperTheme != null) {
         stringResource(R.string.pref_appearance_custom_wallpaper_title)
       } else {
-        selectedCustomTheme?.name ?: stringResource(appTheme.titleRes)
+        stringResource(appTheme.titleRes)
       }
 
     // Determine if we're in dark mode for theme preview
@@ -314,8 +312,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                   val amoledMode by preferences.amoledMode.collectAsState()
                   ThemePicker(
                     currentTheme = appTheme,
-                    customThemes = pickerThemes,
-                    selectedCustomThemeName = selectedCustomThemeName,
+                    wallpaperThemeActive = wallpaperTheme != null,
                     isDarkMode = isDarkMode,
                     amoledMode = amoledMode,
                     onThemeSelected = { theme, position ->
@@ -329,22 +326,6 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                           preferences.selectedCustomThemeName.set("")
                         }
                       }
-                    },
-                    onAddCustomTheme = { backstack.navigateTo(CustomThemeEditorScreen()) },
-                    onCustomThemeSelected = { theme, position ->
-                      if (theme.name != selectedCustomThemeName && themeTransition?.isAnimating != true) {
-                        themeTransition?.startTransition(position)
-                        scope.launch {
-                          delay(50)
-                          preferences.selectedCustomThemeName.set(theme.name)
-                        }
-                      }
-                    },
-                    onEditCustomTheme = { name -> backstack.navigateTo(CustomThemeEditorScreen(name)) },
-                    onDeleteCustomTheme = { name ->
-                      val remainingThemes = customThemes.filterNot { it.name == name }
-                      preferences.customTheme.set(CustomThemeDefinition.serializeCollection(remainingThemes))
-                      if (selectedCustomThemeName == name) preferences.selectedCustomThemeName.set("")
                     },
                     modifier = Modifier.padding(vertical = 8.dp),
                   )

@@ -47,6 +47,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppTheme
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
 import app.gyrolet.mpvrx.ui.theme.DarkMode
+import app.gyrolet.mpvrx.ui.theme.WALLPAPER_DERIVED_THEME_NAME
 import app.gyrolet.mpvrx.ui.theme.WallpaperScaleMode
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
@@ -250,10 +251,16 @@ class AppearancePreferences(
       liquidGlassEnabled.set(false)
     }
 
-    if (selectedCustomThemeName.get().isBlank()) {
-      CustomThemeDefinition.parse(customTheme.get())?.let { legacyTheme ->
-        selectedCustomThemeName.set(legacyTheme.name)
-      }
+    // Retired manually created palettes remain archived in custom_theme. Never apply them.
+    // Still migrate an old standalone wallpaper palette, if one was stored before collections.
+    val selectedPalette = selectedCustomThemeName.get()
+    if (selectedPalette.isNotBlank() && selectedPalette != WALLPAPER_DERIVED_THEME_NAME) {
+      selectedCustomThemeName.set("")
+    } else if (
+      selectedPalette.isBlank() &&
+      CustomThemeDefinition.parse(customTheme.get())?.name == WALLPAPER_DERIVED_THEME_NAME
+    ) {
+      selectedCustomThemeName.set(WALLPAPER_DERIVED_THEME_NAME)
     }
 
     // Only stored layouts predate the Cast and Clip buttons; the minimal defaults omit them on purpose.

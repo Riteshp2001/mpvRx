@@ -2034,7 +2034,7 @@
   <string name="pref_server_set_active">アクティブに設定</string>
   <string name="pref_server_more_options">その他のオプション</string>
   <string name="jellyfin_no_music_library">この Jellyfin サーバーに音楽ライブラリが見つかりません</string>
-  <string name="pref_appearance_custom_theme_title">カスタムテーマ</string><string name="pref_appearance_custom_theme_name">テーマ名</string><string name="pref_appearance_custom_theme_light_primary">ライトのプライマリカラー</string><string name="pref_appearance_custom_theme_dark_primary">ダークのプライマリカラー</string><string name="pref_appearance_custom_theme_light_background">ライトの背景色</string><string name="pref_appearance_custom_theme_dark_background">ダークの背景色</string><string name="pref_appearance_custom_theme_edit">作成または編集</string><string name="pref_appearance_custom_theme_clear">クリア</string><string name="pref_appearance_custom_theme_save">保存</string><string name="pref_appearance_custom_wallpaper_title">壁紙</string><string name="pref_appearance_custom_wallpaper_summary">ブラウザーの内容と上部バーの背後に全画面画像を表示</string>  <string name="pref_appearance_custom_wallpaper_home_preview">ホーム画面プレビュー</string>
+  <string name="pref_appearance_custom_wallpaper_title">壁紙</string><string name="pref_appearance_custom_wallpaper_summary">ブラウザーの内容と上部バーの背後に全画面画像を表示</string>  <string name="pref_appearance_custom_wallpaper_home_preview">ホーム画面プレビュー</string>
   <string name="pref_appearance_custom_wallpaper_home_preview_close">タップして閉じる</string>
   <string name="wallpaper_aspect_device">デバイス</string>
   <string name="wallpaper_presets_label">壁紙</string>
@@ -2050,8 +2050,7 @@
   <string name="pref_appearance_custom_wallpaper_preview_locked">プレビューがロックされています</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">プレビューのロックが解除されました</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">壁紙を調整</string><string name="pref_appearance_custom_wallpaper_zoom">ズーム</string><string name="pref_appearance_custom_wallpaper_horizontal">水平位置</string><string name="pref_appearance_custom_wallpaper_vertical">垂直位置</string><string name="pref_appearance_custom_wallpaper_save">壁紙を保存</string>
-  <string name="pref_appearance_custom_theme_new">新しいカスタムテーマ</string><string name="pref_appearance_custom_theme_edit_title">カスタムテーマを編集</string><string name="pref_appearance_custom_theme_preview">プレビュー</string><string name="pref_appearance_custom_theme_name_required">テーマ名を入力してください</string><string name="pref_appearance_custom_theme_name_duplicate">同じ名前のテーマが既にあります</string><string name="pref_appearance_custom_theme_hex_invalid">#6750A4 のような16進カラーを使用してください</string><string name="pref_appearance_custom_wallpaper_gesture_hint">ドラッグして位置を変更。ピンチしてズーム。</string><string name="pref_appearance_custom_wallpaper_reset">リセット</string>
-  <string name="pref_appearance_custom_theme_light_secondary">ライトのセカンダリカラー</string><string name="pref_appearance_custom_theme_dark_secondary">ダークのセカンダリカラー</string><string name="pref_appearance_custom_theme_light_tertiary">ライトのターシャリカラー</string><string name="pref_appearance_custom_theme_dark_tertiary">ダークのターシャリカラー</string>
+  <string name="pref_appearance_custom_wallpaper_gesture_hint">ドラッグして位置を変更。ピンチしてズーム。</string><string name="pref_appearance_custom_wallpaper_reset">リセット</string>
   <string name="pref_appearance_custom_wallpaper_fit">全体表示</string><string name="pref_appearance_custom_wallpaper_fill">画面を埋める</string><string name="pref_appearance_custom_wallpaper_replace_action">置換</string>  <string name="pref_appearance_custom_wallpaper_use_colors">壁紙の色を使用</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">この壁紙の色からアプリのテーマを生成します</string>
   <string name="pref_appearance_custom_wallpaper_colors_failed">この壁紙から色を抽出できませんでした</string>
@@ -3264,61 +3263,6 @@
   <string name="pref_action_open_dialog">ダイアログを開く</string>
   <string name="pref_persistent_status_progress_line">再生位置を示す細いライン</string>
 
-  <string name="pref_appearance_custom_theme_base">ベースにするテーマ</string>
-  <string name="pref_appearance_custom_theme_light_palette">ライトモードの配色</string>
-  <string name="pref_appearance_custom_theme_dark_palette">ダークモードの配色</string>
-  <string name="pref_appearance_custom_theme_background">背景</string>
-  <string name="pref_appearance_custom_theme_advanced">詳細な色設定</string>
-  <string name="pref_appearance_custom_theme_reset_color">色をリセット</string>
-  <string name="pref_appearance_custom_theme_reset_all">個別の色設定をリセット</string>
-  <string name="pref_appearance_custom_theme_amoled_preview">AMOLED</string>
-  <string name="theme_color_on_primary">メインアクセント上の文字色</string>
-  <string name="theme_color_primary_container">メインボタンの背景色</string>
-  <string name="theme_color_on_primary_container">メインボタン上の文字色</string>
-  <string name="theme_color_on_secondary">サブアクセント上の文字色</string>
-  <string name="theme_color_secondary_container">サブボタンの背景色</string>
-  <string name="theme_color_on_secondary_container">サブボタン上の文字色</string>
-  <string name="theme_color_on_tertiary">ハイライトアクセント上の文字色</string>
-  <string name="theme_color_tertiary_container">ハイライトボタンの背景色</string>
-  <string name="theme_color_on_tertiary_container">ハイライトボタン上の文字色</string>
-  <string name="theme_color_surface">ページの背景色</string>
-  <string name="theme_color_on_surface">文字とアイコンの色</string>
-  <string name="theme_color_on_background">背景上の文字色</string>
-  <string name="theme_color_surface_variant">サブパネルの背景色</string>
-  <string name="theme_color_on_surface_variant">サブパネル上の文字色</string>
-  <string name="theme_color_surface_dim">暗めの背景色</string>
-  <string name="theme_color_surface_bright">明るめの背景色</string>
-  <string name="theme_color_surface_container_lowest">フラットなパネルの背景色</string>
-  <string name="theme_color_surface_container_low">控えめなパネルの背景色</string>
-  <string name="theme_color_surface_container">パネルの背景色</string>
-  <string name="theme_color_surface_container_high">浮き上がったパネルの背景色</string>
-  <string name="theme_color_surface_container_highest">フローティングパネルの背景色</string>
-  <string name="theme_color_outline">枠線の色</string>
-  <string name="theme_color_outline_variant">控えめな枠線の色</string>
-  <string name="theme_color_surface_tint">パネルの色合い</string>
-  <string name="theme_color_inverse_surface">コントラスト用パネルの背景色</string>
-  <string name="theme_color_inverse_on_surface">コントラスト用パネル上の文字色</string>
-  <string name="theme_color_inverse_primary">コントラスト用アクセント</string>
-  <string name="theme_color_scrim">オーバーレイの暗幕色</string>
-  <string name="theme_color_error">エラーのアクセント</string>
-  <string name="theme_color_on_error">エラーのアクセント上の文字色</string>
-  <string name="theme_color_error_container">エラーパネルの背景色</string>
-  <string name="theme_color_on_error_container">エラーパネル上の文字色</string>
-  <string name="theme_color_primary_fixed">淡いメインアクセント</string>
-  <string name="theme_color_primary_fixed_dim">淡いメインアクセント（暗め）</string>
-  <string name="theme_color_on_primary_fixed">淡いメインアクセント上の文字色</string>
-  <string name="theme_color_on_primary_fixed_variant">淡いメインアクセント上の控えめな文字色</string>
-  <string name="theme_color_secondary_fixed">淡いサブアクセント</string>
-  <string name="theme_color_secondary_fixed_dim">淡いサブアクセント（暗め）</string>
-  <string name="theme_color_on_secondary_fixed">淡いサブアクセント上の文字色</string>
-  <string name="theme_color_on_secondary_fixed_variant">淡いサブアクセント上の控えめな文字色</string>
-  <string name="theme_color_tertiary_fixed">淡いハイライトアクセント</string>
-  <string name="theme_color_tertiary_fixed_dim">淡いハイライトアクセント（暗め）</string>
-  <string name="theme_color_on_tertiary_fixed">淡いハイライトアクセント上の文字色</string>
-  <string name="theme_color_on_tertiary_fixed_variant">淡いハイライトアクセント上の控えめな文字色</string>
-  <string name="theme_color_primary">メインアクセント</string>
-  <string name="theme_color_secondary">サブアクセント</string>
-  <string name="theme_color_tertiary">ハイライトアクセント</string>
   <string name="permission_video_access_summary">Downloads・Movies・DCIMの動画へのアクセスを許可します。</string>
   <string name="permission_media_access_summary">保存済みの動画・音声ファイルへのアクセスを許可します。</string>
   <string name="pref_audio_passthrough_summary">サラウンド音声をデコードやエフェクト処理なしで受信機に送ります。</string>

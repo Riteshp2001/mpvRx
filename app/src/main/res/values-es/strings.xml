@@ -2046,7 +2046,7 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="pref_server_set_active">Establecer como activo</string>
   <string name="pref_server_more_options">Más opciones</string>
   <string name="jellyfin_no_music_library">No se encontró ninguna biblioteca de música en este servidor Jellyfin</string>
-  <string name="pref_appearance_custom_theme_title">Tema personalizado</string><string name="pref_appearance_custom_theme_name">Nombre del tema</string><string name="pref_appearance_custom_theme_light_primary">Color primario claro</string><string name="pref_appearance_custom_theme_dark_primary">Color primario oscuro</string><string name="pref_appearance_custom_theme_light_background">Color de fondo claro</string><string name="pref_appearance_custom_theme_dark_background">Color de fondo oscuro</string><string name="pref_appearance_custom_theme_edit">Crear o editar</string><string name="pref_appearance_custom_theme_clear">Borrar</string><string name="pref_appearance_custom_theme_save">Guardar</string><string name="pref_appearance_custom_wallpaper_title">Fondo de pantalla</string><string name="pref_appearance_custom_wallpaper_summary">Mostrar una imagen a pantalla completa detrás del contenido y la barra superior</string>  <string name="pref_appearance_custom_wallpaper_home_preview">Vista previa de inicio</string>
+  <string name="pref_appearance_custom_wallpaper_title">Fondo de pantalla</string><string name="pref_appearance_custom_wallpaper_summary">Mostrar una imagen a pantalla completa detrás del contenido y la barra superior</string>  <string name="pref_appearance_custom_wallpaper_home_preview">Vista previa de inicio</string>
   <string name="pref_appearance_custom_wallpaper_home_preview_close">Toca en cualquier lugar para cerrar</string>
   <string name="wallpaper_aspect_device">Dispositivo</string>
   <string name="wallpaper_presets_label">Fondos de pantalla</string>
@@ -2062,8 +2062,7 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Vista previa bloqueada</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Vista previa desbloqueada</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">Ajustar fondo</string><string name="pref_appearance_custom_wallpaper_zoom">Zoom</string><string name="pref_appearance_custom_wallpaper_horizontal">Posición horizontal</string><string name="pref_appearance_custom_wallpaper_vertical">Posición vertical</string><string name="pref_appearance_custom_wallpaper_save">Guardar fondo</string>
-  <string name="pref_appearance_custom_theme_new">Nuevo tema personalizado</string><string name="pref_appearance_custom_theme_edit_title">Editar tema personalizado</string><string name="pref_appearance_custom_theme_preview">Vista previa</string><string name="pref_appearance_custom_theme_name_required">Introduce un nombre para el tema</string><string name="pref_appearance_custom_theme_name_duplicate">Ya existe un tema con este nombre</string><string name="pref_appearance_custom_theme_hex_invalid">Usa un color hexadecimal como #6750A4</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Arrastra para mover. Pellizca para ampliar.</string><string name="pref_appearance_custom_wallpaper_reset">Restablecer</string>
-  <string name="pref_appearance_custom_theme_light_secondary">Color secundario claro</string><string name="pref_appearance_custom_theme_dark_secondary">Color secundario oscuro</string><string name="pref_appearance_custom_theme_light_tertiary">Color terciario claro</string><string name="pref_appearance_custom_theme_dark_tertiary">Color terciario oscuro</string>
+  <string name="pref_appearance_custom_wallpaper_gesture_hint">Arrastra para mover. Pellizca para ampliar.</string><string name="pref_appearance_custom_wallpaper_reset">Restablecer</string>
   <string name="pref_appearance_custom_wallpaper_fit">Ajustar</string><string name="pref_appearance_custom_wallpaper_fill">Rellenar</string><string name="pref_appearance_custom_wallpaper_replace_action">Reemplazar</string>  <string name="pref_appearance_custom_wallpaper_use_colors">Usar los colores del fondo</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">Generar el tema de la app a partir de los colores de este fondo</string>
   <string name="pref_appearance_custom_wallpaper_colors_failed">No se pudieron extraer los colores de este fondo</string>
@@ -3291,61 +3290,6 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="pref_action_open_page">Abrir página</string>
   <string name="pref_action_open_dialog">Abrir cuadro de diálogo</string>
   <string name="pref_persistent_status_progress_line">Línea fina de progreso de reproducción</string>
-  <string name="pref_appearance_custom_theme_base">Empezar desde un tema</string>
-  <string name="pref_appearance_custom_theme_light_palette">Paleta clara</string>
-  <string name="pref_appearance_custom_theme_dark_palette">Paleta oscura</string>
-  <string name="pref_appearance_custom_theme_background">Fondo</string>
-  <string name="pref_appearance_custom_theme_advanced">Colores avanzados</string>
-  <string name="pref_appearance_custom_theme_reset_color">Restablecer color</string>
-  <string name="pref_appearance_custom_theme_reset_all">Restablecer colores individuales</string>
-  <string name="pref_appearance_custom_theme_amoled_preview">AMOLED</string>
-  <string name="theme_color_primary">Acento principal</string>
-  <string name="theme_color_on_primary">Texto sobre el acento principal</string>
-  <string name="theme_color_primary_container">Relleno del botón principal</string>
-  <string name="theme_color_on_primary_container">Texto sobre el relleno del botón principal</string>
-  <string name="theme_color_secondary">Acento secundario</string>
-  <string name="theme_color_on_secondary">Texto sobre el acento secundario</string>
-  <string name="theme_color_secondary_container">Relleno del botón secundario</string>
-  <string name="theme_color_on_secondary_container">Texto sobre el relleno del botón secundario</string>
-  <string name="theme_color_tertiary">Acento de realce</string>
-  <string name="theme_color_on_tertiary">Texto sobre el acento de realce</string>
-  <string name="theme_color_tertiary_container">Relleno del botón de realce</string>
-  <string name="theme_color_on_tertiary_container">Texto sobre el relleno del botón de realce</string>
-  <string name="theme_color_surface">Fondo de la página</string>
-  <string name="theme_color_on_surface">Texto e iconos</string>
-  <string name="theme_color_on_background">Texto del fondo</string>
-  <string name="theme_color_surface_variant">Relleno de los paneles secundarios</string>
-  <string name="theme_color_on_surface_variant">Texto sobre los paneles secundarios</string>
-  <string name="theme_color_surface_dim">Fondos atenuados</string>
-  <string name="theme_color_surface_bright">Fondos luminosos</string>
-  <string name="theme_color_surface_container_lowest">Relleno de los paneles planos</string>
-  <string name="theme_color_surface_container_low">Relleno de los paneles sutiles</string>
-  <string name="theme_color_surface_container">Relleno de los paneles</string>
-  <string name="theme_color_surface_container_high">Relleno de los paneles elevados</string>
-  <string name="theme_color_surface_container_highest">Relleno de los paneles flotantes</string>
-  <string name="theme_color_outline">Bordes</string>
-  <string name="theme_color_outline_variant">Bordes sutiles</string>
-  <string name="theme_color_surface_tint">Tinte de los paneles</string>
-  <string name="theme_color_inverse_surface">Relleno de los paneles de contraste</string>
-  <string name="theme_color_inverse_on_surface">Texto sobre los paneles de contraste</string>
-  <string name="theme_color_inverse_primary">Acento de contraste</string>
-  <string name="theme_color_scrim">Sombreado de la superposición</string>
-  <string name="theme_color_error">Acento de error</string>
-  <string name="theme_color_on_error">Texto sobre el acento de error</string>
-  <string name="theme_color_error_container">Relleno de los paneles de error</string>
-  <string name="theme_color_on_error_container">Texto sobre los paneles de error</string>
-  <string name="theme_color_primary_fixed">Acento principal suave</string>
-  <string name="theme_color_primary_fixed_dim">Acento principal suave atenuado</string>
-  <string name="theme_color_on_primary_fixed">Texto sobre el acento principal suave</string>
-  <string name="theme_color_on_primary_fixed_variant">Texto tenue sobre el acento principal suave</string>
-  <string name="theme_color_secondary_fixed">Acento secundario suave</string>
-  <string name="theme_color_secondary_fixed_dim">Acento secundario suave atenuado</string>
-  <string name="theme_color_on_secondary_fixed">Texto sobre el acento secundario suave</string>
-  <string name="theme_color_on_secondary_fixed_variant">Texto tenue sobre el acento secundario suave</string>
-  <string name="theme_color_tertiary_fixed">Acento de realce suave</string>
-  <string name="theme_color_tertiary_fixed_dim">Acento de realce suave atenuado</string>
-  <string name="theme_color_on_tertiary_fixed">Texto sobre el acento de realce suave</string>
-  <string name="theme_color_on_tertiary_fixed_variant">Texto tenue sobre el acento de realce suave</string>
   <string name="permission_video_access_summary">Permite acceder a vídeos en Downloads, Movies y DCIM.</string>
   <string name="permission_media_access_summary">Permite acceder a archivos de vídeo y audio guardados.</string>
   <string name="pref_audio_passthrough_summary">Envía audio envolvente al receptor sin decodificar ni aplicar efectos.</string>

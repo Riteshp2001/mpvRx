@@ -216,26 +216,6 @@ data class CustomThemeDefinition(
   }
 
   companion object {
-    /** Capture every role when copying a system-generated palette. */
-    fun fromColorSchemes(
-      name: String,
-      light: ColorScheme,
-      dark: ColorScheme,
-    ): CustomThemeDefinition =
-      CustomThemeDefinition(
-        name = name,
-        primaryLight = light.primary,
-        primaryDark = dark.primary,
-        secondaryLight = light.secondary,
-        secondaryDark = dark.secondary,
-        tertiaryLight = light.tertiary,
-        tertiaryDark = dark.tertiary,
-        backgroundLight = light.background,
-        backgroundDark = dark.background,
-        lightOverrides = ThemeColorRole.entries.associateWith { it.color(light) },
-        darkOverrides = ThemeColorRole.entries.associateWith { it.color(dark) },
-      )
-
     fun parse(serialized: String): CustomThemeDefinition? {
       val parts = serialized.split('|')
       if ((parts.size != 5 && parts.size != 9 && parts.size != 11) || parts[0].isBlank()) return null

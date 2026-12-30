@@ -350,17 +350,15 @@ fun MpvrxTheme(
       DarkMode.Light -> false
       DarkMode.System -> darkTheme
     }
-  val customThemeDefinition =
-    CustomThemeDefinition
-      .parseCollection(customTheme)
-      .firstOrNull { it.name == selectedCustomThemeName }
-      ?: CustomThemeDefinition.parse(customTheme).takeIf { selectedCustomThemeName.isBlank() }
+  val wallpaperTheme = remember(customTheme, selectedCustomThemeName) {
+    resolveSelectedWallpaperTheme(customTheme, selectedCustomThemeName)
+  }
 
   val darkColorScheme =
     resolveAppColorScheme(
       context = context,
       appTheme = appTheme,
-      customTheme = customThemeDefinition,
+      wallpaperTheme = wallpaperTheme,
       useDarkTheme = true,
       amoledMode = amoledMode,
     )
@@ -371,7 +369,7 @@ fun MpvrxTheme(
       resolveAppColorScheme(
         context = context,
         appTheme = appTheme,
-        customTheme = customThemeDefinition,
+        wallpaperTheme = wallpaperTheme,
         useDarkTheme = false,
         amoledMode = amoledMode,
       )
@@ -414,11 +412,11 @@ fun MpvrxTheme(
 internal fun resolveAppColorScheme(
   context: Context,
   appTheme: AppTheme,
-  customTheme: CustomThemeDefinition?,
+  wallpaperTheme: CustomThemeDefinition?,
   useDarkTheme: Boolean,
   amoledMode: Boolean,
 ): ColorScheme =
-  customTheme?.let { definition ->
+  wallpaperTheme?.takeIf { it.name == WALLPAPER_DERIVED_THEME_NAME }?.let { definition ->
     if (useDarkTheme) definition.darkColorScheme(amoledMode) else definition.lightColorScheme()
   } ?: when {
     appTheme.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
