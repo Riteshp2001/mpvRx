@@ -86,7 +86,6 @@ import app.gyrolet.mpvrx.preferences.getPlayerButtonLabel
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
-import app.gyrolet.mpvrx.ui.cast.CastPlayerButton
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.AdaptiveControlsButton
@@ -815,15 +814,6 @@ fun RenderPlayerButton(
             modifier = Modifier.size(buttonSize),
           )
         }
-      }
-
-      PlayerButton.CAST -> {
-        CastPlayerButton(
-          borderless = borderless,
-          buttonSize = buttonSize,
-          onInvoked = clickEvent,
-          contentColor = if (borderless) controlColor else null,
-        )
       }
 
       PlayerButton.ASPECT_RATIO -> {

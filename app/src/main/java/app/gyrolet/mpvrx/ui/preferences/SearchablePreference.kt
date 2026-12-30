@@ -2376,12 +2376,6 @@ object SearchablePreferences {
       addSearchEntries(
         category = "Advanced",
         screen = AdvancedPreferencesScreen,
-        anchorItemIndex = 9,
-        SearchEntrySpec(R.string.pref_app_language_title, listOf("app", "language", "locale", "translation")),
-      )
-      addSearchEntries(
-        category = "Advanced",
-        screen = AdvancedPreferencesScreen,
         anchorItemIndex = 3,
         SearchEntrySpec(
           R.string.pref_clear_storage_root_title,

@@ -19,7 +19,6 @@
   <string name="generic_home">Home</string>
   <string name="generic_expand">Expand</string>
   <string name="generic_collapse">Collapse</string>
-  <string name="cast_playback_speed">Playback speed</string>
   <string name="generic_search">Search</string>
   <string name="generic_clear">Clear</string>
   <string name="generic_no_matching_options">No matching options</string>
@@ -477,10 +476,6 @@
   <string name="pref_codecs_title">Supported Codecs</string>
   <string name="pref_codecs_summary">Hardware acceleration vs. software decoding support on this device</string>
   <string name="pref_section_app_language">App language</string>
-  <string name="pref_app_language_title">Language</string>
-  <string name="pref_app_language_system_default">System default</string>
-  <string name="pref_app_language_restart_title">Restart required</string>
-  <string name="pref_app_language_restart_message">Restart mpvRx to apply the new language.</string>
   <string name="pref_app_language_restart_now">Restart now</string>
   <string name="pref_advanced_mpv_conf_storage_location">Pick configuration storage location</string>
   <string name="pref_advanced_mpv_conf">Edit mpv.conf</string>
@@ -1508,7 +1503,6 @@
   <string name="btn_label_frame_nav">Frame Navigation</string>
   <string name="btn_label_zoom">Video Zoom</string>
   <string name="btn_label_pip">Picture-in-Picture</string>
-  <string name="btn_label_cast">Cast</string>
   <string name="btn_label_aspect">Aspect Ratio</string>
   <string name="btn_label_lock">Lock Controls</string>
   <string name="btn_label_audio">Audio Track</string>
@@ -2035,7 +2029,6 @@
   <string name="ui_next">Next</string>
   <string name="ui_grant_permission_hint">Tap to grant permission</string>
   <string name="ui_moved_to_private_space">Moved to Private Space</string>
-  <string name="ui_cast">Cast</string>
   <string name="ui_mpv_documentation">mpv Documentation</string>
   <string name="mpv_help_all_native_builds">All Android builds</string>
   <string name="mpv_help_fongmi_build">FongMi and Google Play</string>
@@ -2275,7 +2268,6 @@
   <string name="oss_androidx_media_description">Android media session and playback APIs.</string>
   <string name="oss_androidx_palette_description">Extracts dominant and vibrant color palettes from images.</string>
   <string name="oss_google_material_description">Material Design components and theming library.</string>
-  <string name="oss_google_cast_description">Chromecast framework for media casting.</string>
   <string name="oss_material_symbols_description">Material Symbols icon set for Compose.</string>
   <string name="oss_kotlinx_immutable_collections_description">Immutable collection interfaces for Kotlin.</string>
   <string name="oss_curl_android_description">libcurl static library for Android NDK.</string>

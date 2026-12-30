@@ -17,8 +17,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.Surface
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.data.network.proxy.IcyCompatibilityProxy
@@ -309,9 +307,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private const val STATISTICS_REQUEST_PROPERTY = "user-data/mpvrx/statistics-request"
   private const val STATISTICS_STATE_PROPERTY = "user-data/mpvrx/statistics-state"
   private const val STATISTICS_ANDROID_PROPERTY = "user-data/mpvrx/statistics-android"
-  private const val STATISTICS_LANGUAGE_PROPERTY = "user-data/mpvrx/statistics-language"
 
-  @Volatile private var statisticsLocalizedContext: Context? = null
   private val statisticsErrorHandler =
     CoroutineExceptionHandler { _, error ->
       Log.e(TAG, "Statistics update failed", error)
@@ -3149,7 +3145,6 @@ object PlaybackSession : MPVLib.EventObserver {
 
   private fun resetStatisticsState() =
     synchronized(statisticsStateLock) {
-      statisticsLocalizedContext = null
       statisticsDiagnosticsJob?.cancel()
       statisticsDiagnosticsJob = null
       statisticsRevision += 1
@@ -3228,18 +3223,6 @@ object PlaybackSession : MPVLib.EventObserver {
     }
   }
 
-  internal fun updateStatisticsLanguage(
-    context: Context,
-    locales: LocaleListCompat = AppCompatDelegate.getApplicationLocales(),
-  ) = withReadyCore(Unit) {
-    val localized = StatisticsTranslations.localizedContext(context, locales)
-    if (localized.resources.configuration.locales == statisticsLocalizedContext?.resources?.configuration?.locales) {
-      return@withReadyCore
-    }
-    MPVLib.setPropertyString(STATISTICS_LANGUAGE_PROPERTY, StatisticsTranslations.payload(localized))
-    statisticsLocalizedContext = localized
-  }
-
   private fun updateStatisticsDiagnostics(page: Int) {
     if (page != 7) {
       statisticsDiagnosticsJob?.cancel()
@@ -3255,7 +3238,7 @@ object PlaybackSession : MPVLib.EventObserver {
             advancedPreferences.enabledStatisticsPage.get() == 7
           ) {
             val state = _state.value
-            val sample = diagnostics.sample(state, statisticsLocalizedContext ?: context).toString()
+            val sample = diagnostics.sample(state, context).toString()
             withReadyCore(Unit) {
               if (isActive &&
                 nativeObserver === core &&

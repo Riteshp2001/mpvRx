@@ -280,7 +280,6 @@ private val settingsSearchListAnchors: Map<Screen, List<SettingsSearchListAnchor
     AdvancedPreferencesScreen to
       listOf(
         SettingsSearchListAnchor(titleRes = R.string.pref_advanced, itemIndex = 8),
-        SettingsSearchListAnchor(titleRes = R.string.pref_app_language_title, itemIndex = 9),
         SettingsSearchListAnchor(titleRes = R.string.pref_export_settings_title, itemIndex = 1),
         SettingsSearchListAnchor(titleRes = R.string.pref_import_settings_title, itemIndex = 1),
         SettingsSearchListAnchor(titleRes = R.string.pref_advanced_mpv_conf_storage_location, itemIndex = 3),
@@ -289,15 +288,15 @@ private val settingsSearchListAnchors: Map<Screen, List<SettingsSearchListAnchor
         SettingsSearchListAnchor(titleRes = R.string.pref_auto_backup_title, itemIndex = 1),
         SettingsSearchListAnchor(titleRes = R.string.pref_enable_lua_scripts_title, itemIndex = 7),
         SettingsSearchListAnchor(titleRes = R.string.pref_manage_lua_scripts_title, itemIndex = 7),
-        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_enable_recently_played_title, itemIndex = 11),
-        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_clear_playback_history, itemIndex = 11),
-        SettingsSearchListAnchor(titleRes = R.string.pref_clear_config_cache_title, itemIndex = 11),
-        SettingsSearchListAnchor(titleRes = R.string.pref_clear_thumbnail_cache_title, itemIndex = 11),
-        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_clear_fonts_cache, itemIndex = 11),
-        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_verbose_logging_title, itemIndex = 13),
-        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_ui_diagnostics_title, itemIndex = 13),
-        SettingsSearchListAnchor(titleRes = R.string.pref_debug_log_size_title, itemIndex = 13),
-        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_dump_logs_title, itemIndex = 13),
+        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_enable_recently_played_title, itemIndex = 10),
+        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_clear_playback_history, itemIndex = 10),
+        SettingsSearchListAnchor(titleRes = R.string.pref_clear_config_cache_title, itemIndex = 10),
+        SettingsSearchListAnchor(titleRes = R.string.pref_clear_thumbnail_cache_title, itemIndex = 10),
+        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_clear_fonts_cache, itemIndex = 10),
+        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_verbose_logging_title, itemIndex = 12),
+        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_ui_diagnostics_title, itemIndex = 12),
+        SettingsSearchListAnchor(titleRes = R.string.pref_debug_log_size_title, itemIndex = 12),
+        SettingsSearchListAnchor(titleRes = R.string.pref_advanced_dump_logs_title, itemIndex = 12),
       ),
     MediaServersPreferencesScreen to
       listOf(

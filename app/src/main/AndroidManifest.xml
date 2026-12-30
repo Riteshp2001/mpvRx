@@ -30,7 +30,7 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     
-    <!-- RECORD_AUDIO supports optional audio visualization; multicast supports casting.
+    <!-- RECORD_AUDIO supports optional audio visualization; multicast supports local server discovery.
          Neither permission should make its hardware a Google Play installation requirement. -->
     <uses-feature
         android:name="android.hardware.microphone"
@@ -121,14 +121,6 @@
             android:name=".domain.download.DirectDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="app.gyrolet.mpvrx.ui.cast.MpvRxCastOptionsProvider" />
-
-        <receiver
-            android:name="androidx.mediarouter.media.MediaTransferReceiver"
-            android:exported="true" />
 
         <receiver
             android:name=".ui.player.MediaPlayerWidget"
@@ -1539,27 +1531,6 @@
             <!-- Extractor-site handlers are declared only by the sideload manifest. -->
         </activity>
 
-        <!-- singleTop, not singleTask: a launch must never finish a player opened above it. -->
-        <activity
-            android:name=".ui.cast.CastRemoteControllerActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.mpvrx" />
-        <!-- What the Cast notification and media controls open. The Cast SDK clears its notification
-             target's task, so this one must not share the player's task; it forwards to
-             CastRemoteControllerActivity. -->
-        <activity
-            android:name=".ui.cast.CastNotificationActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay" />
-        <activity
-            android:name=".ui.cast.CastExpandedControlsActivity"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:theme="@style/Theme.mpvrx" />
         <activity
             android:name=".presentation.crash.CrashActivity"
             android:process=":crash"
