@@ -50,7 +50,6 @@ import app.gyrolet.mpvrx.preferences.SeekbarStyle
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.captureLiquidGlassBackdrop
 import app.gyrolet.mpvrx.presentation.components.rememberLiquidGlassBackdrop
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -129,7 +128,6 @@ internal fun PlayerLayoutPreview(
           Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         FilterChip(
-          colors = themedFilterChipColors(),
           selected = playlist,
           onClick = { onPlaylistChange(!playlist) },
           label = { Text(stringResource(R.string.ui_playlist)) },

@@ -25,8 +25,6 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.LocalPlayerButtonsClickEvent
 import app.gyrolet.mpvrx.ui.player.controls.playerTitleHeight
 import app.gyrolet.mpvrx.ui.player.controls.playerTitleMarquee
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 
 @Composable
 internal fun PlayerTitlePill(
@@ -76,15 +74,14 @@ internal fun PlayerTitlePill(
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium,
             color = foreground,
-            modifier = Modifier.weight(1f, fill = false).playerTitleMarquee().themeTarget(ThemeColorRole.PlayerText),
+            modifier = Modifier.weight(1f, fill = false).playerTitleMarquee(),
           )
           if (playlistInfo != null) {
             Text(
               text = " • $playlistInfo",
               maxLines = 1,
               style = MaterialTheme.typography.bodyMedium,
-              color = foreground.copy(alpha = foreground.alpha * 0.75f),
-              modifier = Modifier.themeTarget(ThemeColorRole.PlayerText),
+              color = foreground.copy(alpha = 0.75f),
             )
           }
         }

@@ -187,7 +187,6 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.ui.browser.dialogs.AddToPlaylistDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.toPlaylistCandidates
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.AnimatedIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -248,7 +247,6 @@ import app.gyrolet.mpvrx.ui.player.visualizer.VisualizerPalette
 import app.gyrolet.mpvrx.ui.player.visualizer.rememberAudioVisualizerFeatures
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.DarkMode
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
 import app.gyrolet.mpvrx.ui.utils.ReorderFeedback
@@ -3417,7 +3415,6 @@ fun AudioPlayerControls(
 
         androidx.compose.runtime.key(audiobook?.book?.id ?: currentItem?.stableId) {
           SeekbarWithTimers(
-            progressRole = ThemeColorRole.MusicProgress,
             isLive = isLiveMedia,
             position = timelinePosition,
             duration = timelineDuration.coerceAtLeast(1f),
@@ -4334,7 +4331,7 @@ private fun DualPaneSidePanel(
         border = null,
         shape = RoundedCornerShape(12.dp),
         colors =
-          themedFilterChipColors(
+          androidx.compose.material3.FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -4348,7 +4345,7 @@ private fun DualPaneSidePanel(
         border = null,
         shape = RoundedCornerShape(12.dp),
         colors =
-          themedFilterChipColors(
+          androidx.compose.material3.FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,

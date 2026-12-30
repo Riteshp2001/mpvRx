@@ -70,12 +70,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.connectedShape
-import app.gyrolet.mpvrx.ui.theme.themeComponentSurfaceColor
-import app.gyrolet.mpvrx.ui.theme.themePlayerTextColor
-import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 
 /**
  * Shared Material 3 Expressive state colors for player selection sheets.
@@ -89,21 +84,11 @@ internal fun playerSheetSelectionColor(
 ): Color {
   val colors = MaterialTheme.colorScheme
   if (LocalOverlayStyle.current || frosted) {
-    if (selected) {
-      return themeComponentSurfaceColor(ThemeColorRole.PlayerSelectedPanel, colors.primary.copy(alpha = 0.27f))
-    }
-    return themeComponentSurfaceColor(
-      ThemeColorRole.PlayerPanel,
-      (if (LocalOverlayStyle.current) Color.White else colors.onSurface).copy(alpha = 0.08f),
-    )
+    return if (selected) colors.primary.copy(alpha = 0.27f) else colors.onSurface.copy(alpha = 0.08f)
   }
   val color =
     if (selected) colors.secondaryContainer else colors.surfaceContainerHigh
-  return playerGlassContainerColor(
-    themeComponentSurfaceColor(if (selected) ThemeColorRole.PlayerSelectedPanel else ThemeColorRole.PlayerPanel, color),
-    selected = selected,
-    frosted = false,
-  )
+  return playerGlassContainerColor(color, selected = selected, frosted = false)
 }
 
 @Composable
@@ -112,8 +97,7 @@ private fun playerSheetOutlineColor(
   frosted: Boolean = LocalPlayerGlassSurfaceActive.current,
 ): Color? =
   if (LocalOverlayStyle.current || frosted) {
-    (if (LocalOverlayStyle.current) Color.White else MaterialTheme.colorScheme.onSurface)
-      .copy(alpha = if (selected) 0.24f else 0.14f)
+    MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 0.24f else 0.14f)
   } else {
     null
   }
@@ -157,9 +141,7 @@ internal fun animatedPlayerSheetSelectionColorState(
         androidx.compose.ui.graphics
           .lerp(
             baseColor,
-            if (frosted) {
-              if (LocalOverlayStyle.current) Color.White else MaterialTheme.colorScheme.onSurface
-            } else MaterialTheme.colorScheme.primary,
+            if (frosted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
             0.10f,
           )
       } else {
@@ -192,12 +174,6 @@ internal fun Modifier.animatedPlayerSheetBackground(
 ): Modifier {
   val colorState = animatedPlayerSheetSelectionColorState(selected, frosted, label)
   return this
-    .themeTarget(
-      if (selected) ThemeColorRole.ControlSelectedText else ThemeColorRole.ControlUnselectedText,
-      ThemeColorRole.PlayerText,
-      if (selected) ThemeColorRole.PlayerSelectedText else ThemeColorRole.PlayerUnselectedText,
-      if (selected) ThemeColorRole.PlayerSelectedPanel else ThemeColorRole.PlayerPanel,
-    )
     .playerSheetOutline(shape, selected, frosted)
     .clip(shape)
     .drawBehind {
@@ -212,17 +188,11 @@ data class TrackBadge(
 
 @Composable
 internal fun trackInk(selected: Boolean): Color =
-  themePlayerTextColor(
-    selected,
-    themeControlTextColor(
-      selected,
-      if (selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-      } else {
-        MaterialTheme.colorScheme.onSurface
-      },
-    ),
-  )
+  if (selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
+    MaterialTheme.colorScheme.onSecondaryContainer
+  } else {
+    MaterialTheme.colorScheme.onSurface
+  }
 
 @Composable
 internal fun trackSurface(selected: Boolean, pressed: Boolean = false): Color =
@@ -280,14 +250,7 @@ internal fun PlaybackActionRow(
     color = if (highlighted) trackSurface(true) else playbackRowColor(),
     border = playerSheetBorder(highlighted),
     contentColor = trackInk(highlighted).copy(alpha = if (enabled) 1f else 0.42f),
-    modifier = Modifier.fillMaxWidth()
-      .themeTarget(
-        if (highlighted) ThemeColorRole.ControlSelectedText else ThemeColorRole.ControlUnselectedText,
-        ThemeColorRole.PlayerText,
-        if (highlighted) ThemeColorRole.PlayerSelectedText else ThemeColorRole.PlayerUnselectedText,
-        if (highlighted) ThemeColorRole.PlayerSelectedPanel else ThemeColorRole.PlayerPanel,
-      )
-      .tvFocusHighlight(shape, enabled = enabled),
+    modifier = Modifier.fillMaxWidth().tvFocusHighlight(shape, enabled = enabled),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -377,7 +340,7 @@ internal fun playbackSegmentColors() = with(MaterialTheme.colorScheme) {
     activeContentColor = trackInk(true),
     activeBorderColor = playerSheetOutlineColor(true) ?: onSurface.copy(alpha = 0.25f),
     inactiveContainerColor = playerSheetSelectionColor(false),
-    inactiveContentColor = trackInk(false),
+    inactiveContentColor = onSurface,
     inactiveBorderColor = playerSheetOutlineColor(false) ?: onSurface.copy(alpha = 0.12f),
   )
 }
@@ -452,12 +415,6 @@ internal fun PlayerConnectedOption(
   } else trackInk(selected)
   Surface(
     modifier = Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = 48.dp)
-      .themeTarget(
-        if (selected) ThemeColorRole.ControlSelectedText else ThemeColorRole.ControlUnselectedText,
-        ThemeColorRole.PlayerText,
-        if (selected) ThemeColorRole.PlayerSelectedText else ThemeColorRole.PlayerUnselectedText,
-        if (selected) ThemeColorRole.PlayerSelectedPanel else ThemeColorRole.PlayerPanel,
-      )
       .tvFocusHighlight(shape, enabled = enabled)
       .clip(shape)
       .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),

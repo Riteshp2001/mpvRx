@@ -16,9 +16,6 @@ import app.gyrolet.mpvrx.ui.icons.LocalIconShadow
 import app.gyrolet.mpvrx.ui.player.controls.components.LocalBorderlessPlayerControls
 import app.gyrolet.mpvrx.ui.player.controls.components.LocalForceDarkPlayerButtonsBackground
 import app.gyrolet.mpvrx.ui.theme.LocalDarkAppColorScheme
-import app.gyrolet.mpvrx.ui.theme.LocalDarkThemeComponentOverrides
-import app.gyrolet.mpvrx.ui.theme.LocalThemeComponentOverrides
-import app.gyrolet.mpvrx.ui.theme.LocalVisualThemeDarkMode
 
 internal object PlayerButtonAlpha {
   const val CONTAINER = 0.55f
@@ -84,17 +81,12 @@ internal fun PlayerControlsContentTheme(content: @Composable () -> Unit) {
     return
   }
 
-  CompositionLocalProvider(
-    LocalThemeComponentOverrides provides LocalDarkThemeComponentOverrides.current,
-    LocalVisualThemeDarkMode provides true,
-  ) {
-    MaterialTheme(
-      colorScheme = darkColors,
-      typography = MaterialTheme.typography,
-      shapes = MaterialTheme.shapes,
-      content = content,
-    )
-  }
+  MaterialTheme(
+    colorScheme = darkColors,
+    typography = MaterialTheme.typography,
+    shapes = MaterialTheme.shapes,
+    content = content,
+  )
 }
 
 @Composable

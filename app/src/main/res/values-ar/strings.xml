@@ -2112,7 +2112,7 @@
   <string name="pref_appearance_custom_wallpaper_preview_locked">المعاينة مقفلة</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">المعاينة غير مقفلة</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">ضبط الخلفية</string><string name="pref_appearance_custom_wallpaper_zoom">تكبير</string><string name="pref_appearance_custom_wallpaper_horizontal">الموضع الأفقي</string><string name="pref_appearance_custom_wallpaper_vertical">الموضع العمودي</string><string name="pref_appearance_custom_wallpaper_save">حفظ الخلفية</string>
-  <string name="pref_appearance_custom_theme_new">سمة مخصصة جديدة</string><string name="pref_appearance_custom_theme_edit_title">تعديل السمة المخصصة</string><string name="pref_appearance_custom_theme_preview">معاينة</string><string name="pref_appearance_custom_theme_name_required">أدخل اسم السمة</string><string name="pref_appearance_custom_theme_name_duplicate">توجد سمة بهذا الاسم بالفعل</string><string name="pref_appearance_custom_theme_hex_invalid">استخدم #RRGGBB أو #AARRGGBB (مثل #6750A4 أو #806750A4)</string><string name="pref_appearance_custom_wallpaper_gesture_hint">اسحب لتغيير الموضع. قرّب بإصبعين للتكبير.</string><string name="pref_appearance_custom_wallpaper_reset">إعادة تعيين</string>
+  <string name="pref_appearance_custom_theme_new">سمة مخصصة جديدة</string><string name="pref_appearance_custom_theme_edit_title">تعديل السمة المخصصة</string><string name="pref_appearance_custom_theme_preview">معاينة</string><string name="pref_appearance_custom_theme_name_required">أدخل اسم السمة</string><string name="pref_appearance_custom_theme_name_duplicate">توجد سمة بهذا الاسم بالفعل</string><string name="pref_appearance_custom_theme_hex_invalid">استخدم لونًا سداسيًا مثل #6750A4</string><string name="pref_appearance_custom_wallpaper_gesture_hint">اسحب لتغيير الموضع. قرّب بإصبعين للتكبير.</string><string name="pref_appearance_custom_wallpaper_reset">إعادة تعيين</string>
   <string name="pref_appearance_custom_theme_light_secondary">اللون الثانوي الفاتح</string><string name="pref_appearance_custom_theme_dark_secondary">اللون الثانوي الداكن</string><string name="pref_appearance_custom_theme_light_tertiary">اللون الثالث الفاتح</string><string name="pref_appearance_custom_theme_dark_tertiary">اللون الثالث الداكن</string>
   <string name="pref_appearance_custom_wallpaper_fit">احتواء</string><string name="pref_appearance_custom_wallpaper_fill">ملء</string><string name="pref_appearance_custom_wallpaper_replace_action">استبدال</string>  <string name="pref_appearance_custom_wallpaper_use_colors">استخدام ألوان الخلفية</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">إنشاء سمة التطبيق من ألوان هذه الخلفية</string>
@@ -3664,70 +3664,4 @@
   <string name="pref_subtitles_match_size_portrait_summary">في الوضع العمودي، يُحسب حجم الترجمة وفق الفيديو بدلاً من النافذة الطويلة حتى لا تصبح الترجمة النصية كبيرة جدًا</string>
   <string name="pref_subtitles_inside_video_title">إبقاء الترجمة داخل الفيديو</string>
   <string name="pref_subtitles_inside_video_summary">عرض الترجمة فوق الصورة بدلاً من الأشرطة السوداء في الوضعين العمودي والأفقي. مفيد لترجمة SRT</string>
-  <string name="theme_color_control_selected_text">نص عناصر التحكم المحددة</string>
-  <string name="theme_color_control_unselected_text">نص عناصر التحكم غير المحددة</string>
-  <string name="theme_color_progress">لون التقدم</string>
-  <string name="theme_color_toggle_checked_thumb">مقبض المفتاح · تشغيل</string>
-  <string name="theme_color_toggle_unchecked_thumb">مقبض المفتاح · إيقاف</string>
-  <string name="theme_color_toggle_checked_track">مسار المفتاح · تشغيل</string>
-  <string name="theme_color_toggle_unchecked_track">مسار المفتاح · إيقاف</string>
-  <string name="theme_color_toggle_checked_icon">رمز المفتاح · تشغيل</string>
-  <string name="theme_color_toggle_unchecked_icon">رمز المفتاح · إيقاف</string>
-  <string name="theme_color_toggle_title">عنوان المفتاح (الحالتان)</string>
-  <string name="theme_color_toggle_subtitle">وصف المفتاح (الحالتان)</string>
-  <string name="theme_color_toggle_checked_title">عنوان المفتاح · تشغيل</string>
-  <string name="theme_color_toggle_unchecked_title">عنوان المفتاح · إيقاف</string>
-  <string name="theme_color_toggle_checked_subtitle">وصف المفتاح · تشغيل</string>
-  <string name="theme_color_toggle_unchecked_subtitle">وصف المفتاح · إيقاف</string>
-  <string name="theme_color_new_badge_label">نص شارة جديد</string>
-  <string name="theme_color_new_badge_fill">خلفية شارة جديد</string>
-  <string name="theme_color_update_text">نص التحديث</string>
-  <string name="theme_color_update_action_text">نص زر التحديث</string>
-  <string name="theme_color_update_action_fill">خلفية زر التحديث</string>
-  <string name="theme_color_player_button">خلفية أزرار المشغل</string>
-  <string name="theme_color_player_text">نص المشغل</string>
-  <string name="theme_color_player_selected_text">نص المشغل المحدد</string>
-  <string name="theme_color_player_unselected_text">نص المشغل غير المحدد</string>
-  <string name="theme_color_player_panel">خلفية لوحات المشغل</string>
-  <string name="theme_color_player_selected_panel">خلفية لوحات المشغل المحددة</string>
-  <string name="theme_color_video_progress">تقدم الفيديو</string>
-  <string name="theme_color_music_progress">تقدم الموسيقى والكتب الصوتية</string>
-  <string name="theme_color_copy_progress">تقدم النسخ</string>
-  <string name="theme_color_paste_progress">تقدم النقل/اللصق</string>
-  <string name="theme_color_download_progress">تقدم التنزيل</string>
-  <string name="theme_visual_edit">محرر المظهر المرئي</string>
-  <string name="theme_visual_edit_start">تعديل على الشاشة</string>
-  <string name="theme_visual_pick_target">اسحب المؤشر فوق عنصر تحكم، ثم اضغط عليه لتعديله. يمكنك أيضًا اختيار وظيفة اللون مباشرة.</string>
-  <string name="theme_visual_target_description">حرك المؤشر واختر لون المظهر</string>
-  <string name="theme_visual_no_target">لا يوجد عنصر تحكم معين هنا. اختر وظيفة لون من القائمة.</string>
-  <string name="theme_visual_target_found">الألوان المعينة في المؤشر</string>
-  <string name="theme_visual_role">وظيفة اللون</string>
-  <string name="theme_visual_light">لوحة الألوان الفاتحة</string>
-  <string name="theme_visual_dark">لوحة الألوان الداكنة (تستخدم أيضًا في AMOLED)</string>
-  <string name="theme_visual_cancel">تجاهل المسودة</string>
-  <string name="theme_visual_save">حفظ المظهر</string>
-  <string name="theme_visual_conflict">تم تغيير المظهر أو الاسم موجود مسبقًا. لم تحفظ المسودة.</string>
-  <string name="theme_visual_reset_base">استعادة اللون الأصلي</string>
-  <string name="theme_visual_reset_auto">لون تلقائي</string>
-  <string name="theme_visual_all_roles">جميع وظائف الألوان</string>
-  <string name="theme_component_group_controls">عناصر التحكم والمفاتيح</string>
-  <string name="theme_component_group_progress">مؤشرات التقدم</string>
-  <string name="theme_component_group_player">تخطيط المشغل</string>
-  <string name="theme_component_group_badges">الشارات والتحديثات</string>
-  <string name="pref_appearance_custom_theme_controls">عناصر التحكم والتقدم</string>
-  <string name="pref_appearance_custom_theme_controls_desc">خصص تسميات عناصر التحكم كلًّا على حدة ولون مؤشرات التقدم.</string>
-  <string name="pref_appearance_custom_theme_automatic">تلقائي</string>
-  <string name="pref_appearance_custom_theme_group_buttons">الأزرار والألوان المميزة</string>
-  <string name="pref_appearance_custom_theme_group_surfaces">الخلفيات والنص</string>
-  <string name="pref_appearance_custom_theme_group_borders">الحدود والطبقات</string>
-  <string name="pref_appearance_custom_theme_group_errors">الأخطاء</string>
-  <string name="pref_appearance_custom_theme_group_fixed">الألوان المميزة الثابتة</string>
-  <string name="pref_appearance_custom_theme_reset_auto">إعادة الضبط إلى تلقائي</string>
-  <string name="pref_appearance_custom_theme_progress_preview">معاينة التقدم</string>
-  <string name="pref_appearance_custom_theme_share">مشاركة المظهر</string>
-  <string name="pref_appearance_custom_theme_import">استيراد المظهر</string>
-  <string name="pref_appearance_custom_theme_import_hint">الصق مظهرًا تمت مشاركته من mpvRx.</string>
-  <string name="pref_appearance_custom_theme_import_invalid">مظهر mpvRx غير صالح أو غير مدعوم.</string>
-  <string name="pref_appearance_custom_theme_import_success">تم استيراد المظهر</string>
-  <string name="pref_appearance_custom_theme_share_failed">تعذرت مشاركة هذا المظهر.</string>
 </resources>

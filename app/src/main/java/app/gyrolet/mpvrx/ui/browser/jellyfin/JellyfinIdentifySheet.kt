@@ -78,9 +78,6 @@ import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeSwitchColors
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
@@ -594,8 +591,6 @@ fun JellyfinIdentifySheet(
               )
               Switch(
                 checked = replaceAllImages,
-                colors = themeSwitchColors(),
-                modifier = Modifier.themeTarget(ThemeColorRole.ToggleCheckedThumb, ThemeColorRole.ToggleUncheckedThumb, ThemeColorRole.ToggleCheckedTrack, ThemeColorRole.ToggleUncheckedTrack),
                 onCheckedChange = { replaceAllImages = it },
                 enabled = !isApplying,
               )

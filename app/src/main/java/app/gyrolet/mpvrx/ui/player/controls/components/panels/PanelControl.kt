@@ -13,9 +13,7 @@ import androidx.compose.ui.graphics.Shape
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetBorder
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.connectedShape
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 
 @Composable
 internal fun PanelControl(
@@ -23,7 +21,7 @@ internal fun PanelControl(
   content: @Composable () -> Unit,
 ) {
   Surface(
-    modifier = Modifier.fillMaxWidth().themeTarget(ThemeColorRole.PlayerPanel, ThemeColorRole.PlayerText),
+    modifier = Modifier.fillMaxWidth(),
     shape = shape,
     color = playerSheetSelectionColor(false),
     border = playerSheetBorder(false),

@@ -58,9 +58,6 @@ import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import java.util.Locale
 import kotlin.math.abs
 import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
@@ -191,14 +188,13 @@ private fun CastSeekBar(
     valueRange = 0f..duration,
     colors =
       SliderDefaults.colors(
-        thumbColor = themeProgressColor(role = ThemeColorRole.VideoProgress),
-        activeTrackColor = themeProgressColor(role = ThemeColorRole.VideoProgress),
+        thumbColor = MaterialTheme.colorScheme.primary,
+        activeTrackColor = MaterialTheme.colorScheme.primary,
         inactiveTrackColor = Color.White.copy(alpha = 0.2f),
       ),
     modifier =
       Modifier
         .fillMaxWidth()
-        .themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress)
         .tvFocusHighlight(MaterialTheme.shapes.small),
   )
 

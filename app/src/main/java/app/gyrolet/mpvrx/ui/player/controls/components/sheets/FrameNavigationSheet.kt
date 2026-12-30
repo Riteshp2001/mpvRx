@@ -9,7 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import androidx.compose.material3.SliderDefaults
 import app.gyrolet.mpvrx.presentation.components.PlaybackOverlayTheme
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
@@ -88,10 +87,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.screenshot.FrameCaptureUnavailableException
 import app.gyrolet.mpvrx.ui.player.screenshot.ScreenshotSaver
 import app.gyrolet.mpvrx.ui.player.screenshot.ScreenshotSettings
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.spacing
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -764,16 +760,10 @@ private fun FrameReviewOverlay(
             onSeekToFrame(userSliderFrame, true)
           },
           valueRange = 0f..lastFrame.coerceAtLeast(1).toFloat(),
-          colors =
-            SliderDefaults.colors(
-              thumbColor = themeProgressColor(role = ThemeColorRole.VideoProgress),
-              activeTrackColor = themeProgressColor(role = ThemeColorRole.VideoProgress),
-            ),
           enabled = totalFrames > 1 && duration > 0.0 && !isSnapshotLoading && !isSaveSnapshotLoading,
           modifier =
             Modifier
               .fillMaxWidth()
-              .themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress)
               .tvFocusHighlight(
                 MaterialTheme.shapes.small,
                 enabled = totalFrames > 1 && duration > 0.0 && !isSnapshotLoading && !isSaveSnapshotLoading,

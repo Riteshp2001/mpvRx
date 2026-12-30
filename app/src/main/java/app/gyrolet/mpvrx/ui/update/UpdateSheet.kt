@@ -40,12 +40,6 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.Release
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeComponentColor
-import app.gyrolet.mpvrx.ui.theme.themeComponentOverride
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
-import app.gyrolet.mpvrx.ui.theme.themeUpdateButtonColors
 import app.gyrolet.mpvrx.ui.tv.tvScrollWhenFocusCannotMove
 import com.mikepenz.markdown.m3.Markdown
 import java.text.SimpleDateFormat
@@ -130,7 +124,7 @@ fun UpdateSheet(
             Text(
               stringResource(R.string.update_ci_rollback_warning),
               modifier = Modifier.padding(top = 8.dp),
-              color = themeComponentColor(ThemeColorRole.UpdateText, MaterialTheme.colorScheme.onSurfaceVariant),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
               style = MaterialTheme.typography.bodyMedium,
             )
           }
@@ -144,29 +138,14 @@ fun UpdateSheet(
           HorizontalDivider(Modifier.padding(vertical = 16.dp))
           Text(
             stringResource(R.string.update_whats_new),
-            color = themeComponentColor(ThemeColorRole.UpdateText, MaterialTheme.colorScheme.onSurface),
-            modifier = Modifier.themeTarget(ThemeColorRole.UpdateText),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
           )
           Spacer(Modifier.height(8.dp))
-          val updateText = themeComponentOverride(ThemeColorRole.UpdateText)
-          val markdownContent: @Composable () -> Unit = {
-            Markdown(
-              content = release.body.ifBlank { stringResource(R.string.update_no_release_notes) },
-              modifier = Modifier.fillMaxWidth().themeTarget(ThemeColorRole.UpdateText),
-            )
-          }
-          if (updateText != null) {
-            MaterialTheme(
-              colorScheme = MaterialTheme.colorScheme.copy(onSurface = updateText, onSurfaceVariant = updateText),
-            ) {
-              androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides updateText,
-                content = markdownContent,
-              )
-            }
-          } else markdownContent()
+          Markdown(
+            content = release.body.ifBlank { stringResource(R.string.update_no_release_notes) },
+            modifier = Modifier.fillMaxWidth(),
+          )
           Spacer(Modifier.height(16.dp))
         }
       }
@@ -178,46 +157,21 @@ fun UpdateSheet(
         Text(stringResource(R.string.update_install_failed), color = MaterialTheme.colorScheme.error)
       }
       if (state.installPermissionRequired) {
-        Text(
-          stringResource(R.string.update_install_permission),
-          style = MaterialTheme.typography.bodySmall,
-          color = themeComponentColor(ThemeColorRole.UpdateText, androidx.compose.material3.LocalContentColor.current),
-          modifier = Modifier.themeTarget(ThemeColorRole.UpdateText),
-        )
+        Text(stringResource(R.string.update_install_permission), style = MaterialTheme.typography.bodySmall)
       }
       if (state.awaitingApproval) {
-        Text(
-          stringResource(R.string.update_approval_required),
-          style = MaterialTheme.typography.bodySmall,
-          color = themeComponentColor(ThemeColorRole.UpdateText, androidx.compose.material3.LocalContentColor.current),
-          modifier = Modifier.themeTarget(ThemeColorRole.UpdateText),
-        )
+        Text(stringResource(R.string.update_approval_required), style = MaterialTheme.typography.bodySmall)
       }
       if (state.isInstalling) {
-        LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress).fillMaxWidth(), color = themeProgressColor(role = ThemeColorRole.DownloadProgress))
-        Text(
-          stringResource(R.string.update_preparing),
-          style = MaterialTheme.typography.bodySmall,
-          color = themeComponentColor(ThemeColorRole.UpdateText, androidx.compose.material3.LocalContentColor.current),
-          modifier = Modifier.themeTarget(ThemeColorRole.UpdateText),
-        )
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Text(stringResource(R.string.update_preparing), style = MaterialTheme.typography.bodySmall)
       }
       if (state.queued) {
-        Text(
-          stringResource(R.string.update_download_waiting),
-          style = MaterialTheme.typography.bodySmall,
-          color = themeComponentColor(ThemeColorRole.UpdateText, androidx.compose.material3.LocalContentColor.current),
-          modifier = Modifier.themeTarget(ThemeColorRole.UpdateText),
-        )
+        Text(stringResource(R.string.update_download_waiting), style = MaterialTheme.typography.bodySmall)
       }
       if (state.isDownloading) DownloadProgressSection(if (state.queued) -1f else state.progress)
       if (state.selecting) {
-        Text(
-          stringResource(R.string.update_checking_download),
-          style = MaterialTheme.typography.bodySmall,
-          color = themeComponentColor(ThemeColorRole.UpdateText, androidx.compose.material3.LocalContentColor.current),
-          modifier = Modifier.themeTarget(ThemeColorRole.UpdateText),
-        )
+        Text(stringResource(R.string.update_checking_download), style = MaterialTheme.typography.bodySmall)
       }
       FlowRow(
         modifier = Modifier.align(Alignment.End).padding(vertical = 4.dp),
@@ -236,8 +190,6 @@ fun UpdateSheet(
             Button(
               onClick = if (state.readyToInstall) onInstall else onDownload,
               enabled = !state.selecting && !state.checking,
-              colors = themeUpdateButtonColors(),
-              modifier = Modifier.themeTarget(ThemeColorRole.UpdateActionText, ThemeColorRole.UpdateActionFill),
             ) {
               Text(
                 stringResource(
@@ -274,7 +226,7 @@ private fun VersionTransitionRow(
     Text(
       text = "\u2192",
       style = MaterialTheme.typography.titleMedium,
-      color = themeComponentColor(ThemeColorRole.UpdateText, MaterialTheme.colorScheme.onSurfaceVariant),
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     VersionChip(label = latestVersion, emphasized = true)
   }
@@ -297,11 +249,13 @@ private fun VersionChip(
     Text(
       text = label,
       style = MaterialTheme.typography.labelLarge,
-      color = themeComponentColor(
-        ThemeColorRole.UpdateText,
-        if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-      ),
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp).themeTarget(ThemeColorRole.UpdateText),
+      color =
+        if (emphasized) {
+          MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+          MaterialTheme.colorScheme.onSurfaceVariant
+        },
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
     )
   }
 }
@@ -328,16 +282,16 @@ private fun MetaItem(
   label: String,
   value: String,
 ) {
-  Column(Modifier.themeTarget(ThemeColorRole.UpdateText)) {
+  Column {
     Text(
       text = label,
       style = MaterialTheme.typography.labelMedium,
-      color = themeComponentColor(ThemeColorRole.UpdateText, MaterialTheme.colorScheme.onSurfaceVariant),
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
       text = value,
       style = MaterialTheme.typography.bodyMedium,
-      color = themeComponentColor(ThemeColorRole.UpdateText, MaterialTheme.colorScheme.onSurface),
+      color = MaterialTheme.colorScheme.onSurface,
     )
   }
 }
@@ -352,7 +306,7 @@ private fun DownloadProgressSection(progress: Float) {
       Text(
         text = stringResource(R.string.ui_downloading),
         style = MaterialTheme.typography.bodySmall,
-        color = themeComponentColor(ThemeColorRole.UpdateText, MaterialTheme.colorScheme.onSurfaceVariant),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       if (progress >= 0f) {
         Text(
@@ -364,12 +318,12 @@ private fun DownloadProgressSection(progress: Float) {
     }
     Spacer(modifier = Modifier.height(8.dp))
     if (progress < 0f) {
-      LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress).fillMaxWidth(), color = themeProgressColor(role = ThemeColorRole.DownloadProgress))
+      LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
     } else {
       LinearProgressIndicator(
         progress = { (progress / 100f).coerceIn(0f, 1f) },
-        modifier = Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress).fillMaxWidth(),
-        color = themeProgressColor(role = ThemeColorRole.DownloadProgress),
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.primary,
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
       )
     }

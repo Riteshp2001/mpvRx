@@ -50,15 +50,10 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.Asset
 import app.gyrolet.mpvrx.domain.update.Release
 import app.gyrolet.mpvrx.ui.browser.components.browserHeaderColor
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeComponentColor
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
 import app.gyrolet.mpvrx.ui.icons.Icon as AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.ui.theme.themeTarget
-import app.gyrolet.mpvrx.ui.theme.themeUpdateButtonColors
 import app.gyrolet.mpvrx.utils.storage.VideoScanUtils
 
 /**
@@ -95,7 +90,7 @@ fun UpdateBannerHost(
       animationSpec = tween(durationMillis = if (reducedMotion) 0 else 180),
       label = "updateBannerProgress",
     )
-  val progressColor = themeProgressColor(role = ThemeColorRole.DownloadProgress)
+  val progressColor = MaterialTheme.colorScheme.primary
   // Fade the fill with the banner on exit, while keeping the inset allocated.
   val fillVisibility by animateFloatAsState(
     targetValue = if (visibilityState.targetState) 1f else 0f,
@@ -112,7 +107,6 @@ fun UpdateBannerHost(
       if (reserveStatusBarInset) {
         Modifier
           .fillMaxWidth()
-          .then(if (state.isDownloading) Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress) else Modifier)
           // Draw before insets are applied so one continuous fill covers both the
           // status bar and the animated banner body, without moving the inset.
           .drawBehind {
@@ -221,13 +215,13 @@ private fun AppUpdateBanner(
       )
 
       Column(
-        modifier = Modifier.weight(1f).themeTarget(ThemeColorRole.UpdateText),
+        modifier = Modifier.weight(1f),
         verticalArrangement = Arrangement.spacedBy(2.dp),
       ) {
         Text(
           text = updateLabel,
           style = MaterialTheme.typography.titleMedium,
-          color = themeComponentColor(ThemeColorRole.UpdateText, MaterialTheme.colorScheme.onSurface),
+          color = MaterialTheme.colorScheme.onSurface,
           fontWeight = FontWeight.SemiBold,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
@@ -239,7 +233,7 @@ private fun AppUpdateBanner(
             if (state.downloadError || state.installError) {
               MaterialTheme.colorScheme.error
             } else {
-              themeComponentColor(ThemeColorRole.UpdateText, MaterialTheme.colorScheme.onSurfaceVariant)
+              MaterialTheme.colorScheme.onSurfaceVariant
             },
           maxLines = 2,
         )
@@ -262,9 +256,7 @@ private fun AppUpdateBanner(
           }
         Button(
           onClick = action,
-          modifier = Modifier.heightIn(min = 40.dp)
-            .themeTarget(ThemeColorRole.UpdateActionText, ThemeColorRole.UpdateActionFill),
-          colors = themeUpdateButtonColors(),
+          modifier = Modifier.heightIn(min = 40.dp),
           contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         ) {
           Text(stringResource(actionLabel))

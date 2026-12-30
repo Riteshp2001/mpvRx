@@ -58,6 +58,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -124,7 +125,6 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.browser.NavigationJellyMotion
 import app.gyrolet.mpvrx.ui.browser.drawNavigationJellyGlow
 import app.gyrolet.mpvrx.ui.browser.navigationJellyPath
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
@@ -1196,7 +1196,7 @@ fun LyricsView(
                   Text(embeddedLabel, fontWeight = FontWeight.Bold)
                 },
                 colors =
-                  themedFilterChipColors(
+                  FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                   ),
@@ -1209,7 +1209,7 @@ fun LyricsView(
                     Text(stringResource(R.string.lyrics_source_online), fontWeight = FontWeight.Bold)
                   },
                   colors =
-                    themedFilterChipColors(
+                    FilterChipDefaults.filterChipColors(
                       selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                       selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),

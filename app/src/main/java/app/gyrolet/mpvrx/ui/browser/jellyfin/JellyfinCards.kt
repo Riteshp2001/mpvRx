@@ -61,6 +61,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -122,7 +123,6 @@ import app.gyrolet.mpvrx.domain.jellyfin.JellyfinServer
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.ui.browser.cards.MediaSelectionNeighbors
 import app.gyrolet.mpvrx.ui.browser.cards.mediaCardClickable
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackFormatBadge
@@ -140,10 +140,7 @@ import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.ConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.LocalDarkAppColorScheme
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.tv.focusableWhen
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import app.gyrolet.mpvrx.ui.utils.LocalNavigationPageActive
@@ -180,14 +177,14 @@ private fun WatchProgressOverlayBar(
   progress: Float,
   modifier: Modifier = Modifier,
 ) {
-  Box(modifier = modifier.height(4.dp).themeTarget(ThemeColorRole.VideoProgress, ThemeColorRole.Progress)) {
+  Box(modifier = modifier.height(4.dp)) {
     Box(modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.6f)))
     Box(
       modifier =
         Modifier
           .fillMaxHeight()
           .fillMaxWidth(progress.coerceIn(0f, 1f))
-          .background(themeProgressColor((LocalDarkAppColorScheme.current ?: MaterialTheme.colorScheme).primary, ThemeColorRole.VideoProgress)),
+          .background((LocalDarkAppColorScheme.current ?: MaterialTheme.colorScheme).primary),
     )
   }
 }
@@ -1940,7 +1937,7 @@ fun JellyfinGenreChipRow(
       modifier = Modifier.tvFocusHighlight(CircleShape),
       shape = CircleShape,
       colors =
-        themedFilterChipColors(
+        FilterChipDefaults.filterChipColors(
           selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
           selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
@@ -1955,7 +1952,7 @@ fun JellyfinGenreChipRow(
         modifier = Modifier.tvFocusHighlight(CircleShape),
         shape = CircleShape,
         colors =
-          themedFilterChipColors(
+          FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
           ),
@@ -2598,7 +2595,7 @@ fun HotstarDownloadProgressCircle(
   modifier: Modifier = Modifier,
   strokeWidth: Dp = 2.5.dp,
   trackColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
-  progressColor: Color = themeProgressColor(role = ThemeColorRole.DownloadProgress),
+  progressColor: Color = MaterialTheme.colorScheme.primary,
   showStopSquare: Boolean = true,
 ) {
   val animatedProgress by animateFloatAsState(
@@ -2627,7 +2624,7 @@ fun HotstarDownloadProgressCircle(
     }
 
   Box(
-    modifier = modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress),
+    modifier = modifier,
     contentAlignment = Alignment.Center,
   ) {
     Canvas(modifier = Modifier.fillMaxSize()) {

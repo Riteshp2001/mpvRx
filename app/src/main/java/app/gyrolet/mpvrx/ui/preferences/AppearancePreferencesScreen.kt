@@ -10,8 +10,6 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import android.app.Activity
-import android.content.Context
-import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -23,12 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,8 +52,6 @@ import app.gyrolet.mpvrx.preferences.ThumbnailGenerator
 import app.gyrolet.mpvrx.preferences.ThumbnailMode
 import app.gyrolet.mpvrx.preferences.TreeFlattenDepth
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
-import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.presentation.components.ConfirmDialog
 import app.gyrolet.mpvrx.ui.components.AppToastType
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -74,7 +66,6 @@ import app.gyrolet.mpvrx.ui.preferences.components.ThemePicker
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.ui.theme.LocalThemeTransitionState
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.WALLPAPER_DERIVED_THEME_NAME
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
@@ -87,9 +78,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
-import java.nio.ByteBuffer
-import java.nio.charset.StandardCharsets
-import java.util.Base64
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.preferences.components.AppListPreference as ListPreference
@@ -124,7 +112,6 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     var pendingThumbnailMode by remember { mutableStateOf<ThumbnailMode?>(null) }
     var pendingAppUiScale by remember { mutableStateOf<Float?>(null) }
     var isThemeSectionExpanded by rememberSaveable { mutableStateOf(true) }
-    var showThemeImport by rememberSaveable { mutableStateOf(false) }
     val searchTarget by SettingsSearchNavigation.target.collectAsState()
     LaunchedEffect(searchTarget) {
       if (searchTarget?.screen == AppearancePreferencesScreen) isThemeSectionExpanded = true
@@ -157,27 +144,6 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
         DarkMode.Light -> false
         DarkMode.System -> systemDarkTheme
       }
-
-    if (showThemeImport) {
-      ThemeImportDialog(
-        onDismiss = { showThemeImport = false },
-        onImport = { importedTheme ->
-          // Read the current collection on confirmation, not a composition-time snapshot.
-          val currentThemes = CustomThemeDefinition.parseCollection(preferences.customTheme.get())
-          val definition =
-            importedTheme.copy(
-              name = ThemeShareFormat.availableName(importedTheme.name, currentThemes.map { it.name }),
-            )
-          preferences.customTheme.set(CustomThemeDefinition.serializeCollection(currentThemes + definition))
-          preferences.selectedCustomThemeName.set(definition.name)
-          showThemeImport = false
-          Toast
-            .makeText(context, R.string.pref_appearance_custom_theme_import_success, Toast.LENGTH_SHORT)
-            .withType(AppToastType.Success)
-            .show()
-        },
-      )
-    }
 
     if (pendingThumbnailMode != null) {
       ConfirmDialog(
@@ -365,7 +331,6 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       }
                     },
                     onAddCustomTheme = { backstack.navigateTo(CustomThemeEditorScreen()) },
-                    onImportCustomTheme = { showThemeImport = true },
                     onCustomThemeSelected = { theme, position ->
                       if (theme.name != selectedCustomThemeName && themeTransition?.isAnimating != true) {
                         themeTransition?.startTransition(position)
@@ -376,7 +341,6 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       }
                     },
                     onEditCustomTheme = { name -> backstack.navigateTo(CustomThemeEditorScreen(name)) },
-                    onShareCustomTheme = { theme -> shareCustomTheme(context, theme) },
                     onDeleteCustomTheme = { name ->
                       val remainingThemes = customThemes.filterNot { it.name == name }
                       preferences.customTheme.set(CustomThemeDefinition.serializeCollection(remainingThemes))
@@ -1267,170 +1231,4 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
       }
     }
   }
-}
-
-/** The share envelope contains exactly one theme palette, not app settings or user data. */
-internal object ThemeShareFormat {
-  const val PREFIX = "mpvrx-theme-v1:"
-  const val MAX_LENGTH = 16 * 1024
-  private const val MAX_NAME_LENGTH = 256
-
-  private val hexColor = Regex("#[0-9A-F]{8}")
-
-  fun encode(theme: CustomThemeDefinition): String? = encodeSerialized(theme.serialize())
-
-  fun decode(value: String): CustomThemeDefinition? =
-    decodeSerialized(value)?.let { serialized ->
-      // The persisted parser remains intentionally lenient for old local themes.
-      // A shared v1 palette must survive its canonical parser without losing roles.
-      CustomThemeDefinition.parse(serialized)?.takeIf { it.serialize() == serialized }
-    }
-
-  internal fun encodeSerialized(serialized: String): String? {
-    if (serialized.length > MAX_LENGTH || !validPalette(serialized)) return null
-    val encoded =
-      PREFIX + Base64.getUrlEncoder().withoutPadding()
-        .encodeToString(serialized.toByteArray(StandardCharsets.UTF_8))
-    return encoded.takeIf { it.length <= MAX_LENGTH }
-  }
-
-  internal fun decodeSerialized(value: String): String? {
-    if (value.length > MAX_LENGTH) return null
-    val code = value.trim()
-    if (!code.startsWith(PREFIX)) return null
-    val encoded = code.removePrefix(PREFIX)
-    if (encoded.isEmpty()) return null
-    return runCatching {
-      val bytes = Base64.getUrlDecoder().decode(encoded)
-      // Reject malformed/noncanonical transport and malformed UTF-8.
-      if (Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) != encoded) return null
-      val serialized = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
-      serialized.takeIf(::validPalette)
-    }.getOrNull()
-  }
-
-  // v1 exports always contain the current eleven-field palette. Validate every
-  // color and role, and reject duplicate, unknown or noncanonical fields.
-  private fun validPalette(serialized: String): Boolean {
-    val parts = serialized.split('|')
-    if (parts.size != 11 || !validName(parts[0])) return false
-    if (parts.subList(1, 9).any { !hexColor.matches(it) }) return false
-    val roleOrder = ThemeColorRole.entries.map { it.key }
-    fun validOverrides(raw: String): Boolean {
-      if (raw.isEmpty()) return true
-      var previousIndex = -1
-      for (entry in raw.split(';')) {
-        val role = entry.substringBefore('=')
-        val index = roleOrder.indexOf(role)
-        if (index <= previousIndex || !hexColor.matches(entry.substringAfter('=', ""))) return false
-        previousIndex = index
-      }
-      return true
-    }
-    return validOverrides(parts[9]) && validOverrides(parts[10])
-  }
-
-  private fun validName(name: String): Boolean =
-    name.isNotBlank() &&
-      name.length <= MAX_NAME_LENGTH &&
-      name == name.trim() &&
-      name.none { it == '|' || it.isISOControl() } &&
-      StandardCharsets.UTF_8.newEncoder().canEncode(name) &&
-      !name.equals(WALLPAPER_DERIVED_THEME_NAME, ignoreCase = true)
-
-  fun availableName(
-    name: String,
-    existingNames: List<String>,
-  ): String {
-    fun available(candidate: String) =
-      !candidate.equals(WALLPAPER_DERIVED_THEME_NAME, ignoreCase = true) &&
-        existingNames.none { it.equals(candidate, ignoreCase = true) }
-
-    if (available(name)) return name
-    var number = 2
-    while (true) {
-      val suffix = " ($number)"
-      val base = name.take(MAX_NAME_LENGTH - suffix.length).dropLastWhile { it.isHighSurrogate() }.trimEnd()
-      val candidate = base + suffix
-      if (available(candidate)) return candidate
-      number++
-    }
-  }
-}
-
-private fun shareCustomTheme(
-  context: Context,
-  definition: CustomThemeDefinition,
-) {
-  val code = ThemeShareFormat.encode(definition)
-  if (code != null) {
-    val intent =
-      Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, code)
-      }
-    val shared =
-      runCatching {
-        context.startActivity(Intent.createChooser(intent, context.getString(R.string.pref_appearance_custom_theme_share)))
-      }.isSuccess
-    if (shared) return
-  }
-  Toast
-    .makeText(context, R.string.pref_appearance_custom_theme_share_failed, Toast.LENGTH_SHORT)
-    .withType(AppToastType.Error)
-    .show()
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ThemeImportDialog(
-  onDismiss: () -> Unit,
-  onImport: (CustomThemeDefinition) -> Unit,
-) {
-  val state = rememberTextFieldState()
-  var rejectedCode by remember { mutableStateOf<String?>(null) }
-  val isError = rejectedCode == state.text.toString()
-  AppAlertDialog(
-    title = { Text(stringResource(R.string.pref_appearance_custom_theme_import)) },
-    onDismissRequest = onDismiss,
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.pref_appearance_custom_theme_import_hint))
-        OutlinedTextField(
-          state = state,
-          inputTransformation = InputTransformation {
-            if (length > ThemeShareFormat.MAX_LENGTH) revertAllChanges()
-          },
-          lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 5),
-          placeholder = { Text(ThemeShareFormat.PREFIX) },
-          isError = isError,
-          supportingText =
-            if (isError) {
-              { Text(stringResource(R.string.pref_appearance_custom_theme_import_invalid)) }
-            } else {
-              null
-            },
-          modifier = Modifier.fillMaxWidth(),
-        )
-      }
-    },
-    confirmButton = {
-      AppDialogTextButton(
-        enabled = state.text.isNotBlank(),
-        onClick = {
-          val code = state.text.toString()
-          val importedTheme = ThemeShareFormat.decode(code)
-          if (importedTheme == null) {
-            rejectedCode = code
-          } else {
-            onImport(importedTheme)
-          }
-        },
-      ) { Text(stringResource(R.string.ui_import)) }
-    },
-    dismissButton = {
-      AppDialogTextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_cancel)) }
-    },
-    scrollableBody = true,
-  )
 }

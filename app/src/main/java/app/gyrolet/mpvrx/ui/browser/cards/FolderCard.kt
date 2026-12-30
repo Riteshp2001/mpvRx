@@ -70,11 +70,8 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
-import app.gyrolet.mpvrx.ui.theme.themeComponentColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -434,10 +431,7 @@ fun FolderCard(
                   Modifier
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
-                    .themeTarget(ThemeColorRole.NewBadgeFill, ThemeColorRole.NewBadgeLabel)
-                    .cardOverlay(
-                      containerColor = themeComponentColor(ThemeColorRole.NewBadgeFill, MaterialTheme.colorScheme.tertiaryContainer),
-                    )
+                    .cardOverlay(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
               ) {
                 Text(
@@ -446,7 +440,7 @@ fun FolderCard(
                     MaterialTheme.typography.labelSmall.copy(
                       fontWeight = FontWeight.Bold,
                     ),
-                  color = themeComponentColor(ThemeColorRole.NewBadgeLabel, MaterialTheme.colorScheme.onTertiaryContainer),
+                  color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
               }
             }
@@ -591,10 +585,7 @@ fun FolderCard(
                   Modifier
                     .align(Alignment.TopEnd)
                     .padding(4.dp)
-                    .themeTarget(ThemeColorRole.NewBadgeFill, ThemeColorRole.NewBadgeLabel)
-                    .cardOverlay(
-                      containerColor = themeComponentColor(ThemeColorRole.NewBadgeFill, MaterialTheme.colorScheme.tertiaryContainer),
-                    )
+                    .cardOverlay(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
               ) {
                 Text(
@@ -603,7 +594,7 @@ fun FolderCard(
                     MaterialTheme.typography.labelSmall.copy(
                       fontWeight = FontWeight.Bold,
                     ),
-                  color = themeComponentColor(ThemeColorRole.NewBadgeLabel, MaterialTheme.colorScheme.onTertiaryContainer),
+                  color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
               }
             }

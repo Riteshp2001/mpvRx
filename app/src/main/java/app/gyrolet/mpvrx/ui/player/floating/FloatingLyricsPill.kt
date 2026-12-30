@@ -125,9 +125,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.lyricSweepX
 import app.gyrolet.mpvrx.ui.player.controls.components.lyricWordSpans
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAppFontFamily
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -726,9 +723,8 @@ private fun PillProgress(
     )
   val track = remember { Path() }
   val played = remember { Path() }
-  val progressColor = themeProgressColor(Color.White, ThemeColorRole.MusicProgress)
   Spacer(
-    Modifier.fillMaxSize().themeTarget(ThemeColorRole.MusicProgress, ThemeColorRole.Progress).drawWithContent {
+    Modifier.fillMaxSize().drawWithContent {
       val model = state.model
       val shown = coverAlpha()
       if (shown <= 0f) return@drawWithContent
@@ -746,7 +742,7 @@ private fun PillProgress(
         scrub.floatValue.takeIf { it >= 0f }
           ?: if (model.durationMs > 0) (model.positionMs.toFloat() / model.durationMs).coerceIn(0f, 1f) else 0f
       val trackColor = lerp(Color.Black.copy(alpha = 0.2f), Color.White.copy(alpha = 0.42f), t)
-      val head = progressColor.copy(alpha = shown)
+      val head = Color.White.copy(alpha = shown)
       val shade = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
       if (shade > 0f) {
         drawLine(

@@ -37,9 +37,6 @@ import androidx.compose.ui.window.DialogProperties
 import app.gyrolet.mpvrx.ui.components.rememberPopupBlur
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.VisualThemeEditorHost
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.theme.appDialogEnter
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 
@@ -84,108 +81,103 @@ fun AppAlertDialog(
   val popupBlur = rememberPopupBlur(containerColor, shape)
   val surfaceColor = popupBlur?.surfaceColor ?: containerColor
   BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
-    VisualThemeEditorHost {
-      Surface(
+    Surface(
+      modifier = Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier),
+      shape = shape,
+      color = surfaceColor,
+      border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
+      tonalElevation = if (popupBlur != null) 0.dp else tonalElevation,
+    ) {
+      Column(
         modifier =
-          Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier)
-            .themeTarget(ThemeColorRole.SurfaceContainerHigh, ThemeColorRole.OutlineVariant),
-        shape = shape,
-        color = surfaceColor,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
-        tonalElevation = if (popupBlur != null) 0.dp else tonalElevation,
+          Modifier.widthIn(min = 280.dp, max = 560.dp).heightIn(max = maximumHeight)
+            .padding(if (compactHeight) 4.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {
-        Column(
-          modifier =
-            Modifier.widthIn(min = 280.dp, max = 560.dp).heightIn(max = maximumHeight)
-              .padding(if (compactHeight) 4.dp else 8.dp),
-          verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
-        ) {
-          if (hasHeader) {
-            Surface(
-              modifier = Modifier.fillMaxWidth().themeTarget(ThemeColorRole.OnSurface),
-              shape = rememberConnectedShape(0, sections, ConnectedLayout.Vertical),
-              color = surfaceColor,
-              contentColor = titleContentColor,
-            ) {
-              Row(
-                modifier = Modifier.padding(sectionPadding),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                if (icon != null) {
-                  Surface(
-                    shape = MaterialTheme.shapes.largeIncreased,
-                    color = Color.Transparent,
-                    contentColor = iconContentColor,
-                  ) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { icon() }
-                  }
-                }
-                if (title != null) {
-                  Box(Modifier.weight(1f).semantics { heading() }) {
-                    ProvideTextStyle(
-                      MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    ) { title() }
-                  }
-                }
-              }
-            }
-          }
-          if (text != null) {
-            Surface(
-              modifier =
-                Modifier.fillMaxWidth().weight(1f, fill = false).themeTarget(ThemeColorRole.OnSurfaceVariant),
-              shape = rememberConnectedShape(bodyIndex, sections, ConnectedLayout.Vertical),
-              color = surfaceColor,
-              contentColor = textContentColor,
-            ) {
-              Box(
-                Modifier.padding(sectionPadding)
-                  .then(if (scrollableBody) Modifier.verticalScroll(bodyScrollState) else Modifier),
-              ) {
-                ProvideTextStyle(MaterialTheme.typography.bodyLarge) { text() }
-              }
-            }
-          }
+        if (hasHeader) {
           Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = rememberConnectedShape(sections - 1, sections, ConnectedLayout.Vertical),
+            shape = rememberConnectedShape(0, sections, ConnectedLayout.Vertical),
             color = surfaceColor,
+            contentColor = titleContentColor,
           ) {
-            if (singleRowActions) {
-              // Keep Cancel beside split confirmations while their status label changes width.
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                if (dismissButton != null) {
-                  CompositionLocalProvider(
-                    LocalDialogActionEmphasis provides DialogActionEmphasis.Secondary,
-                  ) { dismissButton() }
-                }
-                // Wrap the confirmation so unused width does not become a gap after Cancel.
-                Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.CenterEnd) {
-                  CompositionLocalProvider(
-                    LocalDialogActionEmphasis provides DialogActionEmphasis.Primary,
-                  ) { confirmButton() }
+            Row(
+              modifier = Modifier.padding(sectionPadding),
+              horizontalArrangement = Arrangement.spacedBy(16.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (icon != null) {
+                Surface(
+                  shape = MaterialTheme.shapes.largeIncreased,
+                  color = Color.Transparent,
+                  contentColor = iconContentColor,
+                ) {
+                  Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { icon() }
                 }
               }
-            } else {
-              FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                if (dismissButton != null) {
-                  CompositionLocalProvider(
-                    LocalDialogActionEmphasis provides DialogActionEmphasis.Secondary,
-                  ) { dismissButton() }
+              if (title != null) {
+                Box(Modifier.weight(1f).semantics { heading() }) {
+                  ProvideTextStyle(
+                    MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                  ) { title() }
                 }
+              }
+            }
+          }
+        }
+        if (text != null) {
+          Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+            shape = rememberConnectedShape(bodyIndex, sections, ConnectedLayout.Vertical),
+            color = surfaceColor,
+            contentColor = textContentColor,
+          ) {
+            Box(
+              Modifier.padding(sectionPadding)
+                .then(if (scrollableBody) Modifier.verticalScroll(bodyScrollState) else Modifier),
+            ) {
+              ProvideTextStyle(MaterialTheme.typography.bodyLarge) { text() }
+            }
+          }
+        }
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = rememberConnectedShape(sections - 1, sections, ConnectedLayout.Vertical),
+          color = surfaceColor,
+        ) {
+          if (singleRowActions) {
+            // Keep Cancel beside split confirmations while their status label changes width.
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(12.dp),
+              horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (dismissButton != null) {
+                CompositionLocalProvider(
+                  LocalDialogActionEmphasis provides DialogActionEmphasis.Secondary,
+                ) { dismissButton() }
+              }
+              // Wrap the confirmation so unused width does not become a gap after Cancel.
+              Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.CenterEnd) {
                 CompositionLocalProvider(
                   LocalDialogActionEmphasis provides DialogActionEmphasis.Primary,
                 ) { confirmButton() }
               }
+            }
+          } else {
+            FlowRow(
+              modifier = Modifier.fillMaxWidth().padding(12.dp),
+              horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              if (dismissButton != null) {
+                CompositionLocalProvider(
+                  LocalDialogActionEmphasis provides DialogActionEmphasis.Secondary,
+                ) { dismissButton() }
+              }
+              CompositionLocalProvider(
+                LocalDialogActionEmphasis provides DialogActionEmphasis.Primary,
+              ) { confirmButton() }
             }
           }
         }

@@ -167,7 +167,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.preferences.PreferencesScreen
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
-import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 import app.gyrolet.mpvrx.ui.tv.focusableWhen
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.NavigationPager
@@ -685,8 +684,6 @@ fun MusicLibraryContent(
           ) {
             visibleTabs.forEachIndexed { index, tab ->
               Tab(
-                selectedContentColor = themeControlTextColor(true, LocalContentColor.current),
-                unselectedContentColor = themeControlTextColor(false, LocalContentColor.current),
                 selected = pagerState.currentPage == index,
                 onClick = {
                   if (pagerState.settledPage == index && (tab == MusicTab.SONGS || tab == MusicTab.FOLDERS)) {

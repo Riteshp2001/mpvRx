@@ -91,7 +91,6 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 import app.gyrolet.mpvrx.ui.tv.TvSafeArea
 
 internal object TvSideNavigationDefaults {
@@ -318,7 +317,7 @@ private fun TvSideNavigationItem(
   val focused by interactionSource.collectIsFocusedAsState()
   val reduceMotion = AppMotion.shouldReduceMotion()
   val selectedContainer = MaterialTheme.colorScheme.secondaryContainer
-  val selectedContent = themeControlTextColor(true, MaterialTheme.colorScheme.onSecondaryContainer)
+  val selectedContent = MaterialTheme.colorScheme.onSecondaryContainer
   val onSurface = MaterialTheme.colorScheme.onSurface
   val colorSpec = if (reduceMotion) snap<Color>() else AppMotion.Effect.Color
 
@@ -337,8 +336,8 @@ private fun TvSideNavigationItem(
     targetValue =
       when {
         selected -> selectedContent
-        focused -> themeControlTextColor(false, onSurface)
-        else -> themeControlTextColor(false, MaterialTheme.colorScheme.onSurfaceVariant)
+        focused -> onSurface
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
       },
     animationSpec = colorSpec,
     label = "tv_rail_item_content",

@@ -64,7 +64,6 @@ import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.repository.WatchMediaStats
 import app.gyrolet.mpvrx.repository.WatchStatsRepository
 import app.gyrolet.mpvrx.repository.WatchStatsSnapshot
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
@@ -72,11 +71,8 @@ import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.expressiveDisplayFontForText
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -605,7 +601,6 @@ private fun TopMediaLeaderboardBentoCard(
           R.string.watch_stats_audio,
         ).forEachIndexed { index, labelRes ->
           FilterChip(
-            colors = themedFilterChipColors(),
             modifier = Modifier.weight(1f),
             selected = mediaFilter == index,
             onClick = { onFilterChange(index) },
@@ -732,11 +727,11 @@ private fun LeaderboardMediaRow(
         LinearProgressIndicator(
           progress = { progress },
           modifier =
-            Modifier.themeTarget(ThemeColorRole.Progress)
+            Modifier
               .fillMaxWidth()
               .height(4.dp)
               .clip(CircleShape),
-          color = if (rank == 1) Color(0xFFFFB300) else themeProgressColor(),
+          color = if (rank == 1) Color(0xFFFFB300) else MaterialTheme.colorScheme.primary,
           trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         )
       }

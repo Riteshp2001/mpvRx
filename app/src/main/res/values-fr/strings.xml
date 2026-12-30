@@ -2062,7 +2062,7 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="pref_appearance_custom_wallpaper_preview_locked">Aperçu verrouillé</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Aperçu déverrouillé</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">Ajuster le fond</string><string name="pref_appearance_custom_wallpaper_zoom">Zoom</string><string name="pref_appearance_custom_wallpaper_horizontal">Position horizontale</string><string name="pref_appearance_custom_wallpaper_vertical">Position verticale</string><string name="pref_appearance_custom_wallpaper_save">Enregistrer le fond</string>
-  <string name="pref_appearance_custom_theme_new">Nouveau thème personnalisé</string><string name="pref_appearance_custom_theme_edit_title">Modifier le thème personnalisé</string><string name="pref_appearance_custom_theme_preview">Aperçu</string><string name="pref_appearance_custom_theme_name_required">Saisissez un nom de thème</string><string name="pref_appearance_custom_theme_name_duplicate">Un thème porte déjà ce nom</string><string name="pref_appearance_custom_theme_hex_invalid">Utilisez #RRGGBB ou #AARRGGBB (par exemple, #6750A4 ou #806750A4)</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Faites glisser pour déplacer. Pincez pour zoomer.</string><string name="pref_appearance_custom_wallpaper_reset">Réinitialiser</string>
+  <string name="pref_appearance_custom_theme_new">Nouveau thème personnalisé</string><string name="pref_appearance_custom_theme_edit_title">Modifier le thème personnalisé</string><string name="pref_appearance_custom_theme_preview">Aperçu</string><string name="pref_appearance_custom_theme_name_required">Saisissez un nom de thème</string><string name="pref_appearance_custom_theme_name_duplicate">Un thème porte déjà ce nom</string><string name="pref_appearance_custom_theme_hex_invalid">Utilisez une couleur hexadécimale comme #6750A4</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Faites glisser pour déplacer. Pincez pour zoomer.</string><string name="pref_appearance_custom_wallpaper_reset">Réinitialiser</string>
   <string name="pref_appearance_custom_theme_light_secondary">Couleur secondaire claire</string><string name="pref_appearance_custom_theme_dark_secondary">Couleur secondaire sombre</string><string name="pref_appearance_custom_theme_light_tertiary">Couleur tertiaire claire</string><string name="pref_appearance_custom_theme_dark_tertiary">Couleur tertiaire sombre</string>
   <string name="pref_appearance_custom_wallpaper_fit">Ajuster</string><string name="pref_appearance_custom_wallpaper_fill">Remplir</string><string name="pref_appearance_custom_wallpaper_replace_action">Remplacer</string>  <string name="pref_appearance_custom_wallpaper_use_colors">Utiliser les couleurs du fond d’écran</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">Générer le thème de l’application à partir des couleurs de ce fond d’écran</string>
@@ -3581,70 +3581,4 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="pref_subtitles_match_size_portrait_summary">En portrait, dimensionne les sous-titres selon la vidéo plutôt que la fenêtre haute, pour éviter des sous-titres texte trop grands</string>
   <string name="pref_subtitles_inside_video_title">Garder les sous-titres dans la vidéo</string>
   <string name="pref_subtitles_inside_video_summary">Affiche les sous-titres sur l’image plutôt que dans les bandes noires, en portrait et en paysage. Utile pour les sous-titres SRT</string>
-  <string name="theme_color_control_selected_text">Texte des contrôles sélectionnés</string>
-  <string name="theme_color_control_unselected_text">Texte des contrôles non sélectionnés</string>
-  <string name="theme_color_progress">Couleur de progression</string>
-  <string name="theme_color_toggle_checked_thumb">Curseur de l’interrupteur · activé</string>
-  <string name="theme_color_toggle_unchecked_thumb">Curseur de l’interrupteur · désactivé</string>
-  <string name="theme_color_toggle_checked_track">Piste de l’interrupteur · activé</string>
-  <string name="theme_color_toggle_unchecked_track">Piste de l’interrupteur · désactivé</string>
-  <string name="theme_color_toggle_checked_icon">Icône de l’interrupteur · activé</string>
-  <string name="theme_color_toggle_unchecked_icon">Icône de l’interrupteur · désactivé</string>
-  <string name="theme_color_toggle_title">Titre de l’interrupteur (deux états)</string>
-  <string name="theme_color_toggle_subtitle">Description de l’interrupteur (deux états)</string>
-  <string name="theme_color_toggle_checked_title">Titre de l’interrupteur · activé</string>
-  <string name="theme_color_toggle_unchecked_title">Titre de l’interrupteur · désactivé</string>
-  <string name="theme_color_toggle_checked_subtitle">Description de l’interrupteur · activé</string>
-  <string name="theme_color_toggle_unchecked_subtitle">Description de l’interrupteur · désactivé</string>
-  <string name="theme_color_new_badge_label">Texte du badge NOUVEAU</string>
-  <string name="theme_color_new_badge_fill">Fond du badge NOUVEAU</string>
-  <string name="theme_color_update_text">Texte de mise à jour</string>
-  <string name="theme_color_update_action_text">Texte du bouton de mise à jour</string>
-  <string name="theme_color_update_action_fill">Fond du bouton de mise à jour</string>
-  <string name="theme_color_player_button">Fond des boutons du lecteur</string>
-  <string name="theme_color_player_text">Texte du lecteur</string>
-  <string name="theme_color_player_selected_text">Texte sélectionné du lecteur</string>
-  <string name="theme_color_player_unselected_text">Texte non sélectionné du lecteur</string>
-  <string name="theme_color_player_panel">Fond des panneaux du lecteur</string>
-  <string name="theme_color_player_selected_panel">Fond des panneaux sélectionnés du lecteur</string>
-  <string name="theme_color_video_progress">Progression vidéo</string>
-  <string name="theme_color_music_progress">Progression musique et livres audio</string>
-  <string name="theme_color_copy_progress">Progression de la copie</string>
-  <string name="theme_color_paste_progress">Progression du déplacement/collage</string>
-  <string name="theme_color_download_progress">Progression du téléchargement</string>
-  <string name="theme_visual_edit">Éditeur visuel de thèmes</string>
-  <string name="theme_visual_edit_start">Modifier à l’écran</string>
-  <string name="theme_visual_pick_target">Faites glisser le marqueur sur un contrôle, puis touchez-le pour le modifier. Vous pouvez aussi choisir directement un rôle de couleur.</string>
-  <string name="theme_visual_target_description">Déplacer le marqueur et choisir une couleur du thème</string>
-  <string name="theme_visual_no_target">Aucun contrôle associé ici. Choisissez un rôle de couleur dans la liste.</string>
-  <string name="theme_visual_target_found">Couleurs associées au marqueur</string>
-  <string name="theme_visual_role">Rôle de la couleur</string>
-  <string name="theme_visual_light">Palette claire</string>
-  <string name="theme_visual_dark">Palette sombre (également utilisée pour AMOLED)</string>
-  <string name="theme_visual_cancel">Abandonner le brouillon</string>
-  <string name="theme_visual_save">Enregistrer le thème</string>
-  <string name="theme_visual_conflict">Le thème a changé ou le nom existe déjà. Le brouillon n’a pas été enregistré.</string>
-  <string name="theme_visual_reset_base">Rétablir la couleur initiale</string>
-  <string name="theme_visual_reset_auto">Couleur automatique</string>
-  <string name="theme_visual_all_roles">Tous les rôles de couleur</string>
-  <string name="theme_component_group_controls">Contrôles et interrupteurs</string>
-  <string name="theme_component_group_progress">Indicateurs de progression</string>
-  <string name="theme_component_group_player">Disposition du lecteur</string>
-  <string name="theme_component_group_badges">Badges et mises à jour</string>
-  <string name="pref_appearance_custom_theme_controls">Contrôles et progression</string>
-  <string name="pref_appearance_custom_theme_controls_desc">Personnalisez séparément les libellés des contrôles et la couleur des indicateurs de progression.</string>
-  <string name="pref_appearance_custom_theme_automatic">Automatique</string>
-  <string name="pref_appearance_custom_theme_group_buttons">Boutons et accents</string>
-  <string name="pref_appearance_custom_theme_group_surfaces">Arrière-plans et texte</string>
-  <string name="pref_appearance_custom_theme_group_borders">Bordures et superpositions</string>
-  <string name="pref_appearance_custom_theme_group_errors">Erreurs</string>
-  <string name="pref_appearance_custom_theme_group_fixed">Accents fixes</string>
-  <string name="pref_appearance_custom_theme_reset_auto">Rétablir le mode automatique</string>
-  <string name="pref_appearance_custom_theme_progress_preview">Aperçu de la progression</string>
-  <string name="pref_appearance_custom_theme_share">Partager le thème</string>
-  <string name="pref_appearance_custom_theme_import">Importer un thème</string>
-  <string name="pref_appearance_custom_theme_import_hint">Collez un thème partagé depuis mpvRx.</string>
-  <string name="pref_appearance_custom_theme_import_invalid">Thème mpvRx non valide ou non pris en charge.</string>
-  <string name="pref_appearance_custom_theme_import_success">Thème importé</string>
-  <string name="pref_appearance_custom_theme_share_failed">Impossible de partager ce thème.</string>
 </resources>

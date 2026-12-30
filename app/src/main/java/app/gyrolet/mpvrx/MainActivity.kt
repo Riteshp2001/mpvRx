@@ -275,7 +275,7 @@ open class MainActivity : AppCompatActivity() {
         }
       }
 
-      MpvrxTheme(transitionState = themeTransitionState, visualEditingEnabled = true) {
+      MpvrxTheme(transitionState = themeTransitionState) {
         AppWallpaperHost {
           val musicSheet = rememberInAppMusicSheetState()
           // Reserve the system button area once for every destination and overlay.

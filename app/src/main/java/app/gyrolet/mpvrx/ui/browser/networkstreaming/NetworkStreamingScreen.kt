@@ -41,7 +41,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -106,7 +105,6 @@ import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpInstallProgressDialog
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpInstallPromptDialog
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager
 import app.gyrolet.mpvrx.ui.preferences.NetworkConfigurationPreferencesScreen
-import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 import app.gyrolet.mpvrx.ui.torrent.TorrentSelectionInput
 import app.gyrolet.mpvrx.ui.torrent.TorrentSelectionScreen
 import app.gyrolet.mpvrx.ui.torrent.TorrentSelectionViewModel
@@ -429,8 +427,6 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
             val navigateTab = rememberTabNavigation(pagerState)
             NetworkTab.entries.forEachIndexed { index, tab ->
               Tab(
-                selectedContentColor = themeControlTextColor(true, LocalContentColor.current),
-                unselectedContentColor = themeControlTextColor(false, LocalContentColor.current),
                 selected = pagerState.currentPage == index,
                 onClick = {
                   if (pagerState.currentPage != index) navigationHaptics.selection(true)

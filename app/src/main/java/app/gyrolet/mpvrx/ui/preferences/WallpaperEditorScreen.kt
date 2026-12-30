@@ -81,7 +81,6 @@ import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.ui.background.BackdropGate
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -90,7 +89,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.preferences.components.WallpaperPresetCard
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.WALLPAPER_DERIVED_THEME_NAME
 import app.gyrolet.mpvrx.ui.theme.WallpaperImage
 import app.gyrolet.mpvrx.ui.theme.WallpaperPreset
@@ -100,8 +98,6 @@ import app.gyrolet.mpvrx.ui.theme.extractThemeFromWallpaper
 import app.gyrolet.mpvrx.ui.theme.isWallpaperLink
 import app.gyrolet.mpvrx.ui.theme.loadWallpaperBitmap
 import app.gyrolet.mpvrx.ui.theme.saveWallpaperCopy
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.coroutines.CancellationException
@@ -373,7 +369,6 @@ data class WallpaperEditorScreen(
             ) {
               items(ASPECT_RATIO_PRESETS, key = { it.label }) { preset ->
                 FilterChip(
-                  colors = themedFilterChipColors(),
                   selected = previewAspect == preset.ratio,
                   onClick = { previewAspect = preset.ratio },
                   label = {
@@ -760,7 +755,7 @@ private fun WallpaperLinkDialog(
           )
         }
         if (downloading) {
-          LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.DownloadProgress, ThemeColorRole.Progress).fillMaxWidth(), color = themeProgressColor(role = ThemeColorRole.DownloadProgress))
+          LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
       }
     },

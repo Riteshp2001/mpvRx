@@ -84,14 +84,10 @@ import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.repository.JellyfinRepository
 import app.gyrolet.mpvrx.ui.components.AppToast
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeSwitchColors
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import kotlinx.coroutines.launch
 import java.util.Locale
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
@@ -896,8 +892,6 @@ fun JellyfinEditMetadataSheet(
                 Spacer(Modifier.width(12.dp))
                 Switch(
                   checked = current.lockData,
-                  colors = themeSwitchColors(),
-                  modifier = Modifier.themeTarget(ThemeColorRole.ToggleCheckedThumb, ThemeColorRole.ToggleUncheckedThumb, ThemeColorRole.ToggleCheckedTrack, ThemeColorRole.ToggleUncheckedTrack),
                   onCheckedChange = { edited = current.copy(lockData = it) },
                 )
               }
@@ -911,7 +905,6 @@ fun JellyfinEditMetadataSheet(
                 LOCKABLE_FIELDS.forEach { field ->
                   val isLocked = current.lockedFields.any { it.equals(field, ignoreCase = true) }
                   FilterChip(
-                    colors = themedFilterChipColors(),
                     selected = isLocked,
                     onClick = {
                       val next =

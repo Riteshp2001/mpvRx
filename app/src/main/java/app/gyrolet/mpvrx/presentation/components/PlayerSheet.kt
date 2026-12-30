@@ -121,10 +121,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalMotionPolicy
 import app.gyrolet.mpvrx.ui.theme.MotionPolicy
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeComponentColor
-import app.gyrolet.mpvrx.ui.theme.themeComponentSurfaceColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.tv.TvSafeArea
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
@@ -302,11 +298,7 @@ fun PlayerSheet(
     ) {
       val sheetShape = bottomAttachedSheetShape(television)
       // Keep the frosted container theme-derived so onSurface content reads in light and dark mode.
-      val baseContainerColor =
-        themeComponentSurfaceColor(
-          ThemeColorRole.PlayerPanel,
-          surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
+      val baseContainerColor = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
       val canDrag = !television && dragToDismiss
       val dragEnabled = canDrag && opened && !closing
       Surface(
@@ -315,7 +307,6 @@ fun PlayerSheet(
             .onSizeChanged { sheetHeightPx = it.height }
             .sizeIn(maxWidth = window.maxWidth(customMaxWidth))
             .fillMaxWidth()
-            .themeTarget(ThemeColorRole.PlayerPanel, ThemeColorRole.PlayerText, ThemeColorRole.OutlineVariant)
             .then(modifier)
             .tvFocusGroup()
             .tvInitialFocus(sheetInitialFocus)
@@ -379,8 +370,7 @@ fun PlayerSheet(
         CompositionLocalProvider(
           LocalPlayerGlassSurfaceActive provides isFrosted,
           LocalMotionPolicy provides MotionPolicy(reduceMotion = reducedMotion),
-          androidx.compose.material3.LocalContentColor provides
-            themeComponentColor(ThemeColorRole.PlayerText, MaterialTheme.colorScheme.onSurface),
+          androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
         ) {
           ResponsiveSheetContent(
             window = window,

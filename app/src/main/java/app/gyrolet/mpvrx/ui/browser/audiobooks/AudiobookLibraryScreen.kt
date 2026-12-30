@@ -117,7 +117,6 @@ import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -127,10 +126,7 @@ import app.gyrolet.mpvrx.ui.preferences.MediaServersPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.PreferencesScreen
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
@@ -461,7 +457,6 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
       ) {
         filters.forEachIndexed { index, label ->
           FilterChip(
-            colors = themedFilterChipColors(),
             selected = filter == index,
             shape = rememberConnectedShape(index, filters.size, ConnectedLayout.Horizontal),
             onClick = {
@@ -595,11 +590,10 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
             ) {
               LinearProgressIndicator(
                 progress = { progress.first.toFloat() / progress.second },
-                modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(),
-                color = themeProgressColor(),
+                modifier = Modifier.fillMaxWidth(),
               )
             } else {
-              LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(), color = themeProgressColor())
+              LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
               if (progress.second >
@@ -1655,11 +1649,10 @@ private fun AudiobookGridCard(
           LinearProgressIndicator(
             progress = { progressPercent },
             modifier =
-              Modifier.themeTarget(ThemeColorRole.MusicProgress, ThemeColorRole.Progress)
+              Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(4.dp),
-            color = themeProgressColor(role = ThemeColorRole.MusicProgress),
           )
         }
       }
@@ -1770,11 +1763,7 @@ private fun AudiobookListRow(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        LinearProgressIndicator(
-          progress = { progressPercent },
-          modifier = Modifier.themeTarget(ThemeColorRole.MusicProgress, ThemeColorRole.Progress).fillMaxWidth().height(3.dp),
-          color = themeProgressColor(role = ThemeColorRole.MusicProgress),
-        )
+        LinearProgressIndicator(progress = { progressPercent }, modifier = Modifier.fillMaxWidth().height(3.dp))
       }
       FilledTonalIconButton(onClick = onPlay, enabled = !opening, modifier = Modifier.size(48.dp)) {
         Icon(

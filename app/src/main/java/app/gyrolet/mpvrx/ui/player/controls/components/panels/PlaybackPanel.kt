@@ -32,8 +32,6 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.components.PlaybackOverlay
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 
 @Composable
 internal fun PlaybackPanel(
@@ -72,7 +70,7 @@ internal fun PlaybackPanelHeader(
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     leadingContent?.invoke()
-    Column(Modifier.weight(1f).padding(vertical = 6.dp).themeTarget(ThemeColorRole.PlayerText)) {
+    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
       Text(
         title,
         Modifier.semantics { heading() },
@@ -100,5 +98,5 @@ internal fun PlaybackPanelHeader(
     }
     if (showClose) PlayerSheetAction(Icons.RoundedFilled.Close, stringResource(R.string.ui_close), onDismissRequest)
   }
-  HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f))
+  HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
 }

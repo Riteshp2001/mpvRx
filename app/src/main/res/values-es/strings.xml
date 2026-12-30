@@ -2062,7 +2062,7 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Vista previa bloqueada</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Vista previa desbloqueada</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">Ajustar fondo</string><string name="pref_appearance_custom_wallpaper_zoom">Zoom</string><string name="pref_appearance_custom_wallpaper_horizontal">Posición horizontal</string><string name="pref_appearance_custom_wallpaper_vertical">Posición vertical</string><string name="pref_appearance_custom_wallpaper_save">Guardar fondo</string>
-  <string name="pref_appearance_custom_theme_new">Nuevo tema personalizado</string><string name="pref_appearance_custom_theme_edit_title">Editar tema personalizado</string><string name="pref_appearance_custom_theme_preview">Vista previa</string><string name="pref_appearance_custom_theme_name_required">Introduce un nombre para el tema</string><string name="pref_appearance_custom_theme_name_duplicate">Ya existe un tema con este nombre</string><string name="pref_appearance_custom_theme_hex_invalid">Usa #RRGGBB o #AARRGGBB (por ejemplo, #6750A4 o #806750A4)</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Arrastra para mover. Pellizca para ampliar.</string><string name="pref_appearance_custom_wallpaper_reset">Restablecer</string>
+  <string name="pref_appearance_custom_theme_new">Nuevo tema personalizado</string><string name="pref_appearance_custom_theme_edit_title">Editar tema personalizado</string><string name="pref_appearance_custom_theme_preview">Vista previa</string><string name="pref_appearance_custom_theme_name_required">Introduce un nombre para el tema</string><string name="pref_appearance_custom_theme_name_duplicate">Ya existe un tema con este nombre</string><string name="pref_appearance_custom_theme_hex_invalid">Usa un color hexadecimal como #6750A4</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Arrastra para mover. Pellizca para ampliar.</string><string name="pref_appearance_custom_wallpaper_reset">Restablecer</string>
   <string name="pref_appearance_custom_theme_light_secondary">Color secundario claro</string><string name="pref_appearance_custom_theme_dark_secondary">Color secundario oscuro</string><string name="pref_appearance_custom_theme_light_tertiary">Color terciario claro</string><string name="pref_appearance_custom_theme_dark_tertiary">Color terciario oscuro</string>
   <string name="pref_appearance_custom_wallpaper_fit">Ajustar</string><string name="pref_appearance_custom_wallpaper_fill">Rellenar</string><string name="pref_appearance_custom_wallpaper_replace_action">Reemplazar</string>  <string name="pref_appearance_custom_wallpaper_use_colors">Usar los colores del fondo</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">Generar el tema de la app a partir de los colores de este fondo</string>
@@ -3567,70 +3567,4 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="pref_subtitles_match_size_portrait_summary">En vertical, calcula el tamaño de los subtítulos a partir del vídeo en vez de la ventana alta para evitar subtítulos de texto demasiado grandes</string>
   <string name="pref_subtitles_inside_video_title">Mantener subtítulos dentro del vídeo</string>
   <string name="pref_subtitles_inside_video_summary">Coloca los subtítulos sobre la imagen en lugar de las bandas negras, en vertical y horizontal. Útil para subtítulos SRT</string>
-  <string name="theme_color_control_selected_text">Texto de controles seleccionados</string>
-  <string name="theme_color_control_unselected_text">Texto de controles no seleccionados</string>
-  <string name="theme_color_progress">Color del progreso</string>
-  <string name="theme_color_toggle_checked_thumb">Control del interruptor · activado</string>
-  <string name="theme_color_toggle_unchecked_thumb">Control del interruptor · desactivado</string>
-  <string name="theme_color_toggle_checked_track">Pista del interruptor · activado</string>
-  <string name="theme_color_toggle_unchecked_track">Pista del interruptor · desactivado</string>
-  <string name="theme_color_toggle_checked_icon">Icono del interruptor · activado</string>
-  <string name="theme_color_toggle_unchecked_icon">Icono del interruptor · desactivado</string>
-  <string name="theme_color_toggle_title">Título del interruptor (ambos estados)</string>
-  <string name="theme_color_toggle_subtitle">Descripción del interruptor (ambos estados)</string>
-  <string name="theme_color_toggle_checked_title">Título del interruptor · activado</string>
-  <string name="theme_color_toggle_unchecked_title">Título del interruptor · desactivado</string>
-  <string name="theme_color_toggle_checked_subtitle">Descripción del interruptor · activado</string>
-  <string name="theme_color_toggle_unchecked_subtitle">Descripción del interruptor · desactivado</string>
-  <string name="theme_color_new_badge_label">Texto de la etiqueta NUEVO</string>
-  <string name="theme_color_new_badge_fill">Fondo de la etiqueta NUEVO</string>
-  <string name="theme_color_update_text">Texto de actualización</string>
-  <string name="theme_color_update_action_text">Texto del botón de actualización</string>
-  <string name="theme_color_update_action_fill">Fondo del botón de actualización</string>
-  <string name="theme_color_player_button">Fondo de botones del reproductor</string>
-  <string name="theme_color_player_text">Texto del reproductor</string>
-  <string name="theme_color_player_selected_text">Texto seleccionado del reproductor</string>
-  <string name="theme_color_player_unselected_text">Texto no seleccionado del reproductor</string>
-  <string name="theme_color_player_panel">Fondo del panel del reproductor</string>
-  <string name="theme_color_player_selected_panel">Fondo del panel seleccionado del reproductor</string>
-  <string name="theme_color_video_progress">Progreso de vídeo</string>
-  <string name="theme_color_music_progress">Progreso de música y audiolibros</string>
-  <string name="theme_color_copy_progress">Progreso de copia</string>
-  <string name="theme_color_paste_progress">Progreso de mover/pegar</string>
-  <string name="theme_color_download_progress">Progreso de descarga</string>
-  <string name="theme_visual_edit">Editor visual de temas</string>
-  <string name="theme_visual_edit_start">Editar en pantalla</string>
-  <string name="theme_visual_pick_target">Arrastra el marcador sobre un control y tócalo para editarlo. También puedes elegir directamente una función de color.</string>
-  <string name="theme_visual_target_description">Mover el marcador y elegir un color del tema</string>
-  <string name="theme_visual_no_target">No hay controles asignados aquí. Elige una función de color de la lista.</string>
-  <string name="theme_visual_target_found">Colores asignados al marcador</string>
-  <string name="theme_visual_role">Función del color</string>
-  <string name="theme_visual_light">Paleta clara</string>
-  <string name="theme_visual_dark">Paleta oscura (también para AMOLED)</string>
-  <string name="theme_visual_cancel">Descartar borrador</string>
-  <string name="theme_visual_save">Guardar tema</string>
-  <string name="theme_visual_conflict">El tema ha cambiado o el nombre ya existe. No se ha guardado el borrador.</string>
-  <string name="theme_visual_reset_base">Restaurar color inicial</string>
-  <string name="theme_visual_reset_auto">Color automático</string>
-  <string name="theme_visual_all_roles">Todas las funciones de color</string>
-  <string name="theme_component_group_controls">Controles e interruptores</string>
-  <string name="theme_component_group_progress">Indicadores de progreso</string>
-  <string name="theme_component_group_player">Diseño del reproductor</string>
-  <string name="theme_component_group_badges">Etiquetas y actualizaciones</string>
-  <string name="pref_appearance_custom_theme_controls">Controles y progreso</string>
-  <string name="pref_appearance_custom_theme_controls_desc">Personaliza las etiquetas de los controles por separado y el color de los indicadores de progreso.</string>
-  <string name="pref_appearance_custom_theme_automatic">Automático</string>
-  <string name="pref_appearance_custom_theme_group_buttons">Botones y acentos</string>
-  <string name="pref_appearance_custom_theme_group_surfaces">Fondos y texto</string>
-  <string name="pref_appearance_custom_theme_group_borders">Bordes y superposiciones</string>
-  <string name="pref_appearance_custom_theme_group_errors">Errores</string>
-  <string name="pref_appearance_custom_theme_group_fixed">Acentos fijos</string>
-  <string name="pref_appearance_custom_theme_reset_auto">Restablecer a automático</string>
-  <string name="pref_appearance_custom_theme_progress_preview">Vista previa del progreso</string>
-  <string name="pref_appearance_custom_theme_share">Compartir tema</string>
-  <string name="pref_appearance_custom_theme_import">Importar tema</string>
-  <string name="pref_appearance_custom_theme_import_hint">Pega un tema compartido desde mpvRx.</string>
-  <string name="pref_appearance_custom_theme_import_invalid">Tema de mpvRx no válido o no compatible.</string>
-  <string name="pref_appearance_custom_theme_import_success">Tema importado</string>
-  <string name="pref_appearance_custom_theme_share_failed">No se pudo compartir este tema.</string>
 </resources>

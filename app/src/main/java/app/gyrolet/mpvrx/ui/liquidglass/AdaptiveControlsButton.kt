@@ -60,11 +60,8 @@ import app.gyrolet.mpvrx.ui.player.controls.components.stableNumericWidth
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.withTabularDigits
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.spacing
-import app.gyrolet.mpvrx.ui.theme.themeComponentSurfaceColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 
@@ -198,8 +195,7 @@ fun AdaptiveControlsContainer(
   val resolvedSurface =
     if (liquidGlassEnabled) {
       // Below the default level the whole glass layer fades instead (glassLayerAlpha).
-      val base = surfaceColor.takeUnless { it == Color.Unspecified }
-        ?: themeComponentSurfaceColor(ThemeColorRole.PlayerButton, PlayerLiquidTokens.surfaceColor)
+      val base = surfaceColor.takeUnless { it == Color.Unspecified } ?: PlayerLiquidTokens.surfaceColor
       base.copy(alpha = PlayerButtonAlpha.glassTint(base.alpha, backgroundLevel))
     } else {
       surfaceColor.takeUnless { it == Color.Unspecified }?.asPlayerButtonBackground()
@@ -222,12 +218,6 @@ fun AdaptiveControlsContainer(
   val glassLayerAlpha = PlayerButtonAlpha.glassLayer(backgroundLevel)
   val controlModifier =
     modifier
-      .then(if (color == Color.Unspecified && !borderless) Modifier.themeTarget(ThemeColorRole.PlayerText) else Modifier)
-      .then(
-        if (surfaceColor == Color.Unspecified && !borderless && useGlass && backgroundLevel > 0f) {
-          Modifier.themeTarget(ThemeColorRole.PlayerButton)
-        } else Modifier,
-      )
       // LiquidButton already clips its glass to the capsule. Clipping again here, over the larger
       // minimum touch target, would cut its drop shadow into a hard-edged halo.
       .tvFocusHighlight(buttonShape, isInteractive && enabled, clipToShape = !renderLiquidGlass)

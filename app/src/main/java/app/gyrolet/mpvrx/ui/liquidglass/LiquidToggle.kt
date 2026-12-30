@@ -35,10 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeComponentColor
-import app.gyrolet.mpvrx.ui.theme.themeComponentSurfaceColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberBackdrop
@@ -63,16 +59,10 @@ fun LiquidToggle(
   enabled: Boolean = true,
   isInteractive: Boolean = true,
 ) {
-  val trackColor = themeComponentSurfaceColor(
-    ThemeColorRole.ToggleUncheckedTrack,
-    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
-  )
-  val checkedTrackColor = themeComponentColor(ThemeColorRole.ToggleCheckedTrack, accentColor)
-  val unselectedFilm = themeComponentColor(ThemeColorRole.ToggleUncheckedThumb, MaterialTheme.colorScheme.surfaceContainerHigh)
-  val selectedFilm = themeComponentColor(
-    ThemeColorRole.ToggleCheckedThumb,
-    lerp(MaterialTheme.colorScheme.primaryContainer, accentColor, 0.35f),
-  )
+  val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
+  // The off thumb must remain distinct from the translucent track in both palettes.
+  val unselectedFilm = MaterialTheme.colorScheme.onSurfaceVariant
+  val selectedFilm = lerp(MaterialTheme.colorScheme.primaryContainer, accentColor, 0.35f)
   val currentSelected = rememberUpdatedState(selected)
   val currentOnSelect = rememberUpdatedState(onSelect)
   val reduceMotion = AppMotion.shouldReduceMotion()
@@ -144,12 +134,11 @@ fun LiquidToggle(
   ) {
     Box(
       Modifier
-        .themeTarget(ThemeColorRole.ToggleCheckedTrack, ThemeColorRole.ToggleUncheckedTrack)
         .layerBackdrop(trackBackdrop)
         .clip(Capsule())
         .drawBehind {
           val frac = dampedDragAnimation.value
-          drawRect(lerp(trackColor, checkedTrackColor, frac))
+          drawRect(lerp(trackColor, accentColor, frac))
         }.size(64f.dp, 28f.dp),
     )
 
@@ -172,8 +161,7 @@ fun LiquidToggle(
             } else {
               lerp(-padding, -(padding + dragWidth), frac)
             }
-        }.themeTarget(ThemeColorRole.ToggleCheckedThumb, ThemeColorRole.ToggleUncheckedThumb)
-        .semantics {
+        }.semantics {
           role = Role.Switch
           toggleableState = ToggleableState(selected())
         }.then(if (isInteractive && enabled) dampedDragAnimation.modifier else Modifier)

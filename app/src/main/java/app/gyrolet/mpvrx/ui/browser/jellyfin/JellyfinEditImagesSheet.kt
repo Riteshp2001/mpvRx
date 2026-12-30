@@ -79,13 +79,9 @@ import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.repository.JellyfinRepository
 import app.gyrolet.mpvrx.ui.components.AppToast
-import app.gyrolet.mpvrx.ui.components.themedFilterChipColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
-import app.gyrolet.mpvrx.ui.theme.ThemeColorRole
-import app.gyrolet.mpvrx.ui.theme.themeProgressColor
-import app.gyrolet.mpvrx.ui.theme.themeTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -579,7 +575,7 @@ fun JellyfinEditImagesSheet(
 
       if (isBusy) {
         Spacer(Modifier.height(6.dp))
-        LinearProgressIndicator(modifier = Modifier.themeTarget(ThemeColorRole.Progress).fillMaxWidth(), color = themeProgressColor())
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
       }
 
       // Image type chips
@@ -595,7 +591,6 @@ fun JellyfinEditImagesSheet(
           val count = typeCounts[type] ?: 0
           val label = if (count > 0) "${imageTypeDisplayLabel(type)} ($count)" else imageTypeDisplayLabel(type)
           FilterChip(
-            colors = themedFilterChipColors(),
             selected = activeType == type,
             onClick = {
               selectedType = type
@@ -692,7 +687,6 @@ fun JellyfinEditImagesSheet(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               FilterChip(
-                colors = themedFilterChipColors(),
                 selected = includeAllLanguages,
                 onClick = {
                   val next = !includeAllLanguages
@@ -702,7 +696,6 @@ fun JellyfinEditImagesSheet(
                 label = { Text("All languages") },
               )
               FilterChip(
-                colors = themedFilterChipColors(),
                 selected = sortOrder == RemoteImageSort.LARGEST,
                 onClick = {
                   sortOrder =
@@ -713,14 +706,12 @@ fun JellyfinEditImagesSheet(
               )
               if (providers.size > 1) {
                 FilterChip(
-                  colors = themedFilterChipColors(),
                   selected = selectedProvider == null,
                   onClick = { selectedProvider = null },
                   label = { Text("All providers") },
                 )
                 providers.forEach { provider ->
                   FilterChip(
-                    colors = themedFilterChipColors(),
                     selected = selectedProvider == provider,
                     onClick = { selectedProvider = if (selectedProvider == provider) null else provider },
                     label = { Text(provider) },

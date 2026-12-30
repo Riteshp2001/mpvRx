@@ -32,6 +32,10 @@ data class CustomThemeDefinition(
   val backgroundDark: Color,
   val lightOverrides: Map<ThemeColorRole, Color> = emptyMap(),
   val darkOverrides: Map<ThemeColorRole, Color> = emptyMap(),
+  // Keep valid roles from newer/retired palette editors even when they are not rendered.
+  // Wallpaper updates also round-trip the saved collection.
+  val lightUnrecognizedOverrides: List<String> = emptyList(),
+  val darkUnrecognizedOverrides: List<String> = emptyList(),
 ) {
   fun serialize(): String =
     listOf(
@@ -44,8 +48,8 @@ data class CustomThemeDefinition(
       tertiaryDark.toHex(),
       backgroundLight.toHex(),
       backgroundDark.toHex(),
-      serializeOverrides(lightOverrides),
-      serializeOverrides(darkOverrides),
+      serializePaletteOverrides(lightOverrides, lightUnrecognizedOverrides),
+      serializePaletteOverrides(darkOverrides, darkUnrecognizedOverrides),
     ).joinToString("|")
 
   fun lightColorScheme(): ColorScheme = baseLightColorScheme().withOverrides(lightOverrides)
@@ -228,8 +232,8 @@ data class CustomThemeDefinition(
         tertiaryDark = dark.tertiary,
         backgroundLight = light.background,
         backgroundDark = dark.background,
-        lightOverrides = ThemeColorRole.entries.filterNot { it.isComponentRole }.associateWith { it.color(light) },
-        darkOverrides = ThemeColorRole.entries.filterNot { it.isComponentRole }.associateWith { it.color(dark) },
+        lightOverrides = ThemeColorRole.entries.associateWith { it.color(light) },
+        darkOverrides = ThemeColorRole.entries.associateWith { it.color(dark) },
       )
 
     fun parse(serialized: String): CustomThemeDefinition? {
@@ -250,6 +254,8 @@ data class CustomThemeDefinition(
           backgroundDark = Color(android.graphics.Color.parseColor(parts[if (parts.size >= 9) 8 else 4])),
           lightOverrides = parts.getOrNull(9)?.let(::parseOverrides).orEmpty(),
           darkOverrides = parts.getOrNull(10)?.let(::parseOverrides).orEmpty(),
+          lightUnrecognizedOverrides = parts.getOrNull(9)?.let(::parseUnrecognizedOverrides).orEmpty(),
+          darkUnrecognizedOverrides = parts.getOrNull(10)?.let(::parseUnrecognizedOverrides).orEmpty(),
         )
       }.getOrNull()
     }
@@ -697,7 +703,7 @@ internal fun Color.accessibleContentColor(): Color {
   return if (blackContrast >= whiteContrast) Color.Black else Color.White
 }
 
-internal fun Color.withMinimumContrastAgainst(background: Color): Color = withMinimumContrastAgainst(listOf(background))
+private fun Color.withMinimumContrastAgainst(background: Color): Color = withMinimumContrastAgainst(listOf(background))
 
 private fun Color.withMinimumContrastAgainst(backgrounds: List<Color>): Color {
   if (backgrounds.minOf { background -> contrastRatio(background) } >= MINIMUM_TEXT_CONTRAST) return this

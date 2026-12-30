@@ -9,14 +9,12 @@
 
 package app.gyrolet.mpvrx.ui.components
 
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonColors
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 
 /**
  * Theme-aware colors for [androidx.compose.material3.SegmentedButton], used across all
@@ -47,34 +45,10 @@ fun themedSegmentedButtonColors(
     }
   return SegmentedButtonDefaults.colors(
     activeContainerColor = colorScheme.primary.copy(alpha = activeContainerAlpha),
-    activeContentColor = themeControlTextColor(true, activeContentColor),
+    activeContentColor = activeContentColor,
     activeBorderColor = colorScheme.outline.copy(alpha = borderAlpha),
     inactiveContainerColor = Color.Transparent,
-    inactiveContentColor = themeControlTextColor(false, colorScheme.onSurfaceVariant),
+    inactiveContentColor = colorScheme.onSurfaceVariant,
     inactiveBorderColor = colorScheme.outline.copy(alpha = borderAlpha),
   )
 }
-
-/** Preserve Material defaults (Color.Unspecified) and existing custom chip fills. */
-@Composable
-fun themedFilterChipColors(
-  containerColor: Color = Color.Unspecified,
-  labelColor: Color = Color.Unspecified,
-  iconColor: Color = Color.Unspecified,
-  selectedContainerColor: Color = Color.Unspecified,
-  selectedLabelColor: Color = Color.Unspecified,
-  selectedLeadingIconColor: Color = Color.Unspecified,
-  selectedTrailingIconColor: Color = Color.Unspecified,
-  disabledContainerColor: Color = Color.Unspecified,
-  disabledLabelColor: Color = Color.Unspecified,
-) = FilterChipDefaults.filterChipColors(
-  containerColor = containerColor,
-  labelColor = themeControlTextColor(false, labelColor),
-  iconColor = themeControlTextColor(false, iconColor),
-  selectedContainerColor = selectedContainerColor,
-  selectedLabelColor = themeControlTextColor(true, selectedLabelColor),
-  selectedLeadingIconColor = themeControlTextColor(true, selectedLeadingIconColor),
-  selectedTrailingIconColor = themeControlTextColor(true, selectedTrailingIconColor),
-  disabledContainerColor = disabledContainerColor,
-  disabledLabelColor = disabledLabelColor,
-)

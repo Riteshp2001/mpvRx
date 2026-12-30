@@ -28,7 +28,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
@@ -76,7 +75,6 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
-import app.gyrolet.mpvrx.ui.theme.themeControlTextColor
 import app.gyrolet.mpvrx.ui.tv.TvRefreshContainer
 import app.gyrolet.mpvrx.ui.tv.isTelevision
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
@@ -258,8 +256,6 @@ fun NavidromeContent(
           musicTabs.forEachIndexed { index, tab ->
             val selected = selectedTabIndex == index
             Tab(
-              selectedContentColor = themeControlTextColor(true, LocalContentColor.current),
-              unselectedContentColor = themeControlTextColor(false, LocalContentColor.current),
               selected = selected,
               onClick = { navigateMusicTab(index) },
               text = {
