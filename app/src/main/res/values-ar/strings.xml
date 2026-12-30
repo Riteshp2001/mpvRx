@@ -981,6 +981,7 @@
   <string name="hall_of_fame_active_period">التعديلات البرمجية خلال آخر 90 يومًا</string>
   <string name="hall_of_fame_feedback_title">مبلّغو المشكلات والمختبرون</string>
   <string name="hall_of_fame_feedback_summary">بلاغات المشكلات وملاحظات المجتمع</string>
+  <string name="hall_of_fame_feedback_as_of">البيانات حتى %1$s</string>
   <string name="hall_of_fame_all_title">جميع المساهمين</string>
   <string name="hall_of_fame_all_period">على امتداد تاريخ المشروع</string>
   <string name="hall_of_fame_view_profile">عرض %1$s على GitHub</string>

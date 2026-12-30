@@ -3,6 +3,8 @@ package app.gyrolet.mpvrx.repository
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class CommunityCreditCounterTest {
@@ -47,4 +49,59 @@ class CommunityCreditCounterTest {
     assertEquals(url, nextGitHubCreditPage("<$url>; rel=\"next\", <https://api.github.com/repositories/42/issues?page=9>; rel=\"last\""))
     assertNull(nextGitHubCreditPage("<$url>; rel=\"prev\""))
   }
+  @Test
+  fun topFiftyExcludesLeadsBeforeTakingLimit() {
+    val counter = CommunityCreditCounter()
+    var issue = 1
+    repeat(100) { counter.recordIssue(issue++, CommunityCreditActor("Riteshp2001", null)) }
+    repeat(75) { counter.recordIssue(issue++, CommunityCreditActor("Marlboro-Advance", null)) }
+    repeat(60) { index ->
+      counter.recordIssue(issue++, CommunityCreditActor("member" + index.toString().padStart(2, '0'), null))
+    }
+    val results = counter.topMembers(50)
+    assertEquals(50, results.size)
+    assertEquals("member00", results.first().actor.login)
+    assertEquals("member49", results.last().actor.login)
+  }
+
+  @Test
+  fun communityRejectsAnonymousDeletedAndBotAccounts() {
+    assertFalse(isCommunityCreditPerson("", null))
+    assertFalse(isCommunityCreditPerson("ghost", "User"))
+    assertFalse(isCommunityCreditPerson("build[bot]", "User"))
+    assertFalse(isCommunityCreditPerson("Automation", "Bot"))
+    assertTrue(isCommunityCreditPerson("WaruiDevil", "User"))
+  }
+
+  @Test
+  fun requestBudgetAllowsCompleteHistoryAndProtectsRateReserve() {
+    val budget = CommunityCreditRequestBudget(60, maxRequests = 52, reserve = 6)
+    assertTrue(budget.canCover(45))
+    assertFalse(budget.canCover(53))
+    repeat(45) { assertTrue(budget.reservePage()) }
+    assertTrue(budget.canCover(7))
+    repeat(7) { assertTrue(budget.reservePage()) }
+    assertFalse(budget.reservePage())
+  }
+
+  @Test
+  fun requestBudgetNeverIncreasesFromOutOfOrderParallelResponse() {
+    val budget = CommunityCreditRequestBudget(60, maxRequests = 52, reserve = 6)
+    assertTrue(budget.reservePage())
+    assertTrue(budget.reservePage())
+    budget.observeRemaining(8)
+    budget.observeRemaining(40) // older response delivered after the smaller quota
+    assertTrue(budget.canCover(2))
+    assertFalse(budget.canCover(3))
+    repeat(2) { assertTrue(budget.reservePage()) }
+    assertFalse(budget.reservePage())
+  }
+
+  @Test
+  fun insufficientQuotaRejectsCompleteScanBeforeAnyPageIsFetched() {
+    val budget = CommunityCreditRequestBudget(35, maxRequests = 52, reserve = 6)
+    assertFalse(budget.canCover(45))
+    assertTrue(budget.canCover(29))
+  }
+
 }

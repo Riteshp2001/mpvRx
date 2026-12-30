@@ -965,6 +965,7 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="hall_of_fame_active_period">Commits nos últimos 90 dias</string>
   <string name="hall_of_fame_feedback_title">Relatores de problemas e testadores</string>
   <string name="hall_of_fame_feedback_summary">Relatos de problemas e opiniões da comunidade</string>
+  <string name="hall_of_fame_feedback_as_of">Dados de %1$s</string>
   <string name="hall_of_fame_all_title">Todos os colaboradores</string>
   <string name="hall_of_fame_all_period">Ao longo da história do projeto</string>
   <string name="hall_of_fame_view_profile">Ver %1$s no GitHub</string>

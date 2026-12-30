@@ -886,6 +886,7 @@
   <string name="hall_of_fame_active_period">पिछले 90 दिनों के कमिट</string>
   <string name="hall_of_fame_feedback_title">समस्या रिपोर्टकर्ता और परीक्षक</string>
   <string name="hall_of_fame_feedback_summary">समस्या रिपोर्ट और समुदाय की प्रतिक्रिया</string>
+  <string name="hall_of_fame_feedback_as_of">%1$s तक का डेटा</string>
   <string name="hall_of_fame_all_title">सभी योगदानकर्ता</string>
   <string name="hall_of_fame_all_period">परियोजना के पूरे इतिहास में</string>
   <string name="hall_of_fame_view_profile">GitHub पर %1$s को देखें</string>
