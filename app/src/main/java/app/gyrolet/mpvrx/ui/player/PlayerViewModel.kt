@@ -2265,6 +2265,9 @@ class PlayerViewModel(
       filterList.add("skipsilence")
     }
 
+    if (audioPreferences.reduceNoise.get()) filterList.add("lavfi=[afftdn=nr=8:nf=-40]")
+    if (audioPreferences.dialogueBoost.get()) filterList.add("lavfi=[equalizer=f=2200:t=q:w=1:g=3]")
+
     // 2. Dynamic Range Compression (DRC)
     if (audioPreferences.drcEnabled.get()) {
       filterList.add("lavfi=[acompressor=threshold=-20dB:ratio=4:attack=5:release=50:makeup=2]")
@@ -3312,7 +3315,8 @@ class PlayerViewModel(
     viewModelScope.launch(playbackStateDispatcher) {
       combine(
         audioPreferences.volumeNormalization.changes(),
-        audioPreferences.skipSilence.changes(),
+        combine(audioPreferences.skipSilence.changes(), audioPreferences.dialogueBoost.changes(),
+          audioPreferences.reduceNoise.changes()) { skip, boost, noise -> Triple(skip, boost, noise) },
         audioPreferences.drcEnabled.changes(),
         audioPreferences.audioChannels.changes(),
       ) { _, _, _, _ -> }
@@ -4908,6 +4912,38 @@ class PlayerViewModel(
   private val _transcript = MutableStateFlow<List<app.gyrolet.mpvrx.repository.ai.SpeechSegment>>(emptyList())
   val transcript = _transcript.asStateFlow()
 
+  fun alignCurrentSubtitle() {
+    val generation = PlaybackSession.state.value.generation
+    val cues = transcript.value
+    viewModelScope.launch(Dispatchers.IO) {
+      val line = PlaybackSession.getPropertyString("sub-text").orEmpty()
+      val time = PlaybackSession.getPropertyDouble("sub-start")
+      fun clean(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+      val key = clean(line)
+      val match = if (time == null || key.length < 8) null else cues.singleOrNull {
+        kotlin.math.abs(it.startMs / 1000.0 - time) < 30 && clean(it.text).contains(key)
+      }
+      if (generation != PlaybackSession.state.value.generation) return@launch
+      if (match == null || time == null) {
+        showToast("Select an existing subtitle and pause on a distinctive matching line")
+      } else {
+        val delay = match.startMs / 1000.0 - time
+        PlaybackSession.setPropertyDouble("sub-delay", delay)
+        showToast("Subtitle delay: ${(delay * 1000).toInt()} ms")
+      }
+    }
+  }
+
+  fun voiceAction(command: String) {
+    when (command.lowercase().filter { it.isLetter() }) {
+      "play", "resume" -> unpause()
+      "pause", "stop" -> pause()
+      "skip", "forward", "skipforward" -> seekBy(10)
+      "back", "rewind" -> seekBy(-10)
+      else -> showToast("Try play, pause, forward or rewind")
+    }
+  }
+
   fun jumpToCue(ms: Long) = seekToExact(ms / 1000.0)
 
   private var generationJob: Job? = null
@@ -4992,7 +5028,7 @@ class PlayerViewModel(
     }
   }
 
-  private fun currentVideoUriForSubtitleGeneration(): Uri? {
+  internal fun currentVideoUriForSubtitleGeneration(): Uri? {
     val media = host?.currentMediaLookupHint()?.takeIf { it.isNotBlank() } ?: return null
     return if (media.startsWith("/")) File(media).toUri() else Uri.parse(media)
   }

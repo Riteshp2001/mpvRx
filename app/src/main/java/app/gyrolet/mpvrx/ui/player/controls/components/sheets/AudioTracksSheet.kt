@@ -172,6 +172,12 @@ fun AudioTracksSheet(
           val drcEnabled by audioPreferences.drcEnabled.collectAsState()
 
           TrackSectionTitle(stringResource(R.string.pref_audio_effects))
+          val dialogue by audioPreferences.dialogueBoost.collectAsState()
+          val noise by audioPreferences.reduceNoise.collectAsState()
+          PlaybackSwitchRow("Dialogue clarity", dialogue, audioEffectsEnabled,
+            audioPreferences.dialogueBoost::set, shape = connectedShape(0, 2, ConnectedLayout.Vertical))
+          PlaybackSwitchRow("Noise reduction", noise, audioEffectsEnabled,
+            audioPreferences.reduceNoise::set, shape = connectedShape(1, 2, ConnectedLayout.Vertical))
           PlaybackSwitchRow(
             stringResource(R.string.pref_audio_volume_normalization_title),
             volumeNormalization,

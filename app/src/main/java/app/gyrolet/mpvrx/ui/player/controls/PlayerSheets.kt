@@ -355,6 +355,10 @@ private fun PlayerSheetContent(
       val transcript by viewModel.transcript.collectAsState()
       SubtitlesSheet(
         transcript = transcript,
+        mediaUri = viewModel.currentVideoUriForSubtitleGeneration(),
+        mediaDuration = viewModel.preciseDuration.value,
+        onAlign = viewModel::alignCurrentSubtitle,
+        voiceAction = viewModel::voiceAction,
         jump = viewModel::jumpToCue,
         position = { viewModel.precisePosition.value },
         tracks = subtitles.toImmutableList(),

@@ -510,6 +510,7 @@ internal fun SeekbarWithTimers(
   val clickEvent = LocalPlayerButtonsClickEvent.current
   var isUserInteracting by remember { mutableStateOf(false) }
   var userPosition by remember { mutableFloatStateOf(position) }
+  if (isUserInteracting) app.gyrolet.mpvrx.ui.player.controls.components.sheets.ScrubThumbnail(userPosition)
 
   // Rex seek preferences, read here once and handed to the seekbar content/timers.
   val playerPreferences = koinInject<PlayerPreferences>()

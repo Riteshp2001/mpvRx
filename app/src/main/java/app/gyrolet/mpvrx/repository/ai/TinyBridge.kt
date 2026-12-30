@@ -109,6 +109,7 @@ internal class TinyTranscriber(private val dir: File, private val client: OkHttp
     duration: Long,
     extract: suspend (Long, Long) -> File,
     allowEmpty: Boolean = false,
+    microphone: (suspend () -> ByteArray)? = null,
     progress: (SubtitleGenerationProgress) -> Unit,
   ): List<SpeechSegment> {
     val pack = tinyPacks.first { lang in it.split('-') }
@@ -154,9 +155,9 @@ internal class TinyTranscriber(private val dir: File, private val client: OkHttp
       while (offset < duration) {
         currentCoroutineContext().ensureActive()
         val until = if (duration - offset <= 31000) duration else offset + 30000
-        val wav = extract(offset, until)
+        val wav = if (microphone == null) extract(offset, until) else null
         try {
-          val bytes = wav.readBytes()
+          val bytes = wav?.readBytes() ?: requireNotNull(microphone).invoke()
           check(bytes.size >= 44)
           val samples = ((until - offset) * 16).toInt()
           var pos = 0
@@ -173,7 +174,7 @@ internal class TinyTranscriber(private val dir: File, private val client: OkHttp
             pos += count
           }
         } finally {
-          wav.delete()
+          wav?.delete()
         }
         offset = until
         progress(SubtitleGenerationProgress(0.98f * offset / duration, "Transcribing locally · $lang"))

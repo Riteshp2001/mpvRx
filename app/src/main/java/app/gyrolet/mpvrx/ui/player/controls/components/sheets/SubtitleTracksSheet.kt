@@ -98,6 +98,10 @@ fun SubtitlesSheet(
   onDismissRequest: () -> Unit,
   onTranslateSubtitle: (TrackNode, String) -> Unit,
   transcript: List<app.gyrolet.mpvrx.repository.ai.SpeechSegment>,
+  onAlign: () -> Unit,
+  mediaUri: android.net.Uri?,
+  mediaDuration: Float,
+  voiceAction: (String) -> Unit,
   jump: (Long) -> Unit,
   position: () -> Float,
   onGenerateSubtitle: (String) -> Unit,
@@ -268,6 +272,9 @@ fun SubtitlesSheet(
 
   var langSearch by remember { mutableStateOf("") }
   var showLanguagePicker by remember { androidx.compose.runtime.mutableStateOf<TrackNode?>(null) }
+  var toolsOpen by remember(mediaUri) { mutableStateOf(false) }
+  val localMedia = mediaUri?.takeIf { it.scheme in listOf("file", "content") && mediaDuration.isFinite() && mediaDuration > 0f }
+  if (toolsOpen && localMedia != null) LocalMediaTools(localMedia, mediaDuration, jump) { toolsOpen = false }
   var liveTiny by remember { mutableStateOf(false) }
   var showTranscript by remember { mutableStateOf(false) }
   if (showTranscript && transcript.isNotEmpty()) {
@@ -546,6 +553,16 @@ fun SubtitlesSheet(
             )
         }
       }
+      if (localMedia != null) item(key = "local_tools") {
+        PlaybackActionRow(Icons.RoundedFilled.Add, "Clip, chapters and fingerprint", { toolsOpen = true })
+      }
+      item(key = "diagnostics") {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        PlaybackActionRow(Icons.RoundedFilled.Search, "Playback diagnostics", {
+          context.startActivity(android.content.Intent(context, app.gyrolet.mpvrx.presentation.crash.DebugLogsActivity::class.java))
+        })
+      }
+      item(key = "tiny_voice") { VoiceButton(voiceAction) }
       item(key = "tiny_live") {
         PlaybackActionRow(
           Icons.RoundedFilled.Subtitles,
@@ -554,6 +571,9 @@ fun SubtitlesSheet(
         )
       }
       if (transcript.isNotEmpty()) {
+        item(key = "tiny_align") {
+          PlaybackActionRow(Icons.RoundedFilled.Subtitles, "Sync visible line to transcript", onAlign)
+        }
         item(key = "tiny_transcript") {
           PlaybackActionRow(Icons.RoundedFilled.Subtitles, "Search and export transcript", { showTranscript = true })
         }
