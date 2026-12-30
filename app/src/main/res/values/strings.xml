@@ -141,6 +141,7 @@
   <string name="toast_press_back_again_to_exit">Press Back again to exit</string>
   <string name="toast_hwplus_requires_vulkan">Enable Vulkan for HW+</string>
   <string name="toast_hwplus_unsupported_build">HW+ is not available in this build</string>
+  <string name="toast_embedded_subtitles_hidden_by_embed">Subtitles can\'t be drawn over MediaCodec embed on this build. Switch to the FongMi build to see them.</string>
   <string name="video_label_new">NEW</string>
   <string name="video_label_watched">Watched</string>
   <string name="grayscale_watched_thumbnails">Grayscale watched thumbnails</string>

@@ -176,6 +176,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import app.gyrolet.mpvrx.preferences.preference.collectAsState as collectPreferenceAsState
+import app.gyrolet.mpvrx.ui.components.AppToastType
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
 /**
@@ -5769,6 +5770,23 @@ class PlayerActivity :
   }
 
   /** Restore settings and metadata for the file confirmed by this generation's FILE_LOADED. */
+  /** [showEmbedSubtitlesHint] speaks once per player session so a binge does not nag. */
+  private var embedSubtitlesHintShown = false
+
+  /**
+   * Explains missing subtitles when MediaCodec embed hides them on a build without FongMi's
+   * OSD overlay. [TrackSelector.onFileLoaded] asks for this from a worker thread; the toast
+   * itself must show on the main thread (the caller hops there).
+   */
+  private fun showEmbedSubtitlesHint() {
+    if (embedSubtitlesHintShown) return
+    embedSubtitlesHintShown = true
+    Toast
+      .makeText(this, getString(R.string.toast_embedded_subtitles_hidden_by_embed), Toast.LENGTH_LONG)
+      .withType(AppToastType.Warning)
+      .show()
+  }
+
   private fun handleFileLoaded(loadGeneration: Long) {
     val loadedPlaybackItem = syncLoadedPlaybackItem(loadGeneration) ?: return
     applyPortraitSubtitleLayout()
@@ -5980,6 +5998,7 @@ class PlayerActivity :
         subtitlesAlreadyDecided =
           restored.subtitlesDecidedByRestore ||
             ManualSubtitleSelectionTracker.hasMarkForGeneration(loadedMediaIdentifier, loadGeneration),
+        onSubtitlesHiddenByEmbed = { runOnUiThread { showEmbedSubtitlesHint() } },
       )
     }
 
