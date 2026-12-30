@@ -40,7 +40,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
@@ -519,7 +519,8 @@ open class MainActivity : AppCompatActivity() {
         val bannerVisibility = remember { MutableTransitionState(false) }
         bannerVisibility.targetState = showUpdateBanner
         // Transfer the inset back to the browser in the same layout pass that the
-        // banner finishes exiting, including interrupted/reversed animations.
+        // banner finishes exiting, including interrupted/reversed animations. Consume the
+        // same visibility-independent inset as the banner, including while the installer is open.
         val reserveStatusBarInset =
           showUpdateBanner || bannerVisibility.currentState || !bannerVisibility.isIdle
         Column(modifier = Modifier.fillMaxSize()) {
@@ -540,7 +541,7 @@ open class MainActivity : AppCompatActivity() {
                 .weight(1f)
                 .then(
                   if (reserveStatusBarInset) {
-                    Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                    Modifier.consumeWindowInsets(WindowInsets.statusBarsIgnoringVisibility)
                   } else {
                     Modifier
                   },

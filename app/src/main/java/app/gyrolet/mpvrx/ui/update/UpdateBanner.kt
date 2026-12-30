@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -100,7 +100,8 @@ fun UpdateBannerHost(
 
   // Insets are not part of the animated height. The browser consumes this same
   // inset only while the banner hosts it, so the header never slides under the
-  // system status bar or snaps down at the end of the transition.
+  // system status bar or snaps down at the end of the transition. Keep the
+  // reserved top space even when an external installer chooser hides the status bar.
   Column(
     modifier =
       if (reserveStatusBarInset) {
@@ -117,7 +118,7 @@ fun UpdateBannerHost(
               )
             }
           }
-          .windowInsetsPadding(WindowInsets.statusBars)
+          .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
       } else {
         Modifier
       },
