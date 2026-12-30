@@ -58,6 +58,7 @@ internal data class RealtimeSubtitleRequest(
   val startPositionMs: Long,
   val sourceLanguage: String?,
   val targetLanguage: String?,
+  val local: Boolean = false,
 )
 
 class RealtimeSubtitleService(
@@ -276,6 +277,14 @@ class RealtimeSubtitleService(
     startMs: Long,
   ): TranscribedChunk {
     val endMs = (startMs + CHUNK_DURATION_MS).coerceAtMost(request.videoDurationMs)
+    if (request.local) {
+      val cues = TinyTranscriber(File(context.filesDir, "tinyasr"), okHttpClient).run(
+        requireNotNull(request.sourceLanguage), endMs - startMs,
+        { _, _ -> audioExtractor.extract(request.mediaInput, startMs, endMs) },
+        allowEmpty = true,
+      ) {}
+      return TranscribedChunk(startMs, endMs, SpeechTranscript(cues.joinToString(" ") { it.text }, cues))
+    }
     val audioFile = audioExtractor.extract(request.mediaInput, startMs, endMs)
     try {
       check(audioFile.length() <= MAX_CHUNK_SIZE_BYTES) { "Audio chunk exceeds the transcription provider limit" }

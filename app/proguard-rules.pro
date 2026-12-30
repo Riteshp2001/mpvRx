@@ -108,3 +108,4 @@
 
 # UI jank diagnostics use route class names; preserve names, not route fields or methods.
 -keepnames class * implements app.gyrolet.mpvrx.presentation.Screen
+-keep class app.gyrolet.mpvrx.repository.ai.TinyBridge { *; }

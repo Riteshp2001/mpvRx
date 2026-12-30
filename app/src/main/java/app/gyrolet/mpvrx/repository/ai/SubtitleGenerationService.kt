@@ -46,6 +46,7 @@ private data class SttSegment(
 data class GeneratedSubtitle(
   val content: String,
   val extension: String,
+  val cues: List<SpeechSegment> = emptyList(),
 )
 
 class SubtitleGenerationService(
@@ -69,6 +70,7 @@ class SubtitleGenerationService(
     videoDurationMs: Long,
     language: String?,
     outputFormat: String,
+    local: Boolean = false,
     onProgress: (SubtitleGenerationProgress) -> Unit = {},
   ): Result<GeneratedSubtitle> =
     withContext(Dispatchers.IO) {
@@ -78,6 +80,18 @@ class SubtitleGenerationService(
           outputFormat.lowercase(Locale.ROOT).let {
             if (it == "vtt") "vtt" else "srt"
           }
+        if (local) {
+          val cues =
+            TinyTranscriber(File(context.filesDir, "tinyasr"), okHttpClient).run(
+              requireNotNull(language), videoDurationMs,
+              { from, to -> audioExtractor.extract(mediaInput, from, to) },
+              progress = onProgress,
+            )
+          return@runCatchingCancellable GeneratedSubtitle(
+            if (normalizedFormat == "vtt") toVtt(cues) else toSrt(cues),
+            normalizedFormat, cues,
+          )
+        }
         val totalChunks = ((videoDurationMs + CHUNK_STEP_MS - 1) / CHUNK_STEP_MS).toInt()
         val allSegments = mutableListOf<SpeechSegment>()
         var previousEndMs = 0L
@@ -312,7 +326,7 @@ class SubtitleGenerationService(
     val minutes = (ms % 3_600_000) / 60_000
     val seconds = (ms % 60_000) / 1000
     val millis = ms % 1000
-    return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
+    return "%02d:%02d:%02d,%03d".format(Locale.ROOT, hours, minutes, seconds, millis)
   }
 
   private fun formatVttTime(ms: Long): String = formatSrtTime(ms).replace(',', '.')

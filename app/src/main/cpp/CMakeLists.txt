@@ -97,3 +97,31 @@ target_compile_definitions(qjs_runtime PRIVATE _GNU_SOURCE QUICKJS_NG_BUILD)
 target_compile_options(qjs_runtime PRIVATE -funsigned-char)
 target_link_libraries(qjs_runtime dl m)
 mpvrx_optimize_native_target(qjs_runtime)
+
+if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
+    include(FetchContent)
+    FetchContent_Declare(tinyasr
+        GIT_REPOSITORY https://github.com/dkaraush/tinyasr.git
+        GIT_TAG c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+        GIT_SUBMODULES "")
+    FetchContent_MakeAvailable(tinyasr)
+    if(ANDROID_ABI STREQUAL "arm64-v8a")
+        set(triple aarch64-linux-android)
+    else()
+        set(triple x86_64-linux-android)
+    endif()
+    set(archive "${CMAKE_CURRENT_BINARY_DIR}/cargo/${triple}/release/libtinyasr.a")
+    add_custom_command(OUTPUT "${archive}"
+        COMMAND rustup target add ${triple}
+        COMMAND cargo build --release --features c-api --target ${triple}
+            --target-dir "${CMAKE_CURRENT_BINARY_DIR}/cargo"
+        WORKING_DIRECTORY "${tinyasr_SOURCE_DIR}"
+        DEPENDS "${tinyasr_SOURCE_DIR}/Cargo.toml" "${CMAKE_CURRENT_LIST_FILE}"
+        VERBATIM)
+    add_custom_target(tinyasr_archive DEPENDS "${archive}")
+    add_library(mpvrx_asr SHARED tiny_bridge.c)
+    add_dependencies(mpvrx_asr tinyasr_archive)
+    target_include_directories(mpvrx_asr PRIVATE "${tinyasr_SOURCE_DIR}/include")
+    target_link_options(mpvrx_asr PRIVATE ${MPVRX_NATIVE_LINK_OPTIONS})
+    target_link_libraries(mpvrx_asr PRIVATE "${archive}" dl log m)
+endif()

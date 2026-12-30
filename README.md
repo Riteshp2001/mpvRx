@@ -165,7 +165,7 @@ mpvRx pushes the mpv-android experience further with deep customization, thermal
 | **Three Online Search Modes** | Wyzie, SubtitleHub (6 aggregated sources), and Hybrid (both merged) |
 | **TMDB Integration** | Full media search with season/episode browsing for subtitles |
 | **Subtitle Font Manager** | Choose a font directory, reload fonts, clear the cache, and select a default subtitle font |
-| **Speech-to-Subtitle Generation** | Experimental subtitle generation from the active audio using supported cloud or offline Whisper providers |
+| **Speech-to-Subtitle Generation** | Experimental subtitle generation from the active audio using local TinyASR language packs |
 | **Explicit Subtitle Off** | Disable subtitles directly without cycling through every available track |
 
 </details>
@@ -325,7 +325,7 @@ mpvRx pushes the mpv-android experience further with deep customization, thermal
 | **AI Subtitle Formatting** | Reformat subtitle styling with custom prompts |
 | **AI File Renaming** | Bulk rename video files with custom rename prompts |
 | **Reasoning-Safe Parsing** | Removes reasoning blocks and code fences while accepting structured provider responses and citations |
-| **Speech Providers** | Cloud transcription plus experimental offline Whisper subtitle generation |
+| **Speech Providers** | Cloud live transcription and experimental offline TinyASR SRT generation |
 
 </details>
 
@@ -533,3 +533,13 @@ README icons use Google's [Material Symbols Rounded](https://github.com/google/m
    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Riteshp2001/mpvRx&type=date&legend=top-left" />
  </picture>
 </a>
+
+### TinyASR (experimental)
+
+64-bit Android builds require Git, Rust 2024 edition support, Cargo and rustup on PATH.
+CMake fetches the pinned TinyASR source and installs the matching Rust Android target.
+In the subtitle track sheet select **Generate SRT · TinyASR** and choose the spoken
+language. The first run downloads the recognizer and Silero VAD data from
+the pinned TinyASR GitHub revision with SHA-256 verification. Local media can then be transcribed offline.
+Audio decoding depends on Android's extractor and installed codecs. Keep the player
+open during generation. Clearing app data removes the downloaded packs.

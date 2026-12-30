@@ -3495,6 +3495,7 @@ class PlayerViewModel(
     _duration.value = null
     volumeBoostCapState.value = null
     _pendingChapterSeek.value = null
+    _transcript.value = emptyList()
     _precisePosition.value = 0f
     _preciseDuration.value = 0f
   }
@@ -3731,6 +3732,7 @@ class PlayerViewModel(
     _pos.value = null
     _duration.value = null
     _pendingChapterSeek.value = null
+    _transcript.value = emptyList()
     _precisePosition.value = 0f
     _preciseDuration.value = 0f
     chapterDerivedSegments = emptyList()
@@ -4903,10 +4905,24 @@ class PlayerViewModel(
     showToast("Translation cancelled")
   }
 
+  private val _transcript = MutableStateFlow<List<app.gyrolet.mpvrx.repository.ai.SpeechSegment>>(emptyList())
+  val transcript = _transcript.asStateFlow()
+
+  fun jumpToCue(ms: Long) = seekToExact(ms / 1000.0)
+
+  private var generationJob: Job? = null
+
+  fun cancelSubtitleGeneration() {
+    generationJob?.cancel()
+  }
+
   fun generateSubtitles(
     language: String,
     outputFormat: String = "srt",
+    local: Boolean = false,
   ) {
+    if (generationJob?.isCompleted == false) return
+    val originalTitle = currentMediaTitle
     val videoUri = currentVideoUriForSubtitleGeneration()
     if (videoUri == null) {
       showToast("Could not find current video path")
@@ -4926,7 +4942,7 @@ class PlayerViewModel(
     val actualLanguage = if (language.isBlank()) aiPreferences.sttLanguage.get().ifBlank { "en" } else language
     val actualFormat = if (outputFormat.isBlank()) aiPreferences.subtitleGenerationOutputFormat.get() else outputFormat
 
-    viewModelScope.launch(Dispatchers.IO) {
+    generationJob = viewModelScope.launch(Dispatchers.IO) {
       _isGeneratingSubtitles.value = true
       _subtitleGenerationProgress.value = 0f
       _subtitleGenerationStatus.value = "Preparing audio"
@@ -4938,6 +4954,7 @@ class PlayerViewModel(
             videoDurationMs = videoDurationMs,
             language = actualLanguage,
             outputFormat = actualFormat,
+            local = local,
           ) { progress ->
             _subtitleGenerationProgress.value = progress.progress
             _subtitleGenerationStatus.value = progress.stage
@@ -4945,14 +4962,17 @@ class PlayerViewModel(
 
         result
           .onSuccess { generated ->
-            val baseName = currentMediaTitle.substringBeforeLast(".").ifBlank { "video" }
+            val baseName = originalTitle.substringBeforeLast(".").ifBlank { "video" }
             val sanitizedLang = actualLanguage.replace(" ", "_")
             val newFileName = "$baseName.$sanitizedLang.AI.${generated.extension}"
             val savedUri =
               saveTranslatedSubtitle(videoUri, newFileName, generated.extension, sanitizedLang, generated.content)
                 ?: throw Exception("Could not save generated subtitles")
             withContext(Dispatchers.Main) {
-              addSubtitle(savedUri, select = true)
+              if (currentVideoUriForSubtitleGeneration() == videoUri) {
+                _transcript.value = generated.cues
+                addSubtitle(savedUri, select = true)
+              }
               showToast("Generated subtitles: $newFileName")
             }
           }.onFailure { error ->
@@ -5025,17 +5045,17 @@ class PlayerViewModel(
 
     stopRealtimeSubtitles(showToastMessage = false)
     val sessionId = ++realtimeSubtitleSessionId
-    val sourceLanguage =
-      aiPreferences.sttLanguage
+    val localCode = targetLanguage.takeIf { it.startsWith("tiny:") }?.removePrefix("tiny:")
+    val sourceLanguage = localCode ?: aiPreferences.sttLanguage
         .get()
         .trim()
         .takeIf(String::isNotBlank)
-    val resolvedTargetLanguage = targetLanguage.trim().takeIf(String::isNotBlank)
+    val resolvedTargetLanguage = targetLanguage.trim().takeIf { localCode == null && it.isNotBlank() }
     val startPositionMs = (_precisePosition.value * 1000f).toLong().coerceIn(0L, videoDurationMs)
     val playbackGeneration = PlaybackSession.state.value.generation
     realtimeSrtFile = java.io.File.createTempFile("realtime_subs_", ".srt", appContext.cacheDir)
     realtimeSubtitleTrackId = null
-    realtimeTargetLanguage = resolvedTargetLanguage
+    realtimeTargetLanguage = if (localCode != null) targetLanguage else resolvedTargetLanguage
     realtimePlaybackGeneration = playbackGeneration
 
     _isRealtimeSubsActive.value = true
@@ -5050,6 +5070,7 @@ class PlayerViewModel(
           startPositionMs = startPositionMs,
           sourceLanguage = sourceLanguage,
           targetLanguage = resolvedTargetLanguage,
+          local = localCode != null,
         ),
       scope = viewModelScope,
       positionProvider = { (_precisePosition.value * 1000f).toLong() },

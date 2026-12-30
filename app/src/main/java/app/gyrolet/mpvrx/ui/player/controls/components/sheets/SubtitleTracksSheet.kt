@@ -97,7 +97,11 @@ fun SubtitlesSheet(
   onOpenOnlineSearch: () -> Unit,
   onDismissRequest: () -> Unit,
   onTranslateSubtitle: (TrackNode, String) -> Unit,
-  onGenerateSubtitle: () -> Unit,
+  transcript: List<app.gyrolet.mpvrx.repository.ai.SpeechSegment>,
+  jump: (Long) -> Unit,
+  position: () -> Float,
+  onGenerateSubtitle: (String) -> Unit,
+  onCancelGeneration: () -> Unit,
   onStartRealtimeSubtitle: (String) -> Unit,
   onStopRealtimeSubtitle: () -> Unit,
   onCancelTranslation: () -> Unit,
@@ -264,6 +268,36 @@ fun SubtitlesSheet(
 
   var langSearch by remember { mutableStateOf("") }
   var showLanguagePicker by remember { androidx.compose.runtime.mutableStateOf<TrackNode?>(null) }
+  var liveTiny by remember { mutableStateOf(false) }
+  var showTranscript by remember { mutableStateOf(false) }
+  if (showTranscript && transcript.isNotEmpty()) {
+    TranscriptDialog(transcript, position, jump) { showTranscript = false }
+  }
+  var chooseTiny by remember { mutableStateOf(false) }
+  if (chooseTiny) {
+    val languages = remember {
+      app.gyrolet.mpvrx.repository.ai.tinyPacks.flatMap { it.split('-') }.distinct().sorted()
+    }
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { chooseTiny = false },
+      title = { Text(if (liveTiny) "TinyASR · Live captions" else "TinyASR · Generate SRT") },
+      text = {
+        androidx.compose.foundation.lazy.LazyColumn {
+          item { Text("Select the spoken language. First use downloads a language pack and voice detector (~32–42 MB). Audio stays on this device.") }
+          items(languages.size) { index ->
+            val code = languages[index]
+            androidx.compose.material3.TextButton(onClick = {
+              chooseTiny = false
+              if (liveTiny) onStartRealtimeSubtitle("tiny:$code") else onGenerateSubtitle(code)
+            }) { Text(java.util.Locale.forLanguageTag(code).displayLanguage + " ($code)") }
+          }
+        }
+      },
+      confirmButton = {
+        androidx.compose.material3.TextButton(onClick = { chooseTiny = false }) { Text("Cancel") }
+      },
+    )
+  }
   var showRealtimeLanguagePicker by remember { mutableStateOf(false) }
 
   if (showLanguagePicker != null || showRealtimeLanguagePicker) {
@@ -472,7 +506,7 @@ fun SubtitlesSheet(
     adjustments = {
       item(key = "subtitle_actions") {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
-          val actionCount = if (aiEnabled && realtimeSubsEnabled) 5 else 3
+          val actionCount = if (aiEnabled && realtimeSubsEnabled) 5 else 4
           PlaybackActionRow(
             Icons.RoundedFilled.Search,
             stringResource(R.string.pref_subtitle_search_title),
@@ -503,14 +537,25 @@ fun SubtitlesSheet(
                 }
               },
             )
-            PlaybackActionRow(
-              shape = connectedShape(4, actionCount, ConnectedLayout.Vertical),
-              icon = Icons.RoundedFilled.Subtitles,
-              label = stringResource(R.string.ui_include_auto_generated_subtitles),
-              onClick = onGenerateSubtitle,
-              enabled = !isGeneratingSubtitles,
-            )
           }
+          PlaybackActionRow(
+              shape = connectedShape(actionCount - 1, actionCount, ConnectedLayout.Vertical),
+              icon = Icons.RoundedFilled.Subtitles,
+              label = if (isGeneratingSubtitles) "Cancel generation" else "Generate SRT · TinyASR",
+              onClick = { if (isGeneratingSubtitles) onCancelGeneration() else { liveTiny = false; chooseTiny = true } },
+            )
+        }
+      }
+      item(key = "tiny_live") {
+        PlaybackActionRow(
+          Icons.RoundedFilled.Subtitles,
+          if (isRealtimeSubsActive) "Stop captions" else "Live captions · TinyASR",
+          { if (isRealtimeSubsActive) onStopRealtimeSubtitle() else { liveTiny = true; chooseTiny = true } },
+        )
+      }
+      if (transcript.isNotEmpty()) {
+        item(key = "tiny_transcript") {
+          PlaybackActionRow(Icons.RoundedFilled.Subtitles, "Search and export transcript", { showTranscript = true })
         }
       }
       item(key = "track_sync") {
@@ -552,7 +597,7 @@ fun SubtitlesSheet(
         }
       }
 
-      if (aiEnabled && isGeneratingSubtitles) {
+      if (isGeneratingSubtitles) {
         item(key = "subtitle_generation_progress") {
           androidx.compose.foundation.layout.Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),

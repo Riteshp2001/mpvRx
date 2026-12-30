@@ -352,7 +352,11 @@ private fun PlayerSheetContent(
 
       val subtitlesOff = subtitles.none { isSubtitleSelected(it.id) }
 
+      val transcript by viewModel.transcript.collectAsState()
       SubtitlesSheet(
+        transcript = transcript,
+        jump = viewModel::jumpToCue,
+        position = { viewModel.precisePosition.value },
         tracks = subtitles.toImmutableList(),
         onToggleSubtitle = { id ->
           if (isTelevision) {
@@ -380,7 +384,8 @@ private fun PlayerSheetContent(
         onOpenOnlineSearch = { onShowSheet(Sheets.OnlineSubtitleSearch) },
         onDismissRequest = onDismissRequest,
         onTranslateSubtitle = { track, lang -> viewModel.translateSubtitle(track, lang) },
-        onGenerateSubtitle = { viewModel.generateSubtitles("", "") },
+        onGenerateSubtitle = { viewModel.generateSubtitles(it, "srt", local = true) },
+        onCancelGeneration = viewModel::cancelSubtitleGeneration,
         onStartRealtimeSubtitle = viewModel::startRealtimeSubtitles,
         onStopRealtimeSubtitle = { viewModel.stopRealtimeSubtitles() },
         onCancelTranslation = { viewModel.cancelTranslation() },
