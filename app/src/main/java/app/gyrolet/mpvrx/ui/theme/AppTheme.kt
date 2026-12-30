@@ -32,6 +32,10 @@ data class CustomThemeDefinition(
   val backgroundDark: Color,
   val lightOverrides: Map<ThemeColorRole, Color> = emptyMap(),
   val darkOverrides: Map<ThemeColorRole, Color> = emptyMap(),
+  // Keep valid roles from newer/retired palette editors even when they are not rendered.
+  // Wallpaper updates also round-trip the saved collection.
+  val lightUnrecognizedOverrides: List<String> = emptyList(),
+  val darkUnrecognizedOverrides: List<String> = emptyList(),
 ) {
   fun serialize(): String =
     listOf(
@@ -44,8 +48,8 @@ data class CustomThemeDefinition(
       tertiaryDark.toHex(),
       backgroundLight.toHex(),
       backgroundDark.toHex(),
-      serializeOverrides(lightOverrides),
-      serializeOverrides(darkOverrides),
+      serializePaletteOverrides(lightOverrides, lightUnrecognizedOverrides),
+      serializePaletteOverrides(darkOverrides, darkUnrecognizedOverrides),
     ).joinToString("|")
 
   fun lightColorScheme(): ColorScheme = baseLightColorScheme().withOverrides(lightOverrides)
@@ -212,26 +216,6 @@ data class CustomThemeDefinition(
   }
 
   companion object {
-    /** Capture every role when copying a system-generated palette. */
-    fun fromColorSchemes(
-      name: String,
-      light: ColorScheme,
-      dark: ColorScheme,
-    ): CustomThemeDefinition =
-      CustomThemeDefinition(
-        name = name,
-        primaryLight = light.primary,
-        primaryDark = dark.primary,
-        secondaryLight = light.secondary,
-        secondaryDark = dark.secondary,
-        tertiaryLight = light.tertiary,
-        tertiaryDark = dark.tertiary,
-        backgroundLight = light.background,
-        backgroundDark = dark.background,
-        lightOverrides = ThemeColorRole.entries.associateWith { it.color(light) },
-        darkOverrides = ThemeColorRole.entries.associateWith { it.color(dark) },
-      )
-
     fun parse(serialized: String): CustomThemeDefinition? {
       val parts = serialized.split('|')
       if ((parts.size != 5 && parts.size != 9 && parts.size != 11) || parts[0].isBlank()) return null
@@ -250,6 +234,8 @@ data class CustomThemeDefinition(
           backgroundDark = Color(android.graphics.Color.parseColor(parts[if (parts.size >= 9) 8 else 4])),
           lightOverrides = parts.getOrNull(9)?.let(::parseOverrides).orEmpty(),
           darkOverrides = parts.getOrNull(10)?.let(::parseOverrides).orEmpty(),
+          lightUnrecognizedOverrides = parts.getOrNull(9)?.let(::parseUnrecognizedOverrides).orEmpty(),
+          darkUnrecognizedOverrides = parts.getOrNull(10)?.let(::parseUnrecognizedOverrides).orEmpty(),
         )
       }.getOrNull()
     }

@@ -3,6 +3,13 @@ package app.gyrolet.mpvrx.repository
 
 import java.util.Locale
 
+/** Lead cards are displayed separately from the community's top 50. */
+internal val hallOfFameLeadLogins = setOf("marlboro-advance", "riteshp2001")
+
+internal fun isCommunityCreditPerson(login: String, type: String?): Boolean =
+  login.isNotBlank() && !login.equals("ghost", ignoreCase = true) &&
+    !type.equals("Bot", ignoreCase = true) && !login.endsWith("[bot]", ignoreCase = true)
+
 internal data class CommunityCreditActor(val login: String, val avatarUrl: String?)
 
 internal data class CommunityCredit(
@@ -39,8 +46,44 @@ internal class CommunityCreditCounter {
       .thenByDescending { it.feedbackComments }
       .thenBy { it.actor.login.lowercase(Locale.ROOT) },
   )
+
+  fun topMembers(limit: Int): List<CommunityCredit> =
+    members()
+      .filterNot { it.actor.login.lowercase(Locale.ROOT) in hallOfFameLeadLogins }
+      .take(limit)
 }
 
 /** GitHub may return cursor-based next links; rebuilding page=N would lose the cursor. */
 internal fun nextGitHubCreditPage(linkHeader: String?): String? =
   linkHeader?.let { Regex("<([^>]+)>\\s*;\\s*rel=\"next\"").find(it)?.groupValues?.get(1) }
+
+/**
+ * Shared budget for the two paginated community endpoints. A full scan may finish only if
+ * both endpoints reach the last page; otherwise the old complete snapshot remains authoritative.
+ * Requests are reserved before sending and the remaining quota can only decrease within a scan.
+ */
+internal class CommunityCreditRequestBudget(
+  remainingFromGitHub: Int,
+  private val maxRequests: Int,
+  private val reserve: Int,
+) {
+  private var remaining = remainingFromGitHub.coerceAtLeast(0)
+  private var used = 0
+
+  @Synchronized
+  fun canCover(pages: Int): Boolean =
+    pages >= 0 && pages <= maxRequests - used && pages <= (remaining - reserve).coerceAtLeast(0)
+
+  @Synchronized
+  fun reservePage(): Boolean {
+    if (!canCover(1)) return false
+    used++
+    remaining--
+    return true
+  }
+
+  @Synchronized
+  fun observeRemaining(serverRemaining: Int?) {
+    if (serverRemaining != null) remaining = minOf(remaining, serverRemaining.coerceAtLeast(0))
+  }
+}

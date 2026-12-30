@@ -9,11 +9,18 @@
 
 package app.gyrolet.mpvrx.ui.theme
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.view.View
+import android.view.WindowManager
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -61,14 +68,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.core.view.drawToBitmap
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.fonts.GoogleFontsRepository
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.components.PopupBackdropHost
 import app.gyrolet.mpvrx.utils.logging.Log
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.koinInject
+import kotlin.coroutines.resume
 import kotlin.math.hypot
 
 // ============================================================================
@@ -90,33 +99,53 @@ class ThemeTransitionState {
     private set
 
   private var captureView: View? = null
+  private var isCapturing = false
 
   fun setView(view: View?) {
+    if (captureView !== view && isAnimating) finishTransition()
     captureView = view
   }
 
   /**
-   * Start a theme transition animation from the given position.
-   * Captures the current screen and begins the reveal animation.
-   * Will NOT start a new animation if one is already in progress.
+   * Capture the displayed old theme before changing the preference. Software view snapshots
+   * omit hardware-rendered blur and refraction (and can fail entirely with Liquid Glass).
+   * PixelCopy reads the already rendered app window, including the navigation bar's backdrop.
    */
-  fun startTransition(position: Offset) {
-    // Don't allow new animation while one is in progress
-    if (isAnimating) return
+  suspend fun startTransition(
+    position: Offset,
+    reduceMotion: Boolean,
+    changeTheme: () -> Unit,
+  ) {
+    if (isAnimating || isCapturing) return
+    val view = captureView
+    if (reduceMotion || view == null) {
+      changeTheme()
+      return
+    }
 
-    captureView?.let { view ->
-      try {
-        // Capture before setting isAnimating to ensure we get the current state
-        val bitmap = view.drawToBitmap()
-        animationProgress = Animatable(0f)
-        screenshotBitmap = bitmap
-        clickPosition = position
-        isAnimating = true
-      } catch (e: Exception) {
-        // If capture fails, just skip the animation
-        screenshotBitmap = null
-        isAnimating = false
+    isCapturing = true
+    try {
+      val bitmap = captureThemeFrame(view)
+      if (bitmap != null) {
+        if (captureView === view && view.isAttachedToWindow &&
+          bitmap.width == view.width && bitmap.height == view.height
+        ) {
+          val location = IntArray(2)
+          view.getLocationInWindow(location)
+          animationProgress = Animatable(0f)
+          screenshotBitmap = bitmap
+          clickPosition =
+            if (position == Offset.Zero) position else position - Offset(location[0].toFloat(), location[1].toFloat())
+          isAnimating = true
+        } else {
+          bitmap.recycle()
+        }
       }
+      // Apply the requested change even when capture is unavailable or times out. The
+      // snapshot and preference update are published together, not separated by a fixed delay.
+      changeTheme()
+    } finally {
+      isCapturing = false
     }
   }
 
@@ -126,7 +155,7 @@ class ThemeTransitionState {
     clickPosition = Offset.Zero
     isAnimating = false
     // Let Compose detach the ImageBitmap before releasing its Android backing bitmap.
-    captureView?.postDelayed(
+    Handler(Looper.getMainLooper()).postDelayed(
       { oldBitmap?.takeUnless { it.isRecycled }?.recycle() },
       BITMAP_RECYCLE_DELAY_MS,
     )
@@ -140,6 +169,71 @@ class ThemeTransitionState {
     const val BITMAP_RECYCLE_DELAY_MS = 96L
   }
 }
+
+/**
+ * Copy only this activity's Compose view from its own window. Do not attempt to
+ * capture secure windows or fall back to a software snapshot of hardware effects.
+ * A bounded wait lets a failed capture fall through to an ordinary theme change;
+ * an in-flight PixelCopy owns the bitmap until its callback, even after cancellation.
+ */
+private suspend fun captureThemeFrame(view: View): Bitmap? {
+  if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return null
+  var context = view.context
+  while (context is ContextWrapper && context !is Activity) {
+    context = context.baseContext
+  }
+  val window = (context as? Activity)?.window ?: return null
+  if (view.rootView !== window.decorView ||
+    (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+  ) {
+    return null
+  }
+
+  val location = IntArray(2)
+  view.getLocationInWindow(location)
+  val source = Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+  var received: Bitmap? = null
+  try {
+    val completed = withTimeoutOrNull(THEME_CAPTURE_TIMEOUT_MS) {
+      received = suspendCancellableCoroutine<Bitmap?> { continuation ->
+        val bitmap =
+          try {
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+          } catch (_: OutOfMemoryError) {
+            continuation.resume(null)
+            return@suspendCancellableCoroutine
+          }
+        try {
+          PixelCopy.request(
+            window,
+            source,
+            bitmap,
+            { result ->
+              if (result == PixelCopy.SUCCESS) {
+                continuation.resume(bitmap) { _, undelivered, _ -> undelivered.recycle() }
+              } else {
+                bitmap.recycle()
+                continuation.resume(null)
+              }
+            },
+            Handler(Looper.getMainLooper()),
+          )
+        } catch (_: IllegalArgumentException) {
+          bitmap.recycle()
+          continuation.resume(null)
+        }
+      }
+      true
+    } == true
+    // Timeout can win even after a successful resume, so release any received
+    // bitmap unless the caller has actually taken ownership of it.
+    return if (completed) received.also { received = null } else null
+  } finally {
+    received?.recycle()
+  }
+}
+
+private const val THEME_CAPTURE_TIMEOUT_MS = 300L
 
 /**
  * CompositionLocal to provide ThemeTransitionState down the composition tree
@@ -350,17 +444,15 @@ fun MpvrxTheme(
       DarkMode.Light -> false
       DarkMode.System -> darkTheme
     }
-  val customThemeDefinition =
-    CustomThemeDefinition
-      .parseCollection(customTheme)
-      .firstOrNull { it.name == selectedCustomThemeName }
-      ?: CustomThemeDefinition.parse(customTheme).takeIf { selectedCustomThemeName.isBlank() }
+  val wallpaperTheme = remember(customTheme, selectedCustomThemeName) {
+    resolveSelectedWallpaperTheme(customTheme, selectedCustomThemeName)
+  }
 
   val darkColorScheme =
     resolveAppColorScheme(
       context = context,
       appTheme = appTheme,
-      customTheme = customThemeDefinition,
+      wallpaperTheme = wallpaperTheme,
       useDarkTheme = true,
       amoledMode = amoledMode,
     )
@@ -371,7 +463,7 @@ fun MpvrxTheme(
       resolveAppColorScheme(
         context = context,
         appTheme = appTheme,
-        customTheme = customThemeDefinition,
+        wallpaperTheme = wallpaperTheme,
         useDarkTheme = false,
         amoledMode = amoledMode,
       )
@@ -414,11 +506,11 @@ fun MpvrxTheme(
 internal fun resolveAppColorScheme(
   context: Context,
   appTheme: AppTheme,
-  customTheme: CustomThemeDefinition?,
+  wallpaperTheme: CustomThemeDefinition?,
   useDarkTheme: Boolean,
   amoledMode: Boolean,
 ): ColorScheme =
-  customTheme?.let { definition ->
+  wallpaperTheme?.takeIf { it.name == WALLPAPER_DERIVED_THEME_NAME }?.let { definition ->
     if (useDarkTheme) definition.darkColorScheme(amoledMode) else definition.lightColorScheme()
   } ?: when {
     appTheme.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {

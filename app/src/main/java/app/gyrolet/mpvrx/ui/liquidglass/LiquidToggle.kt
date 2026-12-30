@@ -60,7 +60,8 @@ fun LiquidToggle(
   isInteractive: Boolean = true,
 ) {
   val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
-  val unselectedFilm = MaterialTheme.colorScheme.surfaceContainerHigh
+  // The off thumb must remain distinct from the translucent track in both palettes.
+  val unselectedFilm = MaterialTheme.colorScheme.onSurfaceVariant
   val selectedFilm = lerp(MaterialTheme.colorScheme.primaryContainer, accentColor, 0.35f)
   val currentSelected = rememberUpdatedState(selected)
   val currentOnSelect = rememberUpdatedState(onSelect)

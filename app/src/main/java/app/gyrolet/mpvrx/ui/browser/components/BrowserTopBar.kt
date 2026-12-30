@@ -83,7 +83,6 @@ import app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive
 import app.gyrolet.mpvrx.ui.theme.LocalThemeTransitionState
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
@@ -315,6 +314,7 @@ private fun NormalTopBar(
   val darkMode by preferences.darkMode.collectAsState()
   val darkTheme = isSystemInDarkTheme()
   val themeTransition = LocalThemeTransitionState.current
+  val reduceThemeMotion = AppMotion.shouldReduceMotion()
   val coroutineScope = rememberCoroutineScope()
   val seasonalEvent = rememberSeasonalEvent()
 
@@ -355,10 +355,12 @@ private fun NormalTopBar(
             titleBounds.value.left + localOffset.x,
             titleBounds.value.top + localOffset.y,
           )
-        themeTransition?.startTransition(windowOffset)
         coroutineScope.launch {
-          delay(50)
-          toggleDarkMode()
+          if (themeTransition != null) {
+            themeTransition.startTransition(windowOffset, reduceThemeMotion, ::toggleDarkMode)
+          } else {
+            toggleDarkMode()
+          }
         }
       }
     },

@@ -63,17 +63,16 @@ import app.gyrolet.mpvrx.ui.preferences.components.PreferenceAction
 import app.gyrolet.mpvrx.ui.preferences.components.RestartRequiredDialog
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.preferences.components.ThemePicker
-import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
+import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.ui.theme.LocalThemeTransitionState
-import app.gyrolet.mpvrx.ui.theme.WALLPAPER_DERIVED_THEME_NAME
+import app.gyrolet.mpvrx.ui.theme.resolveSelectedWallpaperTheme
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -102,6 +101,17 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     val scope = rememberCoroutineScope()
     val systemDarkTheme = isSystemInDarkTheme()
     val themeTransition = LocalThemeTransitionState.current
+    val reduceThemeMotion = AppMotion.shouldReduceMotion()
+
+    fun changeTheme(position: androidx.compose.ui.geometry.Offset, change: () -> Unit) {
+      scope.launch {
+        if (themeTransition != null) {
+          themeTransition.startTransition(position, reduceThemeMotion, change)
+        } else {
+          change()
+        }
+      }
+    }
 
     val darkMode by preferences.darkMode.collectAsState()
     val appTheme by preferences.appTheme.collectAsState()
@@ -126,15 +136,14 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     val thumbnailCacheClearedMessage = stringResource(R.string.pref_thumbnail_cache_cleared)
 
     val thumbnailMode = storedThumbnailMode
-    val customThemes = remember(customTheme) { CustomThemeDefinition.parseCollection(customTheme) }
-    val selectedCustomTheme = customThemes.firstOrNull { it.name == selectedCustomThemeName }
-    // The wallpaper-derived theme is managed from the wallpaper editor, so it's hidden from the picker.
-    val pickerThemes = remember(customThemes) { customThemes.filterNot { it.name == WALLPAPER_DERIVED_THEME_NAME } }
+    val wallpaperTheme = remember(customTheme, selectedCustomThemeName) {
+      resolveSelectedWallpaperTheme(customTheme, selectedCustomThemeName)
+    }
     val selectedThemeLabel =
-      if (selectedCustomTheme?.name == WALLPAPER_DERIVED_THEME_NAME) {
+      if (wallpaperTheme != null) {
         stringResource(R.string.pref_appearance_custom_wallpaper_title)
       } else {
-        selectedCustomTheme?.name ?: stringResource(appTheme.titleRes)
+        stringResource(appTheme.titleRes)
       }
 
     // Determine if we're in dark mode for theme preview
@@ -299,9 +308,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       selectedIndices = persistentListOf(DarkMode.entries.indexOf(darkMode)),
                       onClick = { index, position ->
                         if (themeTransition?.isAnimating != true) {
-                          themeTransition?.startTransition(position)
-                          scope.launch {
-                            delay(50)
+                          changeTheme(position) {
                             preferences.darkMode.set(DarkMode.entries[index])
                           }
                         }
@@ -314,37 +321,18 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                   val amoledMode by preferences.amoledMode.collectAsState()
                   ThemePicker(
                     currentTheme = appTheme,
-                    customThemes = pickerThemes,
-                    selectedCustomThemeName = selectedCustomThemeName,
+                    wallpaperThemeActive = wallpaperTheme != null,
                     isDarkMode = isDarkMode,
                     amoledMode = amoledMode,
                     onThemeSelected = { theme, position ->
                       if ((theme != appTheme || selectedCustomThemeName.isNotBlank()) &&
                         themeTransition?.isAnimating != true
                       ) {
-                        themeTransition?.startTransition(position)
-                        scope.launch {
-                          delay(50)
+                        changeTheme(position) {
                           preferences.appTheme.set(theme)
                           preferences.selectedCustomThemeName.set("")
                         }
                       }
-                    },
-                    onAddCustomTheme = { backstack.navigateTo(CustomThemeEditorScreen()) },
-                    onCustomThemeSelected = { theme, position ->
-                      if (theme.name != selectedCustomThemeName && themeTransition?.isAnimating != true) {
-                        themeTransition?.startTransition(position)
-                        scope.launch {
-                          delay(50)
-                          preferences.selectedCustomThemeName.set(theme.name)
-                        }
-                      }
-                    },
-                    onEditCustomTheme = { name -> backstack.navigateTo(CustomThemeEditorScreen(name)) },
-                    onDeleteCustomTheme = { name ->
-                      val remainingThemes = customThemes.filterNot { it.name == name }
-                      preferences.customTheme.set(CustomThemeDefinition.serializeCollection(remainingThemes))
-                      if (selectedCustomThemeName == name) preferences.selectedCustomThemeName.set("")
                     },
                     modifier = Modifier.padding(vertical = 8.dp),
                   )
@@ -397,11 +385,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       value = amoledMode,
                       onValueChange = { newValue ->
                         if (themeTransition?.isAnimating != true) {
-                          themeTransition?.startTransition(
-                            androidx.compose.ui.geometry.Offset.Zero,
-                          )
-                          scope.launch {
-                            delay(50)
+                          changeTheme(androidx.compose.ui.geometry.Offset.Zero) {
                             preferences.amoledMode.set(newValue)
                           }
                         }

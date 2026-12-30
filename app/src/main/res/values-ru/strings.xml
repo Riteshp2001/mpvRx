@@ -973,6 +973,7 @@
   <string name="hall_of_fame_active_period">Коммиты за последние 90 дней</string>
   <string name="hall_of_fame_feedback_title">Авторы отчётов и тестировщики</string>
   <string name="hall_of_fame_feedback_summary">Сообщения о проблемах и отзывы сообщества</string>
+  <string name="hall_of_fame_feedback_as_of">Данные на %1$s</string>
   <string name="hall_of_fame_all_title">Все участники</string>
   <string name="hall_of_fame_all_period">За всю историю проекта</string>
   <string name="hall_of_fame_view_profile">Открыть %1$s на GitHub</string>
@@ -2069,7 +2070,7 @@
   <string name="pref_server_set_active">Сделать активным</string>
   <string name="pref_server_more_options">Другие параметры</string>
   <string name="jellyfin_no_music_library">Музыкальная библиотека на этом сервере Jellyfin не найдена</string>
-  <string name="pref_appearance_custom_theme_title">Пользовательская тема</string><string name="pref_appearance_custom_theme_name">Название темы</string><string name="pref_appearance_custom_theme_light_primary">Светлый основной цвет</string><string name="pref_appearance_custom_theme_dark_primary">Тёмный основной цвет</string><string name="pref_appearance_custom_theme_light_background">Светлый цвет фона</string><string name="pref_appearance_custom_theme_dark_background">Тёмный цвет фона</string><string name="pref_appearance_custom_theme_edit">Создать или изменить</string><string name="pref_appearance_custom_theme_clear">Очистить</string><string name="pref_appearance_custom_theme_save">Сохранить</string><string name="pref_appearance_custom_wallpaper_title">Обои</string><string name="pref_appearance_custom_wallpaper_summary">Показывать полноэкранное изображение за содержимым браузера и верхней панелью</string>  <string name="pref_appearance_custom_wallpaper_home_preview">Предпросмотр главного экрана</string>
+  <string name="pref_appearance_custom_wallpaper_title">Обои</string><string name="pref_appearance_custom_wallpaper_summary">Показывать полноэкранное изображение за содержимым браузера и верхней панелью</string>  <string name="pref_appearance_custom_wallpaper_home_preview">Предпросмотр главного экрана</string>
   <string name="pref_appearance_custom_wallpaper_home_preview_close">Нажмите в любом месте, чтобы закрыть</string>
   <string name="wallpaper_aspect_device">Устройство</string>
   <string name="wallpaper_presets_label">Обои</string>
@@ -2085,8 +2086,7 @@
   <string name="pref_appearance_custom_wallpaper_preview_locked">Предпросмотр заблокирован</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Предпросмотр разблокирован</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">Настроить обои</string><string name="pref_appearance_custom_wallpaper_zoom">Масштаб</string><string name="pref_appearance_custom_wallpaper_horizontal">Горизонтальное положение</string><string name="pref_appearance_custom_wallpaper_vertical">Вертикальное положение</string><string name="pref_appearance_custom_wallpaper_save">Сохранить обои</string>
-  <string name="pref_appearance_custom_theme_new">Новая пользовательская тема</string><string name="pref_appearance_custom_theme_edit_title">Изменить пользовательскую тему</string><string name="pref_appearance_custom_theme_preview">Предпросмотр</string><string name="pref_appearance_custom_theme_name_required">Введите название темы</string><string name="pref_appearance_custom_theme_name_duplicate">Тема с таким названием уже существует</string><string name="pref_appearance_custom_theme_hex_invalid">Используйте HEX-цвет, например #6750A4</string><string name="pref_appearance_custom_wallpaper_gesture_hint">Перетаскивайте для смещения. Сведите пальцы для масштаба.</string><string name="pref_appearance_custom_wallpaper_reset">Сбросить</string>
-  <string name="pref_appearance_custom_theme_light_secondary">Светлый дополнительный цвет</string><string name="pref_appearance_custom_theme_dark_secondary">Тёмный дополнительный цвет</string><string name="pref_appearance_custom_theme_light_tertiary">Светлый третичный цвет</string><string name="pref_appearance_custom_theme_dark_tertiary">Тёмный третичный цвет</string>
+  <string name="pref_appearance_custom_wallpaper_gesture_hint">Перетаскивайте для смещения. Сведите пальцы для масштаба.</string><string name="pref_appearance_custom_wallpaper_reset">Сбросить</string>
   <string name="pref_appearance_custom_wallpaper_fit">Вписать</string><string name="pref_appearance_custom_wallpaper_fill">Заполнить</string><string name="pref_appearance_custom_wallpaper_replace_action">Заменить</string>  <string name="pref_appearance_custom_wallpaper_use_colors">Использовать цвета обоев</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">Создать тему приложения на основе цветов этих обоев</string>
   <string name="pref_appearance_custom_wallpaper_colors_failed">Не удалось извлечь цвета из этих обоев</string>
@@ -3328,61 +3328,6 @@
   <string name="pref_action_open_page">Открыть страницу</string>
   <string name="pref_action_open_dialog">Открыть диалог</string>
   <string name="pref_persistent_status_progress_line">Тонкая линия прогресса воспроизведения</string>
-  <string name="pref_appearance_custom_theme_base">Взять за основу тему</string>
-  <string name="pref_appearance_custom_theme_light_palette">Светлая палитра</string>
-  <string name="pref_appearance_custom_theme_dark_palette">Тёмная палитра</string>
-  <string name="pref_appearance_custom_theme_background">Фон</string>
-  <string name="pref_appearance_custom_theme_advanced">Расширенные настройки цветов</string>
-  <string name="pref_appearance_custom_theme_reset_color">Сбросить цвет</string>
-  <string name="pref_appearance_custom_theme_reset_all">Сбросить настройки цветов</string>
-  <string name="pref_appearance_custom_theme_amoled_preview">AMOLED</string>
-  <string name="theme_color_on_primary">Текст на основном акценте</string>
-  <string name="theme_color_primary_container">Заливка основной кнопки</string>
-  <string name="theme_color_on_primary_container">Текст на заливке основной кнопки</string>
-  <string name="theme_color_on_secondary">Текст на дополнительном акценте</string>
-  <string name="theme_color_secondary_container">Заливка дополнительной кнопки</string>
-  <string name="theme_color_on_secondary_container">Текст на заливке дополнительной кнопки</string>
-  <string name="theme_color_on_tertiary">Текст на акценте выделения</string>
-  <string name="theme_color_tertiary_container">Заливка кнопки с акцентом выделения</string>
-  <string name="theme_color_on_tertiary_container">Текст на кнопке с акцентом выделения</string>
-  <string name="theme_color_surface">Фон страницы</string>
-  <string name="theme_color_on_surface">Текст и значки</string>
-  <string name="theme_color_on_background">Текст на фоне</string>
-  <string name="theme_color_surface_variant">Заливка дополнительной панели</string>
-  <string name="theme_color_on_surface_variant">Текст на дополнительных панелях</string>
-  <string name="theme_color_surface_dim">Приглушённые фоны</string>
-  <string name="theme_color_surface_bright">Яркие фоны</string>
-  <string name="theme_color_surface_container_lowest">Заливка плоской панели</string>
-  <string name="theme_color_surface_container_low">Заливка малозаметной панели</string>
-  <string name="theme_color_surface_container">Заливка панели</string>
-  <string name="theme_color_surface_container_high">Заливка приподнятой панели</string>
-  <string name="theme_color_surface_container_highest">Заливка плавающей панели</string>
-  <string name="theme_color_outline">Границы</string>
-  <string name="theme_color_outline_variant">Малозаметные границы</string>
-  <string name="theme_color_surface_tint">Оттенок панели</string>
-  <string name="theme_color_inverse_surface">Заливка контрастной панели</string>
-  <string name="theme_color_inverse_on_surface">Текст на контрастных панелях</string>
-  <string name="theme_color_inverse_primary">Контрастный акцент</string>
-  <string name="theme_color_scrim">Затемняющий слой</string>
-  <string name="theme_color_error">Акцент ошибки</string>
-  <string name="theme_color_on_error">Текст на акценте ошибки</string>
-  <string name="theme_color_error_container">Заливка панели ошибки</string>
-  <string name="theme_color_on_error_container">Текст на панелях ошибок</string>
-  <string name="theme_color_primary_fixed">Мягкий основной акцент</string>
-  <string name="theme_color_primary_fixed_dim">Приглушённый мягкий основной акцент</string>
-  <string name="theme_color_on_primary_fixed">Текст на мягком основном акценте</string>
-  <string name="theme_color_on_primary_fixed_variant">Приглушённый текст на мягком основном акценте</string>
-  <string name="theme_color_secondary_fixed">Мягкий дополнительный акцент</string>
-  <string name="theme_color_secondary_fixed_dim">Приглушённый мягкий дополнительный акцент</string>
-  <string name="theme_color_on_secondary_fixed">Текст на мягком дополнительном акценте</string>
-  <string name="theme_color_on_secondary_fixed_variant">Приглушённый текст на мягком дополнительном акценте</string>
-  <string name="theme_color_tertiary_fixed">Мягкий акцент выделения</string>
-  <string name="theme_color_tertiary_fixed_dim">Приглушённый мягкий акцент выделения</string>
-  <string name="theme_color_on_tertiary_fixed">Текст на мягком акценте выделения</string>
-  <string name="theme_color_on_tertiary_fixed_variant">Приглушённый текст на мягком акценте выделения</string>
-  <string name="theme_color_primary">Основной акцент</string>
-  <string name="theme_color_secondary">Дополнительный акцент</string>
-  <string name="theme_color_tertiary">Акцент выделения</string>
   <string name="permission_video_access_summary">Доступ к видео в Downloads, Movies и DCIM.</string>
   <string name="permission_media_access_summary">Доступ к сохранённым видео- и аудиофайлам.</string>
   <string name="pref_audio_passthrough_summary">Передавать объёмный звук на ресивер без декодирования и эффектов.</string>

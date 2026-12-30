@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +72,7 @@ import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.repository.GitHubCommunityMember
 import app.gyrolet.mpvrx.repository.GitHubContributor
 import app.gyrolet.mpvrx.repository.GitHubContributorsRepository
+import app.gyrolet.mpvrx.repository.hallOfFameLeadLogins
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -85,14 +87,13 @@ import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
+import java.text.DateFormat
 import java.text.NumberFormat
+import java.util.Date
 import java.util.Locale
 
 /** Contributor avatars are re-downloaded at most once every 72 hours. */
 private const val AVATAR_CACHE_TTL_MS = 72L * 60L * 60L * 1000L
-
-/** Tester/reporter section shows only the top 50, so the grid stays light to load. */
-private const val COMMUNITY_MEMBER_LIMIT = 50
 
 @Serializable
 object HallOfFameScreen : ScrollableSettingsScreen {
@@ -106,11 +107,13 @@ object HallOfFameScreen : ScrollableSettingsScreen {
     var contributors by remember { mutableStateOf(CreditsState<GitHubContributor>()) }
     var active by remember { mutableStateOf(CreditsState<GitHubContributor>()) }
     var community by remember { mutableStateOf(CreditsState<GitHubCommunityMember>()) }
+    var communityAsOf by remember { mutableStateOf<Long?>(null) }
+    var refreshingCommunity by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshRequest) {
       contributors = contributors.copy(loading = true, failed = false)
       active = active.copy(loading = true, failed = false)
-      community = community.copy(loading = true, failed = false)
+      community = community.copy(loading = community.entries.isEmpty(), failed = false)
       launch {
         repository
           .contributors(forceRefresh = refreshRequest > 0)
@@ -123,28 +126,44 @@ object HallOfFameScreen : ScrollableSettingsScreen {
           .onSuccess { entries ->
             active =
               CreditsState(
-                entries = entries.filterNot { it.displayName.lowercase(Locale.ROOT) in leadLogins },
+                entries = entries.filterNot { it.displayName.lowercase(Locale.ROOT) in hallOfFameLeadLogins },
                 loading = false,
               )
           }.onFailure { active = active.copy(loading = false, failed = true) }
       }
       launch {
-        repository
-          .communityMembers(forceRefresh = refreshRequest > 0)
-          .onSuccess { entries ->
-            community =
-              CreditsState(
-                entries =
-                  entries
-                    .filterNot { it.login.lowercase(Locale.ROOT) in leadLogins }
-                    .take(COMMUNITY_MEMBER_LIMIT),
-                loading = false,
-              )
-          }.onFailure { community = community.copy(loading = false, failed = true) }
+        // Show a complete bundled/cached ranking immediately, independent of slow or
+        // rate-limited API pagination. Only a newer complete refresh can change this date.
+        val cached = repository.cachedCommunitySnapshot()
+        cached?.let { snapshot ->
+          community = CreditsState(entries = snapshot.entries, loading = false)
+          communityAsOf = snapshot.asOfEpochMs
+        }
+        refreshingCommunity = refreshRequest > 0
+        try {
+          repository
+            .communityMembers(forceRefresh = refreshRequest > 0)
+            .onSuccess { snapshot ->
+              community = CreditsState(entries = snapshot.entries, loading = false)
+              communityAsOf = snapshot.asOfEpochMs
+            }.onFailure {
+              community = community.copy(loading = false, failed = community.entries.isEmpty())
+            }
+        } finally {
+          refreshingCommunity = false
+        }
       }
     }
 
-    val loading = contributors.loading || active.loading || community.loading
+    val loading = contributors.loading || active.loading || community.loading || refreshingCommunity
+    val locale = androidx.core.os.ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+    val communityDate = remember(communityAsOf, locale) {
+      communityAsOf?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(it)) }
+    }
+    val communitySubtitle = communityDate?.let {
+      stringResource(R.string.hall_of_fame_feedback_summary) + "\n" +
+        stringResource(R.string.hall_of_fame_feedback_as_of, it)
+    }
     val colors = MaterialTheme.colorScheme
     val remainingActive =
       active.copy(
@@ -303,6 +322,7 @@ object HallOfFameScreen : ScrollableSettingsScreen {
                 sectionKey = "community",
                 titleRes = R.string.hall_of_fame_feedback_title,
                 subtitleRes = R.string.hall_of_fame_feedback_summary,
+                subtitleText = communitySubtitle,
                 icon = { Icon(Icons.RoundedFilled.BugReport, null, Modifier.size(24.dp), tint = colors.primary) },
                 state = community,
                 itemKey = { it.login },
@@ -380,8 +400,6 @@ private data class CreditsState<T>(
   val failed: Boolean = false,
 )
 
-private val leadLogins = setOf("marlboro-advance", "riteshp2001")
-
 private data class FeaturedContributor(
   val name: String,
   val login: String,
@@ -403,6 +421,7 @@ private fun <T> LazyGridScope.creditsSection(
   columns: Int,
   @StringRes titleRes: Int,
   @StringRes subtitleRes: Int,
+  subtitleText: String? = null,
   icon: @Composable () -> Unit,
   state: CreditsState<T>,
   itemKey: (T) -> String,
@@ -421,7 +440,7 @@ private fun <T> LazyGridScope.creditsSection(
     SectionHeader(
       icon = icon,
       title = stringResource(titleRes),
-      subtitle = stringResource(subtitleRes),
+      subtitle = subtitleText ?: stringResource(subtitleRes),
       expressive = expressiveHeader,
       onClick = onToggleExpanded,
       trailing = {

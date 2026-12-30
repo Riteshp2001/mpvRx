@@ -886,6 +886,7 @@
   <string name="hall_of_fame_active_period">पिछले 90 दिनों के कमिट</string>
   <string name="hall_of_fame_feedback_title">समस्या रिपोर्टकर्ता और परीक्षक</string>
   <string name="hall_of_fame_feedback_summary">समस्या रिपोर्ट और समुदाय की प्रतिक्रिया</string>
+  <string name="hall_of_fame_feedback_as_of">%1$s तक का डेटा</string>
   <string name="hall_of_fame_all_title">सभी योगदानकर्ता</string>
   <string name="hall_of_fame_all_period">परियोजना के पूरे इतिहास में</string>
   <string name="hall_of_fame_view_profile">GitHub पर %1$s को देखें</string>
@@ -1961,7 +1962,7 @@
   <string name="pref_server_set_active">सक्रिय के रूप में सेट करें</string>
   <string name="pref_server_more_options">अधिक विकल्प</string>
   <string name="jellyfin_no_music_library">इस Jellyfin सर्वर पर कोई संगीत लाइब्रेरी नहीं मिली</string>
-  <string name="pref_appearance_custom_theme_title">कस्टम थीम</string><string name="pref_appearance_custom_theme_name">थीम का नाम</string><string name="pref_appearance_custom_theme_light_primary">हल्का प्राथमिक रंग</string><string name="pref_appearance_custom_theme_dark_primary">गहरा प्राथमिक रंग</string><string name="pref_appearance_custom_theme_light_background">हल्का पृष्ठभूमि रंग</string><string name="pref_appearance_custom_theme_dark_background">गहरा पृष्ठभूमि रंग</string><string name="pref_appearance_custom_theme_edit">बनाएं या संपादित करें</string><string name="pref_appearance_custom_theme_clear">साफ़ करें</string><string name="pref_appearance_custom_theme_save">सेव करें</string><string name="pref_appearance_custom_wallpaper_title">वॉलपेपर</string><string name="pref_appearance_custom_wallpaper_summary">ब्राउज़र सामग्री और ऊपरी बार के पीछे पूरी स्क्रीन पर चित्र दिखाएं</string>  <string name="pref_appearance_custom_wallpaper_home_preview">होम प्रीव्यू</string>
+  <string name="pref_appearance_custom_wallpaper_title">वॉलपेपर</string><string name="pref_appearance_custom_wallpaper_summary">ब्राउज़र सामग्री और ऊपरी बार के पीछे पूरी स्क्रीन पर चित्र दिखाएं</string>  <string name="pref_appearance_custom_wallpaper_home_preview">होम प्रीव्यू</string>
   <string name="pref_appearance_custom_wallpaper_home_preview_close">बंद करने के लिए कहीं भी टैप करें</string>
   <string name="wallpaper_aspect_device">डिवाइस</string>
   <string name="wallpaper_presets_label">वॉलपेपर</string>
@@ -1977,15 +1978,8 @@
   <string name="pref_appearance_custom_wallpaper_preview_locked">प्रीव्यू लॉक है</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">प्रीव्यू अनलॉक है</string>
   <string name="pref_appearance_custom_wallpaper_crop_title">वॉलपेपर समायोजित करें</string><string name="pref_appearance_custom_wallpaper_zoom">ज़ूम</string><string name="pref_appearance_custom_wallpaper_horizontal">क्षैतिज स्थिति</string><string name="pref_appearance_custom_wallpaper_vertical">ऊर्ध्वाधर स्थिति</string><string name="pref_appearance_custom_wallpaper_save">वॉलपेपर सेव करें</string>
-  <string name="pref_appearance_custom_theme_new">नई कस्टम थीम</string>
-  <string name="pref_appearance_custom_theme_edit_title">कस्टम थीम संपादित करें</string>
-  <string name="pref_appearance_custom_theme_preview">पूर्वावलोकन</string>
-  <string name="pref_appearance_custom_theme_name_required">थीम का नाम दर्ज करें</string>
-  <string name="pref_appearance_custom_theme_name_duplicate">इस नाम की थीम पहले से मौजूद है</string>
-  <string name="pref_appearance_custom_theme_hex_invalid">#6750A4 जैसा हेक्स रंग उपयोग करें</string>
   <string name="pref_appearance_custom_wallpaper_gesture_hint">स्थान बदलने के लिए खींचें। ज़ूम करने के लिए पिंच करें।</string>
   <string name="pref_appearance_custom_wallpaper_reset">रीसेट</string>
-  <string name="pref_appearance_custom_theme_light_secondary">हल्का द्वितीयक रंग</string><string name="pref_appearance_custom_theme_dark_secondary">गहरा द्वितीयक रंग</string><string name="pref_appearance_custom_theme_light_tertiary">हल्का तृतीयक रंग</string><string name="pref_appearance_custom_theme_dark_tertiary">गहरा तृतीयक रंग</string>
   <string name="pref_appearance_custom_wallpaper_fit">फिट</string><string name="pref_appearance_custom_wallpaper_fill">भरें</string><string name="pref_appearance_custom_wallpaper_replace_action">बदलें</string>  <string name="pref_appearance_custom_wallpaper_use_colors">वॉलपेपर के रंग इस्तेमाल करें</string>
   <string name="pref_appearance_custom_wallpaper_use_colors_summary">इस वॉलपेपर के रंगों से ऐप थीम बनाएं</string>
   <string name="pref_appearance_custom_wallpaper_colors_failed">इस वॉलपेपर से रंग नहीं निकाले जा सके</string>
@@ -3204,61 +3198,6 @@
   <string name="pref_action_open_dialog">संवाद खोलें</string>
   <string name="pref_persistent_status_progress_line">प्लेबैक प्रगति की पतली रेखा</string>
 
-  <string name="pref_appearance_custom_theme_base">किसी थीम से शुरू करें</string>
-  <string name="pref_appearance_custom_theme_light_palette">हल्का रंग-पैलेट</string>
-  <string name="pref_appearance_custom_theme_dark_palette">गहरा रंग-पैलेट</string>
-  <string name="pref_appearance_custom_theme_background">पृष्ठभूमि</string>
-  <string name="pref_appearance_custom_theme_advanced">उन्नत रंग</string>
-  <string name="pref_appearance_custom_theme_reset_color">रंग रीसेट करें</string>
-  <string name="pref_appearance_custom_theme_reset_all">अलग-अलग रंग रीसेट करें</string>
-  <string name="pref_appearance_custom_theme_amoled_preview">AMOLED</string>
-  <string name="theme_color_on_primary">मुख्य एक्सेंट पर पाठ</string>
-  <string name="theme_color_primary_container">मुख्य बटन का भराव</string>
-  <string name="theme_color_on_primary_container">मुख्य बटन के भराव पर पाठ</string>
-  <string name="theme_color_on_secondary">दूसरे एक्सेंट पर पाठ</string>
-  <string name="theme_color_secondary_container">दूसरे बटन का भराव</string>
-  <string name="theme_color_on_secondary_container">दूसरे बटन के भराव पर पाठ</string>
-  <string name="theme_color_on_tertiary">उभारने वाले एक्सेंट पर पाठ</string>
-  <string name="theme_color_tertiary_container">उभारने वाले बटन का भराव</string>
-  <string name="theme_color_on_tertiary_container">उभारने वाले बटन के भराव पर पाठ</string>
-  <string name="theme_color_surface">पेज की पृष्ठभूमि</string>
-  <string name="theme_color_on_surface">पाठ और आइकन</string>
-  <string name="theme_color_on_background">पृष्ठभूमि का पाठ</string>
-  <string name="theme_color_surface_variant">दूसरे पैनल का भराव</string>
-  <string name="theme_color_on_surface_variant">दूसरे पैनलों पर पाठ</string>
-  <string name="theme_color_surface_dim">मंद पृष्ठभूमियाँ</string>
-  <string name="theme_color_surface_bright">चमकीली पृष्ठभूमियाँ</string>
-  <string name="theme_color_surface_container_lowest">समतल पैनल का भराव</string>
-  <string name="theme_color_surface_container_low">हल्के उभरे पैनल का भराव</string>
-  <string name="theme_color_surface_container">पैनल का भराव</string>
-  <string name="theme_color_surface_container_high">उभरे पैनल का भराव</string>
-  <string name="theme_color_surface_container_highest">तैरते पैनल का भराव</string>
-  <string name="theme_color_outline">किनारे</string>
-  <string name="theme_color_outline_variant">हल्के किनारे</string>
-  <string name="theme_color_surface_tint">पैनल की रंगत</string>
-  <string name="theme_color_inverse_surface">विपरीत रंग वाले पैनल का भराव</string>
-  <string name="theme_color_inverse_on_surface">विपरीत रंग वाले पैनलों पर पाठ</string>
-  <string name="theme_color_inverse_primary">विपरीत एक्सेंट</string>
-  <string name="theme_color_scrim">ऊपरी परत की छाया</string>
-  <string name="theme_color_error">त्रुटि का एक्सेंट</string>
-  <string name="theme_color_on_error">त्रुटि के एक्सेंट पर पाठ</string>
-  <string name="theme_color_error_container">त्रुटि पैनल का भराव</string>
-  <string name="theme_color_on_error_container">त्रुटि पैनलों पर पाठ</string>
-  <string name="theme_color_primary_fixed">सौम्य मुख्य एक्सेंट</string>
-  <string name="theme_color_primary_fixed_dim">मंद सौम्य मुख्य एक्सेंट</string>
-  <string name="theme_color_on_primary_fixed">सौम्य मुख्य एक्सेंट पर पाठ</string>
-  <string name="theme_color_on_primary_fixed_variant">सौम्य मुख्य एक्सेंट पर मंद पाठ</string>
-  <string name="theme_color_secondary_fixed">सौम्य दूसरा एक्सेंट</string>
-  <string name="theme_color_secondary_fixed_dim">मंद सौम्य दूसरा एक्सेंट</string>
-  <string name="theme_color_on_secondary_fixed">सौम्य दूसरे एक्सेंट पर पाठ</string>
-  <string name="theme_color_on_secondary_fixed_variant">सौम्य दूसरे एक्सेंट पर मंद पाठ</string>
-  <string name="theme_color_tertiary_fixed">सौम्य उभारने वाला एक्सेंट</string>
-  <string name="theme_color_tertiary_fixed_dim">मंद सौम्य उभारने वाला एक्सेंट</string>
-  <string name="theme_color_on_tertiary_fixed">सौम्य उभारने वाले एक्सेंट पर पाठ</string>
-  <string name="theme_color_on_tertiary_fixed_variant">सौम्य उभारने वाले एक्सेंट पर मंद पाठ</string>
-  <string name="theme_color_primary">मुख्य एक्सेंट</string>
-  <string name="theme_color_secondary">दूसरा एक्सेंट</string>
-  <string name="theme_color_tertiary">उभारने वाला एक्सेंट</string>
   <string name="permission_video_access_summary">Downloads, Movies और DCIM के वीडियो तक पहुँच देता है।</string>
   <string name="permission_media_access_summary">सहेजी गई वीडियो और ऑडियो फ़ाइल तक पहुँच देता है।</string>
   <string name="pref_audio_passthrough_summary">सराउंड ऑडियो बिना डिकोडिंग या इफ़ेक्ट के रिसीवर को भेजें।</string>

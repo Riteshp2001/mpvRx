@@ -71,7 +71,6 @@ fun ThemePreviewCard(
   isSelected: Boolean,
   onClick: (Offset) -> Unit,
   modifier: Modifier = Modifier,
-  actionOverlay: (@Composable () -> Unit)? = null,
   enabled: Boolean = true,
 ) {
   var cardCenter by remember { mutableStateOf(Offset.Zero) }
@@ -216,11 +215,6 @@ fun ThemePreviewCard(
                 .clip(CircleShape)
                 .background(colorScheme.secondary),
           )
-        }
-      }
-      actionOverlay?.let { overlay ->
-        Box(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-          overlay()
         }
       }
       if (isSelected) {
