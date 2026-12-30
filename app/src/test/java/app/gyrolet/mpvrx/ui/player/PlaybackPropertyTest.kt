@@ -78,6 +78,31 @@ class PlaybackPropertyTest {
   }
 
   @Test
+  fun descriptorLoadUsesFileTitleWithoutOverridingNativeConfiguration() {
+    assertEquals("first, café.mp4", descriptorLoadTitle("fd://152", "first, café.mp4", null, false))
+    assertEquals("second.mp3", descriptorLoadTitle("fd://153", "second.mp3", null, false))
+    assertEquals("1917", descriptorLoadTitle("fd://154", "1917", null, false))
+    assertNull(descriptorLoadTitle("fd://152", "first.mp4", "Custom title", false))
+    assertNull(descriptorLoadTitle("fd://152", "first.mp4", null, true))
+    assertNull(descriptorLoadTitle("fd://152", null, null, false))
+    assertNull(descriptorLoadTitle("fd://152", "fd://152", null, false))
+    assertNull(descriptorLoadTitle("https://example.com/live", "Station", null, false))
+    assertNull(descriptorLoadTitle("/sdcard/first.mp4", "first.mp4", null, false))
+  }
+
+  @Test
+  fun defaultMpvTitleDoesNotOverrideFilenameDuringOptionSubscription() {
+    val stock = "\${media-title}"
+    assertNull(customMediaTitleFormat(stock, null))
+    assertNull(customMediaTitleFormat(null, stock))
+    assertNull(customMediaTitleFormat(stock, stock))
+    assertNull(customMediaTitleFormat("", stock))
+    assertEquals("My custom title", customMediaTitleFormat("My custom title", stock))
+    val custom = "Episode: \${media-title}"
+    assertEquals(custom, customMediaTitleFormat(custom, stock))
+  }
+
+  @Test
   fun workerAndCoreInitializationRegisterSynchronously() {
     for ((onMain, ownsLock) in listOf(false to false, false to true, true to true)) {
       var called = false

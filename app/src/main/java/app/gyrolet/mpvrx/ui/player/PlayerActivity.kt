@@ -5868,7 +5868,7 @@ class PlayerActivity :
 
     if (shouldForceCurrentMediaTitle()) {
       val preferredTitle = getPreferredCurrentTitle()
-      PlaybackSession.setPropertyString("force-media-title", preferredTitle)
+      PlaybackSession.setFileMediaTitle(loadGeneration, preferredTitle)
       viewModel.setMediaTitle(preferredTitle)
     }
 
@@ -6049,7 +6049,7 @@ class PlayerActivity :
           // Update MPV title
           withContext(Dispatchers.Main) {
             if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return@withContext
-            PlaybackSession.setPropertyString("force-media-title", betterFilename)
+            PlaybackSession.setFileMediaTitle(loadGeneration, betterFilename)
             viewModel.setMediaTitle(betterFilename)
 
             // Update media session
@@ -9136,7 +9136,7 @@ class PlayerActivity :
       getPlaylistItemByIndex(index)?.fileName?.isNotBlank() == true ||
         !(uri.toString().lowercase().contains(".m3u8") || uri.toString().lowercase().contains(".m3u"))
     if (shouldForceTitle) {
-      PlaybackSession.setPropertyString("force-media-title", fileName)
+      // Native title is scoped to loadfile/FILE_LOADED, not the outgoing native core.
       viewModel.setMediaTitle(fileName)
     }
 

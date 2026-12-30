@@ -590,6 +590,8 @@ object PlaybackSession : MPVLib.EventObserver {
   private var embedFallbackPreviousDolbyOutput: String? = null
   private var forcedGpuFailureHwdec: String? = null
   private var defaultUserAgent: String? = null
+  private var configuredMediaTitle: String? = null
+  private var appFileMediaTitle: String? = null
   private var pendingPositionRestoreGeneration = 0L
   private var pendingPositionRestoreOverride: Pair<Long, PlaybackPositionRestoreOverride>? = null
   private var shutdownPositionRestore: Pair<String, PlaybackPositionRestoreOverride>? = null
@@ -724,6 +726,9 @@ object PlaybackSession : MPVLib.EventObserver {
         MPVLib.setPropertyString("referrer", "")
         MPVLib.command("load-config-file", configPath)
         captureHttpDefaultsLocked()
+        if (appFileMediaTitle == null || MPVLib.getPropertyString("force-media-title") != appFileMediaTitle) {
+          configuredMediaTitle = MPVLib.getPropertyString("force-media-title")?.takeIf { it.isNotBlank() }
+        }
         true
       }.onFailure { error ->
         Log.e(TAG, "Failed to reload mpv.conf", error)
@@ -860,6 +865,8 @@ object PlaybackSession : MPVLib.EventObserver {
           // Preserve the effective default after mpv.conf has been parsed. Per-media request
           // headers may temporarily override it, but must not leak into the next item.
           captureHttpDefaultsLocked()
+          configuredMediaTitle = MPVLib.getPropertyString("force-media-title")?.takeIf { it.isNotBlank() }
+          appFileMediaTitle = null
           postInitOptions()
           MPVLib
             .getPropertyString("vo")
@@ -2792,6 +2799,7 @@ object PlaybackSession : MPVLib.EventObserver {
         )
       }
       clearFileScopedPropertiesLocked()
+      propString.emit("media-title", resolvedItem.title?.takeIf { it.isNotBlank() })
       // URL-specific headers are request metadata, not a global mpv preference. Always apply the
       // media UA, then restore the post-mpv.conf default for a headerless item. Both writes are
       // skipped when the value already matches what is applied, so a local file after another
@@ -2815,7 +2823,15 @@ object PlaybackSession : MPVLib.EventObserver {
         MPVLib.setPropertyString("http-header-fields", nextHttpHeaders)
         appliedHttpHeaderFields = nextHttpHeaders
       }
-      MPVLib.setPropertyString("force-media-title", "")
+      // The next content descriptor no longer contains the filename; bind its title to the
+      // same file-specific loadfile options, not a global option written by another generation.
+      appFileMediaTitle =
+        descriptorLoadTitle(
+          playableUri,
+          resolvedItem.title,
+          configuredMediaTitle,
+          MpvConfigOverridePolicy.isOwnedByMpvConf("force-media-title"),
+        )
       MPVLib.setPropertyString("user-data/mpvrx/original-path", smbPath ?: resolvedItem.originalUri)
 
       if (!rendererOutputReady) {
@@ -2839,6 +2855,7 @@ object PlaybackSession : MPVLib.EventObserver {
 
       val loadOptions =
         buildList {
+          appFileMediaTitle?.let { add("force-media-title=%${it.toByteArray(Charsets.UTF_8).size}%$it") }
           if (!continuesCrossfade) add("pause=yes")
           add(
             if (selectVideoForNewFile &&
@@ -3920,7 +3937,25 @@ object PlaybackSession : MPVLib.EventObserver {
       nextPaused
     }
 
+  /** Set a discovered display title only for the current loaded file, preserving user config. */
+  internal fun setFileMediaTitle(expectedGeneration: Long, title: String) {
+    if (title.isBlank() || MpvConfigOverridePolicy.isOwnedByMpvConf("force-media-title")) return
+    withCore(Unit) {
+      if (_state.value.generation != expectedGeneration || loadedGeneration != expectedGeneration) return@withCore
+      val currentTitle = MPVLib.getPropertyString("force-media-title")
+      if (!configuredMediaTitle.isNullOrBlank() ||
+        (!currentTitle.isNullOrBlank() && currentTitle != appFileMediaTitle)
+      ) return@withCore
+      if (currentTitle != title) MPVLib.setPropertyString("file-local-options/force-media-title", title)
+      appFileMediaTitle = title
+    }
+  }
+
   fun getPropertyString(property: String): String? {
+    if (property == "media-title" && !isFileMetadataReady()) {
+      val current = _state.value
+      return current.currentItem?.title?.takeIf { current.phase == PlaybackPhase.LOADING && it.isNotBlank() }
+    }
     val fileMetadata = isFileMetadataProperty(property)
     if (fileMetadata && !isFileMetadataReady()) return null
     cachedPropertyOnMain(propString, property)?.let { return it }
@@ -4324,6 +4359,7 @@ object PlaybackSession : MPVLib.EventObserver {
   }
 
   override fun eventProperty(property: String) {
+    if (property == "media-title" && !isFileMetadataReady()) return
     propBoolean.emit(property, null)
     propString.emit(property, null)
     if (property == "time-pos") cachedTimelinePositionSeconds = null
@@ -4385,6 +4421,8 @@ object PlaybackSession : MPVLib.EventObserver {
       // Core-owned command: never forward to an Activity, which could handle/clear it twice.
       return
     }
+    // libmpv can emit the descriptor's integer name, or the outgoing title, before FILE_LOADED.
+    if (property == "media-title" && !isFileMetadataReady()) return
     // A load may deliver outgoing tags before FILE_LOADED. The current file's observed
     // tags are explicitly refreshed there, including null for unavailable tags.
     if (!isFileMetadataProperty(property) || isFileMetadataReady()) {
@@ -4467,6 +4505,15 @@ object PlaybackSession : MPVLib.EventObserver {
             // Even if mpv coalesced or skipped a property notification, every subscribed tag
             // now reflects this file (including absent fields). No extra metadata/file probe.
             propString.refreshMatching(::isFileMetadataProperty) { MPVLib.getPropertyString(it) }
+            // Refresh explicitly because a suppressed during-load change may not notify again.
+            val loadedTitle = MPVLib.getPropertyString("media-title")?.takeIf { it.isNotBlank() }
+              ?: current.currentItem?.title
+            propString.emit("media-title", loadedTitle)
+            loadedTitle?.let { title ->
+              observerSnapshot().forEach { observer ->
+                val _ = runCatching { observer.eventProperty("media-title", title) }
+              }
+            }
             pendingEofSeekGeneration = null
             loadedPlaybackItem = current.currentItem
             applyAudioVolumeLimitLocked(loadedItemIsAudioOnlyLocked(current.currentItem))
@@ -4769,6 +4816,7 @@ object PlaybackSession : MPVLib.EventObserver {
     // A tag which is absent in the next file may never send another available-value event.
     // Keep the subscribed flows, but never carry a song's metadata into a different file.
     propString.clearMatching(::isFileMetadataProperty)
+    propString.emit("media-title", null)
     cachedTimelinePositionSeconds = null
     TIMELINE_PROPERTIES.forEach { property ->
       propInt.emit(property, null)
