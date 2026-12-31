@@ -1,5 +1,8 @@
 package app.gyrolet.mpvrx.ui.preferences.components
 
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,7 +98,15 @@ fun AppSliderPreference(
             )
             if (valueText != null) {
               Box(Modifier.padding(start = LocalPreferenceTheme.current.horizontalSpacing)) {
-                valueText()
+                Surface(
+                  shape = MaterialTheme.shapes.medium,
+                  color = MaterialTheme.colorScheme.secondaryContainer,
+                  contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                  Box(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    valueText()
+                  }
+                }
               }
             }
           }

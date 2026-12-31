@@ -2,7 +2,6 @@ package app.gyrolet.mpvrx.presentation.components
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,8 +63,8 @@ private fun appInputShape(
   LocalAppInputShape.current?.let { return it }
   val focused by interactionSource.collectIsFocusedAsState()
   val corner by animateDpAsState(
-    targetValue = if (focused) 16.dp else 24.dp,
-    animationSpec = if (AppMotion.shouldReduceMotion()) snap() else tween(200),
+    targetValue = if (focused) 12.dp else 20.dp,
+    animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Spatial.SnappyDp,
     label = "input_field_corner",
   )
   return RoundedCornerShape(corner)

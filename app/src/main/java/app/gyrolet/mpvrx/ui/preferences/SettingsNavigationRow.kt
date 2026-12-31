@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -96,7 +98,7 @@ internal fun SettingsNavigationRow(
   ) {
     if (icon != null) {
       Surface(
-        shape = MaterialTheme.shapes.largeIncreased,
+        shape = AppShapeScale.full,
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
       ) {
@@ -115,7 +117,7 @@ internal fun SettingsNavigationRow(
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
-        maxLines = 2,
+        maxLines = if (LocalDensity.current.fontScale > 1f) 4 else 2,
         overflow = TextOverflow.Ellipsis,
       )
       if (summary != null) {

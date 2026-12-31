@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences.components
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -188,7 +189,9 @@ fun SwitchPreference(
             .padding(end = if (compact) 12.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
       ) {
-        ProvideTextStyle(value = titleStyle) {
+        val resolvedTitleStyle =
+          if (value && canChange) titleStyle.copy(fontWeight = FontWeight.Bold) else titleStyle
+        ProvideTextStyle(value = resolvedTitleStyle) {
           title()
         }
         if (effectiveSummary != null) {
