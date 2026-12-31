@@ -727,6 +727,7 @@ open class PlayerActivity :
     val initialLightBars = initialAudio && !isAppDarkMode()
     applyEdgeToEdge(isDarkBars = !initialLightBars, isAudio = initialAudio)
     super.onCreate(savedInstanceState)
+    window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
     if (HyperOsDotHandle.redirectIfNeeded(this)) {
       return
     }
