@@ -126,6 +126,7 @@ import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
 import app.gyrolet.mpvrx.ui.torrent.torrentSelectionActivityClass
 import app.gyrolet.mpvrx.ui.tv.startForResultOrToast
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
+import app.gyrolet.mpvrx.utils.device.HyperOsDotHandle
 import app.gyrolet.mpvrx.utils.enableEdgeToEdgeCompat
 import app.gyrolet.mpvrx.utils.device.VulkanCapabilities
 import app.gyrolet.mpvrx.utils.device.appUiScaleOverrideConfiguration
@@ -219,7 +220,7 @@ private object PlayerMonotonicFrameClock : MonotonicFrameClock {
  * @see MediaPlaybackService for background playback functionality
  */
 @Suppress("TooManyFunctions", "LargeClass")
-class PlayerActivity :
+open class PlayerActivity :
   AppCompatActivity(),
   PlayerHost {
   // ==================== ViewModels and Bindings ====================
@@ -723,6 +724,9 @@ class PlayerActivity :
     val initialLightBars = initialAudio && !isAppDarkMode()
     applyEdgeToEdge(isDarkBars = !initialLightBars, isAudio = initialAudio)
     super.onCreate(savedInstanceState)
+    if (HyperOsDotHandle.redirectIfNeeded(this)) {
+      return
+    }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
       applyLegacySystemBars(
         showStatus = initialAudio,

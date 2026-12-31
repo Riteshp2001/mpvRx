@@ -18,6 +18,8 @@ object DeviceFormFactor {
 
   @Volatile private var cachedPictureInPictureFeature: Boolean? = null
 
+  @Volatile private var cachedMiuiOrHyperOs: Boolean? = null
+
   // TV PiP is reserved for communication, smart-home, health and ticker use cases,
   // not media playback. Ignore a restored phone PiP preference on a television.
   fun supportsPlaybackPictureInPicture(context: Context): Boolean {
@@ -46,4 +48,29 @@ object DeviceFormFactor {
       }
     }
   }
+
+  fun isMiuiOrHyperOs(): Boolean {
+    cachedMiuiOrHyperOs?.let { return it }
+    return synchronized(this) {
+      cachedMiuiOrHyperOs ?: run {
+        val detected =
+          runCatching {
+            val systemProperties = Class.forName("android.os.SystemProperties")
+            val get = systemProperties.getMethod("get", String::class.java)
+            val hyperOsVersion = get.invoke(null, "ro.mi.os.version.name") as? String
+            val miuiVersion = get.invoke(null, "ro.miui.ui.version.name") as? String
+            hyperOsVersion?.isNotBlank() == true || miuiVersion?.isNotBlank() == true
+          }.getOrDefault(false)
+        cachedMiuiOrHyperOs = detected
+        detected
+      }
+    }
+  }
+
+  fun isTablet(context: Context): Boolean {
+    if (isTelevision(context)) return false
+    return context.resources.configuration.smallestScreenWidthDp >= 600
+  }
+
+  fun isMiuiOrHyperOsTablet(context: Context): Boolean = isMiuiOrHyperOs() && isTablet(context)
 }
