@@ -11,6 +11,7 @@
 
 package app.gyrolet.mpvrx.presentation.components
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.runtime.DisposableEffect
 import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
 
@@ -56,7 +57,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -487,10 +487,10 @@ fun PlayerSheetDragHandle(
   ) {
     Box(
       Modifier
-        .size(width = 34.dp, height = 4.dp)
+        .size(width = 40.dp, height = 4.dp)
         .background(
-          if (visible) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f) else Color.Transparent,
-          RoundedCornerShape(2.dp),
+          if (visible) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f) else Color.Transparent,
+          AppShapeScale.full,
         ),
     )
   }
@@ -557,7 +557,7 @@ fun PlayerSheetHeader(
             if (subtitle != null) {
               Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

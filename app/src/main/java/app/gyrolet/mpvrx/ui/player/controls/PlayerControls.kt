@@ -2156,6 +2156,7 @@ fun PlayerControls(
                           .tvFocusHighlight(CircleShape),
                       color = playerButtonContentColor(),
                       buttonSize = playPauseSize,
+                      emphasizeShape = paused == false,
                       horizontalPadding = 0.dp,
                     ) {
                       AnimatedPlayPauseIcon(
@@ -2216,6 +2217,7 @@ fun PlayerControls(
                         .tvFocusHighlight(CircleShape),
                     color = playerButtonContentColor(),
                     buttonSize = playPauseSize,
+                    emphasizeShape = paused == false,
                     horizontalPadding = 0.dp,
                   ) {
                     AnimatedPlayPauseIcon(

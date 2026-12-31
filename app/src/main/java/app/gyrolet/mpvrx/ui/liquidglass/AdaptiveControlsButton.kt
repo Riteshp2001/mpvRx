@@ -176,6 +176,8 @@ fun AdaptiveControlsContainer(
   enabled: Boolean = true,
   onLongClickLabel: String? = null,
   active: Boolean? = null,
+  // Playback state changes the silhouette without exposing a selectable toggle.
+  emphasizeShape: Boolean? = active,
   content: @Composable RowScope.() -> Unit,
 ) {
   val liquidGlassEnabled = liquidGlassActive()
@@ -211,7 +213,7 @@ fun AdaptiveControlsContainer(
   val renderLiquidGlass = liquidGlassEnabled && useGlass && !borderless
   val buttonShape =
     rememberPlayerControlShape(
-      active,
+      emphasizeShape,
       if (horizontalPadding != null && horizontalPadding > 0.dp) Capsule() else CircleShape,
     )
   // Above the default level the glass tint thickens toward opaque; below it the whole glass fades.
