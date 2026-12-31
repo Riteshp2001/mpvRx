@@ -1394,8 +1394,6 @@ object PlaybackSession : MPVLib.EventObserver {
     val trackCount = MPVLib.getPropertyInt("track-list/count") ?: return false
     for (index in 0 until trackCount) {
       if (MPVLib.getPropertyInt("track-list/$index/id") != vid) continue
-      // Audio and video tracks can both have ID 1.
-      if (MPVLib.getPropertyString("track-list/$index/type") != "video") continue
       if (MPVLib.getPropertyBoolean("track-list/$index/image") == true) return false
       val codec = MPVLib.getPropertyString("track-list/$index/codec")?.lowercase()
       if (codec != "vp9" && codec != "vp09") return false
@@ -2445,7 +2443,6 @@ object PlaybackSession : MPVLib.EventObserver {
       val selectVideoForNewFile = videoSelection == PlaybackVideoSelection.IMMEDIATE
       val deferVideoSelectionUntilSurface =
         selectVideoForNewFile && !rendererOutputReady
-      val initialPosition = initialPositionSeconds?.takeIf { it.isFinite() && it > 0.0 }
       // MPV's ytdl_hook checks options/vid during extraction. Passing vid=no while the
       // Surface is pending makes yt-dlp request bestaudio only; restoring vid later cannot
       // recover the video formats that were never extracted. Preserve video selection for
@@ -2465,6 +2462,7 @@ object PlaybackSession : MPVLib.EventObserver {
       suspendedVideoTrack = null
       pausedSurfacePosition = null
       desiredPaused = positionRestoreOverride?.paused ?: false
+      val initialPosition = initialPositionSeconds?.takeIf { it.isFinite() && it > 0.0 }
 
       // The end of the song that just ended still plays: mpv held it back for --audio-crossfade-next
       // and crossfades it into this song, so this transition is neither muted nor paused. (Once
@@ -2582,19 +2580,6 @@ object PlaybackSession : MPVLib.EventObserver {
             },
           )
           initialPosition?.let { add("start=$it") }
-          // Keep copy-back local to this load so switching files restores the user's decoder.
-          if (android.os.Build.DEVICE == "munch" &&
-            !MpvConfigOverridePolicy.isOwnedByMpvConf("hwdec") &&
-            WebmDecoderPolicy.useCopyBack(
-              desiredVideoOutput,
-              MPVLib.getPropertyString("hwdec"),
-              resolvedItem.mimeType,
-              playableUri, resolvedItem.originalUri, resolvedItem.title,
-            )
-          ) {
-            add("hwdec=mediacodec-copy")
-            Log.i(TAG, "WebM on munch: using MediaCodec copy-back for generation=$generation")
-          }
           cueSheet?.path?.let { add("chapters-file=%${it.toByteArray().size}%$it") }
           // Keep ordinary files on mpv's fast path. Only files with no indexed duration need
           // bounded stream probing; loadfile scopes these options to the current file.
@@ -4848,8 +4833,6 @@ object PlaybackSession : MPVLib.EventObserver {
     if (!rendererOutputReady || !current.surfaceAttached || loadedGeneration != current.generation) return
     MPVLib.setPropertyString("vid", "auto")
     deferredVideoSelectionGeneration = null
-    // FILE_LOADED may have run with vid=no during a Surface handoff.
-    if (decodeFailureRecoveredGeneration != current.generation) applyVp9ProfileHwdecGuardLocked()
   }
 
   /**
