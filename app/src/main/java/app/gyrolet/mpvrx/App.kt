@@ -198,6 +198,13 @@ class App :
       getKoin().get<DecoderPreferences>().useVulkan.set(false)
     }
     val advancedPreferences = getKoin().get<AdvancedPreferences>()
+    AppLogging.setAppLoggingEnabled(advancedPreferences.appLoggingEnabled.get())
+    applicationScope.launch {
+      advancedPreferences.appLoggingEnabled
+        .changes()
+        .distinctUntilChanged()
+        .collect { AppLogging.setAppLoggingEnabled(it) }
+    }
     applicationScope.launch {
       advancedPreferences.debugLogSizeMb
         .changes()
