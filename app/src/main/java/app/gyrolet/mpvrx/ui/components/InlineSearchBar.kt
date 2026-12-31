@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.WindowInsets
@@ -89,7 +90,7 @@ fun InlineSearchBar(
   Surface(
     modifier = Modifier.windowInsetsPadding(windowInsets).then(modifier),
     shape = shape,
-    color = containerColor ?: SearchBarDefaults.colors().containerColor,
+    color = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
     tonalElevation = tonalElevation,
     shadowElevation = shadowElevation,
   ) {
