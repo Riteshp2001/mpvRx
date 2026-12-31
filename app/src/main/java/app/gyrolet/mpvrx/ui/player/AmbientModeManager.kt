@@ -10,20 +10,24 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
- * Shader builder for the YouTube 2 ambient style (`//!HOOK OUTPUT`), adapted from mpvEx.
+ * Shader builder for the Halo ambient style (`//!HOOK OUTPUT`), adapted from mpvEx.
  */
 object AmbientModeManager {
-  private fun glslFloat(value: Double): String {
-    val normalized = if (abs(value) < 0.0000005) 0.0 else value
+  private fun glslFloat(
+    value: Double,
+    fallback: Double = 0.0,
+  ): String {
+    val finite = if (value.isFinite()) value else fallback
+    val normalized = if (abs(finite) < 0.0000005) 0.0 else finite
     val formatted =
       String.format(Locale.US, "%.8f", normalized).trimEnd('0').trimEnd('.')
     return if (formatted.contains('.')) formatted else "$formatted.0"
   }
 
   /**
-   * Builds a YouTube-style ambient GLSL shader using spatially fixed 4-quadrant sampling
+   * Builds a smooth ambient GLSL shader using spatially fixed 4-quadrant sampling
    * (8 bilinear fetches total, 2 per quadrant) with smoothstep interpolation, early distance
-   * culling, highp precision throughout, and screen-space IGN debanding.
+   * culling, highp precision throughout, gamut-safe clamping, and screen-space IGN debanding.
    */
   fun buildAmbientShader(
     sx: Double,
@@ -35,18 +39,20 @@ object AmbientModeManager {
     intensity: Float = 0.30f,
     fadeCurve: Float = 2.5f,
   ): String {
-    val glslSx = glslFloat(sx)
-    val glslSy = glslFloat(sy)
-    val glslCx = glslFloat(cx)
-    val glslCy = glslFloat(cy)
-    val glslSatBoost = glslFloat(satBoost.toDouble())
-    val glslIntensity = glslFloat(intensity.toDouble())
-    val glslFadeCurve = glslFloat(fadeCurve.toDouble())
+    val safeSx = if (sx.isFinite() && sx > 0.0001) sx else 1.0
+    val safeSy = if (sy.isFinite() && sy > 0.0001) sy else 1.0
+    val glslSx = glslFloat(safeSx, fallback = 1.0)
+    val glslSy = glslFloat(safeSy, fallback = 1.0)
+    val glslCx = glslFloat(cx, fallback = 0.5)
+    val glslCy = glslFloat(cy, fallback = 0.5)
+    val glslSatBoost = glslFloat(satBoost.toDouble().coerceAtLeast(0.0), fallback = 1.3)
+    val glslIntensity = glslFloat(intensity.toDouble().coerceAtLeast(0.0), fallback = 0.30)
+    val glslFadeCurve = glslFloat(fadeCurve.toDouble().coerceAtLeast(0.0), fallback = 2.5)
 
     return """
 //!HOOK OUTPUT
 //!BIND HOOKED
-//!DESC YouTube-Style Ambient Mode (Smooth Dynamic Bilinear Field)
+//!DESC Halo Ambient Mode (Smooth Dynamic Bilinear Field)
 
 #ifndef GL_ES
 #define highp
@@ -65,12 +71,13 @@ highp float ign(highp vec2 p) {
 
 vec4 hook() {
     highp vec2 uv = HOOKED_pos;
+    highp vec2 safe_size = max(HOOKED_size, vec2(1.0));
     highp vec2 video_uv = (uv - vec2(CENTER_X, CENTER_Y)) * vec2(SCALE_X, SCALE_Y) + 0.5;
 
     // Return video pixel immediately if inside video bounds
     if (video_uv.x >= 0.0 && video_uv.x <= 1.0 &&
         video_uv.y >= 0.0 && video_uv.y <= 1.0) {
-        highp vec2 half_texel = vec2(0.5) / HOOKED_size;
+        highp vec2 half_texel = vec2(0.5) / safe_size;
         return HOOKED_tex(clamp(video_uv, half_texel, vec2(1.0) - half_texel));
     }
 
@@ -101,21 +108,21 @@ vec4 hook() {
     highp vec3 col_br = (HOOKED_tex(vec2(0.82, 0.80)).rgb +
                          HOOKED_tex(vec2(0.72, 0.72)).rgb) * 0.5;
 
-    // Smoothstep bilinear interpolation: both sides have separate dynamic colors with silky-smooth gradient
+    // Smoothstep bilinear interpolation: each quadrant contributes a smooth dynamic color gradient
     highp vec2 s = smoothstep(0.0, 1.0, edge_uv);
     highp vec3 col_top = mix(col_tl, col_tr, s.x);
     highp vec3 col_bot = mix(col_bl, col_br, s.x);
     highp vec3 avg_color = mix(col_top, col_bot, s.y);
 
-    // Boost saturation slightly for vibrant glow (YouTube ambient style)
+    // Boost saturation slightly while clamping to [0, 1] to avoid negative RGB on wide-gamut surfaces
     highp float luma = dot(avg_color, vec3(0.2126, 0.7152, 0.0722));
-    avg_color = mix(vec3(luma), avg_color, $glslSatBoost);
+    avg_color = clamp(mix(vec3(luma), avg_color, $glslSatBoost), 0.0, 1.0);
 
     // Scale brightness and exponential falloff
     avg_color *= $glslIntensity * fade;
 
     // Debanding: high-precision screen-space dither noise to eliminate color banding
-    highp float dither = (ign(uv * HOOKED_size) - 0.5) * 0.004;
+    highp float dither = (ign(uv * safe_size) - 0.5) * 0.004;
     avg_color = clamp(avg_color + dither, 0.0, 1.0);
 
     return vec4(avg_color, 1.0);

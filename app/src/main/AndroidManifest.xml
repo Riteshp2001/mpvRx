@@ -1334,6 +1334,7 @@
 
         <activity
             android:name=".ui.player.PlayerActivity"
+            android:colorMode="wideColorGamut"
             android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true"
             android:autoRemoveFromRecents="true"
