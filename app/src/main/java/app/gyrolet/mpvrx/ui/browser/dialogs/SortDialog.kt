@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -807,7 +808,7 @@ private fun RoundedCheckbox(
         .size(20.dp)
         .graphicsLayer {
           if (!enabled) alpha = disabledAlpha
-        }.background(animatedBgColor, CircleShape)
+        }.drawBehind { drawCircle(animatedBgColor) }
         .border(2.dp, animatedBorderColor, CircleShape)
         .then(interactionModifier),
     contentAlignment = Alignment.Center,

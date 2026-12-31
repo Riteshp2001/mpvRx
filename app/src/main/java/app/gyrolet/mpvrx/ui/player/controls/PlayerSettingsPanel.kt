@@ -487,7 +487,10 @@ private fun SettingsPanelHome(
               }
             }
           } else {
-            itemsIndexed(categories) { index, category ->
+            itemsIndexed(
+              items = categories,
+              key = { _, category -> category.screen::class.qualifiedName ?: category.title },
+            ) { index, category ->
               Surface(
                 onClick = {
                   showScreen(category.screen)
