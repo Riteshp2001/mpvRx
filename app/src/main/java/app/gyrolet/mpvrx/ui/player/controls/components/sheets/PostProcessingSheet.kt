@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -164,6 +167,10 @@ fun PostProcessingSheet(
 
         PostProcessingPreset.WhiteBalance -> {
           WhiteBalanceSection(params, viewModel::updatePostProcessingParams)
+        }
+
+        PostProcessingPreset.ColorTemperature -> {
+          ColorTemperatureSection(params, viewModel::updatePostProcessingParams)
         }
 
         PostProcessingPreset.Film -> {
@@ -824,5 +831,105 @@ private fun WhiteBalanceSection(
       min = -100.0f,
       max = 100.0f,
     )
+  }
+}
+
+@Composable
+private fun ColorTemperatureSection(
+  params: PostProcessingParams,
+  onUpdate: (PostProcessingParams) -> Unit,
+) {
+  CollapsibleSection(title = stringResource(R.string.pp_preset_color_temperature)) {
+    Row(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = MaterialTheme.spacing.medium),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      val chipColors =
+        FilterChipDefaults.filterChipColors(
+          containerColor = playerSheetSelectionColor(false),
+          selectedContainerColor = playerSheetSelectionColor(true),
+          selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+      FilterChip(
+        selected = !params.ctAdvancedMode,
+        onClick = { if (params.ctAdvancedMode) onUpdate(params.copy(ctAdvancedMode = false)) },
+        label = { Text(stringResource(R.string.pp_ct_mode_normal)) },
+        colors = chipColors,
+      )
+      FilterChip(
+        selected = params.ctAdvancedMode,
+        onClick = { if (!params.ctAdvancedMode) onUpdate(params.copy(ctAdvancedMode = true)) },
+        label = { Text(stringResource(R.string.pp_ct_mode_advanced)) },
+        colors = chipColors,
+      )
+    }
+
+    SliderItem(
+      label = "Strength",
+      value = params.ctStrength,
+      valueText = "${(params.ctStrength * 100f).toInt()}%",
+      onChange = { onUpdate(params.copy(ctStrength = it)) },
+      min = 0.0f,
+      max = 1.0f,
+    )
+
+    if (!params.ctAdvancedMode) {
+      Text(
+        text = stringResource(R.string.pp_ct_normal_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
+      )
+    }
+
+    AnimatedVisibility(
+      visible = params.ctAdvancedMode,
+      enter =
+        expandVertically(
+          animationSpec =
+            spring(
+              dampingRatio = AppMotion.Spatial.Expressive.dampingRatio,
+              stiffness = AppMotion.Spatial.Expressive.stiffness,
+            ),
+        ) + fadeIn(animationSpec = spring(stiffness = AppMotion.Effect.Alpha.stiffness)),
+      exit =
+        shrinkVertically(
+          animationSpec =
+            spring(
+              dampingRatio = AppMotion.Spatial.Expressive.dampingRatio,
+              stiffness = AppMotion.Spatial.Expressive.stiffness,
+            ),
+        ) + fadeOut(animationSpec = spring(stiffness = AppMotion.Effect.Alpha.stiffness)),
+    ) {
+      Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+        SliderItem(
+          label = "Temperature",
+          value = params.ctTemperature,
+          valueText = String.format(Locale.US, "%.0f K", params.ctTemperature),
+          onChange = { onUpdate(params.copy(ctTemperature = it)) },
+          min = 4000.0f,
+          max = 9000.0f,
+        )
+        SliderItem(
+          label = "Tint",
+          value = params.ctTint,
+          valueText = formatVal(params.ctTint),
+          onChange = { onUpdate(params.copy(ctTint = it)) },
+          min = -2.0f,
+          max = 2.0f,
+        )
+        SliderItem(
+          label = "Skin Protection",
+          value = params.ctSkinProtect,
+          valueText = "${(params.ctSkinProtect * 100f).toInt()}%",
+          onChange = { onUpdate(params.copy(ctSkinProtect = it)) },
+          min = 0.0f,
+          max = 1.0f,
+        )
+      }
+    }
   }
 }

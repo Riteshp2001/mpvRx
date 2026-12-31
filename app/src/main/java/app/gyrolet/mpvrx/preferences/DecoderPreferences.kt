@@ -90,6 +90,7 @@ class DecoderPreferences(
 
   val brightnessFilter = preferenceStore.getInt("filter_brightness")
   val saturationFilter = preferenceStore.getInt("filter_saturation")
+  val perceptualSaturation = preferenceStore.getBoolean("filter_perceptual_saturation", true)
   val gammaFilter = preferenceStore.getInt("filter_gamma")
   val contrastFilter = preferenceStore.getInt("filter_contrast")
   val hueFilter = preferenceStore.getInt("filter_hue")

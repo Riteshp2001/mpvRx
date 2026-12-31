@@ -33,6 +33,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.data.network.client.NetworkMimeTypes
 import app.gyrolet.mpvrx.data.network.proxy.NetworkStreamingProxy
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
+import app.gyrolet.mpvrx.domain.color.PerceptualSaturationManager
 import app.gyrolet.mpvrx.domain.hdr.HdrToysManager
 import app.gyrolet.mpvrx.domain.lyrics.LyricsDraft
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
@@ -224,6 +225,7 @@ class PlayerViewModel(
   private val decoderPreferences: DecoderPreferences by inject()
   private val anime4kManager: Anime4KManager by inject()
   private val hdrToysManager: HdrToysManager by inject()
+  private val perceptualSaturationManager: PerceptualSaturationManager by inject()
   private val json: Json by inject()
   private val playbackBookmarkDao: app.gyrolet.mpvrx.database.dao.PlaybackBookmarkDao by inject()
   private val aiService: app.gyrolet.mpvrx.repository.ai.AiService by inject()
@@ -2776,6 +2778,8 @@ class PlayerViewModel(
    */
   @Volatile private var lastCompiledFxSpec: FxAmbientShaderSpec? = null
 
+  @Volatile private var lastCompiledStyle: AmbientStyle? = null
+
   /**
    * Latest device thermal headroom reading ([0f] = at thermal limit, [1f] = cool).
    * Sampled every 10 s by the thermal-monitor coroutine and used to cap the ambient
@@ -3041,7 +3045,14 @@ class PlayerViewModel(
     // which would otherwise manifest as dropped frames and accelerated battery drain.
     viewModelScope.launch(playbackStateDispatcher) {
       while (isActive) {
-        if (mpvCoreReadyState.value && paused == false) {
+        if (!hostedInBrowser &&
+          mpvCoreReadyState.value &&
+          paused == false &&
+          _isAmbientLifecycleActive.value &&
+          _isAmbientEnabled.value &&
+          _ambientStyle.value != AmbientStyle.YouTube &&
+          _ambientStyle.value != AmbientStyle.YouTube2
+        ) {
           val newHeadroom = ThermalMonitor.getHeadroom(appContext)
           if (kotlin.math.abs(newHeadroom - thermalHeadroom) > 0.08f) {
             thermalHeadroom = newHeadroom
@@ -8947,6 +8958,13 @@ class PlayerViewModel(
         // MPVView applies startup HDR after native configuration; transitions use the same reversible option state.
         applyHdrScreenOutputProperties(resolvedMode, hdrToysDisplayPeakNits(appContext), boostSdr, _hdrPreview.value)
         applyHdrToysMode(resolvedMode)
+        PerceptualSaturationController.syncRuntime(
+          decoderPreferences = decoderPreferences,
+          manager = perceptualSaturationManager,
+          hdrMode = resolvedMode,
+          boostSdrToHdr = boostSdr,
+          forceReorder = true,
+        )
         true
       }.onFailure { e ->
         Log.e(TAG, "Error applying HDR screen output: mode=$resolvedMode", e)
@@ -9030,8 +9048,31 @@ class PlayerViewModel(
    */
   fun restartHdrScreenOutputAndAmbientIfActive() {
     refreshHdrScreenOutputForCurrentVideo()
+    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.HDR_OUTPUT)) {
+      syncPerceptualSaturation(forceReorder = true)
+    }
     restartPostProcessingIfActive()
     restartAmbientIfActive()
+  }
+
+  /**
+   * Synchronizes the perceptual Oklab saturation GLSL shader and its uniform
+   * options with the current slider value and active video output colorimetry.
+   */
+  fun syncPerceptualSaturation(
+    saturationValue: Int = decoderPreferences.saturationFilter.get(),
+    forceReorder: Boolean = false,
+  ) {
+    PerceptualSaturationController.syncRuntime(
+      decoderPreferences = decoderPreferences,
+      manager = perceptualSaturationManager,
+      saturationValue = saturationValue,
+      forceReorder = forceReorder,
+      onShaderStructureChanged = {
+        restartPostProcessingIfActive()
+        restartAmbientIfActive()
+      },
+    )
   }
 
   private fun applyHdrToysMode(mode: HdrScreenMode) {
@@ -9155,7 +9196,7 @@ class PlayerViewModel(
         _ambientFadeCurve.value = playerPreferences.ambientMirrorFadeCurve.get()
         _ambientOpacity.value = playerPreferences.ambientMirrorOpacity.get()
       }
-      AmbientStyle.YouTube -> Unit
+      AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
     }
   }
 
@@ -9177,13 +9218,22 @@ class PlayerViewModel(
         appContext.getString(R.string.ambient_style_update, appContext.getString(style.titleRes)),
       )
     when (style) {
-      AmbientStyle.Glow, AmbientStyle.Ambilight, AmbientStyle.Cinema, AmbientStyle.Echo, AmbientStyle.Mirror -> {
+      AmbientStyle.Glow,
+      AmbientStyle.Ambilight,
+      AmbientStyle.Cinema,
+      AmbientStyle.Echo,
+      AmbientStyle.Mirror,
+      AmbientStyle.YouTube2,
+      -> {
         // Any shader-based mode: invalidate scale and spec caches so a fresh shader is compiled
         // for the new mode. Both lastCompiledSpec and lastCompiledFxSpec are cleared so
         // switching between Glow and Fx modes (or between Fx modes) never hits a stale shader cache.
-        lastAmbientGeometry = null
-        lastCompiledSpec = null
-        lastCompiledFxSpec = null
+        synchronized(ambientRenderLock) {
+          lastAmbientGeometry = null
+          lastCompiledSpec = null
+          lastCompiledFxSpec = null
+          lastCompiledStyle = null
+        }
         scheduleAmbientUpdate(0)
       }
       AmbientStyle.YouTube -> disableAmbientShader()
@@ -9201,13 +9251,25 @@ class PlayerViewModel(
   }
 
   private fun clearAmbientRenderState() {
-    synchronized(ambientRenderLock) {
-      if (!PlaybackSession.clearAmbientShader()) return@synchronized
-      ambientShaderFile?.delete()
-      ambientShaderFile = null
-      lastCompiledSpec = null
-      lastCompiledFxSpec = null
-      lastAmbientGeometry = null
+    val staleFile =
+      synchronized(ambientRenderLock) {
+        if (!PlaybackSession.clearAmbientShader()) return
+        val file = ambientShaderFile
+        ambientShaderFile = null
+        lastCompiledSpec = null
+        lastCompiledFxSpec = null
+        lastCompiledStyle = null
+        lastAmbientGeometry = null
+        file
+      }
+    if (staleFile != null) {
+      if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+          val _ = runCatching { staleFile.delete() }
+        }
+      } else {
+        val _ = runCatching { staleFile.delete() }
+      }
     }
   }
 
@@ -9262,7 +9324,7 @@ class PlayerViewModel(
         playerPreferences.ambientYouTubeEdgeBlend.set(clamped)
       }
       // Fx modes have fixed internal blending — edge-blend slider is hidden in the UI.
-      AmbientStyle.Ambilight, AmbientStyle.Cinema, AmbientStyle.Echo, AmbientStyle.Mirror -> Unit
+      AmbientStyle.Ambilight, AmbientStyle.Cinema, AmbientStyle.Echo, AmbientStyle.Mirror, AmbientStyle.YouTube2 -> Unit
     }
   }
 
@@ -9288,7 +9350,7 @@ class PlayerViewModel(
         AmbientStyle.Cinema -> playerPreferences.ambientCinemaBlurSamples.set(blurSamples)
         AmbientStyle.Echo -> playerPreferences.ambientEchoBlurSamples.set(blurSamples)
         AmbientStyle.Mirror -> playerPreferences.ambientMirrorBlurSamples.set(blurSamples)
-        AmbientStyle.YouTube -> Unit
+        AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
       }
       changed = true
     }
@@ -9300,7 +9362,7 @@ class PlayerViewModel(
         AmbientStyle.Cinema -> playerPreferences.ambientCinemaSpread.set(maxRadius)
         AmbientStyle.Echo -> playerPreferences.ambientEchoSpread.set(maxRadius)
         AmbientStyle.Mirror -> playerPreferences.ambientMirrorSpread.set(maxRadius)
-        AmbientStyle.YouTube -> Unit
+        AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
       }
       changed = true
     }
@@ -9312,7 +9374,7 @@ class PlayerViewModel(
         AmbientStyle.Cinema -> playerPreferences.ambientCinemaIntensity.set(glowIntensity)
         AmbientStyle.Echo -> playerPreferences.ambientEchoIntensity.set(glowIntensity)
         AmbientStyle.Mirror -> playerPreferences.ambientMirrorIntensity.set(glowIntensity)
-        AmbientStyle.YouTube -> Unit
+        AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
       }
       changed = true
     }
@@ -9324,7 +9386,7 @@ class PlayerViewModel(
         AmbientStyle.Cinema -> playerPreferences.ambientCinemaSatBoost.set(satBoost)
         AmbientStyle.Echo -> playerPreferences.ambientEchoSatBoost.set(satBoost)
         AmbientStyle.Mirror -> playerPreferences.ambientMirrorSatBoost.set(satBoost)
-        AmbientStyle.YouTube -> Unit
+        AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
       }
       changed = true
     }
@@ -9336,7 +9398,7 @@ class PlayerViewModel(
         AmbientStyle.Cinema -> playerPreferences.ambientCinemaVignette.set(vignetteStrength)
         AmbientStyle.Echo -> playerPreferences.ambientEchoVignette.set(vignetteStrength)
         AmbientStyle.Mirror -> playerPreferences.ambientMirrorVignette.set(vignetteStrength)
-        AmbientStyle.YouTube -> Unit
+        AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
       }
       changed = true
     }
@@ -9348,7 +9410,7 @@ class PlayerViewModel(
         AmbientStyle.Cinema -> playerPreferences.ambientCinemaWarmth.set(warmth)
         AmbientStyle.Echo -> playerPreferences.ambientEchoWarmth.set(warmth)
         AmbientStyle.Mirror -> playerPreferences.ambientMirrorWarmth.set(warmth)
-        AmbientStyle.YouTube -> Unit
+        AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
       }
       changed = true
     }
@@ -9360,7 +9422,7 @@ class PlayerViewModel(
         AmbientStyle.Cinema -> playerPreferences.ambientCinemaFadeCurve.set(fadeCurve)
         AmbientStyle.Echo -> playerPreferences.ambientEchoFadeCurve.set(fadeCurve)
         AmbientStyle.Mirror -> playerPreferences.ambientMirrorFadeCurve.set(fadeCurve)
-        AmbientStyle.YouTube -> Unit
+        AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
       }
       changed = true
     }
@@ -9372,7 +9434,7 @@ class PlayerViewModel(
         AmbientStyle.Cinema -> playerPreferences.ambientCinemaOpacity.set(opacity)
         AmbientStyle.Echo -> playerPreferences.ambientEchoOpacity.set(opacity)
         AmbientStyle.Mirror -> playerPreferences.ambientMirrorOpacity.set(opacity)
-        AmbientStyle.YouTube -> Unit
+        AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
       }
       changed = true
     }
@@ -9461,7 +9523,7 @@ class PlayerViewModel(
           opacity = preset.opacity,
         )
       }
-      AmbientStyle.YouTube -> Unit
+      AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
     }
   }
 
@@ -9533,7 +9595,7 @@ class PlayerViewModel(
           opacity = preset.opacity,
         )
       }
-      AmbientStyle.YouTube -> Unit
+      AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
     }
   }
 
@@ -9605,12 +9667,17 @@ class PlayerViewModel(
           opacity = preset.opacity,
         )
       }
-      AmbientStyle.YouTube -> Unit
+      AmbientStyle.YouTube, AmbientStyle.YouTube2 -> Unit
     }
   }
 
   private fun applyBatterySaverPolicy() {
-    if (_ambientBlurSamples.value <= 4) return
+    if (_ambientBlurSamples.value <= 4 ||
+      _ambientStyle.value == AmbientStyle.YouTube ||
+      _ambientStyle.value == AmbientStyle.YouTube2
+    ) {
+      return
+    }
     ambientPreBatterySaverSamples = _ambientBlurSamples.value
     ambientPreBatterySaverRadius = _ambientMaxRadius.value
     ambientPreBatterySaverIntensity = _ambientGlowIntensity.value
@@ -9688,7 +9755,10 @@ class PlayerViewModel(
           null
         }
       val fxSpec =
-        if (currentStyle != AmbientStyle.Glow && currentStyle != AmbientStyle.YouTube) {
+        if (currentStyle != AmbientStyle.Glow &&
+          currentStyle != AmbientStyle.YouTube &&
+          currentStyle != AmbientStyle.YouTube2
+        ) {
           FxAmbientShaderSpec(
             style = currentStyle,
             scaleX = geometry.picture.scaleX,
@@ -9707,12 +9777,13 @@ class PlayerViewModel(
         } else {
           null
         }
-      if (glowSpec == null && fxSpec == null) return
+      if (glowSpec == null && fxSpec == null && currentStyle != AmbientStyle.YouTube2) return
       val shaderIsCurrent =
         synchronized(ambientRenderLock) {
           geometry == lastAmbientGeometry &&
             glowSpec == lastCompiledSpec &&
             fxSpec == lastCompiledFxSpec &&
+            (currentStyle != AmbientStyle.YouTube2 || lastCompiledStyle == currentStyle) &&
             ambientShaderFile?.exists() == true &&
             PlaybackSession.isAmbientShaderActive
         }
@@ -9724,6 +9795,14 @@ class PlayerViewModel(
           AmbientStyle.Cinema -> FxAmbientShaderBuilder.buildCinema(appContext, checkNotNull(fxSpec))
           AmbientStyle.Echo -> FxAmbientShaderBuilder.buildEcho(appContext, checkNotNull(fxSpec))
           AmbientStyle.Mirror -> FxAmbientShaderBuilder.buildMirror(appContext, checkNotNull(fxSpec))
+          AmbientStyle.YouTube2 ->
+            AmbientModeManager.buildAmbientShader(
+              sx = geometry.picture.scaleX,
+              sy = geometry.picture.scaleY,
+              cx = geometry.picture.centerX,
+              cy = geometry.picture.centerY,
+              samples = 8,
+            )
           AmbientStyle.YouTube -> return
         }
       val newFile = File.createTempFile("ambient_", ".glsl", appContext.cacheDir)
@@ -9745,6 +9824,7 @@ class PlayerViewModel(
             lastAmbientGeometry = geometry
             lastCompiledSpec = glowSpec
             lastCompiledFxSpec = fxSpec
+            lastCompiledStyle = currentStyle
             previous?.delete()
           }
         }
@@ -10024,6 +10104,11 @@ class PlayerViewModel(
       vignetteAspect = playerPreferences.ppVignetteAspect.get(),
       wbTemperature = playerPreferences.ppWbTemperature.get(),
       wbTint = playerPreferences.ppWbTint.get(),
+      ctAdvancedMode = playerPreferences.ppCtAdvancedMode.get(),
+      ctStrength = playerPreferences.ppCtStrength.get(),
+      ctTemperature = playerPreferences.ppCtTemperature.get(),
+      ctTint = playerPreferences.ppCtTint.get(),
+      ctSkinProtect = playerPreferences.ppCtSkinProtect.get(),
       crtDensity = playerPreferences.ppCrtDensity.get(),
       crtRollSpeed = playerPreferences.ppCrtRollSpeed.get(),
       crtBleed = playerPreferences.ppCrtBleed.get(),
@@ -10102,6 +10187,11 @@ class PlayerViewModel(
     playerPreferences.ppVignetteAspect.set(p.vignetteAspect)
     playerPreferences.ppWbTemperature.set(p.wbTemperature)
     playerPreferences.ppWbTint.set(p.wbTint)
+    playerPreferences.ppCtAdvancedMode.set(p.ctAdvancedMode)
+    playerPreferences.ppCtStrength.set(p.ctStrength)
+    playerPreferences.ppCtTemperature.set(p.ctTemperature)
+    playerPreferences.ppCtTint.set(p.ctTint)
+    playerPreferences.ppCtSkinProtect.set(p.ctSkinProtect)
     playerPreferences.ppCrtDensity.set(p.crtDensity)
     playerPreferences.ppCrtRollSpeed.set(p.crtRollSpeed)
     playerPreferences.ppCrtBleed.set(p.crtBleed)

@@ -1,0 +1,37 @@
+# Cold-start DEX layout rules consumed by R8 (D8/R8 DEX layout optimization).
+# Keep strictly scoped to frame-1 startup so critical code stays in primary classes.dex.
+
+Lapp/gyrolet/mpvrx/App;
+SLapp/gyrolet/mpvrx/App;-><init>()V
+SLapp/gyrolet/mpvrx/App;->attachBaseContext(Landroid/content/Context;)V
+SLapp/gyrolet/mpvrx/App;->onCreate()V
+
+Lapp/gyrolet/mpvrx/MainActivity;
+SLapp/gyrolet/mpvrx/MainActivity;->onCreate(Landroid/os/Bundle;)V
+S**Lapp/gyrolet/mpvrx/MainActivity;->**(**)**
+
+# Koin modules & preference bootstrap during Application.onCreate / frame 1
+Lapp/gyrolet/mpvrx/di/**;
+SLapp/gyrolet/mpvrx/di/**;->**(**)**
+Lapp/gyrolet/mpvrx/preferences/preference/AndroidPreferenceStore;
+SLapp/gyrolet/mpvrx/preferences/preference/AndroidPreferenceStore;->**(**)**
+Lapp/gyrolet/mpvrx/preferences/AppearancePreferences;
+Lapp/gyrolet/mpvrx/preferences/BrowserPreferences;
+Lapp/gyrolet/mpvrx/preferences/DecoderPreferences;
+Lapp/gyrolet/mpvrx/preferences/PlayerPreferences;
+
+# First-frame Compose theme, navigation shell, and folder browser
+Lapp/gyrolet/mpvrx/ui/theme/ThemeKt;
+SLapp/gyrolet/mpvrx/ui/theme/ThemeKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/theme/ThemeTransitionState;
+Lapp/gyrolet/mpvrx/ui/browser/MainScreen;
+SLapp/gyrolet/mpvrx/ui/browser/MainScreen;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/NavigationBarState;
+SLapp/gyrolet/mpvrx/ui/browser/NavigationBarState;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/NavigationGlassSurfaceKt;
+Lapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListScreen;
+SLapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListScreen;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListViewModel;
+SLapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListViewModel;->**(**)**
+Lapp/gyrolet/mpvrx/repository/MediaFileRepository;
+SLapp/gyrolet/mpvrx/repository/MediaFileRepository;->**(**)**

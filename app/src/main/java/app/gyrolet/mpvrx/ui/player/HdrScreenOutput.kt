@@ -15,6 +15,7 @@ import android.os.Build
 import android.view.Display
 import androidx.annotation.StringRes
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.domain.color.MpvShaderOptions
 import app.gyrolet.mpvrx.domain.hdr.HdrToysProfile
 
 /**
@@ -265,12 +266,15 @@ internal fun applyHdrScreenOutputProperties(
   boostSdrToHdr: Boolean = false,
   preview: HdrPreview = HdrPreview(),
 ) {
+  val currentShaderOpts = PlaybackSession.getPropertyString("glsl-shader-opts")
   val requestedOptions =
     hdrScreenOutputSettings(mode, displayPeakNits, boostSdrToHdr, preview.algorithm)
       .map { (property, value) ->
         property to when {
           property == "target-peak" && preview.peakNits != null ->
             preview.peakNits.coerceIn(100, 1000).toString()
+          property == "glsl-shader-opts" ->
+            MpvShaderOptions.replaceHdrOptions(currentShaderOpts, value)
           else -> value
         }
       }

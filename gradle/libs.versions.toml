@@ -17,6 +17,7 @@ lifecycle = "2.12.0-alpha07"
 workManager = "2.12.0"
 kotlinx-serialization = "1.13.0"
 kotlinx-collections-immutable = "0.5.2"
+profileinstaller = "1.4.1"
 
 truetype-parser = "2.1.4"
 accompanist = "0.37.3"
@@ -60,6 +61,7 @@ androidsvg = "1.4"
 timber = "5.0.1"
 
 [libraries]
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 androidsvg = { module = "com.caverock:androidsvg-aar", version.ref = "androidsvg" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }

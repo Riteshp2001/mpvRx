@@ -391,16 +391,6 @@ ktlint {
   version.set(libs.versions.ktlintCli.get())
 }
 
-// Ship no ART profiles: AGP otherwise compiles the AndroidX libraries' own profiles into each release.
-tasks.configureEach {
-  if (name.startsWith("compile") && name.endsWith("ArtProfile")) enabled = false
-}
-
-configurations.configureEach {
-  // AndroidX pulls ProfileInstaller in only to install those profiles.
-  exclude(group = "androidx.profileinstaller", module = "profileinstaller")
-}
-
 dependencies {
   testImplementation("junit:junit:4.13.2")
   implementation("io.github.kyant0:taglib:1.0.6")
@@ -458,6 +448,7 @@ dependencies {
   implementation(libs.truetype.parser)
   implementation(libs.fsaf)
   implementation(libs.mediainfo.lib)
+  implementation(libs.androidx.profileinstaller)
   implementation(libs.google.cast.framework)
 
   "standardImplementation"(variantOf(libs.mpvlib.standard) { artifactType("aar") })
