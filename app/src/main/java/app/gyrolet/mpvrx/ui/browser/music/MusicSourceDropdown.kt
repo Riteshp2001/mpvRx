@@ -60,6 +60,7 @@ fun MusicSourceDropdown(modifier: Modifier = Modifier) {
     onSelect = { mediaServerPreferences.musicSourceProvider.set(it) },
     optionLabel = { musicSourceLabel(it) },
     valueText = "",
+    tonal = true,
     contentDescription = musicSourceLabel(currentMusicSource),
     leadingIcon = { MusicSourceIcon(currentMusicSource) },
     optionLeadingIcon = { MusicSourceIcon(it) },

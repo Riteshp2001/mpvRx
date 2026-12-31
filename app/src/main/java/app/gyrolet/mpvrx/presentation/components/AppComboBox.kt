@@ -237,6 +237,7 @@ fun <T> AppComboBoxChip(
   leadingIcon: (@Composable () -> Unit)? = null,
   optionSupportingText: (@Composable (T) -> String?)? = null,
   optionLeadingIcon: (@Composable (T) -> Unit)? = null,
+  tonal: Boolean = false,
   footer: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
 ) {
   var expanded by remember { mutableStateOf(false) }
@@ -246,6 +247,7 @@ fun <T> AppComboBoxChip(
     AppComboBoxChipAnchor(
       text = valueText ?: if (selected != null) optionLabel(selected) else "",
       expanded = open,
+      tonal = tonal,
       enabled = enabled,
       contentDescription = contentDescription,
       leadingIcon = leadingIcon,
@@ -282,9 +284,11 @@ fun AppComboBoxChipAnchor(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   contentDescription: String? = null,
+  tonal: Boolean = false,
   leadingIcon: (@Composable () -> Unit)? = null,
 ) {
   val colors = MaterialTheme.colorScheme
+  val shape = if (tonal && expanded) MaterialTheme.shapes.medium else CircleShape
   Surface(
     onClick = onClick,
     enabled = enabled,
@@ -292,7 +296,7 @@ fun AppComboBoxChipAnchor(
       modifier
         .minimumInteractiveComponentSize()
         .heightIn(min = AppComboBoxDefaults.ChipMinHeight)
-        .tvFocusHighlight(CircleShape, enabled = enabled, focusedScale = 1.04f, clipToShape = false)
+        .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.04f, clipToShape = false)
         .then(
           if (contentDescription != null) {
             Modifier.semantics { this.contentDescription = contentDescription }
@@ -300,25 +304,33 @@ fun AppComboBoxChipAnchor(
             Modifier
           },
         ),
-    shape = CircleShape,
-    color = if (expanded) colors.secondaryContainer else colors.surfaceContainerHigh,
+    shape = shape,
+    color =
+      when {
+        tonal && expanded -> colors.primary
+        tonal -> colors.primaryContainer
+        expanded -> colors.secondaryContainer
+        else -> colors.surfaceContainerHigh
+      },
     contentColor =
       when {
         !enabled -> colors.onSurface.copy(alpha = 0.38f)
+        tonal && expanded -> colors.onPrimary
+        tonal -> colors.onPrimaryContainer
         expanded -> colors.onSecondaryContainer
         else -> colors.onSurface
       },
-    border = BorderStroke(1.dp, if (expanded) colors.primary else colors.outlineVariant),
+    border = if (tonal) null else BorderStroke(1.dp, if (expanded) colors.primary else colors.outlineVariant),
   ) {
     Row(
       modifier =
         if (text.isEmpty()) {
-          Modifier.padding(horizontal = 10.dp)
+          if (tonal) Modifier.padding(start = 12.dp, end = 6.dp) else Modifier.padding(horizontal = 10.dp)
         } else {
           Modifier.padding(start = if (leadingIcon != null) 10.dp else 16.dp, end = 6.dp)
         },
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(if (tonal) 2.dp else 6.dp),
     ) {
       if (leadingIcon != null) {
         Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) { leadingIcon() }
