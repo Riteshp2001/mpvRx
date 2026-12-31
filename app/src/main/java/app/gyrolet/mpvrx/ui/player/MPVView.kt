@@ -1280,10 +1280,7 @@ class MPVView(
     }
     val target =
       selectRenderBackend(
-        mediaCodecEmbed = decoderPreferences.mediaCodecEmbed.get() &&
-          !PlaybackSession.decoderAvailability.value.let {
-            it.generation == PlaybackSession.state.value.generation && it.embedUnavailable
-          },
+        mediaCodecEmbed = decoderPreferences.mediaCodecEmbed.get(),
         anime4kEnabled = decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF",
         gpuNextEnabled = decoderPreferences.gpuNext.get(),
         vulkanEnabled =

@@ -1880,20 +1880,6 @@ class PlayerActivity :
    * playing video to the new renderer instead of waiting for the core to be recreated.
    */
   private fun setupLiveRendererSwitch() {
-    lifecycleScope.launch {
-      PlaybackSession.decoderAvailability
-        .map { it.embedFallback }
-        .distinctUntilChanged()
-        .drop(1)
-        .collect {
-          if (!canIssueMpvCommands()) return@collect
-          player.applyAnime4KShaders()
-          viewModel.refreshHdrScreenOutputForCurrentVideo()
-          PlaybackSession.applyDolbyVisionProfile7()
-          viewModel.motionInterpolation.refresh()
-          applyVideoTransform()
-        }
-    }
     if (!FongMiMpv.isBuildSupported) return
     lifecycleScope.launch {
       combine(

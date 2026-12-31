@@ -59,11 +59,8 @@ fun DecodersSheet(
   val liveOutput = FongMiMpv.isBuildSupported &&
     listOf("vo", "gpu-api", "gpu-context", "hwdec").none { MpvConfigOverridePolicy.isOwnedByMpvConf(it) }
   val output = if (liveOutput) PlaybackSession.propString["current-vo"].collectAsState().value else null
-  val currentOutput = RendererBackendPolicy.effectiveVideoOutput(output, PlaybackSession.videoOutput)
+  val currentOutput = output?.takeIf { it.isNotBlank() } ?: PlaybackSession.videoOutput
   val mediaCodecEmbed = currentOutput == MediaCodecEmbed.VO
-  val availability by PlaybackSession.decoderAvailability.collectAsState()
-  val playback by PlaybackSession.state.collectAsState()
-  val failure = availability.takeIf { it.generation == playback.generation }
   val preferences = koinInject<DecoderPreferences>()
   val context = LocalContext.current
 
@@ -73,7 +70,6 @@ fun DecodersSheet(
   val outputRows: LazyListScope.() -> Unit = {
     item { TrackSectionTitle(stringResource(R.string.player_video_output)) }
     itemsIndexed(outputs, key = { _, vo -> "output-$vo" }) { index, vo ->
-      val unavailable = vo == MediaCodecEmbed.VO && failure?.embedUnavailable == true
       AudioTrackRow(
         modifier = if (useTrackSheet) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier,
         shape = connectedShape(index, outputs.size, ConnectedLayout.Vertical),
@@ -82,15 +78,14 @@ fun DecodersSheet(
           "gpu-next" -> "GPU Next"
           else -> "MediaCodec Embed"
         },
-        details = if (unavailable) stringResource(R.string.player_settings_dependency) else stringResource(
+        details = stringResource(
           when (vo) {
             "gpu" -> R.string.decoder_gpu_detail
             "gpu-next" -> R.string.decoder_gpu_next_detail
             else -> R.string.pref_decoder_mediacodec_embed_summary
           },
         ),
-        isSelected = currentOutput == vo && !unavailable,
-        enabled = !unavailable,
+        isSelected = currentOutput == vo,
         onClick = {
           if (vo != MediaCodecEmbed.VO) preferences.gpuNext.set(vo == "gpu-next")
           preferences.mediaCodecEmbed.set(vo == MediaCodecEmbed.VO)
@@ -102,13 +97,11 @@ fun DecodersSheet(
     val decoders = Decoder.entries.minusElement(Decoder.Auto)
     if (showOutput) item { TrackSectionTitle(stringResource(R.string.player_decoding_method)) }
     itemsIndexed(decoders, key = { _, decoder -> decoder.name }) { index, decoder ->
-      val unavailable = failure?.failedModes?.contains(decoder.value) == true ||
-        (mediaCodecEmbed && decoder == Decoder.HWPlus && failure?.embedUnavailable == true)
       AudioTrackRow(
         modifier = if (useTrackSheet) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier,
         shape = connectedShape(index, decoders.size, ConnectedLayout.Vertical),
         title = decoder.title,
-        details = if (unavailable) stringResource(R.string.player_settings_dependency) else stringResource(
+        details = stringResource(
           when (decoder) {
             Decoder.SW -> R.string.decoder_software_detail
             Decoder.HW -> R.string.decoder_hw_copy_detail
@@ -116,10 +109,10 @@ fun DecodersSheet(
             else -> R.string.decoder_auto_detail
           },
         ),
-        isSelected = !unavailable && (if (mediaCodecEmbed) decoder == Decoder.HWPlus else selectedDecoder == decoder),
-        // Unsupported renderer/build combinations retain the existing explanatory tap.
-        // A decoder proven unavailable for this video is instead disabled.
-        enabled = !unavailable && (!mediaCodecEmbed || decoder == Decoder.HWPlus),
+        isSelected = if (mediaCodecEmbed) decoder == Decoder.HWPlus else selectedDecoder == decoder,
+        // HW+ stays tappable when unavailable so the tap can explain why (below)
+        // instead of the row silently doing nothing.
+        enabled = if (mediaCodecEmbed) decoder == Decoder.HWPlus else true,
         onClick = {
           if (decoder == Decoder.HWPlus && !mediaCodecEmbed && !directMediaCodecAllowed) {
             val messageRes =
