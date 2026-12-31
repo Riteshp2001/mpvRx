@@ -79,4 +79,53 @@ class RendererPictureRecoveryPolicyTest {
     assertEquals(skip, RendererPictureRecoveryPolicy.recovery(20.5, true, false, false, true, true, true, false))
     assertEquals(skip, RendererPictureRecoveryPolicy.recovery(20.5, true, false, false, false, false, true, false))
   }
+
+  @Test
+  fun resumeCorruptionRequiresMatchingProfileAndDesyncWarnings() {
+    assertTrue(RendererPictureRecoveryPolicy.vp9MediaCodecProfileWarning("ffmpeg/video", "vp9_mediacodec: Unsupported or unknown profile"))
+    assertFalse(RendererPictureRecoveryPolicy.vp9MediaCodecProfileWarning("ffmpeg/video", "h264_mediacodec: Unsupported or unknown profile"))
+    assertFalse(RendererPictureRecoveryPolicy.vp9MediaCodecProfileWarning("ffmpeg/video", "vp9: Not all references are available"))
+    assertTrue(RendererPictureRecoveryPolicy.audioVideoDesyncWarning("cplayer", "Audio/Video desynchronisation detected! Possible reasons include too slow"))
+    assertFalse(RendererPictureRecoveryPolicy.audioVideoDesyncWarning("cplayer", "audio underrun"))
+    assertFalse(RendererPictureRecoveryPolicy.audioVideoDesyncWarning("vd", "Audio/Video desynchronisation detected!"))
+  }
+
+  @Test
+  fun resumeWarningEvidenceExpiresAndCannotCrossSeekFileOrSurfaceChanges() {
+    val evidence = RendererPictureRecoveryPolicy.EmbedResumeEvidence(7, 11, 3, 10_000)
+    assertTrue(evidence.matches(7, 11, 3, 11_100))
+    assertTrue(evidence.matches(7, 11, 3, 11_400))
+    assertFalse(evidence.matches(8, 11, 3, 11_100))
+    assertFalse(evidence.matches(7, 12, 3, 11_100))
+    assertFalse(evidence.matches(7, 11, 4, 11_100))
+    assertFalse(evidence.matches(7, 11, 3, 15_001))
+    assertFalse(evidence.matches(7, 11, 3, 9_999))
+  }
+
+  @Test
+  fun resumeRecoveryOnlyTargetsConfiguredLocalVp9EmbedHardwareAtNonzeroStart() {
+    fun eligible(
+      codec: String = "vp9",
+      local: Boolean = true,
+      seekable: Boolean = true,
+      renderer: String = "mediacodec_embed",
+      hwdec: String = "mediacodec",
+      resumedAt: Double = 68.0,
+      configured: Boolean = true,
+    ) = RendererPictureRecoveryPolicy.mayResyncResumedEmbedVp9(
+      codec, local, seekable, renderer, hwdec, resumedAt, configured,
+    )
+    assertTrue(eligible())
+    assertTrue(eligible(codec = "vp09", resumedAt = 453.0))
+    assertFalse(eligible(codec = "h264"))
+    assertFalse(eligible(local = false))
+    assertFalse(eligible(seekable = false))
+    assertFalse(eligible(renderer = "gpu-next"))
+    assertFalse(eligible(hwdec = "no"))
+    assertFalse(eligible(hwdec = "mediacodec-copy"))
+    assertFalse(eligible(resumedAt = 0.0))
+    assertFalse(eligible(resumedAt = Double.NaN))
+    assertFalse(eligible(configured = false))
+  }
+
 }

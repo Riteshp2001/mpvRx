@@ -223,13 +223,31 @@ object PlaybackSession : MPVLib.EventObserver {
       text: String,
     ) {
       AppLogging.recordMpvMessage(prefix, level, text)
+      if (RendererPictureRecoveryPolicy.audioVideoDesyncWarning(prefix, text)) {
+        val generation = fileGeneration ?: return
+        val surfaceToken = surfaceAttachmentToken
+        val warningAtMs = SystemClock.elapsedRealtime()
+        enqueue { recoverResumedEmbedVp9PictureLocked(generation, surfaceToken, warningAtMs) }
+        return
+      }
       val embedTerminal = DecoderAvailability.embedTerminalFailure(prefix, text)
       val mediaCodecStartupFailed = DecoderAvailability.isMediaCodecStartupFailure(prefix, text)
       val missingSurface = DecoderAvailability.isMissingSurface(prefix, text)
       if (embedTerminal || mediaCodecStartupFailed || missingSurface) {
         val generation = fileGeneration ?: return
         val surfaceToken = surfaceAttachmentToken
+        val vp9ProfileWarning = RendererPictureRecoveryPolicy.vp9MediaCodecProfileWarning(prefix, text)
+        val warningAtMs = SystemClock.elapsedRealtime()
         enqueue {
+          if (vp9ProfileWarning && desiredVideoOutput == MediaCodecEmbed.VO &&
+            requestedStartPositionSeconds > 0.0 && surfaceToken == surfaceAttachmentToken &&
+            _state.value.generation == generation &&
+            _state.value.playbackStartedAtMs.let { it == null || warningAtMs - it in 0L..5_000L }
+          ) {
+            vp9EmbedResumeEvidence = RendererPictureRecoveryPolicy.EmbedResumeEvidence(
+              generation, surfaceToken, pictureRecoveryRevision, warningAtMs,
+            )
+          }
           noteEmbedDecoderFailureLocked(generation, surfaceToken, mediaCodecStartupFailed, missingSurface, embedTerminal)
         }
         if (embedTerminal || missingSurface) return
@@ -529,6 +547,8 @@ object PlaybackSession : MPVLib.EventObserver {
   @Volatile private var surfaceAttachmentToken = 0L
   private var rendererOutputReady = false
   private var pictureRecoveryRevision = 0L
+  private var vp9EmbedResumeEvidence: RendererPictureRecoveryPolicy.EmbedResumeEvidence? = null
+  private var vp9EmbedResumeRecoveredGeneration = 0L
   private val surfaceCallbackHandler = Handler(Looper.getMainLooper())
   private val scriptQueueHandler = Handler(Looper.getMainLooper())
   private var activeNetworkStream: NetworkStreamRegistration? = null
@@ -1504,6 +1524,8 @@ object PlaybackSession : MPVLib.EventObserver {
 
   private fun resetDecoderAvailabilityLocked() {
     decoderAvailabilityState.value = DecoderAvailability()
+    vp9EmbedResumeEvidence = null
+    vp9EmbedResumeRecoveredGeneration = 0L
     pendingEmbedFailure = null
     embedFailureEvidenceKey = null
     embedStartupFailed = false
@@ -1712,6 +1734,47 @@ object PlaybackSession : MPVLib.EventObserver {
         decoderAvailabilityState.value.forTrack(current.generation, id),
       ) { availability, mode -> availability.failedMode(mode) }
     }
+  }
+
+  /**
+   * Local VP9 resumed with MediaCodec Embed can display green reference blocks while audio
+   * advances. Do not react to the profile warning alone: healthy loads log it too. When the
+   * same file/surface reports A/V desync immediately afterwards, try a single exact keyframe
+   * re-decode at the current position, without switching decoder, VO or user preferences.
+   */
+  private fun recoverResumedEmbedVp9PictureLocked(
+    generation: Long,
+    surfaceToken: Long,
+    warningAtMs: Long,
+  ) {
+    val current = _state.value
+    val evidence = vp9EmbedResumeEvidence ?: return
+    if (vp9EmbedResumeRecoveredGeneration == generation ||
+      !evidence.matches(generation, surfaceToken, pictureRecoveryRevision, warningAtMs) ||
+      generation != current.generation || surfaceToken != surfaceAttachmentToken ||
+      current.activeGeneration != generation || loadedGeneration != generation ||
+      current.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) ||
+      pendingPositionRestoreGeneration == generation ||
+      !rendererOutputReady || !current.surfaceAttached || detachedDecoderRestore != null ||
+      listOf("vo", "hwdec", "vid", "start").any(MpvConfigOverridePolicy::isOwnedByMpvConf)
+    ) return
+    if (!RendererPictureRecoveryPolicy.mayResyncResumedEmbedVp9(
+        codec = selectedVideoCodecLocked(),
+        local = isLocalLibrarySourceLocked(),
+        seekable = MPVLib.getPropertyBoolean("seekable") == true,
+        renderer = MPVLib.getPropertyString("current-vo"),
+        hwdec = MPVLib.getPropertyString("hwdec-current"),
+        resumedAt = requestedStartPositionSeconds,
+        configured = MPVLib.getPropertyBoolean("vo-configured") == true,
+      )
+    ) {
+      Log.d(TAG, "VP9 resume desync observed outside safe local MediaCodec Embed recovery conditions")
+      return
+    }
+    vp9EmbedResumeRecoveredGeneration = generation
+    vp9EmbedResumeEvidence = null
+    Log.i(TAG, "VP9 MediaCodec Embed resume reported A/V desync; requesting one picture resync")
+    resyncRebuiltVideoLocked("VP9 MediaCodec Embed resume desync")
   }
 
   /** Log signatures of a video decoder rejecting frames instead of decoding them (#1138). */

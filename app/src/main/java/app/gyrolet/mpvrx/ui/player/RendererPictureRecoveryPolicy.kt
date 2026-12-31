@@ -25,6 +25,40 @@ internal object RendererPictureRecoveryPolicy {
     (codec.equals("vp9", ignoreCase = true) || codec.equals("vp09", ignoreCase = true)) &&
       local && seekable && playing && surfaceLost && directHardware
 
+  // The profile warning is common even on successful VP9 MediaCodec loads. It is not a
+  // terminal failure. A desync warning shortly after a resumed local Embed load is stronger
+  // evidence of a broken reference chain, but still warrants only one safe picture resync.
+  fun vp9MediaCodecProfileWarning(prefix: String, text: String): Boolean =
+    prefix.startsWith("ffmpeg/video") &&
+      text.contains("vp9_mediacodec: Unsupported or unknown profile")
+
+  fun audioVideoDesyncWarning(prefix: String, text: String): Boolean =
+    prefix == "cplayer" && text.contains("Audio/Video desynchronisation detected!")
+
+  data class EmbedResumeEvidence(
+    val generation: Long,
+    val surfaceToken: Long,
+    val revision: Long,
+    val warningAtMs: Long,
+  ) {
+    fun matches(generation: Long, surfaceToken: Long, revision: Long, nowMs: Long): Boolean =
+      this.generation == generation && this.surfaceToken == surfaceToken && this.revision == revision &&
+        nowMs - warningAtMs in 0L..5_000L
+  }
+
+  fun mayResyncResumedEmbedVp9(
+    codec: String?,
+    local: Boolean,
+    seekable: Boolean,
+    renderer: String?,
+    hwdec: String?,
+    resumedAt: Double,
+    configured: Boolean,
+  ): Boolean =
+    (codec.equals("vp9", ignoreCase = true) || codec.equals("vp09", ignoreCase = true)) &&
+      local && seekable && renderer == "mediacodec_embed" && hwdec == "mediacodec" &&
+      resumedAt.isFinite() && resumedAt > 0.0 && configured
+
   enum class Recovery { SKIP, WAIT, SEEK }
 
   fun recovery(
