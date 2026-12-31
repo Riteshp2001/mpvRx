@@ -3625,4 +3625,16 @@
   <string name="tiny_detecting">Detecting spoken language…</string>
   <string name="tiny_back">Back to tracks</string>
   <string name="tiny_status">Recognition progress</string>
+  <string name="subtitle_generation_busy">Subtitles for another video are still being generated</string>
+  <string name="subtitle_generation_done">Generated subtitles: %1$s</string>
+  <string name="subtitle_generation_failed">Subtitle generation failed: %1$s</string>
+  <string name="subtitle_generation_channel">Subtitle generation</string>
+  <string name="subtitle_generation_notification_title">Subtitles: %1$s</string>
+  <string name="subtitle_generation_transcribing_gemini">Transcribing with Gemini…</string>
+  <string name="subtitle_generation_translating">Translating to English</string>
+  <string name="subtitle_generation_gemini_note">Audio is sent to Google Gemini for transcription.</string>
+  <string name="pref_full_subtitle_engine">Full subtitle engine</string>
+  <string name="pref_gemini_speech_model">Gemini speech model</string>
+  <string name="pref_background_subtitle_generation">Generate in background</string>
+  <string name="pref_background_subtitle_generation_summary">Keep generating after leaving the player, with a progress notification</string>
 </resources>

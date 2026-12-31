@@ -26,10 +26,19 @@ enum class AiProvider(
   OPENCODE("OpenCode"),
   GROQ("Groq"),
   OPENAI("OpenAI"),
+  GEMINI("Google Gemini"),
   ANTHROPIC("Anthropic"),
   OPENROUTER("OpenRouter"),
   TOGETHER("Together"),
   CUSTOM_OPENAI("Custom OpenAI-compatible"),
+}
+
+/** Speech engine used for full-file subtitles; live captions and lyrics are always on device. */
+enum class FullSubtitleEngine(
+  val displayName: String,
+) {
+  TINY_ASR("TinyASR (on device)"),
+  GEMINI("Google Gemini (cloud)"),
 }
 
 /** Always off and ignores restored values, so a distribution can omit a feature outright. */
@@ -84,6 +93,8 @@ class AiPreferences(
   val togetherApiKey = preferenceStore.getString("ai_together_api_key", "")
   val customOpenAiBaseUrl = preferenceStore.getString("ai_custom_openai_base_url", "")
   val customOpenAiApiKey = preferenceStore.getString("ai_custom_openai_api_key", "")
+  val geminiApiKey = preferenceStore.getString("ai_gemini_api_key", "")
+  val geminiAutoState = preferenceStore.getString("ai_gemini_auto_state", "")
 
   val selectedModel = preferenceStore.getString("ai_selected_model", "")
 
@@ -95,6 +106,7 @@ class AiPreferences(
   private val anthropicSelectedModel = preferenceStore.getString("ai_selected_model_anthropic", "")
   private val openRouterSelectedModel = preferenceStore.getString("ai_selected_model_openrouter", "")
   private val togetherSelectedModel = preferenceStore.getString("ai_selected_model_together", "")
+  private val geminiSelectedModel = preferenceStore.getString("ai_selected_model_gemini", "")
   private val customOpenAiSelectedModel = preferenceStore.getString("ai_selected_model_custom_openai", "")
 
   private val openCodeAvailableModels = preferenceStore.getString("ai_available_models_opencode", "[]")
@@ -103,7 +115,12 @@ class AiPreferences(
   private val anthropicAvailableModels = preferenceStore.getString("ai_available_models_anthropic", "[]")
   private val openRouterAvailableModels = preferenceStore.getString("ai_available_models_openrouter", "[]")
   private val togetherAvailableModels = preferenceStore.getString("ai_available_models_together", "[]")
+  private val geminiAvailableModels = preferenceStore.getString("ai_available_models_gemini", "[]")
   private val customOpenAiAvailableModels = preferenceStore.getString("ai_available_models_custom_openai", "[]")
+
+  val fullSubtitleEngine = preferenceStore.getEnum("ai_full_subtitle_engine", FullSubtitleEngine.TINY_ASR)
+  val geminiSttModel = preferenceStore.getString("ai_stt_model_gemini", "")
+  val backgroundSubtitleGeneration = preferenceStore.getBoolean("ai_background_subtitle_generation", true)
 
   // Auto-translate target languages (comma-separated codes: "en,es,fr")
   val autoTranslateLanguages = preferenceStore.getString("ai_auto_translate_languages", "")
@@ -141,6 +158,7 @@ class AiPreferences(
       AiProvider.OPENCODE -> openCodeSelectedModel
       AiProvider.GROQ -> groqSelectedModel
       AiProvider.OPENAI -> openAiSelectedModel
+      AiProvider.GEMINI -> geminiSelectedModel
       AiProvider.ANTHROPIC -> anthropicSelectedModel
       AiProvider.OPENROUTER -> openRouterSelectedModel
       AiProvider.TOGETHER -> togetherSelectedModel
@@ -152,6 +170,7 @@ class AiPreferences(
       AiProvider.OPENCODE -> openCodeAvailableModels
       AiProvider.GROQ -> groqAvailableModels
       AiProvider.OPENAI -> openAiAvailableModels
+      AiProvider.GEMINI -> geminiAvailableModels
       AiProvider.ANTHROPIC -> anthropicAvailableModels
       AiProvider.OPENROUTER -> openRouterAvailableModels
       AiProvider.TOGETHER -> togetherAvailableModels

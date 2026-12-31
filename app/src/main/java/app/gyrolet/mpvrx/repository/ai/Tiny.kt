@@ -117,8 +117,9 @@ internal fun asrModel(c: android.content.Context, lang: String) =
 
 @Keep
 internal object Tiny {
-  fun output(context: Context, media: String, track: TrackKey, song: Boolean, english: Boolean): File {
-    val key = listOf(media, track.path, track.ordinal, asrLanguage(context), english).joinToString("\u0000")
+  /** [engine] keeps another engine's transcript apart; null is TinyASR, keyed by its language. */
+  fun output(context: Context, media: String, track: TrackKey, song: Boolean, english: Boolean, engine: String? = null): File {
+    val key = listOf(media, track.path, track.ordinal, engine ?: asrLanguage(context), english).joinToString("\u0000")
     val id = java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
       .joinToString("") { "%02x".format(it) }
     return File(context.noBackupFilesDir, "transcripts/$id." + if (song) "lrc" else "srt")

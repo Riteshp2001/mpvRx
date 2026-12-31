@@ -62,6 +62,13 @@ internal fun OkHttpClient.withAiChatTimeouts(): OkHttpClient =
     .writeTimeout(60, TimeUnit.SECONDS)
     .build()
 
+/** Audio transcription sends a larger request and can take longer than chat. */
+internal fun OkHttpClient.withAiUploadTimeouts(): OkHttpClient =
+  withAiChatTimeouts().newBuilder()
+    .writeTimeout(120, TimeUnit.SECONDS)
+    .readTimeout(180, TimeUnit.SECONDS)
+    .build()
+
 internal fun bearerGetRequest(
   url: String,
   apiKey: String,

@@ -53,10 +53,14 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AiPreferences
+import app.gyrolet.mpvrx.preferences.FullSubtitleEngine
+import androidx.compose.ui.text.AnnotatedString
 import app.gyrolet.mpvrx.preferences.AiProvider
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.repository.ai.AiModelInfo
 import app.gyrolet.mpvrx.repository.ai.AiService
+import app.gyrolet.mpvrx.repository.ai.GeminiClient
+import app.gyrolet.mpvrx.repository.ai.GeminiModels
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.preferences.PreferenceCard
@@ -152,6 +156,8 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
     val openrouterKey by preferences.openrouterApiKey.collectAsState()
     val togetherKey by preferences.togetherApiKey.collectAsState()
     val customOpenAiKey by preferences.customOpenAiApiKey.collectAsState()
+    val geminiKey by preferences.geminiApiKey.collectAsState()
+    val geminiAutoState by preferences.geminiAutoState.collectAsState()
     val customOpenAiBaseUrl by preferences.customOpenAiBaseUrl.collectAsState()
     val selectedModel by preferences.selectedModelFor(provider).collectAsState()
     val customPromptEnabled by preferences.customPromptEnabled.collectAsState()
@@ -185,6 +191,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
         AiProvider.OPENCODE -> openCodeKey
         AiProvider.GROQ -> groqKey
         AiProvider.OPENAI -> openaiKey
+        AiProvider.GEMINI -> geminiKey
         AiProvider.ANTHROPIC -> anthropicKey
         AiProvider.OPENROUTER -> openrouterKey
         AiProvider.TOGETHER -> togetherKey
@@ -239,6 +246,9 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
               )
             ) {
               selectedPreference.set(fetchedModels.first().id)
+            }
+            if (requestedProvider == AiProvider.GEMINI && selectedPreference.get() == GeminiModels.AUTO) {
+              aiService.resolveGeminiAutoModel()
             }
           }.onFailure { e ->
             if (requestId == modelLoadRequestId &&
@@ -327,6 +337,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
           }
           if (!master) return@LazyColumn
           item(key = "offline-tinyasr") { OfflineTinyASRCard(offline) }
+          item(key = "full-subtitles") { FullSubtitleSettings(preferences) }
           if (app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD) return@LazyColumn
 
           item {
@@ -422,6 +433,14 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                     "sk-...",
                     openaiKey,
                     preferences.openaiApiKey::set,
+                  )
+                AiProvider.GEMINI ->
+                  ApiKeyInfo(
+                    "Gemini API Key",
+                    "Get your key from aistudio.google.com/apikey. Google may use free-tier data.",
+                    "AIza...",
+                    geminiKey,
+                    preferences.geminiApiKey::set,
                   )
                 AiProvider.ANTHROPIC ->
                   ApiKeyInfo(
@@ -812,7 +831,16 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                           )
                           Text(
                             text =
-                              if (selectedModel.isNotBlank()) {
+                              if (provider == AiProvider.GEMINI && selectedModel == GeminiModels.AUTO) {
+                                val status = GeminiClient.autoStatus(geminiAutoState, geminiKey)
+                                val plan =
+                                  when (status?.isBilled) {
+                                    true -> ", billed key"
+                                    false -> ", free key"
+                                    null -> ""
+                                  }
+                                if (status == null) "Auto" else "Auto: ${status.model}$plan"
+                              } else if (selectedModel.isNotBlank()) {
                                 modelDisplayNames[selectedModel] ?: selectedModel
                               } else {
                                 "Tap to select a model"
@@ -1276,6 +1304,43 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
     val apiKey: String,
     val onChange: (String) -> Unit,
   )
+
+  @Composable
+  private fun FullSubtitleSettings(preferences: AiPreferences) {
+    val engine by preferences.fullSubtitleEngine.collectAsState()
+    val model by preferences.geminiSttModel.collectAsState()
+    val background by preferences.backgroundSubtitleGeneration.collectAsState()
+    val cloudAllowed = !app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD
+
+    PreferenceCard {
+      if (cloudAllowed) {
+        ListPreference(
+          value = engine,
+          onValueChange = preferences.fullSubtitleEngine::set,
+          values = FullSubtitleEngine.entries,
+          title = { Text(stringResource(R.string.pref_full_subtitle_engine)) },
+          summary = { Text(engine.displayName) },
+          valueToText = { AnnotatedString(it.displayName) },
+        )
+        if (engine == FullSubtitleEngine.GEMINI) {
+          ListPreference(
+            value = model,
+            onValueChange = preferences.geminiSttModel::set,
+            values = listOf("") + GeminiModels.SPEECH_MODELS,
+            title = { Text(stringResource(R.string.pref_gemini_speech_model)) },
+            summary = { Text(model.ifBlank { "Auto" }) },
+            valueToText = { AnnotatedString(it.ifBlank { "Auto" }) },
+          )
+        }
+      }
+      SwitchPreference(
+        value = background,
+        onValueChange = preferences.backgroundSubtitleGeneration::set,
+        title = { Text(stringResource(R.string.pref_background_subtitle_generation)) },
+        summary = { Text(stringResource(R.string.pref_background_subtitle_generation_summary)) },
+      )
+    }
+  }
 
   @Composable
   private fun AutoTranslateLanguageConfig(

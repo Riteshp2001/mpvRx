@@ -225,6 +225,7 @@ class PlayerViewModel(
   private val json: Json by inject()
   private val playbackBookmarkDao: app.gyrolet.mpvrx.database.dao.PlaybackBookmarkDao by inject()
   private val aiService: app.gyrolet.mpvrx.repository.ai.AiService by inject()
+  private val subtitleGeneration: app.gyrolet.mpvrx.repository.ai.SubtitleGenerationManager by inject()
   private val realtimeSubtitleService: app.gyrolet.mpvrx.repository.ai.RealtimeSubtitleService by inject()
   private val wyzieRepository: WyzieSearchRepository by inject()
   private val onlineSubtitleOrchestrator: OnlineSubtitleOrchestrator by inject()
@@ -3484,6 +3485,7 @@ class PlayerViewModel(
   /** Stops every ViewModel path that can read or write libmpv during native teardown. */
   fun onMpvCoreStopping() {
     offlineJob?.cancel()
+    subtitleGeneration.onPlayerClosed()
     stopRealtimeSubtitles(showToastMessage = false)
     disableAmbientShader()
     mpvCoreReadyState.value = false
@@ -3726,6 +3728,7 @@ class PlayerViewModel(
     isGestureSeeking = false
     lastScrubTarget = Double.NaN
     offlineJob?.cancel()
+    subtitleGeneration.onPlayerClosed()
     lyricsLoadJob?.cancel()
     lyricsLoadJob = null
     lyricsTranslateJob?.cancel()
@@ -4914,10 +4917,21 @@ class PlayerViewModel(
   }
 
   val offlineSeconds = MutableStateFlow(0L)
-  val offlineProgress = MutableStateFlow<String?>(null)
+  private val localProgress = MutableStateFlow<String?>(null)
+  val subtitleGenerationState get() = subtitleGeneration.state
+
+  // Lyrics and language detection run here; full subtitles run in the manager so they can outlive the player.
+  val offlineProgress: StateFlow<String?> by lazy {
+    kotlinx.coroutines.flow.combine(localProgress, subtitleGeneration.state) { local, full ->
+      local ?: full.takeIf { it.running }?.let { "${it.title}: ${it.stage}" }
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+  }
   private var offlineJob: Job? = null
 
   init {
+    viewModelScope.launch {
+      subtitleGeneration.finished.collect { attachGeneratedSubtitle(it) }
+    }
     viewModelScope.launch {
       aiPreferences.globalEnabled.changes().collect { enabled ->
         if (!enabled) {
@@ -4939,20 +4953,46 @@ class PlayerViewModel(
     val key = app.gyrolet.mpvrx.repository.ai.Tiny.TrackKey(
       selected.externalFilename.orEmpty(), tracks.offlineGroup(selected).indexOf(selected),
     )
-    return app.gyrolet.mpvrx.repository.ai.Tiny.output(appContext, media, key, song, english)
+    val engine = if (!song && usesGeminiForSubtitles()) "gemini" else null
+    return app.gyrolet.mpvrx.repository.ai.Tiny.output(appContext, media, key, song, english, engine)
+  }
+
+  private fun usesGeminiForSubtitles() =
+    !app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD &&
+      aiPreferences.fullSubtitleEngine.get() == app.gyrolet.mpvrx.preferences.FullSubtitleEngine.GEMINI
+
+  private fun attachGeneratedSubtitle(finished: app.gyrolet.mpvrx.repository.ai.FinishedSubtitle) {
+    val request = finished.request
+    // Another video or audio track: the transcript stays saved and can be loaded from the sheet.
+    if (currentLyricsPath() != request.media || getTrackSelectionId("aid") != request.audioTrackId) return
+    val generation = PlaybackSession.state.value.generation
+    if (!PlaybackSession.addSubtitleTrack(request.output.absolutePath, "select", finished.label, generation)) {
+      return showToast("Could not attach generated subtitles")
+    }
+    markManualSubtitleSelection()
+    PlaybackSession.setPropertyDouble("sub-delay", 0.0)
+    showToast("Generated subtitles loaded")
   }
 
   fun toggleOfflineGeneration(song: Boolean, live: Boolean = false, english: Boolean = false, reuse: Boolean = false, detect: Boolean = false) {
-    if (offlineProgress.value != null) {
+    if (localProgress.value != null) {
       offlineJob?.cancel()
       return
     }
+    if (subtitleGeneration.state.value.running) {
+      subtitleGeneration.cancel()
+      return
+    }
     if (!aiPreferences.globalEnabled.get()) return
-    if (!app.gyrolet.mpvrx.repository.ai.Tiny.available) return showToast("TinyASR is unavailable in this build")
+    val gemini = !song && !live && !detect && usesGeminiForSubtitles()
+    if (!gemini && !app.gyrolet.mpvrx.repository.ai.Tiny.available) return showToast("TinyASR is unavailable in this build")
+    if (gemini && !reuse && (!aiPreferences.enabled.get() || aiPreferences.geminiApiKey.get().isBlank())) {
+      return showToast("Turn on online AI and add a Gemini API key in Speech & AI")
+    }
     val language = app.gyrolet.mpvrx.repository.ai.asrLanguage(appContext)
     val model = app.gyrolet.mpvrx.repository.ai.asrModel(appContext, language)
     val output = transcriptFile(song, english) ?: return showToast("Select an audio track first")
-    if (!detect && !reuse && (!model.isFile || !java.io.File(model.parentFile, "silero_vad.onnx").isFile)) {
+    if (!gemini && !detect && !reuse && (!model.isFile || !java.io.File(model.parentFile, "silero_vad.onnx").isFile)) {
       return showToast("Download TinyASR ($language) in Settings → Speech & AI")
     }
     val generation = PlaybackSession.state.value.generation
@@ -4977,12 +5017,38 @@ class PlayerViewModel(
       )
       return
     }
+    if (!song && !detect && !reuse) {
+      val durationMs = (_preciseDuration.value * 1000f).toLong()
+      if (durationMs <= 0) return showToast(appContext.getString(R.string.subtitle_generation_duration_unknown))
+      val started =
+        subtitleGeneration.start(
+          app.gyrolet.mpvrx.repository.ai.SubtitleGenerationRequest(
+            media = media,
+            audioTrackId = aid,
+            title = currentMediaTitle.ifBlank { media.substringAfterLast('/') },
+            mediaInput = RealtimeMediaInput(source.toString(), audioTrackOrdinal = ordinal, expectedTracks = group.size),
+            videoDurationMs = durationMs,
+            engine =
+              if (gemini) {
+                app.gyrolet.mpvrx.preferences.FullSubtitleEngine.GEMINI
+              } else {
+                app.gyrolet.mpvrx.preferences.FullSubtitleEngine.TINY_ASR
+              },
+            language = language,
+            model = model,
+            english = english,
+            output = output,
+          ),
+        )
+      if (!started) showToast(appContext.getString(R.string.subtitle_generation_busy))
+      return
+    }
     fun stillPlaying() = aiPreferences.globalEnabled.get() && PlaybackSession.state.value.generation == generation &&
       currentLyricsPath() == media && getTrackSelectionId("aid") == aid
 
     offlineJob = viewModelScope.launch {
       offlineSeconds.value = 0L
-      offlineProgress.value = appContext.getString(if (detect) R.string.tiny_detecting else R.string.tiny_transcribing_on_device)
+      localProgress.value = appContext.getString(if (detect) R.string.tiny_detecting else R.string.tiny_transcribing_on_device)
       try {
         if (detect) {
           val start = (precisePosition.value * 1000).toLong().coerceAtLeast(0)
@@ -5005,12 +5071,12 @@ class PlayerViewModel(
           app.gyrolet.mpvrx.repository.ai.Tiny.generate(appContext, source, model, song, language, ordinal, group.size) {
             if (!stillPlaying()) error("Media or audio track changed")
             offlineSeconds.value = it
-            offlineProgress.value = appContext.getString(R.string.tiny_processed, it)
+            localProgress.value = appContext.getString(R.string.tiny_processed, it)
           }
         }
         if (!stillPlaying()) return@launch
         val text = if (english && !reuse) {
-          offlineProgress.value = "Translating to English"
+          localProgress.value = "Translating to English"
           aiService.translateSubtitle(transcript, "English", "srt").getOrThrow()
         } else transcript
         if (!stillPlaying()) return@launch
@@ -5034,7 +5100,12 @@ class PlayerViewModel(
           showToast("Generated lyrics loaded")
         } else {
           val file = output
-          val title = if (english) "TinyASR ($language → English)" else "TinyASR ($language)"
+          val title =
+            when {
+              usesGeminiForSubtitles() -> if (english) "Gemini (English)" else "Gemini"
+              english -> "TinyASR ($language → English)"
+              else -> "TinyASR ($language)"
+            }
           if (!stillPlaying() || !PlaybackSession.addSubtitleTrack(file.absolutePath, "select", title, generation)) {
             error("Could not attach generated subtitles")
           }
@@ -5049,7 +5120,7 @@ class PlayerViewModel(
       } catch (e: LinkageError) {
         showToast("TinyASR is unavailable on this device")
       } finally {
-        offlineProgress.value = null
+        localProgress.value = null
       }
     }
   }
@@ -9926,6 +9997,7 @@ class PlayerViewModel(
 
   override fun onCleared() {
     releaseLyricsPublisher()
+    subtitleGeneration.onPlayerClosed()
     if (hostedInBrowser) {
       // The core, its shaders, subtitle styling and Syncplay bindings belong to the playback owner.
       val _ = runCatching { metadataCache.evictAll() }
