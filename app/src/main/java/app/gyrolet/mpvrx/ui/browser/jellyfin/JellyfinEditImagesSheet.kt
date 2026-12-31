@@ -656,7 +656,13 @@ fun JellyfinEditImagesSheet(
             }
           }
           else -> {
-            items(currentImages.size) { index ->
+            items(
+              count = currentImages.size,
+              key = { index ->
+                val img = currentImages[index]
+                "current:${img.imageType}:${img.url ?: img.imageIndex ?: index}"
+              },
+            ) { index ->
               val img = currentImages[index]
               CurrentServerImageCard(
                 image = img,
@@ -758,7 +764,14 @@ fun JellyfinEditImagesSheet(
             }
           }
           else -> {
-            items(filteredCandidates) { candidate ->
+            items(
+              count = filteredCandidates.size,
+              key = { index ->
+                val c = filteredCandidates[index]
+                "candidate:${c.providerName.orEmpty()}:${c.remoteUrl ?: c.url ?: c.previewUrl.orEmpty()}:$index"
+              },
+            ) { index ->
+              val candidate = filteredCandidates[index]
               RemoteImageCandidateCard(
                 image = candidate,
                 aspectRatio = aspectRatio,
