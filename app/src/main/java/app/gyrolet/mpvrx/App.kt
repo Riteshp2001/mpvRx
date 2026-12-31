@@ -50,6 +50,7 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.theme.AppTheme
 import app.gyrolet.mpvrx.ui.theme.DarkMode
+import app.gyrolet.mpvrx.utils.device.HyperOsDotHandle
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.memory.BitmapMemoryCaches
 import `is`.xyz.mpv.FastThumbnails
@@ -237,6 +238,11 @@ class App :
     }
 
     applicationScope.launch {
+      runCatching {
+        HyperOsDotHandle.syncComponentState(this@App)
+      }.onFailure { error ->
+        Log.e(TAG, "Failed to initialize HyperOS dot handle setting on launch", error)
+      }
       runCatching {
         val preferences: PlayerPreferences = getKoin().get()
         val enableMediaInfo = preferences.enableMediaInfoIntent.get()
