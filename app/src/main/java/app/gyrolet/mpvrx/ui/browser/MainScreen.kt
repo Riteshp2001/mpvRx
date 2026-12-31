@@ -1207,7 +1207,7 @@ internal fun ExpressivePillNavigationBar(
         if (dock <= 0f) {
           CircleShape
         } else {
-          val standaloneCorner = (NavigationTokens.minimumHeight + labelHeight * labelFraction) / 2f
+          val standaloneCorner = (NavigationTokens.minimumHeight + (labelHeight + 8.dp) * labelFraction) / 2f
           val joiningCorner = standaloneCorner * (1f - dock) + NavigationBarState.connectedDockCorner * dock
           val outsideCorner = standaloneCorner * (1f - dock) + NavigationTokens.dockCorner * dock
           RoundedCornerShape(
@@ -1237,8 +1237,8 @@ internal fun ExpressivePillNavigationBar(
   val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
   val accentColor = MaterialTheme.colorScheme.primary
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = MaterialTheme.colorScheme.secondaryContainer
-  val selectedContent = MaterialTheme.colorScheme.onSecondaryContainer
+  val selectedSurface = MaterialTheme.colorScheme.primary
+  val selectedContent = MaterialTheme.colorScheme.onPrimary
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(
@@ -1266,7 +1266,7 @@ internal fun ExpressivePillNavigationBar(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.Center,
             ) {
-              Box(Modifier.size(iconSize).graphicsLayer { translationY = 2.dp.toPx() * labelFraction }) {
+              Box(Modifier.size(iconSize)) {
                 MainTabIcon(tab, contentColor, null, iconSize)
               }
               Box(
@@ -1297,7 +1297,7 @@ internal fun ExpressivePillNavigationBar(
     modifier
       .widthIn(max = NavigationBarState.navigationPillMaxWidth)
       .fillMaxWidth()
-      .animatedHeight { NavigationTokens.minimumHeight + labelHeight * labelFraction }
+      .animatedHeight { NavigationTokens.minimumHeight + (labelHeight + 8.dp) * labelFraction }
       .onSizeChanged { motion.resize(it.width / density.density, it.height / density.density) }
       .onGloballyPositioned { coordinates ->
         // The outer layout fills the screen; measure the real pill for mini-player clearance.
