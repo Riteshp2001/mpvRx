@@ -73,7 +73,14 @@ internal fun OfflinePanel(player: PlayerViewModel, lyrics: Boolean, close: () ->
     val liveFraction by player.realtimeSubsProgress.collectAsState()
     val seconds by player.offlineSeconds.collectAsState()
     val duration by player.preciseDuration.collectAsState()
-    val fraction = if (progress == null) liveFraction else if (duration > 0) seconds / duration else 0f
+    val full by player.subtitleGenerationState.collectAsState()
+    val fraction =
+      when {
+        progress == null -> liveFraction
+        full.running -> full.progress
+        duration > 0 -> seconds / duration
+        else -> 0f
+      }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Text(stringResource(R.string.tiny_status), style = MaterialTheme.typography.titleMedium)
@@ -83,7 +90,7 @@ internal fun OfflinePanel(player: PlayerViewModel, lyrics: Boolean, close: () ->
       } else {
         androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
       }
-      Text(speechLanguageLabel(asrLanguage(context)), style = MaterialTheme.typography.bodyMedium)
+      if (!full.running) Text(speechLanguageLabel(asrLanguage(context)), style = MaterialTheme.typography.bodyMedium)
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(onClick = close) { Text(stringResource(if (lyrics) R.string.tiny_close else R.string.tiny_back)) }
         Button(onClick = {
@@ -102,6 +109,12 @@ internal fun OfflinePanel(player: PlayerViewModel, lyrics: Boolean, close: () ->
   var language by remember { mutableStateOf(asrLanguage(context)) }
   var live by remember { mutableStateOf(!lyrics && prefs.getBoolean("liveFirst", false)) }
   var english by remember { mutableStateOf(false) }
+  val aiPreferences = org.koin.compose.koinInject<app.gyrolet.mpvrx.preferences.AiPreferences>()
+  val geminiEngine =
+    !lyrics && !app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD &&
+      aiPreferences.fullSubtitleEngine.get() == app.gyrolet.mpvrx.preferences.FullSubtitleEngine.GEMINI
+  // Live captions are always on device; only full generation can use Gemini.
+  val geminiFull = geminiEngine && !live
   val tracks by player.audioTracks.collectAsState()
   val selected = tracks.firstOrNull { it.isSelected }
   val cached = remember(selected, language, english) { player.transcriptFile(lyrics, english)?.takeIf { it.isFile } }
@@ -132,15 +145,19 @@ internal fun OfflinePanel(player: PlayerViewModel, lyrics: Boolean, close: () ->
         onSelect = { if (it.id != selected?.id) player.selectAudioTrack(it) },
       )
     }
-    if (installed.isEmpty()) {
-      Text(stringResource(R.string.tiny_missing))
-    } else {
-      AppComboBox(
-        options = installed, selected = language.takeIf { it in installed },
-        label = stringResource(R.string.tiny_language), optionLabel = { speechLanguageLabel(it) },
-        modifier = Modifier.fillMaxWidth(),
-        onSelect = { language = it; prefs.edit().putString("language", it).apply() },
-      )
+    if (!geminiFull) {
+      if (installed.isEmpty()) {
+        Text(stringResource(R.string.tiny_missing))
+      } else {
+        AppComboBox(
+          options = installed, selected = language.takeIf { it in installed },
+          label = stringResource(R.string.tiny_language), optionLabel = { speechLanguageLabel(it) },
+          modifier = Modifier.fillMaxWidth(),
+          onSelect = { language = it; prefs.edit().putString("language", it).apply() },
+        )
+      }
+    }
+    if (installed.isNotEmpty() || geminiEngine) {
       if (!lyrics) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
           Text(stringResource(R.string.tiny_mode), Modifier.weight(1f))
@@ -151,18 +168,25 @@ internal fun OfflinePanel(player: PlayerViewModel, lyrics: Boolean, close: () ->
         }
       }
     }
-    if (java.io.File(asrModel(context, "en").parentFile, "tinylid.bin").isFile) {
+    if (!geminiFull && java.io.File(asrModel(context, "en").parentFile, "tinylid.bin").isFile) {
       TextButton(onClick = { player.toggleOfflineGeneration(lyrics, detect = true) }) {
         Text(stringResource(R.string.tiny_detect))
       }
     }
   }
   val actions: @Composable () -> Unit = {
-    if (installed.isNotEmpty()) {
+    if (installed.isNotEmpty() || geminiFull) {
       if (!lyrics && player.canTranslateTranscript()) {
         PlaybackSwitchRow(stringResource(R.string.tiny_translate), english, true, { english = it })
       }
-      Text(stringResource(if (english) R.string.tiny_translation_note else R.string.tiny_local_note),
+      Text(
+        stringResource(
+          when {
+            english -> R.string.tiny_translation_note
+            geminiFull -> R.string.subtitle_generation_gemini_note
+            else -> R.string.tiny_local_note
+          },
+        ),
         style = MaterialTheme.typography.bodySmall)
     }
     if (cached != null) {
@@ -187,7 +211,7 @@ internal fun OfflinePanel(player: PlayerViewModel, lyrics: Boolean, close: () ->
     inputs()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
       TextButton(onClick = close) { Text(stringResource(if (lyrics) R.string.tiny_close else R.string.tiny_back)) }
-      Button(enabled = language in installed && selected != null, onClick = {
+      Button(enabled = (geminiFull || language in installed) && selected != null, onClick = {
         player.toggleOfflineGeneration(lyrics, live, english)
       }) { Text(stringResource(if (live) R.string.tiny_live_start else R.string.tiny_start)) }
     }

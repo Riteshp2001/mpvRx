@@ -118,6 +118,11 @@
 
 
         <service
+            android:name=".repository.ai.SubtitleGenerationBackgroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
             android:name=".domain.download.DirectDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

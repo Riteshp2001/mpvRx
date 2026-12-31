@@ -34,6 +34,7 @@ class AiService(
   private val openRouterClient: AiClient,
   private val togetherClient: AiClient,
   private val customOpenAiClient: AiClient,
+  private val geminiClient: GeminiClient,
   private val json: Json,
 ) {
   companion object {
@@ -45,6 +46,7 @@ class AiService(
       AiProvider.OPENCODE to openCodeClient,
       AiProvider.GROQ to groqClient,
       AiProvider.OPENAI to openAiClient,
+      AiProvider.GEMINI to geminiClient,
       AiProvider.ANTHROPIC to anthropicClient,
       AiProvider.OPENROUTER to openRouterClient,
       AiProvider.TOGETHER to togetherClient,
@@ -90,8 +92,27 @@ class AiService(
               fetched.filter { model -> AiModelCapabilities.isTextGenerationModel(model.id) }
             },
           ).also { models -> check(models.isNotEmpty()) { "$provider returned no compatible text-generation models" } }
+          .let { models -> withAutoEntry(provider, models) }
       }
     }
+
+  private fun withAutoEntry(
+    provider: AiProvider,
+    models: List<AiModelInfo>,
+  ): List<AiModelInfo> =
+    if (provider == AiProvider.GEMINI) {
+      listOf(AiModelInfo(GeminiModels.AUTO, "Auto (best for your key)")) + models
+    } else {
+      models
+    }
+
+  private fun selectedModel(provider: AiProvider): String {
+    val model = preferences.selectedModelFor(provider).get()
+    return if (provider == AiProvider.GEMINI) model.ifBlank { GeminiModels.AUTO } else model
+  }
+
+  /** Detects the key's plan if needed and returns the model Auto will use. */
+  suspend fun resolveGeminiAutoModel(): Result<String> = geminiClient.resolveAutoModel(getApiKey(AiProvider.GEMINI))
 
   suspend fun verifyKey(provider: AiProvider = preferences.provider.get()): Result<String> =
     withContext(Dispatchers.IO) {
@@ -113,7 +134,7 @@ class AiService(
     withContext(Dispatchers.IO) {
       if (!preferences.enabled.get()) return@withContext Result.failure(IllegalStateException("Online text AI is disabled"))
       val provider = preferences.provider.get()
-      val model = preferences.selectedModelFor(provider).get()
+      val model = selectedModel(provider)
       val apiKey = getApiKey(provider)
 
       if (userInput.isBlank()) {
@@ -233,7 +254,7 @@ class AiService(
 
   suspend fun verifyModel(provider: AiProvider = preferences.provider.get()): Result<String> =
     withContext(Dispatchers.IO) {
-      val model = preferences.selectedModelFor(provider).get()
+      val model = selectedModel(provider)
       if (model.isBlank()) return@withContext Result.failure(Exception("No model selected"))
 
       val apiKey = getApiKey(provider)
@@ -253,7 +274,7 @@ class AiService(
       val modelInfo = knownModels.firstOrNull { it.id == model }
 
       val sb = StringBuilder()
-      if (modelInfo != null) {
+      if (modelInfo != null && model != GeminiModels.AUTO) {
         sb.appendLine("Available")
         sb.appendLine(if (modelInfo.isFree) "Free model" else "Paid model")
       }
@@ -271,6 +292,11 @@ class AiService(
       }
       if (testResult.isSuccess) {
         sb.append("API access working")
+        if (provider == AiProvider.GEMINI && model == GeminiModels.AUTO) {
+          GeminiClient.autoStatus(preferences.geminiAutoState.get(), apiKey)?.let { status ->
+            sb.append("\nUsing ${status.model}")
+          }
+        }
       } else {
         val msg = testResult.exceptionOrNull()?.message ?: "unknown error"
         when {
@@ -299,6 +325,7 @@ class AiService(
       AiProvider.OPENCODE -> preferences.openCodeApiKey.get()
       AiProvider.GROQ -> preferences.groqApiKey.get()
       AiProvider.OPENAI -> preferences.openaiApiKey.get()
+      AiProvider.GEMINI -> preferences.geminiApiKey.get()
       AiProvider.ANTHROPIC -> preferences.anthropicApiKey.get()
       AiProvider.OPENROUTER -> preferences.openrouterApiKey.get()
       AiProvider.TOGETHER -> preferences.togetherApiKey.get()
