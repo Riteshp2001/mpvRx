@@ -369,7 +369,7 @@
   <string name="pref_thumbnail_cache_cleared">已清除缩略图缓存</string>
   <string name="pref_thumbnail_cache_clear_failed">清除缩略图缓存失败：%1$s</string>
   <string name="pref_advanced_enable_recently_played_title">最近播放</string>
-  <string name="pref_advanced_enable_recently_played_summary">跟踪并显示最近播放的视频和播放列表</string>
+  <string name="pref_advanced_enable_recently_played_summary">记录并显示最近播放的媒体，同时收集观看统计数据</string>
   <string name="pref_anime4k_title">Anime4K 超分辨率</string>
   <string name="pref_anime4k_summary">启用 Anime4K 超分辨率滤镜</string>
   <string name="pref_anime4k_incompatibility">Anime4K 不兼容</string>

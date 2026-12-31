@@ -365,7 +365,7 @@
   <string name="pref_thumbnail_cache_cleared">थंबनेल कैश साफ हो गया</string>
   <string name="pref_thumbnail_cache_clear_failed">थंबनेल कैश साफ करना नाकाम: %1$s</string>
   <string name="pref_advanced_enable_recently_played_title">हाल ही में चलाई गई</string>
-  <string name="pref_advanced_enable_recently_played_summary">हाल ही में चलाई गई वीडियो और प्लेलिस्ट ट्रैक और दिखाएं</string>
+  <string name="pref_advanced_enable_recently_played_summary">हाल ही में चलाई गई मीडिया को ट्रैक करें और दिखाएं तथा देखने के आंकड़े एकत्र करें</string>
   <string name="pref_anime4k_title">Anime4K अपस्केलिंग</string>
   <string name="pref_anime4k_summary">Anime4K अपस्केलिंग फिल्टर सक्षम करें</string>
   <string name="pref_anime4k_incompatibility">Anime4K असंगति</string>

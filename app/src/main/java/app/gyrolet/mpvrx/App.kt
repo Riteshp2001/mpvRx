@@ -111,6 +111,7 @@ class App :
     val paused: Boolean,
     val stalled: Boolean,
     val resetVersion: Long,
+    val trackingEnabled: Boolean,
   )
 
   companion object {
@@ -331,13 +332,15 @@ class App :
   private fun startWatchStatsTracking() {
     applicationScope.launch {
       val repository = getKoin().get<app.gyrolet.mpvrx.repository.WatchStatsRepository>()
+      val enableRecentlyPlayed = getKoin().get<AdvancedPreferences>().enableRecentlyPlayed
       var lastSessionKey: Triple<Long, Long, String>? = null
       combine(
         PlaybackSession.state,
         PlaybackSession.propBoolean["core-idle"],
         PlaybackSession.propBoolean["paused-for-cache"],
         repository.resetVersion,
-      ) { state, coreIdle, pausedForCache, resetVersion ->
+        enableRecentlyPlayed.changes(),
+      ) { state, coreIdle, pausedForCache, resetVersion, trackingEnabled ->
         WatchTrackingState(
           item = state.currentItem,
           generation = state.generation,
@@ -345,15 +348,17 @@ class App :
           paused = state.paused,
           stalled = coreIdle == true || pausedForCache == true,
           resetVersion = resetVersion,
+          trackingEnabled = trackingEnabled,
         )
       }.distinctUntilChanged()
-        .collectLatest { (item, generation, phase, paused, stalled, resetVersion) ->
-          if (item == null || paused || stalled || phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)) {
+        .collectLatest { (item, generation, phase, paused, stalled, resetVersion, trackingEnabled) ->
+          if (!trackingEnabled || !enableRecentlyPlayed.get() || item == null || paused || stalled ||
+            phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
+          ) {
             return@collectLatest
           }
           val sessionKey = Triple(resetVersion, generation, item.stableId)
-          if (lastSessionKey != sessionKey) {
-            repository.recordSession(item)
+          if (lastSessionKey != sessionKey && repository.recordSession(item)) {
             lastSessionKey = sessionKey
           }
           var recordedAt = SystemClock.elapsedRealtime()
@@ -367,7 +372,9 @@ class App :
             }
           } finally {
             val remainder = (SystemClock.elapsedRealtime() - recordedAt) / 1_000L
-            if (remainder > 0) {
+            // Disabling history cancels the tracking loop. Do not flush a pending interval
+            // into statistics after the user has opted out. Re-enabling starts a fresh timer.
+            if (remainder > 0 && enableRecentlyPlayed.get()) {
               withContext(NonCancellable) { repository.recordPlayback(item, remainder) }
             }
           }

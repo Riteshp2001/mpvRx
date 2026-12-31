@@ -2,6 +2,7 @@ package app.gyrolet.mpvrx.repository
 
 import android.content.Context
 import android.util.AtomicFile
+import app.gyrolet.mpvrx.preferences.preference.Preference
 import app.gyrolet.mpvrx.ui.player.DeclaredPlaybackMediaKind
 import app.gyrolet.mpvrx.ui.player.PlaybackItem
 import app.gyrolet.mpvrx.ui.player.declaredMediaKind
@@ -44,6 +45,7 @@ data class WatchMediaStats(
 
 class WatchStatsRepository(
   context: Context,
+  private val enableRecentlyPlayed: Preference<Boolean>,
 ) {
   private val file = AtomicFile(File(context.filesDir, "watch_stats.json"))
   private val json = Json { ignoreUnknownKeys = true }
@@ -118,10 +120,14 @@ class WatchStatsRepository(
       _revision.value++
     }
 
-  private suspend fun update(transform: (WatchStatsSnapshot) -> WatchStatsSnapshot) =
+  private suspend fun update(transform: (WatchStatsSnapshot) -> WatchStatsSnapshot): Boolean =
     mutex.withLock {
       withContext(Dispatchers.IO) {
+        // Recheck inside the serialization lock: a queued tick or cancellation flush may
+        // have been scheduled before the history preference was switched off.
+        if (!enableRecentlyPlayed.get()) return@withContext false
         val updated = transform(readCached())
+        if (!enableRecentlyPlayed.get()) return@withContext false
         // Kept even if the write fails, so the next update persists it instead of losing it.
         cached = updated
         val output = file.startWrite()
@@ -136,6 +142,7 @@ class WatchStatsRepository(
           file.failWrite(output)
           Log.e(TAG, "Unable to save watch statistics", error)
         }
+        true
       }
     }
 

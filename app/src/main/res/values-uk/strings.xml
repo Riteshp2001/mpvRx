@@ -451,7 +451,7 @@
   <string name="pref_thumbnail_cache_cleared">Кеш мініатюр очищено</string>
   <string name="pref_thumbnail_cache_clear_failed">Не вдалося очистити кеш мініатюр: %1$s</string>
   <string name="pref_advanced_enable_recently_played_title">Нещодавно відтворені</string>
-  <string name="pref_advanced_enable_recently_played_summary">Відстежувати та відображати нещодавно відтворені відео та плейлісти</string>
+  <string name="pref_advanced_enable_recently_played_summary">Відстежувати та відображати нещодавно відтворені медіа та збирати статистику перегляду</string>
   <string name="pref_anime4k_title">Масштабування Anime4K</string>
   <string name="pref_anime4k_summary">Увімкнути фільтр масштабування Anime4K</string>
   <string name="pref_anime4k_incompatibility">Несумісність Anime4K</string>

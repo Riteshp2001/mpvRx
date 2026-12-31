@@ -369,7 +369,7 @@
   <string name="pref_thumbnail_cache_cleared">Cache des miniatures effacé</string>
   <string name="pref_thumbnail_cache_clear_failed">Échec de l’effacement du cache des miniatures : %1$s</string>
   <string name="pref_advanced_enable_recently_played_title">Lus récemment</string>
-  <string name="pref_advanced_enable_recently_played_summary">Suivre et afficher les vidéos et listes de lecture récemment lues</string>
+  <string name="pref_advanced_enable_recently_played_summary">Suivre et afficher les médias lus récemment et collecter les statistiques de lecture</string>
   <string name="pref_anime4k_title">Mise à l’échelle Anime4K</string>
   <string name="pref_anime4k_summary">Activer le filtre de mise à l’échelle Anime4K</string>
   <string name="pref_anime4k_incompatibility">Incompatibilité Anime4K</string>

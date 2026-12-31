@@ -369,7 +369,7 @@
   <string name="pref_thumbnail_cache_cleared">Vorschaubild-Cache gelöscht</string>
   <string name="pref_thumbnail_cache_clear_failed">Vorschaubild-Cache konnte nicht gelöscht werden: %1$s</string>
   <string name="pref_advanced_enable_recently_played_title">Zuletzt wiedergegeben</string>
-  <string name="pref_advanced_enable_recently_played_summary">Zuletzt wiedergegebene Videos und Wiedergabelisten erfassen und anzeigen</string>
+  <string name="pref_advanced_enable_recently_played_summary">Zuletzt wiedergegebene Medien erfassen und anzeigen sowie Wiedergabestatistiken sammeln</string>
   <string name="pref_anime4k_title">Anime4K-Hochskalierung</string>
   <string name="pref_anime4k_summary">Anime4K-Hochskalierungsfilter aktivieren</string>
   <string name="pref_anime4k_incompatibility">Anime4K-Inkompatibilität</string>

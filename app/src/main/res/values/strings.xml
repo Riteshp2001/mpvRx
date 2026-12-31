@@ -539,7 +539,7 @@
   <string name="toast_updating_thumbnail_generator">Updating thumbnails</string>
   <string name="pref_thumbnail_cache_clear_failed">Failed to clear thumbnail cache: %1$s</string>
   <string name="pref_advanced_enable_recently_played_title">Recently Played</string>
-  <string name="pref_advanced_enable_recently_played_summary">Track and display recently played videos and playlists</string>
+  <string name="pref_advanced_enable_recently_played_summary">Track and display recently played media and collect watching statistics</string>
   <string name="pref_anime4k_title">Anime4K Upscaling</string>
   <string name="pref_anime4k_summary">Enable Anime4K upscaling filter</string>
   <string name="pref_anime4k_incompatibility">Anime4K Incompatibility</string>

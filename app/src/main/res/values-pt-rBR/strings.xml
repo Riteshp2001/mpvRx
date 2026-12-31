@@ -369,7 +369,7 @@
   <string name="pref_thumbnail_cache_cleared">Cache de miniaturas limpo</string>
   <string name="pref_thumbnail_cache_clear_failed">Falha ao limpar o cache de miniaturas: %1$s</string>
   <string name="pref_advanced_enable_recently_played_title">Reproduzidos recentemente</string>
-  <string name="pref_advanced_enable_recently_played_summary">Registrar e exibir vídeos e playlists reproduzidos recentemente</string>
+  <string name="pref_advanced_enable_recently_played_summary">Registrar e exibir mídias reproduzidas recentemente e coletar estatísticas de reprodução</string>
   <string name="pref_anime4k_title">Upscale Anime4K</string>
   <string name="pref_anime4k_summary">Ativar filtro de upscale Anime4K</string>
   <string name="pref_anime4k_incompatibility">Incompatibilidade do Anime4K</string>

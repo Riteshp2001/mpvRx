@@ -369,7 +369,7 @@
   <string name="pref_thumbnail_cache_cleared">Кэш миниатюр очищен</string>
   <string name="pref_thumbnail_cache_clear_failed">Не удалось очистить кэш миниатюр: %1$s</string>
   <string name="pref_advanced_enable_recently_played_title">Недавно воспроизведённые</string>
-  <string name="pref_advanced_enable_recently_played_summary">Отслеживать и показывать недавно воспроизведённые видео и плейлисты</string>
+  <string name="pref_advanced_enable_recently_played_summary">Отслеживать и показывать недавно воспроизведённые медиа и собирать статистику просмотра</string>
   <string name="pref_anime4k_title">Масштабирование Anime4K</string>
   <string name="pref_anime4k_summary">Включить фильтр масштабирования Anime4K</string>
   <string name="pref_anime4k_incompatibility">Несовместимость Anime4K</string>
