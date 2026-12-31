@@ -1,5 +1,7 @@
 package app.gyrolet.mpvrx.ui.browser
 
+import app.gyrolet.mpvrx.ui.theme.NavigationTokens
+
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,11 +49,11 @@ internal class NavigationJellyMotion(
   private val scaleX = NavigationJellySpring(1.0, 250.0, 0.6)
   private val scaleY = NavigationJellySpring(1.0, 250.0, 0.7)
   private val panel = NavigationJellySpring(0.0, 300.0, 1.0)
-  private val distortionDamping = 18.0 / (2 * sqrt(240.0 * 0.9))
-  private val trackY = NavigationJellySpring(0.0, 240.0 / 0.9, distortionDamping)
-  private val trackX = NavigationJellySpring(1.0, 240.0 / 0.9, distortionDamping)
-  private val trackPress = NavigationJellySpring(1.0, 240.0 / 0.9, distortionDamping)
-  private val glow = NavigationJellySpring(0.0, 240.0 / 0.9, distortionDamping)
+  private val distortionDamping = NavigationTokens.trackDamping
+  private val trackY = NavigationJellySpring(0.0, NavigationTokens.TrackStiffness, distortionDamping)
+  private val trackX = NavigationJellySpring(1.0, NavigationTokens.TrackStiffness, distortionDamping)
+  private val trackPress = NavigationJellySpring(1.0, NavigationTokens.TrackStiffness, distortionDamping)
+  private val glow = NavigationJellySpring(0.0, NavigationTokens.TrackStiffness, distortionDamping)
   private var target = position.value
   private var pressTarget = 0.0
   private var shapeTarget = 1.0

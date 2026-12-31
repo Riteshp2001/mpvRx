@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.browser
 
+import app.gyrolet.mpvrx.ui.theme.NavigationTokens
+
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -1048,7 +1050,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                       } else {
                         NavigationBarState.navigationPillMaxMargin - 30.dp * NavigationBarState.navLabelVisibility
                       },
-                    animationSpec = if (reduceMotion) snap() else tween(300, easing = NavigationBarEasing),
+                    animationSpec = if (reduceMotion) snap() else tween(NavigationTokens.LabelTransitionMillis, easing = NavigationBarEasing),
                     label = "navigation_margin",
                   )
                   val centerFraction =
@@ -1180,19 +1182,19 @@ internal fun ExpressivePillNavigationBar(
   val glowEnabled by appearancePreferences.navigationBarGlow.collectAsState()
   val glowStrength by animateFloatAsState(
     targetValue = if (glowEnabled) 1f else 0f,
-    animationSpec = if (reducedMotion) snap() else tween(420, easing = NavigationBarEasing),
+    animationSpec = if (reducedMotion) snap() else tween(NavigationTokens.GlowTransitionMillis, easing = NavigationBarEasing),
     label = "navigation_glow",
   )
   val compactIcons = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
   val iconSize = if (compactIcons) 24.dp else MainNavigationIconSize
-  val labelStyle = if (compactIcons) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+  val labelStyle = NavigationTokens.label(MaterialTheme.typography, compactIcons)
   val activeLabelStyle =
-    if (compactIcons) MaterialTheme.typography.labelSmallEmphasized else MaterialTheme.typography.labelMediumEmphasized
+    NavigationTokens.selectedLabel(MaterialTheme.typography, compactIcons)
   val labelLineCount = if (density.fontScale > 1f) 2 else 1
   val labelHeight = with(density) { labelStyle.lineHeight.toDp() } * labelLineCount
   val labelFraction by animateFloatAsState(
     targetValue = NavigationBarState.navLabelVisibility,
-    animationSpec = if (reducedMotion) snap() else tween(300, easing = NavigationBarEasing),
+    animationSpec = if (reducedMotion) snap() else tween(NavigationTokens.LabelTransitionMillis, easing = NavigationBarEasing),
     label = "navigation_labels",
   )
   val dockProgress = NavigationBarState.dockProgress
@@ -1205,9 +1207,9 @@ internal fun ExpressivePillNavigationBar(
         if (dock <= 0f) {
           CircleShape
         } else {
-          val standaloneCorner = (48.dp + labelHeight * labelFraction) / 2f
+          val standaloneCorner = (NavigationTokens.minimumHeight + labelHeight * labelFraction) / 2f
           val joiningCorner = standaloneCorner * (1f - dock) + NavigationBarState.connectedDockCorner * dock
-          val outsideCorner = standaloneCorner * (1f - dock) + 20.dp * dock
+          val outsideCorner = standaloneCorner * (1f - dock) + NavigationTokens.dockCorner * dock
           RoundedCornerShape(
             topStart = joiningCorner,
             topEnd = joiningCorner,
@@ -1240,7 +1242,7 @@ internal fun ExpressivePillNavigationBar(
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(
-      modifier = Modifier.fillMaxSize().padding(4.dp).clearAndSetSemantics {},
+      modifier = Modifier.fillMaxSize().padding(NavigationTokens.contentInset).clearAndSetSemantics {},
       verticalAlignment = Alignment.CenterVertically,
     ) {
       visibleTabs.forEachIndexed { index, tab ->
@@ -1295,7 +1297,7 @@ internal fun ExpressivePillNavigationBar(
     modifier
       .widthIn(max = NavigationBarState.navigationPillMaxWidth)
       .fillMaxWidth()
-      .animatedHeight { 48.dp + labelHeight * labelFraction }
+      .animatedHeight { NavigationTokens.minimumHeight + labelHeight * labelFraction }
       .onSizeChanged { motion.resize(it.width / density.density, it.height / density.density) }
       .onGloballyPositioned { coordinates ->
         // The outer layout fills the screen; measure the real pill for mini-player clearance.
@@ -1453,7 +1455,7 @@ internal fun ExpressivePillNavigationBar(
             }
           },
         ) { tabRow(true) }
-        Row(Modifier.matchParentSize().padding(horizontal = 4.dp).selectableGroup()) {
+        Row(Modifier.matchParentSize().padding(horizontal = NavigationTokens.contentInset).selectableGroup()) {
           visibleTabs.forEachIndexed { index, tab ->
             Box(
               Modifier
