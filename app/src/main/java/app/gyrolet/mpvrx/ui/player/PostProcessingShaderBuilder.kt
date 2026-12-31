@@ -122,6 +122,12 @@ data class PostProcessingParams(
   // WhiteBalance
   val wbTemperature: Float = 0.0f,
   val wbTint: Float = 0.0f,
+  // ColorTemperature (Warm Glow 1:1)
+  val ctAdvancedMode: Boolean = false,
+  val ctStrength: Float = ColorTemperatureShaderBuilder.DEFAULT_STRENGTH,
+  val ctTemperature: Float = ColorTemperatureShaderBuilder.DEFAULT_TEMPERATURE_K,
+  val ctTint: Float = ColorTemperatureShaderBuilder.DEFAULT_TINT,
+  val ctSkinProtect: Float = ColorTemperatureShaderBuilder.DEFAULT_SKIN_PROTECT,
   // CRT
   val crtDensity: Float = 272.0f,
   val crtRollSpeed: Float = 1.0f,

@@ -1,0 +1,82 @@
+# Baseline Profile rules for mpvRx cold startup, library scrolling, and playback hot paths.
+# Dependency AARs (AndroidX, Compose, Navigation3, Room, Media3) supply their own profiles;
+# these rules cover mpvRx's own entry points and latency-sensitive UI/player classes without
+# bloat from infrequently used settings editors or network clients.
+
+# --- Cold startup & DI ---
+Lapp/gyrolet/mpvrx/App;
+HSPLapp/gyrolet/mpvrx/App;-><init>()V
+HSPLapp/gyrolet/mpvrx/App;->attachBaseContext(Landroid/content/Context;)V
+HSPLapp/gyrolet/mpvrx/App;->onCreate()V
+Lapp/gyrolet/mpvrx/MainActivity;
+HSPLapp/gyrolet/mpvrx/MainActivity;->**(**)**
+Lapp/gyrolet/mpvrx/di/**;
+HSPLapp/gyrolet/mpvrx/di/**;->**(**)**
+Lapp/gyrolet/mpvrx/preferences/preference/AndroidPreferenceStore;
+HSPLapp/gyrolet/mpvrx/preferences/preference/AndroidPreferenceStore;->**(**)**
+Lapp/gyrolet/mpvrx/ui/theme/ThemeKt;
+HSPLapp/gyrolet/mpvrx/ui/theme/ThemeKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/theme/ThemeTransitionState;
+
+# --- Main navigation & library scrolling ---
+Lapp/gyrolet/mpvrx/ui/browser/MainScreen;
+HSPLapp/gyrolet/mpvrx/ui/browser/MainScreen;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/NavigationBarState;
+HSPLapp/gyrolet/mpvrx/ui/browser/NavigationBarState;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/NavigationGlassSurfaceKt;
+HSPLapp/gyrolet/mpvrx/ui/browser/NavigationGlassSurfaceKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListScreen;
+HSPLapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListScreen;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListViewModel;
+HSPLapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListViewModel;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/videolist/VideoListScreen;
+HSPLapp/gyrolet/mpvrx/ui/browser/videolist/VideoListScreen;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/videolist/VideoListViewModel;
+HSPLapp/gyrolet/mpvrx/ui/browser/videolist/VideoListViewModel;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/cards/**;
+HSPLapp/gyrolet/mpvrx/ui/browser/cards/**;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/components/MiniPlayerKt;
+HSPLapp/gyrolet/mpvrx/ui/browser/components/MiniPlayerKt;->**(**)**
+Lapp/gyrolet/mpvrx/repository/MediaFileRepository;
+HSPLapp/gyrolet/mpvrx/repository/MediaFileRepository;->**(**)**
+
+# --- Thumbnails, Room playback state & bitmap caches ---
+Lapp/gyrolet/mpvrx/domain/thumbnail/ThumbnailRepository;
+HPLapp/gyrolet/mpvrx/domain/thumbnail/ThumbnailRepository;->**(**)**
+Lapp/gyrolet/mpvrx/utils/memory/BitmapMemoryCache;
+HPLapp/gyrolet/mpvrx/utils/memory/BitmapMemoryCache;->**(**)**
+Lapp/gyrolet/mpvrx/database/MpvRxDatabase;
+Lapp/gyrolet/mpvrx/database/repository/PlaybackStateRepositoryImpl;
+HPLapp/gyrolet/mpvrx/database/repository/PlaybackStateRepositoryImpl;->**(**)**
+
+# --- Player open, libmpv bridge, 60fps controls & Liquid Glass ---
+Lapp/gyrolet/mpvrx/ui/player/PlayerActivity;
+HSPLapp/gyrolet/mpvrx/ui/player/PlayerActivity;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/MPVView;
+HSPLapp/gyrolet/mpvrx/ui/player/MPVView;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/PlaybackSession;
+HSPLapp/gyrolet/mpvrx/ui/player/PlaybackSession;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/PlaybackSession$**;
+HSPLapp/gyrolet/mpvrx/ui/player/PlaybackSession$**;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/PlayerViewModel;
+HSPLapp/gyrolet/mpvrx/ui/player/PlayerViewModel;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/MediaPlaybackService;
+HPLapp/gyrolet/mpvrx/ui/player/MediaPlaybackService;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/MpvSurfaceHost**;
+HPLapp/gyrolet/mpvrx/ui/player/MpvSurfaceHost**;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/HdrScreenOutputKt;
+HPLapp/gyrolet/mpvrx/ui/player/HdrScreenOutputKt;->**(**)**
+Lapp/gyrolet/mpvrx/domain/hdr/HdrToysManager;
+HPLapp/gyrolet/mpvrx/domain/hdr/HdrToysManager;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/PlayerControlsKt;
+HSPLapp/gyrolet/mpvrx/ui/player/controls/PlayerControlsKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/AudioPlayerControlsKt;
+HPLapp/gyrolet/mpvrx/ui/player/controls/AudioPlayerControlsKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/components/SeekbarKt;
+HSPLapp/gyrolet/mpvrx/ui/player/controls/components/SeekbarKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/liquidglass/**;
+HSPLapp/gyrolet/mpvrx/ui/liquidglass/**;->**(**)**
+Lis/xyz/mpv/MPVLib;
+HSPLis/xyz/mpv/MPVLib;->**(**)**
+Lis/xyz/mpv/FastThumbnails;
+HPLis/xyz/mpv/FastThumbnails;->**(**)**

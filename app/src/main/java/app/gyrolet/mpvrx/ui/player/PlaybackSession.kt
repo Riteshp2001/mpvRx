@@ -587,6 +587,7 @@ object PlaybackSession : MPVLib.EventObserver {
   private var youTubeAmbientSubtitleMargins: Pair<Long, String>? = null
   private val ambientTransformProperties = setOf("video-zoom", "video-pan-x", "video-pan-y")
   private var streamingOptionsApplied = false
+  private var appliedStreamLavfOptions: String? = null
   private var appliedUserAgent: String? = null
   private var defaultHttpHeaderFields: String? = null
   private var appliedHttpHeaderFields: String? = null
@@ -1943,6 +1944,7 @@ object PlaybackSession : MPVLib.EventObserver {
     hdrOutputOptions.reset()
     audioVolumeLimit.reset()
     streamingOptionsApplied = false
+    appliedStreamLavfOptions = null
     activeCoreConfigurationKey = null
     activeUserScriptsKey = null
     clearFileScopedPropertiesLocked()
@@ -5010,42 +5012,40 @@ object PlaybackSession : MPVLib.EventObserver {
    * network instead of on every core init. A local file never pays for them.
    */
   private fun applyStreamingOptionsLocked(playableUri: String) {
-    if (streamingOptionsApplied) return
     if (!playableUri.requiresStreamingOptions()) return
     val context = applicationContext ?: return
-    streamingOptionsApplied = true
 
-    // Prefer the highest-bitrate rendition of an HLS master playlist by default. This is mpv's own
-    // default (`max`); `no` means "don't select by bitrate" and makes mpv pick the first variant,
-    // which is almost always the lowest quality one. Users can still switch renditions from the
-    // video quality sheet, and an explicit `hls-bitrate` in mpv.conf takes precedence.
-    setPropertyString("hls-bitrate", "max")
-    setPropertyString("cookies", "yes")
-    setPropertyString("cookies-file", AndroidCookieJar.playbackCookieFile(context).absolutePath)
-    setPropertyString("cache", "auto")
-    setPropertyString("cache-pause", "yes")
-    setPropertyString("demuxer-max-bytes", "64MiB")
-    setPropertyString("tls-verify", "yes")
-    setPropertyString("tls-ca-file", "${context.filesDir.path}/cacert.pem")
-    // Recover boundedly from transient HTTP/TLS disconnects, including non-seekable live inputs.
-    // Do not use reconnect_at_eof globally: a legitimate VOD EOF must still finish normally.
-    setPropertyString(
-      "demuxer-lavf-o",
-      "http_persistent=0,reconnect=1,reconnect_on_network_error=1,reconnect_streamed=1," +
-        "reconnect_delay_max=5,reconnect_max_retries=5,reconnect_delay_total_max=20",
-    )
+    if (!streamingOptionsApplied) {
+      streamingOptionsApplied = true
+
+      // Prefer the highest-bitrate rendition of an HLS master playlist by default. This is mpv's own
+      // default (`max`); `no` means "don't select by bitrate" and makes mpv pick the first variant,
+      // which is almost always the lowest quality one. Users can still switch renditions from the
+      // video quality sheet, and an explicit `hls-bitrate` in mpv.conf takes precedence.
+      setPropertyString("hls-bitrate", "max")
+      setPropertyString("cookies", "yes")
+      setPropertyString("cookies-file", AndroidCookieJar.playbackCookieFile(context).absolutePath)
+      setPropertyString("cache", "auto")
+      setPropertyString("cache-pause", "yes")
+      setPropertyString("demuxer-max-bytes", "64MiB")
+      setPropertyString("network-timeout", NetworkStreamingOptions.NETWORK_TIMEOUT_SECONDS)
+      setPropertyString("tls-verify", "yes")
+      setPropertyString("tls-ca-file", "${context.filesDir.path}/cacert.pem")
+      // Recover boundedly from transient HTTP/TLS disconnects, including non-seekable live inputs.
+      // Do not use reconnect_at_eof globally: a legitimate VOD EOF must still finish normally.
+      setPropertyString("demuxer-lavf-o", NetworkStreamingOptions.DEMUXER_LAVF_OPTIONS)
+      Log.d(TAG, "Applied streaming options for the first network item of this core")
+    }
+
     // demuxer-lavf-o only reaches demuxer-internal opens (HLS/DASH segments). The primary http(s)
-    // URL is opened by stream_lavf, which reads stream-lavf-o; without it a dropped connection or
-    // one failed seek-reopen permanently stalls network playback (endless buffering). Persistent
-    // connections are pointless against the loopback proxies, which close every response.
-    val viaLoopbackProxy = playableUri.startsWith("http://127.0.0.1:")
-    setPropertyString(
-      "stream-lavf-o",
-      (if (viaLoopbackProxy) "http_persistent=0," else "") +
-        "reconnect=1,reconnect_on_network_error=1,reconnect_on_http_error=5xx," +
-        "reconnect_streamed=1,reconnect_delay_max=5,reconnect_max_retries=5,reconnect_delay_total_max=20",
-    )
-    Log.d(TAG, "Applied streaming options for the first network item of this core")
+    // URL is opened by stream_lavf, which reads stream-lavf-o; without bounded rw_timeout and
+    // per-scheme keep-alive control, a dropped Wi-Fi/keep-alive socket or failed seek-reopen can
+    // stall playback indefinitely. Re-apply if the scheme policy changes across items in this core.
+    val nextStreamLavfOptions = NetworkStreamingOptions.streamLavfOptions(playableUri)
+    if (nextStreamLavfOptions != appliedStreamLavfOptions) {
+      setPropertyString("stream-lavf-o", nextStreamLavfOptions)
+      appliedStreamLavfOptions = nextStreamLavfOptions
+    }
   }
 
   private fun String.requiresStreamingOptions(): Boolean {

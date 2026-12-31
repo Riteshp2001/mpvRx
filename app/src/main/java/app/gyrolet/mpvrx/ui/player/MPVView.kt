@@ -21,6 +21,7 @@ import android.view.Surface
 import androidx.core.view.WindowInsetsCompat
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
+import app.gyrolet.mpvrx.domain.color.PerceptualSaturationManager
 import app.gyrolet.mpvrx.domain.hdr.HdrToysManager
 import app.gyrolet.mpvrx.domain.motion.MotionAvailability
 import app.gyrolet.mpvrx.domain.motion.MotionBackend
@@ -82,6 +83,7 @@ class MPVView(
   private val ytdlPreferences: YtdlPreferences by inject()
   private val anime4kManager: Anime4KManager by inject()
   private val hdrToysManager: HdrToysManager by inject()
+  private val perceptualSaturationManager: PerceptualSaturationManager by inject()
 
   var isExiting = false
   private var lastRequestedFrameRate = Float.NaN
@@ -548,6 +550,20 @@ class MPVView(
       PlaybackSession.setOptionString(property, value)
     }
 
+    val saturationPrefValue =
+      inputs.filterValues
+        .firstOrNull { (property, _) -> property == "saturation" }
+        ?.second
+        ?.toIntOrNull()
+        ?: 0
+    PerceptualSaturationController.applyInitOptions(
+      decoderPreferences = decoderPreferences,
+      saturationValue = saturationPrefValue,
+      hdrMode = requestedHdrMode,
+      displayPeakNits = hdrToysDisplayPeakNits(context),
+      boostSdrToHdr = inputs.boostSdrToHdr,
+    )
+
     PlaybackSession.setOptionString("speed", inputs.defaultSpeed)
     // Avoid forcing CPU-side film-grain synthesis globally; this can spike thermals on mobile SoCs.
     // Let mpv choose the safest path for the active decoder/backend.
@@ -677,6 +693,10 @@ class MPVView(
       }
     }
     pendingStartupShaders = null
+    PerceptualSaturationController.syncRuntime(
+      decoderPreferences = decoderPreferences,
+      manager = perceptualSaturationManager,
+    )
 
     if (FongMiMpv.isBuildSupported) {
       PlaybackSession.loadManagedUserScripts(
@@ -1007,6 +1027,8 @@ class MPVView(
       "demuxer-cache-time" to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
       "demuxer-via-network" to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
       "video-params/aspect" to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
+      "video-out-params/gamma" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
+      "video-out-params/primaries" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
       "video-params/w" to MPVLib.MpvFormat.MPV_FORMAT_INT64,
       "video-params/h" to MPVLib.MpvFormat.MPV_FORMAT_INT64,
       "video-params/rotate" to MPVLib.MpvFormat.MPV_FORMAT_INT64,
