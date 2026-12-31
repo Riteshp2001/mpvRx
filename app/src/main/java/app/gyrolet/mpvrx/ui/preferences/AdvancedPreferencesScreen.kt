@@ -58,6 +58,7 @@ import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.ConfirmDialog
 import app.gyrolet.mpvrx.presentation.crash.AppLogBuffer
+import app.gyrolet.mpvrx.presentation.crash.AppLogging
 import app.gyrolet.mpvrx.presentation.crash.CrashActivity
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -1062,7 +1063,26 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
             PreferenceCard {
               val activity = LocalActivity.current!!
               val verboseLogging by preferences.verboseLogging.collectAsState()
+              val appLoggingEnabled by preferences.appLoggingEnabled.collectAsState()
               val debugLogSizeMb by preferences.debugLogSizeMb.collectAsState()
+
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_advanced_app_logging_title),
+                value = appLoggingEnabled,
+                onValueChange = { enabled ->
+                  preferences.appLoggingEnabled.set(enabled)
+                  AppLogging.setAppLoggingEnabled(enabled)
+                },
+                title = { Text(stringResource(R.string.pref_advanced_app_logging_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_advanced_app_logging_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+              )
+
+              PreferenceDivider()
 
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_advanced_verbose_logging_title),

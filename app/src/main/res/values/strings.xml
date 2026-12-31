@@ -523,6 +523,8 @@
   <string name="mpv_config_owned_message">Controlled by mpv.conf. Change option ownership in Advanced settings to use this control.</string>
   <string name="pref_advanced_dump_logs_title">Dump logs</string>
   <string name="pref_advanced_dump_logs_summary">Dumps and copies the logs to be shared with the developers</string>
+  <string name="pref_advanced_app_logging_title">App logging</string>
+  <string name="pref_advanced_app_logging_summary">Record Kotlin app logs (excludes mpv native msg-level)</string>
   <string name="pref_advanced_verbose_logging_title">Verbose logging</string>
   <string name="pref_advanced_verbose_logging_summary">Helps in debugging but may hinder performance</string>
   <string name="pref_advanced_ui_diagnostics_title">UI &amp; animation diagnostics</string>

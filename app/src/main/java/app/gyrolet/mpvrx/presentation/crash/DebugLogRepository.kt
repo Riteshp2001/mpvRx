@@ -386,15 +386,21 @@ internal object AppLogging {
     ConcurrentHashMap.newKeySet<String>().apply { addAll(listOf(DEFAULT_TAG, MPV_NATIVE_TAG, STDOUT_TAG, STDERR_TAG)) }
 
   @Volatile private var installed = false
+  @Volatile var isAppLoggingEnabled: Boolean = true
+    private set
+
+  fun setAppLoggingEnabled(enabled: Boolean) {
+    isAppLoggingEnabled = enabled
+  }
 
   fun ensureInstalled() {
     if (installed) return
     synchronized(this) {
       if (installed) return
       // BufferTree keeps the in-app copy and runs first, so a line's tag is known as the app's
-      // before its logcat copy exists. DebugTree writes logcat and splits lines longer than its
-      // 4 KB limit instead of truncating them.
-      Timber.plant(BufferTree, Timber.DebugTree())
+      // before its logcat copy exists. AppDebugTree writes logcat and splits lines longer than its
+      // 4 KB limit instead of truncating them, while respecting the app logging toggle.
+      Timber.plant(BufferTree, AppDebugTree)
       // printStackTrace() and println() bypass Log; keep their lines too. No autoflush: flushing
       // Android's original streams would log partial lines and, on older versions, blank ones.
       val _ =
@@ -425,11 +431,18 @@ internal object AppLogging {
     AppLogBuffer.record(priority, "mpv/$prefix", text.trimEnd('\n'))
   }
 
+  private object AppDebugTree : Timber.DebugTree() {
+    override fun isLoggable(
+      tag: String?,
+      priority: Int,
+    ): Boolean = isAppLoggingEnabled
+  }
+
   private object BufferTree : Timber.Tree() {
     override fun isLoggable(
       tag: String?,
       priority: Int,
-    ): Boolean = true
+    ): Boolean = isAppLoggingEnabled
 
     override fun log(
       priority: Int,
@@ -484,7 +497,7 @@ private class LineCapturingStream(
   private fun endLine() {
     val text = line.toString("UTF-8").trimEnd('\r')
     line.reset()
-    if (text.isNotEmpty()) AppLogBuffer.record(priority, tag, text)
+    if (text.isNotEmpty() && AppLogging.isAppLoggingEnabled) AppLogBuffer.record(priority, tag, text)
   }
 
   private companion object {
