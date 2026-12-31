@@ -107,6 +107,16 @@ data class PlaybackItem(
 }
 
 /** A lazy queue entry may not yet have a name when next/previous selects it. */
+internal fun intentTitleForPlaybackSource(
+  launchSource: String?,
+  currentSource: String?,
+  title: String?,
+  filename: String?,
+): String? {
+  if (launchSource == null || launchSource != currentSource) return null
+  return sequenceOf(title, filename).firstOrNull { !HttpUtils.isLikelyJunkTitle(it) }
+}
+
 internal fun playbackLoadTitle(queuedTitle: String?, resolvedTitle: String?): String? =
   sequenceOf(queuedTitle, resolvedTitle)
     .filterNotNull()

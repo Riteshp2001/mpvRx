@@ -147,4 +147,13 @@ class PlaybackPropertyTest {
       assertEquals(expected || phase == PlaybackPhase.LOADING, canRestoreSuspendedVideoTrack(phase, true))
     }
   }
+  @Test
+  fun launchTitleOnlyAppliesToItsOwnPlaylistEntry() {
+    val first = "content://media/external/video/media/1"
+    val next = "content://media/external/video/media/2"
+    assertEquals("Opening clip", intentTitleForPlaybackSource(first, first, "Opening clip", "first.mp4"))
+    assertEquals("first.mp4", intentTitleForPlaybackSource(first, first, "fd://122", "first.mp4"))
+    assertNull(intentTitleForPlaybackSource(first, next, "Opening clip", "first.mp4"))
+  }
+
 }

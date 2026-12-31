@@ -2582,10 +2582,8 @@ object PlaybackSession : MPVLib.EventObserver {
         MPVLib.setPropertyString("android-keep-video-frame", if (keepFrame) "yes" else "no")
       }
 
-      // Disable the outgoing track only once this replacement request owns the native lock. Doing
-      // it during asynchronous URI preparation can blank playback even when that work is cancelled.
-      MPVLib.setPropertyString("vid", "no")
-
+      // loadfile closes the outgoing decoder and applies the incoming file's vid option.
+      // A separate vid=no write tears down the outgoing picture ahead of the replacement.
       val loadOptions =
         buildList {
           appFileMediaTitle?.let { add("force-media-title=%${it.toByteArray(Charsets.UTF_8).size}%$it") }
