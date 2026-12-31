@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.presentation.components
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,7 +109,7 @@ fun AppAlertDialog(
             ) {
               if (icon != null) {
                 Surface(
-                  shape = MaterialTheme.shapes.largeIncreased,
+                  shape = AppShapeScale.full,
                   color = Color.Transparent,
                   contentColor = iconContentColor,
                 ) {

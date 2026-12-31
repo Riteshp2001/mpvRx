@@ -1,5 +1,6 @@
 package app.gyrolet.mpvrx.ui.components
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateContentSize
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -413,7 +413,7 @@ private fun ToastCardSurface(
       AppToastType.Error -> colors.error
       AppToastType.Normal -> colors.onSurfaceVariant
     }
-  val shape = RoundedCornerShape(18.dp)
+  val shape = AppShapeScale.largeIncreased
   val tint = lerp(colors.surfaceContainerHigh, tone, 0.06f)
   val blurStyle =
     remember(tint, colors.surface) {
@@ -432,7 +432,7 @@ private fun ToastCardSurface(
         if (backdrop != null) {
           Modifier.hazeBlur(input = HazeInput.Sources(backdrop), style = blurStyle)
         } else {
-          Modifier.background(tint.copy(alpha = 0.86f))
+          Modifier.background(tint.copy(alpha = 0.96f))
         },
       ).border(1.dp, colors.outlineVariant.copy(alpha = 0.38f), shape),
   ) { content() }
@@ -469,9 +469,9 @@ private fun AppToastContent(
           .animateContentSize(
             animationSpec = if (reducedMotion) snap() else AppMotion.Spatial.StandardSize,
             alignment = Alignment.Center,
-          ).heightIn(min = 44.dp)
+          ).heightIn(min = 48.dp)
           .semantics { liveRegion = LiveRegionMode.Polite }
-          .padding(horizontal = 10.dp, vertical = 2.dp),
+          .padding(horizontal = 14.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -494,7 +494,7 @@ private fun AppToastContent(
         message.text,
         style = MaterialTheme.typography.bodyMedium,
         color = colors.onSurface,
-        maxLines = 2,
+        maxLines = if (LocalDensity.current.fontScale > 1f) 4 else 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f, fill = false).padding(vertical = 4.dp),
       )
@@ -509,7 +509,7 @@ private fun AppToastContent(
             androidx.compose.foundation.layout
               .PaddingValues(horizontal = 8.dp, vertical = 0.dp),
         ) {
-          Text(action.label, color = tone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(action.label, color = tone, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
       }
     }
