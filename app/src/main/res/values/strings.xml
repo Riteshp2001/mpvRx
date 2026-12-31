@@ -3562,6 +3562,8 @@
   <string name="tiny_cancel_task">%1$s · Cancel</string>
   <string name="tiny_stop">Stop live captions</string>
   <string name="tiny_lyrics">Generate lyrics</string>
+  <string name="ai_master">Enable AI features</string>
+  <string name="ai_master_summary">Show on-device speech tools and optional online text AI. Turning this off keeps your downloads and settings.</string>
   <string name="tiny_captions">Generate subtitles</string>
   <string name="tiny_reopen">Load saved transcript</string>
   <string name="tiny_export">Export a copy</string>

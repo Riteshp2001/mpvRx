@@ -173,9 +173,10 @@ internal object Tiny {
     // Only accepts the fixed 44-byte header, mono PCM16 WAV produced by RealtimeAudioChunkExtractor.
     fun transcribe(file: File): SpeechTranscript {
       val data = java.nio.ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
-      require(data.limit() > 44 && data.getInt(24) == 16000 && data.getShort(34).toInt() == 16)
+      require(data.limit() >= 44 && data.getInt(24) == 16000 && data.getShort(34).toInt() == 16)
       data.position(44)
       val pcm = FloatArray(data.remaining() / 2) { data.short / 32768f }
+      if (pcm.isEmpty()) return SpeechTranscript("", emptyList())
       val pieces = requireNotNull(decode(handle, pcm, pcm.size)).decodeToString() +
         requireNotNull(decode(handle, pcm, 0)).decodeToString()
       check(reset(handle))
@@ -190,10 +191,63 @@ internal object Tiny {
   }
   private external fun decode(handle: Long, pcm: FloatArray, count: Int): ByteArray?
 
+  private val hasDecoder by lazy { runCatching { System.loadLibrary("media_info_export") }.isSuccess }
+  private external fun decodeWindow(fd: Int, ordinal: Int, expected: Int, start: Long, duration: Int): ByteArray?
+
+  suspend fun window(context: Context, uri: Uri, ordinal: Int, expected: Int?, start: Long, duration: Int): ByteArray? {
+    if (!hasDecoder || uri.scheme !in listOf(null, "file", "content")) return null
+    return kotlinx.coroutines.runInterruptible(kotlinx.coroutines.Dispatchers.IO) {
+      val local = if (uri.scheme == null) Uri.fromFile(File(uri.toString())) else uri
+      try {
+        context.contentResolver.openFileDescriptor(local, "r")?.use {
+          decodeWindow(it.fd, ordinal, expected ?: -1, start, duration)
+        }
+      } catch (_: java.io.IOException) {
+        null
+      }
+    }
+  }
+
   suspend fun generate(
     context: Context, uri: Uri, model: File, lyrics: Boolean,
     language: String, ordinal: Int = 0, expectedTracks: Int? = null, progress: (Long) -> Unit,
   ): String {
+    val windowMs = 20000
+    val initial = window(context, uri, ordinal, expectedTracks, 0, windowMs)
+    if (initial != null && initial.isNotEmpty()) {
+      val handle = open(model.absolutePath, File(model.parentFile, "silero_vad.onnx").absolutePath, language)
+      check(handle != 0L) { "Could not load TinyASR" }
+      try {
+        val result = TimedText(lyrics)
+        var elapsed = 0L
+        var bytes: ByteArray = initial
+        val pcm = FloatArray(80000)
+        suspend fun feed(count: Int) {
+          currentCoroutineContext().ensureActive()
+          val output = decode(handle, pcm, count) ?: error("TinyASR transcription failed")
+          elapsed += count
+          parseTinyCaptions(output.decodeToString()) { start, end, caption ->
+            result.append("$start\t$end\t$caption", 0L, elapsed / 160)
+          }
+          progress(elapsed / 16000)
+        }
+        while (bytes.isNotEmpty()) {
+          val data = java.nio.ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+          while (data.hasRemaining()) {
+            val count = minOf(pcm.size, data.remaining() / 2)
+            repeat(count) { pcm[it] = data.short / 32768f }
+            feed(count)
+          }
+          if (bytes.size < windowMs * 32) break
+          bytes = window(context, uri, ordinal, expectedTracks, elapsed / 16, windowMs)
+            ?: error("Could not read audio at $elapsed samples")
+        }
+        feed(0)
+        return result.toString().also { check(it.isNotBlank()) { "No speech detected" } }
+      } finally {
+        close(handle)
+      }
+    }
     val extractor = MediaExtractor()
     try {
       extractor.setDataSource(context, uri, null)

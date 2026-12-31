@@ -138,6 +138,11 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
     val aiService = koinInject<AiService>()
     val scope = rememberCoroutineScope()
 
+    val master by preferences.globalEnabled.collectAsState()
+    val offline = androidx.lifecycle.viewmodel.compose.viewModel<OfflineTinyASRViewModel>()
+    LaunchedEffect(master) {
+      if (!master && offline.busy) offline.cancel()
+    }
     val enabled by preferences.enabled.collectAsState()
     val provider by preferences.provider.collectAsState()
     val openCodeKey by preferences.openCodeApiKey.collectAsState()
@@ -310,7 +315,18 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
               .settingsScaffoldPadding(padding)
               .then(settingsHighlight),
         ) {
-          item(key = "offline-tinyasr") { OfflineTinyASRCard() }
+          item(key = "ai-master") {
+            PreferenceCard {
+              SwitchPreference(
+                value = master,
+                onValueChange = { preferences.globalEnabled.set(it) },
+                title = { Text(stringResource(R.string.ai_master)) },
+                summary = { Text(stringResource(R.string.ai_master_summary)) },
+              )
+            }
+          }
+          if (!master) return@LazyColumn
+          item(key = "offline-tinyasr") { OfflineTinyASRCard(offline) }
           if (app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD) return@LazyColumn
 
           item {

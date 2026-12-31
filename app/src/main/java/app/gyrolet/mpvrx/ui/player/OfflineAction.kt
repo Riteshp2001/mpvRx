@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,16 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 
 @Composable
-internal fun OfflineAction(player: PlayerViewModel, lyrics: Boolean) {
-  var expanded by remember { mutableStateOf(false) }
-  androidx.compose.material3.FilledTonalButton(onClick = { expanded = !expanded }) {
-    Text(stringResource(if (expanded) R.string.tiny_close else R.string.tiny_lyrics))
-  }
-  if (expanded) {
-    androidx.compose.foundation.layout.Box(Modifier.heightIn(max = 320.dp)) {
-      OfflinePanel(player, lyrics) { expanded = false }
-    }
-  }
+internal fun LyricsGenerationSheet(player: PlayerViewModel, close: () -> Unit) {
+  app.gyrolet.mpvrx.presentation.components.PlayerSheet(
+    onDismissRequest = close,
+    title = stringResource(R.string.tiny_lyrics),
+    customMaxWidth = 420.dp,
+  ) { OfflinePanel(player, true, close) }
 }
 
 @Composable

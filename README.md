@@ -165,7 +165,7 @@ mpvRx pushes the mpv-android experience further with deep customization, thermal
 | **Three Online Search Modes** | Wyzie, SubtitleHub (6 aggregated sources), and Hybrid (both merged) |
 | **TMDB Integration** | Full media search with season/episode browsing for subtitles |
 | **Subtitle Font Manager** | Choose a font directory, reload fonts, clear the cache, and select a default subtitle font |
-| **Speech-to-Subtitle Generation** | Experimental subtitle generation from the active audio using supported cloud or offline Whisper providers |
+| **Speech-to-Subtitle Generation** | On-device TinyASR captions from the selected local audio track, with near-live playback and full SRT export |
 | **Explicit Subtitle Off** | Disable subtitles directly without cycling through every available track |
 
 </details>
@@ -316,7 +316,7 @@ mpvRx pushes the mpv-android experience further with deep customization, thermal
 </details>
 
 <details close>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/ai-dark.svg"><img src=".github/readme/icons/ai-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>AI Integration</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/ai-dark.svg"><img src=".github/readme/icons/ai-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Speech &amp; AI</b></summary>
 
 | Feature | Description |
 |---|---|
@@ -325,7 +325,16 @@ mpvRx pushes the mpv-android experience further with deep customization, thermal
 | **AI Subtitle Formatting** | Reformat subtitle styling with custom prompts |
 | **AI File Renaming** | Bulk rename video files with custom rename prompts |
 | **Reasoning-Safe Parsing** | Removes reasoning blocks and code fences while accepting structured provider responses and citations |
-| **Speech Providers** | Cloud transcription plus experimental offline Whisper subtitle generation |
+| **Offline speech** | TinyASR language packs and optional TinyLID language detection. Audio stays on the device. |
+| **Lyrics** | Open **Lyrics source** and choose the spoken language in the TinyASR row. Tap **Generate** for synced lyrics. Save as LRC. |
+
+#### Generate subtitles and lyrics (beta)
+
+1. In **Settings → Speech & AI**, turn on **Enable AI features** and download the pack for the spoken language. The master switch hides offline and online AI tools without deleting models or saved files.
+2. Open a local video and select the desired audio track. Choose **Subtitles → Generate subtitles**. Pick **Near-live captions** to follow playback or **Full subtitles** to process the track and export an SRT. For standalone SRT or LRC files, use the file picker in Speech & AI.
+3. For English translation on supported builds, enable **Use online text AI**, configure a provider and model, and enable subtitle translation. Opt in to translation in the generation panel. This sends subtitle text to your provider. Speech recognition itself runs offline.
+
+Near-live captions need a short lead time after starting or seeking. Speed and timing depend on the device, language and recording. Singing, overlapping voices and background noise can reduce accuracy. Review generated files before sharing.
 
 </details>
 
@@ -405,6 +414,7 @@ For help, reproducible bug reports, or feature suggestions, start with the [supp
 ### Requirements
 
 - JDK 17
+- For on-device speech, install Rust with Cargo and the Android targets for your build (for example, `rustup target add aarch64-linux-android` for arm64).
 - Android SDK Platform 37.2 with current command-line and build tools
 - Git
 

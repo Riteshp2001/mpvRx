@@ -86,6 +86,7 @@ sealed class SubtitleItem {
 fun SubtitlesSheet(
   captionPanel: @Composable (() -> Unit) -> Unit,
   captionRunning: Boolean,
+  showGeneration: Boolean,
   tracks: ImmutableList<TrackNode>,
   onToggleSubtitle: (Int) -> Unit,
   isSubtitleSelected: (Int) -> Boolean,
@@ -327,7 +328,7 @@ fun SubtitlesSheet(
     }
   }
 
-  var showCaptions by remember { androidx.compose.runtime.mutableStateOf(captionRunning) }
+  var showCaptions by remember(showGeneration) { androidx.compose.runtime.mutableStateOf(showGeneration && captionRunning) }
   TrackSheet(
     onDismissRequest = onDismissRequest,
     detail = if (showCaptions) {{ captionPanel { showCaptions = false } }} else null,
@@ -455,7 +456,7 @@ fun SubtitlesSheet(
     adjustments = {
       item(key = "subtitle_actions") {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
-          val actionCount = 4
+          val actionCount = if (showGeneration) 4 else 3
           PlaybackActionRow(
             Icons.RoundedFilled.Search,
             stringResource(R.string.pref_subtitle_search_title),
@@ -463,7 +464,7 @@ fun SubtitlesSheet(
             shape = connectedShape(0, actionCount, ConnectedLayout.Vertical),
           )
           PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_sub), onAddSubtitle, shape = connectedShape(1, actionCount, ConnectedLayout.Vertical))
-          PlaybackActionRow(
+          if (showGeneration) PlaybackActionRow(
             Icons.RoundedFilled.Subtitles,
             stringResource(R.string.tiny_captions),
             { showCaptions = !showCaptions },
@@ -474,7 +475,7 @@ fun SubtitlesSheet(
             Icons.RoundedFilled.Palette,
             stringResource(R.string.player_sheets_subtitles_settings_title),
             onOpenSubtitleSettings,
-            shape = connectedShape(3, actionCount, ConnectedLayout.Vertical),
+            shape = connectedShape(actionCount - 1, actionCount, ConnectedLayout.Vertical),
           )
         }
       }

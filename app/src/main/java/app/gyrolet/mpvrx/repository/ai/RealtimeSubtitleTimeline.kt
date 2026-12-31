@@ -60,7 +60,23 @@ internal class RealtimeSubtitleTimeline {
       }
     }
     cues.sortBy(RealtimeSubtitleCue::startMs)
-    return cues.toList()
+    // Adjacent recognition windows can disagree on the words at the seam.
+    // Keep the longer cue at equal starts and never display two windows at once.
+    val visible = ArrayList<RealtimeSubtitleCue>(cues.size)
+    for (cue in cues) {
+      val previous = visible.lastOrNull()
+      if (previous != null && previous.endMs > cue.startMs) {
+        if (cue.endMs <= previous.endMs) continue
+        if (previous.startMs == cue.startMs) visible.removeAt(visible.lastIndex)
+        else visible[visible.lastIndex] = previous.copy(endMs = cue.startMs)
+      }
+      visible.add(cue)
+    }
+    // Leave short words readable until the next cue.
+    return visible.mapIndexed { index, cue ->
+      val next = visible.getOrNull(index + 1)?.startMs ?: Long.MAX_VALUE
+      cue.copy(endMs = minOf(next, maxOf(cue.endMs, cue.startMs + 700)))
+    }
   }
 
   private fun overlaps(

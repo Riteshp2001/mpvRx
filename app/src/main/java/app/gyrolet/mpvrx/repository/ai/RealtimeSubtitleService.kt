@@ -172,6 +172,7 @@ class RealtimeSubtitleService(
           chunkDurationMs = chunk.endMs - chunk.startMs,
           segments = chunk.transcript.segments,
         )
+      check(request.audioStillSelected()) { "Audio track changed" }
       if (!request.targetLanguage.isNullOrBlank() && candidates.isNotEmpty()) {
         emitProgress(
           onProgress,
@@ -199,8 +200,8 @@ class RealtimeSubtitleService(
 
       check(request.audioStillSelected()) { "Audio track changed" }
       if (candidates.isNotEmpty()) {
-        val snapshot = timeline.merge(candidates)
-        withContext(Dispatchers.Main) { onNewContent(snapshot.toSrt()) }
+        val snapshot = timeline.merge(candidates).toSrt()
+        withContext(Dispatchers.Main) { onNewContent(snapshot) }
       }
       completedChunks++
       emitProgress(

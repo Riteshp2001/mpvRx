@@ -310,6 +310,10 @@ data class VideoListScreen(
     val isRefreshing = remember { mutableStateOf(false) }
     val sortDialogOpen = rememberSaveable { mutableStateOf(false) }
     val deleteDialogOpen = rememberSaveable { mutableStateOf(false) }
+    val ai = koinInject<app.gyrolet.mpvrx.preferences.AiPreferences>()
+    val onlineAi by ai.enabled.collectAsState()
+    val renameAi by ai.renameWithAi.collectAsState()
+    val bulkRename = onlineAi && renameAi
     val renameDialogOpen = rememberSaveable { mutableStateOf(false) }
     val addToPlaylistDialogOpen = rememberSaveable { mutableStateOf(false) }
     val compressorDialogOpen = rememberSaveable { mutableStateOf(false) }
@@ -699,7 +703,7 @@ data class VideoListScreen(
               items.isNotEmpty() &&
                 items.none { it.isAudio }
             },
-          showRename = selectionManager.selectedCount > 0,
+          showRename = selectionManager.selectedCount == 1 || (bulkRename && selectionManager.selectedCount > 1),
           modifier = Modifier.padding(bottom = 0.dp),
         )
       }
@@ -746,7 +750,7 @@ data class VideoListScreen(
             extension = if (extension != ".") extension else null,
           )
         }
-      } else if (selectionManager.selectedCount > 1) {
+      } else if (bulkRename && selectionManager.selectedCount > 1) {
         app.gyrolet.mpvrx.ui.browser.dialogs.BulkAiRenameDialog(
           isOpen = true,
           onDismiss = { renameDialogOpen.value = false },

@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -163,8 +164,7 @@ fun LyricsSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      app.gyrolet.mpvrx.ui.player.OfflineAction(viewModel, true)
-      // Source Switcher Row (Embedded vs Online)
+      val speechEnabled by org.koin.compose.koinInject<app.gyrolet.mpvrx.preferences.AiPreferences>().globalEnabled.collectAsState()
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
@@ -176,7 +176,7 @@ fun LyricsSheet(
         FilterChip(
           shape = TrackShape,
           selected =
-            state.selectedSource == LyricsSourceType.EMBEDDED || state.selectedSource == LyricsSourceType.LOCAL,
+            state.selectedSource == LyricsSourceType.EMBEDDED || (state.selectedSource == LyricsSourceType.LOCAL && state.originalLyrics?.generatedOffline != true),
           onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) },
           label = {
             Text(
@@ -221,7 +221,7 @@ fun LyricsSheet(
         }
       }
 
-      if (state.onlineEnabled) {
+      if (state.onlineEnabled || speechEnabled) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),

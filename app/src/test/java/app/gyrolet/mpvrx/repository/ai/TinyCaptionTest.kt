@@ -23,4 +23,17 @@ class TinyCaptionTest {
       srt.toString(),
     )
   }
+
+  @Test
+  fun afterSeekWindowsUseMediaTimeAndDoNotStack() {
+    val timeline = RealtimeSubtitleTimeline()
+    val first = timeline.absoluteCandidates(600000, 5000, listOf(SpeechSegment(startMs = 3900, endMs = 5400, text = "first")))
+    assertEquals(605000L, first.single().endMs)
+    timeline.merge(first)
+    val second = timeline.absoluteCandidates(604000, 5000, listOf(SpeechSegment(startMs = 600, endMs = 2200, text = "second")))
+    val merged = timeline.merge(second)
+    assertEquals(listOf(603900L, 604600L), merged.map { it.startMs })
+    assertEquals(listOf(604600L, 606200L), merged.map { it.endMs })
+    assertEquals(merged, timeline.merge(second))
+  }
 }

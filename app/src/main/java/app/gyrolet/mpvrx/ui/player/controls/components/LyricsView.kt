@@ -334,7 +334,6 @@ fun LyricsView(
     color = Color.Transparent,
   ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      app.gyrolet.mpvrx.ui.player.OfflineAction(viewModel, true)
       Box(modifier = Modifier.fillMaxSize()) {
       // Lyrics run edge to edge so they fill the sections the source chips and the
       // action footer used to reserve; those controls float above the text instead.
@@ -971,7 +970,7 @@ fun LyricsView(
           Spacer(modifier = Modifier.height(4.dp))
         }
 
-        if (hasEmbedded) {
+        if (hasEmbedded && state.originalLyrics?.generatedOffline != true) {
           val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
           val isEmbeddedSelected =
             state.selectedSource == LyricsSourceType.EMBEDDED || state.selectedSource == LyricsSourceType.LOCAL

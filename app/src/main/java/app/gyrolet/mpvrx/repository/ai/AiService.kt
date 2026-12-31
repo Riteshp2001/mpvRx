@@ -73,6 +73,7 @@ class AiService(
 
   suspend fun fetchModelsForProvider(provider: AiProvider): Result<List<AiModelInfo>> =
     withContext(Dispatchers.IO) {
+      if (!preferences.enabled.get()) return@withContext Result.failure(IllegalStateException("Online text AI is disabled"))
       val apiKey = getApiKey(provider)
 
       if (apiKey.isBlank() && provider != AiProvider.CUSTOM_OPENAI) {
@@ -94,6 +95,7 @@ class AiService(
 
   suspend fun verifyKey(provider: AiProvider = preferences.provider.get()): Result<String> =
     withContext(Dispatchers.IO) {
+      if (!preferences.enabled.get()) return@withContext Result.failure(IllegalStateException("Online text AI is disabled"))
       val apiKey = getApiKey(provider)
       if (apiKey.isBlank() && provider != AiProvider.CUSTOM_OPENAI) {
         return@withContext Result.failure(Exception("API key not configured for $provider"))

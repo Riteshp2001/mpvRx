@@ -14,6 +14,7 @@ import app.gyrolet.mpvrx.preferences.preference.Preference
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,12 +57,22 @@ class AiPreferences(
   preferenceStore: PreferenceStore,
 ) {
   // Play requires in-app reporting of AI output, which mpvRx does not provide.
-  val enabled: Preference<Boolean> =
+  val globalEnabled = preferenceStore.getBoolean("ai_global_enabled", true)
+  private val online: Preference<Boolean> =
     if (BuildConfig.IS_PLAY_STORE_BUILD) {
       DisabledPreference("ai_enabled")
     } else {
       preferenceStore.getBoolean("ai_enabled", false)
     }
+
+  val enabled: Preference<Boolean> = object : Preference<Boolean> by online {
+    override fun get() = globalEnabled.get() && online.get()
+    override fun changes() = kotlinx.coroutines.flow.combine(globalEnabled.changes(), online.changes()) { master, text ->
+      master && text
+    }
+    override fun stateIn(scope: CoroutineScope) =
+      changes().stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, get())
+  }
 
   val provider = preferenceStore.getEnum("ai_provider", AiProvider.OPENCODE)
 

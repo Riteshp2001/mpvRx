@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import app.gyrolet.mpvrx.presentation.components.AppComboBox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -224,27 +223,27 @@ internal fun OfflineTinyASRCard(vm: OfflineTinyASRViewModel = viewModel()) {
     return
   }
   PreferenceCard {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      var manage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-      val context = androidx.compose.ui.platform.LocalContext.current
-      fun size(bytes: Long) = android.text.format.Formatter.formatFileSize(context, bytes)
-      val prefs = remember(context) { context.getSharedPreferences("tinyasr", 0) }
-      var liveFirst by remember { mutableStateOf(prefs.getBoolean("liveFirst", false)) }
-      Text(stringResource(R.string.tiny_privacy_note), style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-      val languages = remember(java.util.Locale.getDefault()) { packs.keys.sortedBy(::speechLanguageLabel) }
-      AppComboBox(
-        options = languages, selected = vm.language, onSelect = vm::select,
-        optionLabel = { speechLanguageLabel(it) }, enabled = !vm.busy,
-        label = stringResource(R.string.tiny_language), modifier = Modifier.fillMaxWidth(),
-        optionSupportingText = { if (asrModel(context, it).isFile) stringResource(R.string.tiny_installed) else null },
-      )
-      AppComboBox(
-        options = listOf(false, true), selected = liveFirst,
-        onSelect = { liveFirst = it; prefs.edit().putBoolean("liveFirst", it).apply() },
-        optionLabel = { stringResource(if (it) R.string.tiny_live else R.string.tiny_full) },
-        label = stringResource(R.string.tiny_default), modifier = Modifier.fillMaxWidth(),
-      )
+    var manage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun size(bytes: Long) = android.text.format.Formatter.formatFileSize(context, bytes)
+    val prefs = remember(context) { context.getSharedPreferences("tinyasr", 0) }
+    var liveFirst by remember { mutableStateOf(prefs.getBoolean("liveFirst", false)) }
+    Text(stringResource(R.string.tiny_privacy_note), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val languages = remember(java.util.Locale.getDefault()) { packs.keys.sortedBy(::speechLanguageLabel) }
+    AppComboBox(
+      options = languages, selected = vm.language, onSelect = vm::select,
+      optionLabel = { speechLanguageLabel(it) }, enabled = !vm.busy,
+      label = stringResource(R.string.tiny_language), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+      optionSupportingText = { if (asrModel(context, it).isFile) stringResource(R.string.tiny_installed) else null },
+    )
+    AppComboBox(
+      options = listOf(false, true), selected = liveFirst,
+      onSelect = { liveFirst = it; prefs.edit().putBoolean("liveFirst", it).apply() },
+      optionLabel = { stringResource(if (it) R.string.tiny_live else R.string.tiny_full) },
+      label = stringResource(R.string.tiny_default), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       if (vm.status.isNotEmpty()) Text(vm.status)
       if (vm.busy) {
         val progress = vm.fraction
@@ -274,35 +273,36 @@ internal fun OfflineTinyASRCard(vm: OfflineTinyASRViewModel = viewModel()) {
             Text(stringResource(R.string.tiny_download_size, size(vm.downloadBytes)))
           }
         }
-        TextButton(modifier = Modifier.fillMaxWidth(), onClick = { manage = !manage }) {
-          Text(stringResource(if (manage) R.string.tiny_hide else R.string.tiny_manage, size(vm.storage)))
+      }
+    }
+    if (!vm.busy) {
+      TextButton(modifier = Modifier.fillMaxWidth(), onClick = { manage = !manage }) {
+        Text(stringResource(if (manage) R.string.tiny_hide else R.string.tiny_manage, size(vm.storage)))
+      }
+      if (manage) {
+        var confirm by remember { mutableStateOf<Boolean?>(null) }
+        confirm?.let { detector ->
+          androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.tiny_remove_title)) },
+            text = { Text(stringResource(R.string.tiny_remove_body)) },
+            confirmButton = {
+              TextButton(onClick = { confirm = null; vm.remove(detector) }) { Text(stringResource(R.string.ui_remove)) }
+            },
+            dismissButton = {
+              TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.tiny_cancel)) }
+            },
+          )
         }
-        if (manage) {
-          HorizontalDivider()
-          var confirm by remember { mutableStateOf<Boolean?>(null) }
-          confirm?.let { detector ->
-            androidx.compose.material3.AlertDialog(
-              onDismissRequest = { confirm = null },
-              title = { Text(stringResource(R.string.tiny_remove_title)) },
-              text = { Text(stringResource(R.string.tiny_remove_body)) },
-              confirmButton = {
-                TextButton(onClick = { confirm = null; vm.remove(detector) }) { Text(stringResource(R.string.ui_remove)) }
-              },
-              dismissButton = {
-                TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.tiny_cancel)) }
-              },
-            )
-          }
-          if (!File(asrModel(context, vm.language).parentFile, "tinylid.bin").exists()) {
-            TextButton(onClick = { vm.download(true) }) { Text(stringResource(R.string.tiny_download_language_detector_tinylid)) }
-          } else {
-            TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.tiny_remove_language_detector)) }
-          }
-          if (vm.installed) {
-            TextButton(onClick = { confirm = false }) {
-              Text(stringResource(R.string.tiny_remove_pack, packs.filterValues { it == packs[vm.language] }.keys.joinToString(", ")),
-                color = MaterialTheme.colorScheme.error)
-            }
+        if (!File(asrModel(context, vm.language).parentFile, "tinylid.bin").exists()) {
+          TextButton(onClick = { vm.download(true) }) { Text(stringResource(R.string.tiny_download_language_detector_tinylid)) }
+        } else {
+          TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.tiny_remove_language_detector)) }
+        }
+        if (vm.installed) {
+          TextButton(onClick = { confirm = false }) {
+            Text(stringResource(R.string.tiny_remove_pack, packs.filterValues { it == packs[vm.language] }.keys.joinToString(", ")),
+              color = MaterialTheme.colorScheme.error)
           }
         }
       }

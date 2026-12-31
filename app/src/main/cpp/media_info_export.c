@@ -11,6 +11,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <libavformat/avformat.h>
+#include <libswresample/swresample.h>
 #include <libavcodec/avcodec.h>
 #include <libavutil/avutil.h>
 #include <libavutil/mem.h>
@@ -597,6 +598,123 @@ Java_app_gyrolet_mpvrx_utils_media_MediaInfoOps_nativeExport(JNIEnv *env, jobjec
 done:
     if (expected) (*env)->ReleaseStringUTFChars(env, expected_descriptor, expected);
     if (path) (*env)->ReleaseStringUTFChars(env, output_path, path);
+    close_input(&api, &ctx, &io, &input);
+    close_api(&api);
+    return result;
+}
+
+// Read just the selected audio window. Keep the video timeline, including gaps
+// and codec preroll, even when Android does not expose an E-AC-3 decoder.
+JNIEXPORT jbyteArray JNICALL
+Java_app_gyrolet_mpvrx_repository_ai_Tiny_decodeWindow(JNIEnv *env, jobject self,
+        jint fd, jint ordinal, jint expected, jlong start, jint duration) {
+    (void)self;
+    if (start < 0 || start > INT64_MAX / 1000000 || duration <= 0 || duration > 30000) return NULL;
+    Ffmpeg api;
+    if (open_api(&api) < 0) { close_api(&api); return NULL; }
+    ExportInput input = {0};
+    AVFormatContext *ctx = NULL;
+    AVIOContext *io = NULL;
+    AVCodecContext *codec = NULL;
+    AVPacket *packet = NULL;
+    AVFrame *frame = NULL;
+    SwrContext *swr = NULL;
+    jbyteArray result = NULL;
+    int16_t *pcm = NULL, *scratch = NULL;
+    // Resolve separately so a missing resampler never breaks media export.
+#define PCM(name) __typeof__(&name) fn_##name = (__typeof__(&name))find_symbol(&api, #name)
+    PCM(avcodec_find_decoder); PCM(avcodec_alloc_context3); PCM(avcodec_free_context);
+    PCM(avcodec_parameters_to_context); PCM(avcodec_open2); PCM(avcodec_send_packet);
+    PCM(avcodec_receive_frame); PCM(av_frame_alloc); PCM(av_frame_free);
+    PCM(av_seek_frame); PCM(av_rescale_q); PCM(swr_alloc_set_opts2); PCM(swr_init);
+    PCM(swr_convert); PCM(swr_free);
+#undef PCM
+    if (!fn_avcodec_find_decoder || !fn_avcodec_alloc_context3 || !fn_avcodec_free_context ||
+        !fn_avcodec_parameters_to_context || !fn_avcodec_open2 || !fn_avcodec_send_packet ||
+        !fn_avcodec_receive_frame || !fn_av_frame_alloc || !fn_av_frame_free ||
+        !fn_av_seek_frame || !fn_av_rescale_q || !fn_swr_alloc_set_opts2 ||
+        !fn_swr_init || !fn_swr_convert || !fn_swr_free) goto done;
+    if (prepare_input(env, fd, &input) < 0 || open_input(&api, &input, &ctx, &io) < 0) goto done;
+    AVStream *stream = NULL;
+    int tracks = 0;
+    for (unsigned i = 0; i < ctx->nb_streams; i++) {
+        if (ctx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && tracks++ == ordinal)
+            stream = ctx->streams[i];
+    }
+    if (!stream || (expected >= 0 && expected != tracks)) goto done;
+    const AVCodec *decoder = fn_avcodec_find_decoder(stream->codecpar->codec_id);
+    if (!decoder || !(codec = fn_avcodec_alloc_context3(decoder)) ||
+        fn_avcodec_parameters_to_context(codec, stream->codecpar) < 0) goto done;
+    codec->pkt_timebase = stream->time_base;
+    if (fn_avcodec_open2(codec, decoder, NULL) < 0) goto done;
+    const AVRational samples = {1, 16000};
+    int64_t base = ctx->start_time == AV_NOPTS_VALUE ? 0 : ctx->start_time;
+    if (base < -INT64_MAX/2 || base > INT64_MAX/2) goto done;
+    if (start > 500 && fn_av_seek_frame(ctx, -1, base + (start - 500) * 1000, AVSEEK_FLAG_BACKWARD) < 0)
+        goto done;
+    int64_t origin = fn_av_rescale_q(base, AV_TIME_BASE_Q, samples) + start * 16;
+    int limit = duration * 16, used = 0;
+    pcm = calloc(limit, sizeof(*pcm));
+    scratch = malloc(32768 * sizeof(*scratch));
+    packet = api.av_packet_alloc();
+    frame = fn_av_frame_alloc();
+    if (!pcm || !scratch || !packet || !frame) goto done;
+    int rate = 0, channels = 0, format = -1;
+    for (int packets = 0; packets < 100000 && !cancelled(&input); packets++) {
+        int status = api.av_read_frame(ctx, packet);
+        int eof = status == AVERROR_EOF;
+        if (!eof && status < 0) goto done;
+        if (!eof && packet->stream_index != stream->index) {
+            api.av_packet_unref(packet);
+            continue;
+        }
+        status = fn_avcodec_send_packet(codec, eof ? NULL : packet);
+        api.av_packet_unref(packet);
+        if (status < 0) goto done;
+        while ((status = fn_avcodec_receive_frame(codec, frame)) >= 0) {
+            int64_t pts = frame->best_effort_timestamp;
+            if (pts == AV_NOPTS_VALUE) goto done;
+            int64_t pos = fn_av_rescale_q(pts, stream->time_base, samples);
+            if (pos < -INT64_MAX/2 || pos > INT64_MAX/2) goto done;
+            pos -= origin;
+            if (pos >= limit) { used = limit; goto complete; }
+            if (!swr) {
+                AVChannelLayout mono = AV_CHANNEL_LAYOUT_MONO;
+                rate = frame->sample_rate;
+                channels = frame->ch_layout.nb_channels;
+                format = frame->format;
+                if (fn_swr_alloc_set_opts2(&swr, &mono, AV_SAMPLE_FMT_S16, 16000,
+                    &frame->ch_layout, format, rate, 0, NULL) < 0 || fn_swr_init(swr) < 0) goto done;
+            }
+            if (frame->sample_rate != rate || frame->ch_layout.nb_channels != channels ||
+                frame->format != format) goto done;
+            uint8_t *out = (uint8_t *)scratch;
+            int n = fn_swr_convert(swr, &out, 32768, (const uint8_t **)frame->extended_data, frame->nb_samples);
+            if (n < 0 || n == 32768) goto done;
+            if (pos + n <= 0) continue;
+            int skip = pos < 0 ? (int)-pos : 0;
+            int index = (int)pos + skip;
+            int count = FFMIN(n - skip, limit - index);
+            memcpy(pcm + index, scratch + skip, count * sizeof(*pcm));
+            used = FFMAX(used, index + count);
+            if (used >= limit) goto complete;
+        }
+        if (status != AVERROR(EAGAIN) && status != AVERROR_EOF) goto done;
+        if (eof) goto complete;
+    }
+    goto done;
+complete:
+    if (!cancelled(&input)) {
+        result = (*env)->NewByteArray(env, used * 2);
+        if (result && used) (*env)->SetByteArrayRegion(env, result, 0, used * 2, (jbyte *)pcm);
+    }
+done:
+    free(pcm);
+    free(scratch);
+    if (swr) fn_swr_free(&swr);
+    if (frame) fn_av_frame_free(&frame);
+    if (packet) api.av_packet_free(&packet);
+    if (codec) fn_avcodec_free_context(&codec);
     close_input(&api, &ctx, &io, &input);
     close_api(&api);
     return result;

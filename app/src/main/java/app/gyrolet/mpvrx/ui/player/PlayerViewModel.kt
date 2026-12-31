@@ -1706,7 +1706,7 @@ class PlayerViewModel(
 
     lyricsLoadJob =
       viewModelScope.launch(Dispatchers.IO) {
-        val cached = if (!forceRefresh && !forceOnline) transcriptFile(song = true)?.takeIf { it.isFile } else null
+        val cached = if (aiPreferences.globalEnabled.get() && !forceRefresh && !forceOnline) transcriptFile(song = true)?.takeIf { it.isFile } else null
         val sources =
           try {
             lyricsRepository.loadLyricsForTrack(
@@ -4912,6 +4912,18 @@ class PlayerViewModel(
   val offlineProgress = MutableStateFlow<String?>(null)
   private var offlineJob: Job? = null
 
+  init {
+    viewModelScope.launch {
+      aiPreferences.globalEnabled.changes().collect { enabled ->
+        if (!enabled) {
+          offlineJob?.cancel()
+          if (_isRealtimeSubsActive.value) stopRealtimeSubtitles(showToastMessage = false)
+          if (lyricsUiState.value.originalLyrics?.generatedOffline == true) loadLyricsForCurrentTrack(forceRefresh = true)
+        }
+      }
+    }
+  }
+
   internal fun canTranslateTranscript() = aiPreferences.enabled.get() && aiPreferences.subtitleTranslationEnabled.get()
 
   internal fun transcriptFile(song: Boolean, english: Boolean = false): java.io.File? {
@@ -4930,6 +4942,7 @@ class PlayerViewModel(
       offlineJob?.cancel()
       return
     }
+    if (!aiPreferences.globalEnabled.get()) return
     if (!app.gyrolet.mpvrx.repository.ai.Tiny.available) return showToast("TinyASR is unavailable in this build")
     val language = app.gyrolet.mpvrx.repository.ai.asrLanguage(appContext)
     val model = app.gyrolet.mpvrx.repository.ai.asrModel(appContext, language)
@@ -4959,7 +4972,7 @@ class PlayerViewModel(
       )
       return
     }
-    fun stillPlaying() = PlaybackSession.state.value.generation == generation &&
+    fun stillPlaying() = aiPreferences.globalEnabled.get() && PlaybackSession.state.value.generation == generation &&
       currentLyricsPath() == media && getTrackSelectionId("aid") == aid
 
     offlineJob = viewModelScope.launch {
