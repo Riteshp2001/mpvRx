@@ -39,6 +39,9 @@ internal object JellyfinSpacing {
   /** Between rows of a vertical list. */
   val ListItemGap = 8.dp
 
+  /** Between rows of a poster grid, leaving room beneath each row's text block. */
+  val GridRowGap = 16.dp
+
   /** Corner radius of an image inside a tonal card, concentric with the card's own corners. */
   fun inner(
     outer: Dp,

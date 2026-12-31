@@ -113,7 +113,6 @@ import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
-import app.gyrolet.mpvrx.ui.browser.cards.MediaSelectionGridGap
 import app.gyrolet.mpvrx.ui.browser.cards.mediaSelectionNeighbors
 import app.gyrolet.mpvrx.ui.browser.components.BrowserHeaderCornerRadius
 import app.gyrolet.mpvrx.ui.browser.components.BrowserHeaderShape
@@ -1078,8 +1077,8 @@ fun JellyfinContent(
                           top = topBarHeight + 8.dp,
                           bottom = navigationBarHeight + 96.dp,
                         ),
-                      verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
-                      horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
+                      verticalArrangement = Arrangement.spacedBy(JellyfinSpacing.GridRowGap),
+                      horizontalArrangement = Arrangement.spacedBy(JellyfinSpacing.RowItemGap),
                     ) {
                       items(
                         count = items.size,
