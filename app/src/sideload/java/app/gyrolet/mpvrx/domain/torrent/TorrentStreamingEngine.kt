@@ -438,7 +438,8 @@ class TorrentStreamingEngine(
             MediaInfoParser.compareMediaFiles(f1.name, f1.index, f2.name, f2.index)
           }
       if (playableFiles.isEmpty()) throw streamError("Torrent contains no playable audio or video files.")
-      val torrentName = safeDisplayName(torrent.info.name(), playableFiles.first().name)
+      val torrentName =
+        normalizeTorrentDisplayName(safeDisplayName(torrent.info.name(), playableFiles.first().name))
 
       return PreparedSession(
         id = UUID.randomUUID().toString(),
@@ -736,7 +737,8 @@ class TorrentStreamingEngine(
           TorrentFileItem(
             index = index,
             path = path,
-            name = path.substringAfterLast('/').substringAfterLast('\\'),
+            name =
+              normalizeTorrentDisplayName(path.substringAfterLast('/').substringAfterLast('\\')),
             size = size,
             mimeType = mimeType,
           ),

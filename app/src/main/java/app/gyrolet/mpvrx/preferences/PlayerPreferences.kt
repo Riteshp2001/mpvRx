@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
 import app.gyrolet.mpvrx.ui.player.AmbientStyle
@@ -53,6 +54,7 @@ enum class PlayerClockFormat(
   TWENTY_FOUR_HOUR("24 hour"),
 }
 
+@Stable
 class PlayerPreferences(
   preferenceStore: PreferenceStore,
 ) {

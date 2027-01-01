@@ -1,5 +1,6 @@
 package app.gyrolet.mpvrx.ui.preferences
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.repository.ai.Tiny
 import app.gyrolet.mpvrx.repository.ai.packs
 import app.gyrolet.mpvrx.repository.ai.asrLanguage
@@ -40,6 +41,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@Stable
 internal class OfflineTinyASRViewModel(private val app: Application) : AndroidViewModel(app) {
   var language by mutableStateOf(asrLanguage(app))
     private set
@@ -48,7 +50,8 @@ internal class OfflineTinyASRViewModel(private val app: Application) : AndroidVi
     private set
   var storage by mutableStateOf(0L)
     private set
-  val downloadBytes get() = listOf(vad, model).filterNot { it.isFile }.sumOf { catalog.getJSONObject(it.name).getLong("size") }
+  val downloadBytes get() = bytesFor(language)
+  fun bytesFor(code: String) = listOf(vad, asrModel(app, code)).filterNot { it.isFile }.sumOf { catalog.getJSONObject(it.name).getLong("size") }
   private fun refresh() {
     installed = model.isFile && vad.isFile
     storage = model.parentFile?.listFiles()?.filter { catalog.has(it.name) }?.sumOf { it.length() } ?: 0L

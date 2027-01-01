@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.gyrolet.mpvrx.R
@@ -84,6 +85,7 @@ sealed interface RemoteConnection {
   ) : RemoteConnection
 }
 
+@Stable
 class RemoteControlViewModel(
   application: Application,
 ) : AndroidViewModel(application) {

@@ -9,12 +9,14 @@
 
 package app.gyrolet.mpvrx.domain.update
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // Leave Release's generated serialization companion accessible to other classes.
 private val CI_RELEASE_TAG = Regex("ci-([1-9][0-9]{0,8})(?:-rollback)?")
 
+@Immutable
 @Serializable
 data class Release(
   @SerialName("tag_name") val tagName: String,
@@ -54,6 +56,7 @@ data class Release(
   }
 }
 
+@Immutable
 @Serializable
 data class Asset(
   @SerialName("browser_download_url") val downloadUrl: String,

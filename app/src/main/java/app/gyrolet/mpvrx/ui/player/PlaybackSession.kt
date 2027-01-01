@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.Surface
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.Immutable
 import androidx.core.os.LocaleListCompat
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
@@ -77,6 +78,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
+@Immutable
 data class PlaybackSessionState(
   val phase: PlaybackPhase = PlaybackPhase.UNINITIALIZED,
   val generation: Long = 0L,

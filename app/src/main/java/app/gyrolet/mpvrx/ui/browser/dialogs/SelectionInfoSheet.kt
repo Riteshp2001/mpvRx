@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,7 @@ import java.text.DateFormat
 import java.util.Date
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
+@Immutable
 private data class SelectionInfoRequest(
   val videos: List<Video>,
   val folders: List<VideoFolder>,

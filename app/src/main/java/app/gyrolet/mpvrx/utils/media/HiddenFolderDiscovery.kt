@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Environment
 import android.os.SystemClock
 import android.provider.DocumentsContract
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.utils.storage.StorageVolumeUtils
 import app.gyrolet.mpvrx.utils.storage.normalizeHiddenMarkerName
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ data class HiddenFolderCandidate(
   val markerName: String?,
 )
 
+@Immutable
 data class HiddenFolderSuggestion(
   val key: String,
   val displayPath: String,

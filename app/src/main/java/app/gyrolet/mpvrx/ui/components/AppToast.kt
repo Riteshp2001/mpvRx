@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.App
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
@@ -32,6 +33,7 @@ sealed interface AppToastIcon {
   ) : AppToastIcon
 }
 
+@Immutable
 internal data class AppToastMessage(
   val id: Long,
   val text: String,

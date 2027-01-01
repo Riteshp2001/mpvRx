@@ -2,6 +2,7 @@ package app.gyrolet.mpvrx.repository
 
 import android.content.Context
 import android.util.AtomicFile
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.preferences.preference.Preference
 import app.gyrolet.mpvrx.ui.player.DeclaredPlaybackMediaKind
 import app.gyrolet.mpvrx.ui.player.PlaybackItem
@@ -22,6 +23,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 @Serializable
+@Immutable
 data class WatchStatsSnapshot(
   val totalSeconds: Long = 0,
   val audioSeconds: Long = 0,

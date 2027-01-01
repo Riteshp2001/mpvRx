@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.ui.browser.networkstreaming
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -52,6 +53,7 @@ enum class MediaGroupType {
   YOUTUBE,
 }
 
+@Immutable
 data class MediaStreamGroup(
   val id: String,
   val groupType: MediaGroupType = MediaGroupType.TORRENT,

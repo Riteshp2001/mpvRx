@@ -6,6 +6,7 @@ package app.gyrolet.mpvrx.ui.browser.music
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.gyrolet.mpvrx.database.entities.PlaylistEntity
@@ -37,6 +38,7 @@ import org.koin.core.component.inject
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
+@Stable
 class MusicLibraryViewModel :
   ViewModel(),
   KoinComponent {

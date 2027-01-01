@@ -6,6 +6,7 @@ import android.net.Uri
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.network.NetworkPlaybackUri
 import app.gyrolet.mpvrx.utils.media.fileExtension
@@ -24,6 +25,7 @@ internal data class AudioInfoFact(
   val emphasized: Boolean = false,
 )
 
+@Immutable
 internal data class AudioInfoSection(
   @StringRes val title: Int,
   val facts: List<AudioInfoFact>,

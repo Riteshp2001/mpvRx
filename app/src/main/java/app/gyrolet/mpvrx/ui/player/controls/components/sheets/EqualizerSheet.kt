@@ -41,6 +41,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -132,6 +133,7 @@ const val EQ_MAX_DB = 12f
 const val EQ_TONE_STEPS = 5
 const val EQ_TONE_DB_PER_STEP = 1.2f
 
+@Immutable
 data class EqualizerState(
   val isEnabled: Boolean = false,
   val mode: EqualizerMode = EqualizerMode.DYNAMIC,

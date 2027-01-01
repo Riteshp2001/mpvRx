@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
 import app.gyrolet.mpvrx.domain.motion.MotionEnginePreference
 import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
@@ -20,6 +21,7 @@ import app.gyrolet.mpvrx.ui.player.Debanding
 import app.gyrolet.mpvrx.ui.player.HdrScreenMode
 import app.gyrolet.mpvrx.ui.player.LinearToneMap
 
+@Stable
 class DecoderPreferences(
   preferenceStore: PreferenceStore,
 ) {

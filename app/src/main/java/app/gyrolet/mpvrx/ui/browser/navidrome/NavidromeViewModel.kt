@@ -12,6 +12,8 @@ package app.gyrolet.mpvrx.ui.browser.navidrome
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -48,6 +50,7 @@ import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
+@Immutable
 data class NavidromeUiState(
   val servers: List<NavidromeServer> = emptyList(),
   val activeServer: NavidromeServer? = null,
@@ -73,6 +76,7 @@ data class NavidromeUiState(
   val viewMode: MusicViewMode = MusicViewMode.GRID,
 )
 
+@Stable
 class NavidromeViewModel(
   application: Application,
 ) : AndroidViewModel(application),

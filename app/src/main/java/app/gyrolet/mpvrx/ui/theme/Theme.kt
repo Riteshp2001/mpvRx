@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,7 @@ import kotlin.math.hypot
  * State for managing theme transition animations.
  * This class holds the animation state and provides methods to trigger transitions.
  */
+@Stable
 class ThemeTransitionState {
   var isAnimating by mutableStateOf(false)
     private set

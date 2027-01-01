@@ -12,6 +12,8 @@ package app.gyrolet.mpvrx.ui.browser.jellyfin
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -111,6 +113,7 @@ data class JellyfinDynamicDescriptor(
     )
 }
 
+@Immutable
 data class JellyfinUiState(
   val servers: List<JellyfinServer> = emptyList(),
   val activeServer: JellyfinServer? = null,
@@ -185,6 +188,7 @@ internal fun resolveJellyfinServer(
     ?: servers.firstOrNull { rememberedId > 0L && it.id == rememberedId }
     ?: servers.firstOrNull()
 
+@Stable
 class JellyfinViewModel(
   application: Application,
 ) : AndroidViewModel(application),

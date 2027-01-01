@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.ui.player
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.utils.media.HttpUtils
 import app.gyrolet.mpvrx.utils.media.fileExtension
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
@@ -46,6 +47,7 @@ data class NetworkPlaybackSource(
  * One self-contained queue item. Keeping these values together prevents URI/title/network path
  * lists from drifting out of alignment when a queue is moved or played in the background.
  */
+@Immutable
 data class PlaybackItem(
   val stableId: String,
   val originalUri: String,

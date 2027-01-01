@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.domain.seerr
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -72,6 +73,7 @@ enum class RequestStatus(
 }
 
 @Serializable
+@Immutable
 data class SearchResultItem(
   @SerialName("id") val id: Int,
   @SerialName("mediaType") val mediaType: String = "movie",
@@ -162,6 +164,7 @@ data class JellyseerrSearchResult(
 )
 
 @Serializable
+@Immutable
 data class MediaDetails(
   @SerialName("id") val id: Int,
   @SerialName("title") val title: String? = null,
@@ -369,6 +372,7 @@ data class MediaResultsResponse(
 )
 
 @Serializable
+@Immutable
 data class JellyseerrRequest(
   @SerialName("id") val id: Int,
   @SerialName("status") val status: Int,

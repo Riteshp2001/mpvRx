@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.repository
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.data.jellyfin.JellyfinClient
 import app.gyrolet.mpvrx.data.jellyfin.applyIdentifyResult
 import app.gyrolet.mpvrx.data.jellyfin.deleteItemImage
@@ -39,6 +40,7 @@ import app.gyrolet.mpvrx.utils.media.PlaybackSubtitleTrack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+@Stable
 class JellyfinRepository(
   private val dao: JellyfinServerDao,
   private val client: JellyfinClient,

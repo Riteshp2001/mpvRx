@@ -2,6 +2,7 @@
 package app.gyrolet.mpvrx.sync
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.remote.HandshakeFailure
 import app.gyrolet.mpvrx.remote.HandshakeResult
 import app.gyrolet.mpvrx.remote.RemoteChannel
@@ -81,6 +82,7 @@ internal sealed interface SyncProgress {
 }
 
 /** What the sync screen shows for the one device being worked on, or the last result for it. */
+@Immutable
 internal data class SyncActivity(
   val deviceId: String,
   val deviceName: String,

@@ -712,6 +712,7 @@ private fun InAppMusicPlayerContent(
  * Keeps the in-app player's ViewModel for the whole playback session, so lyrics, queue and the
  * sleep timer survive collapsing the sheet. Cleared when the session ends or leaves the browser.
  */
+@Stable
 internal class InAppMusicPlayerStore : ViewModel() {
   private val store = ViewModelStore()
   private var hasInstance = false

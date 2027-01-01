@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.ui.browser.jellyfin.seerr
 
 import android.app.Application
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -73,6 +74,7 @@ data class SeerrUiState(
   val actionMessage: String? = null,
 )
 
+@Stable
 class SeerrViewModel(
   application: Application,
 ) : AndroidViewModel(application),

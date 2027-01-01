@@ -4,6 +4,7 @@ package app.gyrolet.mpvrx.ui.player.scopes
 import android.content.Context
 import android.media.AudioFormat
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.player.AudioAnalysisInput
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
 
+@Immutable
 internal data class AudioFileAnalysis(
   val format: DecodedAudioFormat,
   val samples: Long,

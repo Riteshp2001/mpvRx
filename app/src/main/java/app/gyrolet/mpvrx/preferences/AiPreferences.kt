@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.preferences.preference.Preference
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
@@ -62,6 +63,7 @@ private class DisabledPreference(
   override fun stateIn(scope: CoroutineScope): StateFlow<Boolean> = MutableStateFlow(false)
 }
 
+@Stable
 class AiPreferences(
   preferenceStore: PreferenceStore,
 ) {

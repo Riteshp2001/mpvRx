@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.domain.syncplay
 
 import android.content.Context
+import androidx.compose.runtime.Stable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,7 @@ data class SyncplayState(
   val connectionFailure: SyncplayConnectionFailure? = null,
 )
 
+@Stable
 class SyncplayManager(
   context: Context,
 ) {

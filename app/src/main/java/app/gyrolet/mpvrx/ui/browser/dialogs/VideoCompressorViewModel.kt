@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.OptIn
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -83,6 +84,7 @@ enum class VideoCompressorSaveMode {
   MOVIES_COMPRESSOR,
 }
 
+@Immutable
 data class VideoCompressorUiState(
   val sourceVideo: Video? = null,
   val sourceUri: Uri? = null,
@@ -856,7 +858,7 @@ class VideoCompressorViewModel(
           }
         }
       saveTargetSizePresets(prefs, updated)
-      _uiState.update { it.copy(targetSizePresets = updated) }
+      _uiState.update { it.copy(targetSizePresets = updated.toList()) }
     }
   }
 
@@ -1100,7 +1102,7 @@ class VideoCompressorViewModel(
               currentOutputSize = finalFile.length(),
               savedOutputPaths = savedPaths.toList(),
               completedCount = index + 1,
-              warnings = warnings,
+              warnings = warnings.toList(),
               totalSavedBytes = totalSavedBytes,
             )
           }
@@ -1639,7 +1641,7 @@ class VideoCompressorViewModel(
           outputHeight = outputHeight,
           outputFps = outputFps,
           removeAudio = effectiveRemoveAudio,
-          warnings = warnings,
+          warnings = warnings.toList(),
           blockingError =
             "This device cannot decode ${resolvedWidth}x$resolvedHeight@${resolvedFps.toInt()}fps " +
               "${sourceMime.substringAfter("/").uppercase()} video.",
@@ -1711,7 +1713,7 @@ class VideoCompressorViewModel(
             outputHeight = outputHeight,
             outputFps = outputFps,
             removeAudio = effectiveRemoveAudio,
-            warnings = warnings,
+            warnings = warnings.toList(),
             blockingError =
               "This device cannot encode any of the required configurations. " +
                 "Attempted: $attempted.",
@@ -1725,7 +1727,7 @@ class VideoCompressorViewModel(
       outputHeight = outputHeight,
       outputFps = outputFps,
       removeAudio = effectiveRemoveAudio,
-      warnings = warnings,
+      warnings = warnings.toList(),
       blockingError = null,
     )
   }

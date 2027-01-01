@@ -10,10 +10,12 @@
 package app.gyrolet.mpvrx.preferences
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
 
+@Stable
 class AudioPreferences(
   preferenceStore: PreferenceStore,
 ) {

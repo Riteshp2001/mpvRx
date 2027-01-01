@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.repository
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.data.navidrome.NavidromeClient
 import app.gyrolet.mpvrx.data.navidrome.NavidromeSearchResult
 import app.gyrolet.mpvrx.database.dao.NavidromeServerDao
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.map
 
+@Stable
 class NavidromeRepository(
   private val dao: NavidromeServerDao,
   private val client: NavidromeClient,

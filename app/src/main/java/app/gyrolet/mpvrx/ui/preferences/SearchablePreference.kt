@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.presentation.Screen
@@ -25,6 +26,7 @@ import kotlin.math.min
  * Represents a searchable preference item.
  * Used to index all preferences for the settings search feature.
  */
+@Immutable
 data class SearchablePreference(
   @StringRes val titleRes: Int? = null,
   val title: String? = null,
@@ -37,6 +39,7 @@ data class SearchablePreference(
   val anchorItemIndex: Int? = null,
 )
 
+@Immutable
 data class SettingsSearchResult(
   val preference: SearchablePreference,
   val titleMatchIndices: Set<Int>,

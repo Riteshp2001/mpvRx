@@ -55,6 +55,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlaybackSwitchRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -113,6 +114,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon as AppIcon
 
 private const val MIN_CLIP_SECONDS = 0.05
 
+@Immutable
 private data class ClipPanelState(
   val clipDuration: String? = null,
   val startSeconds: Float = 0f,

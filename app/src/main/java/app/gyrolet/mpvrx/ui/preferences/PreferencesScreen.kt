@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
@@ -95,6 +96,7 @@ import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 
+@Immutable
 private data class SettingsDestination(
   val title: String,
   val summary: String,
@@ -103,6 +105,7 @@ private data class SettingsDestination(
   val experimental: Boolean = false,
 )
 
+@Immutable
 private data class SettingsSection(
   val title: String,
   val tint: Color,

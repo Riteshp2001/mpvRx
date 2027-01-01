@@ -4,6 +4,7 @@
 
 package app.gyrolet.mpvrx.domain.torrent
 
+import androidx.compose.runtime.Immutable
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
@@ -17,42 +18,32 @@ data class TorrentStreamRequest(
 data class TorrentFileItem(
   val index: Int,
   val path: String,
-  var name: String,
+  val name: String,
   val size: Long,
   val mimeType: String,
-) {
-  init {
-    name = normalizeTorrentDisplayName(name)
-  }
-}
+)
 
+@Immutable
 data class TorrentStreamResult(
   val localUrl: String,
   val selectedFile: TorrentFileItem,
   /** A durable source. This is never the temporary loopback playback URL. */
   val source: String,
   val infoHash: String,
-  var torrentName: String,
+  val torrentName: String,
   val playableFiles: List<TorrentFileItem>,
-) {
-  init {
-    torrentName = normalizeTorrentDisplayName(torrentName)
-  }
-}
+)
 
 /** Metadata-only result used by the pre-player file picker. */
+@Immutable
 data class TorrentCatalog(
   val preparationId: String,
   /** A durable source. This is never a content grant or loopback proxy URL. */
   val source: String,
   val infoHash: String,
-  var torrentName: String,
+  val torrentName: String,
   val playableFiles: List<TorrentFileItem>,
-) {
-  init {
-    torrentName = normalizeTorrentDisplayName(torrentName)
-  }
-}
+)
 
 data class ParsedMagnet(
   val infoHash: String,

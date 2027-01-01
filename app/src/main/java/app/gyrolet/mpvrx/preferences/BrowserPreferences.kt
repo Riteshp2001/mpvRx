@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.preferences.preference.Preference
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
@@ -245,6 +246,7 @@ class BrowserPreferences(
   val suggestClipboardLinks = preferenceStore.getBoolean(SUGGEST_CLIPBOARD_LINKS_KEY, false)
 }
 
+@Stable
 class BrowserPageViewPreferences internal constructor(
   private val preferenceStore: PreferenceStore,
   private val prefix: String,

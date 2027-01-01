@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.utils.security.PinHasher
 
@@ -19,6 +20,7 @@ import app.gyrolet.mpvrx.utils.security.PinHasher
  *
  * Only salted hashes are ever persisted — never the raw PIN or the raw answer text.
  */
+@Stable
 class SecureFolderPreferences(
   preferenceStore: PreferenceStore,
 ) {

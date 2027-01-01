@@ -18,6 +18,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.LruCache
 import android.webkit.MimeTypeMap
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import kotlinx.coroutines.CancellationException
@@ -373,6 +374,7 @@ object MediaInfoOps {
     }
   }
 
+  @Immutable
   data class MediaInfoData(
     val general: GeneralInfo,
     val videoStreams: List<VideoStreamInfo>,

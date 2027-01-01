@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.repository.wyzie
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.documentfile.provider.DocumentFile
 import app.gyrolet.mpvrx.network.awaitResponse
 import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
@@ -96,6 +97,7 @@ data class WyzieEpisode(
 )
 
 @Serializable
+@Immutable
 data class WyzieTvShowDetails(
   val id: Int,
   val name: String,

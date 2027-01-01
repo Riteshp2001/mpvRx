@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.ui.player.motion
 
 import android.content.Context
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.motion.MotionAvailability
@@ -61,6 +62,7 @@ data class MotionLive(
  * source of truth: the player sheet and Decoder settings only write them, and every change is
  * picked up here, so both take effect immediately.
  */
+@Stable
 class MotionInterpolationController(
   private val context: Context,
   private val preferences: DecoderPreferences,

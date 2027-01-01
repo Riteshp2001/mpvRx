@@ -6,6 +6,7 @@ package app.gyrolet.mpvrx.ui.tv
 
 import android.content.Context
 import android.os.Environment
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.utils.storage.StorageVolumeUtils
@@ -25,6 +26,7 @@ internal data class TvStorageLocation(
   val rootId: String? = null,
 )
 
+@Immutable
 internal data class TvPickerStorage(
   val roots: Set<String>,
   val locations: List<TvStorageLocation>,

@@ -5,6 +5,7 @@
 package app.gyrolet.mpvrx.domain.download
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.preferences.YtdlPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ class YtdlpDownloadEngine(
 ) {
   enum class JobState { QUEUED, RUNNING, SUCCESS, FAILED, CANCELLED }
 
+  @Immutable
   data class Job(
     val id: Int,
     val url: String,

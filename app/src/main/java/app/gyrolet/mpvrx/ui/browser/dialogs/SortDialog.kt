@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -837,6 +838,7 @@ data class ViewModeOption(
   val onClick: () -> Unit,
 )
 
+@Immutable
 data class MultiViewModeSelector(
   val label: String,
   val options: List<ViewModeOption>,

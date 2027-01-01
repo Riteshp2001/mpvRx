@@ -195,6 +195,7 @@ internal class FloatingPillState {
   var touchTick by mutableIntStateOf(0)
 }
 
+@Stable
 internal interface FloatingPillHost {
   fun reserveFrame(
     shape: FloatingPillShape,
@@ -944,6 +945,7 @@ private data class PillStop(
   val top: Int,
 )
 
+@Immutable
 private data class PillScript(
   val generation: Long,
   val rows: List<PillRow>,
@@ -1061,12 +1063,14 @@ private fun pillScript(
   return PillScript(model.generation, rows, stops, 2)
 }
 
+@Immutable
 private data class PreparedRow(
   val row: PillRow,
   val layout: TextLayoutResult,
   val spans: List<LyricWordSpan>,
 )
 
+@Immutable
 private data class PreparedScript(
   val script: PillScript,
   val rows: List<PreparedRow>,

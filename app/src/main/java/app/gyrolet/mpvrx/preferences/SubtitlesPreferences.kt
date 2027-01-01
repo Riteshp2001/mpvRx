@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
@@ -22,6 +23,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.panels.SubtitlesBorderSty
 const val DEFAULT_SUBTITLE_FONT_FAMILY = "sans-serif"
 const val LEGACY_DEFAULT_SUBTITLE_FONT_FAMILY = "Google Sans Flex"
 
+@Stable
 class SubtitlesPreferences(
   preferenceStore: PreferenceStore,
 ) {

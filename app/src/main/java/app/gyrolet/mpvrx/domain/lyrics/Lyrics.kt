@@ -4,6 +4,7 @@
 
 package app.gyrolet.mpvrx.domain.lyrics
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 enum class LyricsSourceType {
@@ -70,6 +71,7 @@ private fun SyncedLine.hasMovingWords(): Boolean {
 }
 
 @Serializable
+@Immutable
 data class SyncedLine(
   val time: Int,
   val line: String,

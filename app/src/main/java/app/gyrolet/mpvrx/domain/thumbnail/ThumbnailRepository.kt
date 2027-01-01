@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.LruCache
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.data.network.client.NetworkMimeTypes
 import app.gyrolet.mpvrx.data.network.proxy.NetworkStreamingProxy
@@ -90,6 +91,7 @@ private fun ByteArray.toLowerHex(): String {
   return String(chars)
 }
 
+@Stable
 class ThumbnailRepository(
   private val context: Context,
 ) {

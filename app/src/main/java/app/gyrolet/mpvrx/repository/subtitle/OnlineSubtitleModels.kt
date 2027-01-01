@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.repository.subtitle
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 
 enum class SubtitleProvider(
   val displayName: String,
@@ -36,6 +37,7 @@ data class OnlineSubtitleSearchRequest(
   val movieHash: String? = null,
 )
 
+@Immutable
 data class OnlineSubtitle(
   val provider: SubtitleProvider,
   val id: String? = null,

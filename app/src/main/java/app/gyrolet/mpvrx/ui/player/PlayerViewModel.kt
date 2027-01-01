@@ -24,6 +24,7 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
+import androidx.compose.runtime.Stable
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
@@ -166,6 +167,7 @@ private data class SubtitleGestureBoxStyle(
  * and only reads the core between [attachToDetachedPlayback] and [detachFromDetachedPlayback].
  */
 @Suppress("TooManyFunctions")
+@Stable
 class PlayerViewModel(
   private val hostedInBrowser: Boolean = false,
 ) : ViewModel(),
@@ -1600,7 +1602,7 @@ class PlayerViewModel(
       equalizerState.value =
         equalizerState.value.copy(
           currentPreset = EqualizerPreset.matching(currentGains),
-          bandGains = currentGains,
+          bandGains = currentGains.toList(),
         )
       audioPreferences.equalizerBands.set(currentGains)
       applyEqualizerMpvFilters(immediate = false)

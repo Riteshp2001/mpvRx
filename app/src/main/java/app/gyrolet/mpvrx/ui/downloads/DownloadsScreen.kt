@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -809,6 +810,7 @@ private sealed interface SelectableDownload {
   }
 }
 
+@Immutable
 private data class SeasonGroup(
   val seasonNumber: Int?,
   val episodes: List<AppDownload>,
@@ -817,6 +819,7 @@ private data class SeasonGroup(
   val label: String = seasonNumber?.let { "Season $it" } ?: "Episodes"
 }
 
+@Immutable
 private data class SeriesGroup(
   val seriesName: String,
   val seasons: List<SeasonGroup>,

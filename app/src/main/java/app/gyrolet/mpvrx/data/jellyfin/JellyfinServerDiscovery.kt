@@ -14,6 +14,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -41,6 +42,7 @@ data class DiscoveredJellyfinServer(
   val address: String,
 )
 
+@Immutable
 data class JellyfinDiscoveryState(
   val servers: List<DiscoveredJellyfinServer> = emptyList(),
   val isScanning: Boolean = false,

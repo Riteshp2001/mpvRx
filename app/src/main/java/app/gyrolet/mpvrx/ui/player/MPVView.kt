@@ -18,6 +18,7 @@ import android.view.Display
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.Surface
+import androidx.compose.runtime.Stable
 import androidx.core.view.WindowInsetsCompat
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.domain.anime4k.Anime4KManager
@@ -67,6 +68,7 @@ import kotlin.reflect.KProperty
 private fun String.toMpvLanguageList(): String =
   split(',').map(String::trim).filter(String::isNotEmpty).joinToString(",")
 
+@Stable
 class MPVView(
   context: Context,
   attributes: AttributeSet,

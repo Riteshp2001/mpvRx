@@ -9,9 +9,11 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.compose.runtime.Stable
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 
+@Stable
 class AdvancedPreferences(
   preferenceStore: PreferenceStore,
 ) {
