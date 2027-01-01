@@ -1,24 +1,33 @@
 # Baseline Profile rules for mpvRx cold startup, library scrolling, and playback hot paths.
 # Dependency AARs (AndroidX, Compose, Navigation3, Room, Media3) supply their own profiles;
-# these rules cover mpvRx's own entry points and latency-sensitive UI/player classes without
-# bloat from infrequently used settings editors or network clients.
+# keep S (Startup) strictly on frame-1 cold launcher entry points and use HP for post-startup
+# hot paths so ART does not eagerly compile unused player/migration code during startup.
 
-# --- Cold startup & DI ---
+# --- Cold startup & DI (Hot + Startup) ---
 Lapp/gyrolet/mpvrx/App;
 HSPLapp/gyrolet/mpvrx/App;-><init>()V
 HSPLapp/gyrolet/mpvrx/App;->attachBaseContext(Landroid/content/Context;)V
 HSPLapp/gyrolet/mpvrx/App;->onCreate()V
 Lapp/gyrolet/mpvrx/MainActivity;
-HSPLapp/gyrolet/mpvrx/MainActivity;->**(**)**
-Lapp/gyrolet/mpvrx/di/**;
-HSPLapp/gyrolet/mpvrx/di/**;->**(**)**
+HSPLapp/gyrolet/mpvrx/MainActivity;->attachBaseContext(Landroid/content/Context;)V
+HSPLapp/gyrolet/mpvrx/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HPLapp/gyrolet/mpvrx/MainActivity;->**(**)**
+# List DI module classes explicitly so Room MIGRATION_* classes are excluded from baseline profiles.
+Lapp/gyrolet/mpvrx/di/PreferencesModuleKt;
+HSPLapp/gyrolet/mpvrx/di/PreferencesModuleKt;->**(**)**
+Lapp/gyrolet/mpvrx/di/DatabaseModuleKt;
+HSPLapp/gyrolet/mpvrx/di/DatabaseModuleKt;->getDatabaseModule(**)**
+Lapp/gyrolet/mpvrx/di/FileManagerModuleKt;
+HSPLapp/gyrolet/mpvrx/di/FileManagerModuleKt;->**(**)**
+Lapp/gyrolet/mpvrx/di/DomainModuleKt;
+HSPLapp/gyrolet/mpvrx/di/DomainModuleKt;->**(**)**
+Lapp/gyrolet/mpvrx/di/DownloadModuleKt;
+HSPLapp/gyrolet/mpvrx/di/DownloadModuleKt;->**(**)**
 Lapp/gyrolet/mpvrx/preferences/preference/AndroidPreferenceStore;
 HSPLapp/gyrolet/mpvrx/preferences/preference/AndroidPreferenceStore;->**(**)**
 Lapp/gyrolet/mpvrx/ui/theme/ThemeKt;
 HSPLapp/gyrolet/mpvrx/ui/theme/ThemeKt;->**(**)**
 Lapp/gyrolet/mpvrx/ui/theme/ThemeTransitionState;
-
-# --- Main navigation & library scrolling ---
 Lapp/gyrolet/mpvrx/ui/browser/MainScreen;
 HSPLapp/gyrolet/mpvrx/ui/browser/MainScreen;->**(**)**
 Lapp/gyrolet/mpvrx/ui/browser/NavigationBarState;
@@ -29,18 +38,20 @@ Lapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListScreen;
 HSPLapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListScreen;->**(**)**
 Lapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListViewModel;
 HSPLapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListViewModel;->**(**)**
-Lapp/gyrolet/mpvrx/ui/browser/videolist/VideoListScreen;
-HSPLapp/gyrolet/mpvrx/ui/browser/videolist/VideoListScreen;->**(**)**
-Lapp/gyrolet/mpvrx/ui/browser/videolist/VideoListViewModel;
-HSPLapp/gyrolet/mpvrx/ui/browser/videolist/VideoListViewModel;->**(**)**
-Lapp/gyrolet/mpvrx/ui/browser/cards/**;
-HSPLapp/gyrolet/mpvrx/ui/browser/cards/**;->**(**)**
-Lapp/gyrolet/mpvrx/ui/browser/components/MiniPlayerKt;
-HSPLapp/gyrolet/mpvrx/ui/browser/components/MiniPlayerKt;->**(**)**
 Lapp/gyrolet/mpvrx/repository/MediaFileRepository;
 HSPLapp/gyrolet/mpvrx/repository/MediaFileRepository;->**(**)**
 
-# --- Thumbnails, Room playback state & bitmap caches ---
+# --- Library scrolling & mini player (Post-startup Hot) ---
+Lapp/gyrolet/mpvrx/ui/browser/videolist/VideoListScreen;
+HPLapp/gyrolet/mpvrx/ui/browser/videolist/VideoListScreen;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/videolist/VideoListViewModel;
+HPLapp/gyrolet/mpvrx/ui/browser/videolist/VideoListViewModel;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/cards/**;
+HPLapp/gyrolet/mpvrx/ui/browser/cards/**;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/components/MiniPlayerKt;
+HPLapp/gyrolet/mpvrx/ui/browser/components/MiniPlayerKt;->**(**)**
+
+# --- Thumbnails, Room playback state & bitmap caches (Post-startup Hot) ---
 Lapp/gyrolet/mpvrx/domain/thumbnail/ThumbnailRepository;
 HPLapp/gyrolet/mpvrx/domain/thumbnail/ThumbnailRepository;->**(**)**
 Lapp/gyrolet/mpvrx/utils/memory/BitmapMemoryCache;
@@ -49,17 +60,19 @@ Lapp/gyrolet/mpvrx/database/MpvRxDatabase;
 Lapp/gyrolet/mpvrx/database/repository/PlaybackStateRepositoryImpl;
 HPLapp/gyrolet/mpvrx/database/repository/PlaybackStateRepositoryImpl;->**(**)**
 
-# --- Player open, libmpv bridge, 60fps controls & Liquid Glass ---
+# --- Player open, libmpv bridge, 60fps controls & Liquid Glass (Post-startup Hot) ---
 Lapp/gyrolet/mpvrx/ui/player/PlayerActivity;
-HSPLapp/gyrolet/mpvrx/ui/player/PlayerActivity;->**(**)**
+HPLapp/gyrolet/mpvrx/ui/player/PlayerActivity;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/MPVView;
-HSPLapp/gyrolet/mpvrx/ui/player/MPVView;->**(**)**
+HPLapp/gyrolet/mpvrx/ui/player/MPVView;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/PlaybackSession;
-HSPLapp/gyrolet/mpvrx/ui/player/PlaybackSession;->**(**)**
+HPLapp/gyrolet/mpvrx/ui/player/PlaybackSession;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/PlaybackSession$**;
-HSPLapp/gyrolet/mpvrx/ui/player/PlaybackSession$**;->**(**)**
+HPLapp/gyrolet/mpvrx/ui/player/PlaybackSession$**;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/PlaybackSessionShaderRuntime;
+HPLapp/gyrolet/mpvrx/ui/player/PlaybackSessionShaderRuntime;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/PlayerViewModel;
-HSPLapp/gyrolet/mpvrx/ui/player/PlayerViewModel;->**(**)**
+HPLapp/gyrolet/mpvrx/ui/player/PlayerViewModel;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/MediaPlaybackService;
 HPLapp/gyrolet/mpvrx/ui/player/MediaPlaybackService;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/MpvSurfaceHost**;
@@ -69,14 +82,54 @@ HPLapp/gyrolet/mpvrx/ui/player/HdrScreenOutputKt;->**(**)**
 Lapp/gyrolet/mpvrx/domain/hdr/HdrToysManager;
 HPLapp/gyrolet/mpvrx/domain/hdr/HdrToysManager;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/controls/PlayerControlsKt;
-HSPLapp/gyrolet/mpvrx/ui/player/controls/PlayerControlsKt;->**(**)**
+HPLapp/gyrolet/mpvrx/ui/player/controls/PlayerControlsKt;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/controls/AudioPlayerControlsKt;
 HPLapp/gyrolet/mpvrx/ui/player/controls/AudioPlayerControlsKt;->**(**)**
 Lapp/gyrolet/mpvrx/ui/player/controls/components/SeekbarKt;
-HSPLapp/gyrolet/mpvrx/ui/player/controls/components/SeekbarKt;->**(**)**
+HPLapp/gyrolet/mpvrx/ui/player/controls/components/SeekbarKt;->**(**)**
 Lapp/gyrolet/mpvrx/ui/liquidglass/**;
-HSPLapp/gyrolet/mpvrx/ui/liquidglass/**;->**(**)**
+HPLapp/gyrolet/mpvrx/ui/liquidglass/**;->**(**)**
 Lis/xyz/mpv/MPVLib;
-HSPLis/xyz/mpv/MPVLib;->**(**)**
+HPLis/xyz/mpv/MPVLib;->**(**)**
 Lis/xyz/mpv/FastThumbnails;
 HPLis/xyz/mpv/FastThumbnails;->**(**)**
+
+# --- Color Temperature post-processing (OKLab LUT bake) & Halo Ambient mode (Post-startup Hot) ---
+Lapp/gyrolet/mpvrx/ui/player/ColorTemperatureShaderBuilder;
+HPLapp/gyrolet/mpvrx/ui/player/ColorTemperatureShaderBuilder;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/ColorTemperatureShaderBuilder$**;
+HPLapp/gyrolet/mpvrx/ui/player/ColorTemperatureShaderBuilder$**;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/PostProcessingParams;
+HPLapp/gyrolet/mpvrx/ui/player/PostProcessingParams;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/PostProcessingPreset;
+HPLapp/gyrolet/mpvrx/ui/player/PostProcessingPreset;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/PostProcessingPresetKt;
+HPLapp/gyrolet/mpvrx/ui/player/PostProcessingPresetKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/AmbientModeManager;
+HPLapp/gyrolet/mpvrx/ui/player/AmbientModeManager;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/AmbientGeometry;
+HPLapp/gyrolet/mpvrx/ui/player/AmbientGeometry;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/AmbientGeometry$Companion;
+HPLapp/gyrolet/mpvrx/ui/player/AmbientGeometry$Companion;->**(**)**
+
+# --- Music library tab & hot player OSD sheets (Post-startup Hot, measured via gfxinfo) ---
+Lapp/gyrolet/mpvrx/ui/browser/music/MusicLibraryContentKt;
+HPLapp/gyrolet/mpvrx/ui/browser/music/MusicLibraryContentKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/music/MusicLibraryViewModel;
+HPLapp/gyrolet/mpvrx/ui/browser/music/MusicLibraryViewModel;->**(**)**
+Lapp/gyrolet/mpvrx/ui/browser/music/SharedMusicComponentsKt;
+HPLapp/gyrolet/mpvrx/ui/browser/music/SharedMusicComponentsKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/components/sheets/EqualizerSheetKt;
+HPLapp/gyrolet/mpvrx/ui/player/controls/components/sheets/EqualizerSheetKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/components/sheets/AspectRatioSheetKt;
+HPLapp/gyrolet/mpvrx/ui/player/controls/components/sheets/AspectRatioSheetKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/components/sheets/DecodersSheetKt;
+HPLapp/gyrolet/mpvrx/ui/player/controls/components/sheets/DecodersSheetKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/components/sheets/ChaptersSheetKt;
+HPLapp/gyrolet/mpvrx/ui/player/controls/components/sheets/ChaptersSheetKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/components/sheets/VideoZoomSheetKt;
+HPLapp/gyrolet/mpvrx/ui/player/controls/components/sheets/VideoZoomSheetKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/components/sheets/PostProcessingSheetKt;
+HPLapp/gyrolet/mpvrx/ui/player/controls/components/sheets/PostProcessingSheetKt;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/controls/components/sheets/AmbientSheetKt;
+HPLapp/gyrolet/mpvrx/ui/player/controls/components/sheets/AmbientSheetKt;->**(**)**

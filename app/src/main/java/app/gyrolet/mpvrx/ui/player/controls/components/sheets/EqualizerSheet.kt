@@ -14,7 +14,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,8 +52,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -468,7 +470,7 @@ private fun TonePad(
   val puckMarkColor = MaterialTheme.colorScheme.onPrimary
   val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
-  Canvas(
+  Spacer(
     modifier =
       Modifier
         .fillMaxWidth()
@@ -514,43 +516,69 @@ private fun TonePad(
               }
             }
           }
+        }.drawWithCache {
+          // Cache grid points once per size and batch 121 dots into 2 GPU drawPoints calls.
+          val inset = 18.dp.toPx()
+          val usableWidth = size.width - inset * 2f
+          val usableHeight = size.height - inset * 2f
+          val divisions = EQ_TONE_STEPS * 2
+          val axisDots = ArrayList<Offset>(divisions * 2 + 1)
+          val gridDots = ArrayList<Offset>(divisions * divisions)
+          for (column in 0..divisions) {
+            for (row in 0..divisions) {
+              val point =
+                Offset(
+                  x = inset + usableWidth * column / divisions,
+                  y = inset + usableHeight * row / divisions,
+                )
+              if (column == EQ_TONE_STEPS || row == EQ_TONE_STEPS) {
+                axisDots.add(point)
+              } else {
+                gridDots.add(point)
+              }
+            }
+          }
+          val gridStroke = 3.dp.toPx()
+          val axisStroke = 4.dp.toPx()
+          val gridColor = dotColor.copy(alpha = 0.26f)
+          val axisColor = dotColor.copy(alpha = 0.55f)
+          val shadowColor = Color.Black.copy(alpha = 0.18f)
+          val shadowOffsetY = 2.dp.toPx()
+          val shadowRadius = 15.dp.toPx()
+          val activePuckColor = puckColor.copy(alpha = if (enabled) 1f else 0.38f)
+          val puckRadius = 13.dp.toPx()
+          val markRadius = 4.dp.toPx()
+
+          onDrawBehind {
+            drawPoints(
+              points = gridDots,
+              pointMode = PointMode.Points,
+              color = gridColor,
+              strokeWidth = gridStroke,
+              cap = StrokeCap.Round,
+            )
+            drawPoints(
+              points = axisDots,
+              pointMode = PointMode.Points,
+              color = axisColor,
+              strokeWidth = axisStroke,
+              cap = StrokeCap.Round,
+            )
+            val puckCenter =
+              Offset(
+                x = inset + usableWidth * (animatedX + EQ_TONE_STEPS) / divisions,
+                y = inset + usableHeight * (EQ_TONE_STEPS - animatedY) / divisions,
+              )
+            drawCircle(
+              color = shadowColor,
+              radius = shadowRadius,
+              center = Offset(puckCenter.x, puckCenter.y + shadowOffsetY),
+            )
+            drawCircle(color = activePuckColor, radius = puckRadius, center = puckCenter)
+            drawCircle(color = puckMarkColor, radius = markRadius, center = puckCenter)
+          }
         },
-  ) {
-    val inset = 18.dp.toPx()
-    val usableWidth = size.width - inset * 2f
-    val usableHeight = size.height - inset * 2f
-    val divisions = EQ_TONE_STEPS * 2
-    for (column in 0..divisions) {
-      for (row in 0..divisions) {
-        val onAxis = column == EQ_TONE_STEPS || row == EQ_TONE_STEPS
-        drawCircle(
-          color = dotColor.copy(alpha = if (onAxis) 0.55f else 0.26f),
-          radius = if (onAxis) 2.dp.toPx() else 1.5.dp.toPx(),
-          center =
-            Offset(
-              x = inset + usableWidth * column / divisions,
-              y = inset + usableHeight * row / divisions,
-            ),
-        )
-      }
-    }
-    val puckCenter =
-      Offset(
-        x = inset + usableWidth * (animatedX + EQ_TONE_STEPS) / divisions,
-        y = inset + usableHeight * (EQ_TONE_STEPS - animatedY) / divisions,
-      )
-    drawCircle(
-      color = Color.Black.copy(alpha = 0.18f),
-      radius = 15.dp.toPx(),
-      center =
-        puckCenter.copy(
-          y =
-            puckCenter.y + 2.dp.toPx(),
-        ),
-    )
-    drawCircle(color = puckColor.copy(alpha = if (enabled) 1f else 0.38f), radius = 13.dp.toPx(), center = puckCenter)
-    drawCircle(color = puckMarkColor, radius = 4.dp.toPx(), center = puckCenter)
-  }
+  )
 }
 
 private fun signed(value: Int): String = if (value > 0) "+$value" else value.toString()

@@ -1,0 +1,25 @@
+# Shared FongMi-flavor Baseline Profile rules (used by both `fongmi` and `playstore` flavors):
+# Dolby Vision Direct OSD, Motion Interpolation, and audio PCM visualizer capture.
+
+Lapp/gyrolet/mpvrx/ui/player/FongMiMpv;
+HPLapp/gyrolet/mpvrx/ui/player/FongMiMpv;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/DolbyVisionDirect;
+HPLapp/gyrolet/mpvrx/ui/player/DolbyVisionDirect;->**(**)**
+Lapp/gyrolet/mpvrx/preferences/DolbyVisionProfile7;
+HPLapp/gyrolet/mpvrx/preferences/DolbyVisionProfile7;->**(**)**
+Lapp/gyrolet/mpvrx/preferences/DolbyVisionFel;
+HPLapp/gyrolet/mpvrx/preferences/DolbyVisionFel;->**(**)**
+Lapp/gyrolet/mpvrx/preferences/DolbyVisionOptions;
+HPLapp/gyrolet/mpvrx/preferences/DolbyVisionOptions;->**(**)**
+Lapp/gyrolet/mpvrx/preferences/DolbyVisionOutputPolicy;
+HPLapp/gyrolet/mpvrx/preferences/DolbyVisionOutputPolicy;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/motion/MotionInterpolationController;
+HPLapp/gyrolet/mpvrx/ui/player/motion/MotionInterpolationController;->**(**)**
+Lapp/gyrolet/mpvrx/domain/motion/MotionInterpolation;
+HPLapp/gyrolet/mpvrx/domain/motion/MotionInterpolation;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/visualizer/MpvPcmCapture;
+HPLapp/gyrolet/mpvrx/ui/player/visualizer/MpvPcmCapture;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/visualizer/MpvPcmCapture$Run;
+HPLapp/gyrolet/mpvrx/ui/player/visualizer/MpvPcmCapture$Run;->**(**)**
+Lapp/gyrolet/mpvrx/ui/player/visualizer/AudioSpectrumAnalyzer;
+HPLapp/gyrolet/mpvrx/ui/player/visualizer/AudioSpectrumAnalyzer;->**(**)**
