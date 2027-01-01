@@ -41,9 +41,7 @@ internal suspend fun installSpeechModel(
         digest.update("blob $size\u0000".toByteArray())
         val compressed = File.createTempFile("tiny", ".gz", target.parentFile)
         try {
-          // Android expands .gz assets and strips the suffix. Keep the pinned bytes under .pack.
-          val bundled = target.name == "tinylid.bin" || target == vad
-          val stream = if (bundled) app.assets.open("speech/${target.name}.pack") else fetch("$url.gz")
+          val stream = fetch("$url.gz")
           stream.buffered().use { input ->
             compressed.outputStream().use { output ->
               val buffer = ByteArray(65536)
@@ -52,7 +50,7 @@ internal suspend fun installSpeechModel(
                 currentCoroutineContext().ensureActive()
                 val n = input.read(buffer)
                 if (n < 0) break
-                check(bundled || allowed()) { "Download stopped after network changed" }
+                check(allowed()) { "Download stopped after network changed" }
                 bytes += n
                 check(bytes <= size)
                 digest.update(buffer, 0, n)
@@ -86,7 +84,7 @@ internal suspend fun installSpeechModel(
       }
     }
     if (paragraph) {
-      onStatus("TinyPar installed")
+      onStatus(app.getString(R.string.speech_tinypar_installed))
       return
     }
     if (detector) {

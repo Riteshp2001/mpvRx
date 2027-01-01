@@ -81,7 +81,15 @@ class RealtimeSubtitleService(
         var local: Tiny.LiveSession? = null
         try {
           val mixed = context.getSharedPreferences("tinyasr", 0).getString("mixed", "Off") == "Installed languages"
-          if (mixed) installSpeechModel(context, request.sourceLanguage, true, { true }, {}, {})
+          if (mixed) {
+            try {
+              installSpeechModel(context, request.sourceLanguage, true, { true }, {}, {})
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+              throw cancelled
+            } catch (_: Exception) {
+              // Detector download unavailable: live captions continue in the selected language.
+            }
+          }
           local = Tiny.LiveSession(context, request.sourceLanguage, mixed && request.targetLanguage.isNullOrBlank())
           val archive = request.output?.let { LiveArchive(it, request.videoDurationMs) }
           val active = request.copy(localSession = local, archive = archive)

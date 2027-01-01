@@ -5123,7 +5123,8 @@ class PlayerViewModel(
             if (automatic) prefs.getString(trackKey, null)?.takeIf { it in app.gyrolet.mpvrx.repository.ai.packs }?.let { return@withContext it }
             val dir = model.parentFile
             if (!java.io.File(dir, "tinylid.bin").isFile || !java.io.File(dir, "silero_vad.onnx").isFile) {
-              app.gyrolet.mpvrx.repository.ai.installSpeechModel(appContext, language, true, { true }, {}, {})
+              app.gyrolet.mpvrx.repository.ai.installSpeechModel(appContext, language, true,
+                { !automatic || downloadsAllowed() }, {}, {})
             }
             app.gyrolet.mpvrx.repository.ai.Tiny.detect(
               appContext, RealtimeMediaInput(source.toString(), audioTrackOrdinal = ordinal, expectedTracks = group.size), start,
@@ -5219,19 +5220,22 @@ class PlayerViewModel(
     if (automatic && detect) automaticDetection = offlineJob
   }
 
-  private suspend fun installAllowed(code: String): Boolean {
+  private fun downloadsAllowed(): Boolean {
     val prefs = appContext.getSharedPreferences("tinyasr", 0)
     val network = appContext.getSystemService(android.net.ConnectivityManager::class.java)
-    fun allowed(): Boolean = when (prefs.getString("downloads", "Ask")) {
+    return when (prefs.getString("downloads", "Ask")) {
       "Any network" -> true
       "Wi-Fi only" -> network?.getNetworkCapabilities(network.activeNetwork)
         ?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
       else -> false
     }
-    if (!allowed()) return false
+  }
+
+  private suspend fun installAllowed(code: String): Boolean {
+    if (!downloadsAllowed()) return false
     val label = app.gyrolet.mpvrx.ui.preferences.speechLanguageLabel(code)
     localProgress.value = "Downloading $label"
-    app.gyrolet.mpvrx.repository.ai.installSpeechModel(appContext, code, false, ::allowed,
+    app.gyrolet.mpvrx.repository.ai.installSpeechModel(appContext, code, false, ::downloadsAllowed,
       { localProgress.value = "Downloading $label · " + (it * 100).toInt() + "%" },
       { localProgress.value = it })
     return true

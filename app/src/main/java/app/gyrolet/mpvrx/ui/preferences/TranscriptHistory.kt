@@ -10,8 +10,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.repository.ai.companionFile
+import app.gyrolet.mpvrx.ui.preferences.components.AppPreference
+import app.gyrolet.mpvrx.ui.preferences.components.PreferenceAction
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -37,10 +41,15 @@ internal fun TranscriptHistory() {
           file.inputStream().use { input -> requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { input.copyTo(it) } }
         }.isSuccess
       }
-      if (!success) error = "Could not export transcript"
+      if (!success) error = context.getString(R.string.tiny_save_error)
     }
   }
-  TextButton(onClick = { show = true }) { Text("Transcript history") }
+  AppPreference(
+    title = { Text(stringResource(R.string.speech_history_title)) },
+    summary = { Text(stringResource(R.string.speech_history_summary)) },
+    onClick = { show = true },
+    action = PreferenceAction.Dialog,
+  )
   if (!show) return
   LaunchedEffect(revision) {
     entries = withContext(Dispatchers.IO) {
@@ -54,37 +63,41 @@ internal fun TranscriptHistory() {
         }.sortedByDescending { it.parts.maxOf { part -> part.lastModified() } }
     }
   }
-  AlertDialog(onDismissRequest = { show = false }, title = { Text("Transcript history") }, text = {
+  AlertDialog(onDismissRequest = { show = false }, title = { Text(stringResource(R.string.speech_history_title)) }, text = {
     Column {
-      Text(android.text.format.Formatter.formatFileSize(context, entries.sumOf { it.bytes }))
-      if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-      LazyColumn(Modifier.heightIn(max = 400.dp)) {
-        items(entries) { entry ->
-          Text(entry.label, maxLines = 2)
-          Row {
-            if (entry.file.isFile) {
-              TextButton(onClick = { saving = entry.file; export.launch("transcript." + entry.file.extension) }) {
-                Text("Export " + entry.file.extension.uppercase())
-              }
-            } else Text("In progress", Modifier.padding(12.dp))
-            TextButton(onClick = { deleting = entry }) { Text("Delete") }
+      if (entries.isEmpty()) {
+        Text(stringResource(R.string.speech_history_empty))
+      } else {
+        Text(android.text.format.Formatter.formatFileSize(context, entries.sumOf { it.bytes }))
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        LazyColumn(Modifier.heightIn(max = 400.dp)) {
+          items(entries) { entry ->
+            Text(entry.label, maxLines = 2)
+            Row {
+              if (entry.file.isFile) {
+                TextButton(onClick = { saving = entry.file; export.launch("transcript." + entry.file.extension) }) {
+                  Text(stringResource(R.string.speech_history_export, entry.file.extension.uppercase()))
+                }
+              } else Text(stringResource(R.string.speech_history_in_progress), Modifier.padding(12.dp))
+              TextButton(onClick = { deleting = entry }) { Text(stringResource(R.string.speech_history_delete)) }
+            }
           }
         }
       }
     }
-  }, confirmButton = { TextButton(onClick = { show = false }) { Text("Close") } })
+  }, confirmButton = { TextButton(onClick = { show = false }) { Text(stringResource(R.string.ui_close)) } })
   deleting?.let { entry ->
-    AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete transcript and saved progress?") },
+    AlertDialog(onDismissRequest = { deleting = null }, title = { Text(stringResource(R.string.speech_history_delete_title)) },
       text = { Text(entry.label) }, confirmButton = {
         TextButton(onClick = {
           deleting = null
           scope.launch {
             val success = withContext(Dispatchers.IO) { entry.parts.map { !it.exists() || it.delete() }.all { it } }
             if (success) context.getSharedPreferences("tinyasr", 0).edit().remove("quotes." + entry.file.name).apply()
-            else error = "Some files could not be deleted"
+            else error = context.getString(R.string.speech_history_delete_error)
             revision++
           }
-        }) { Text("Delete") }
-      }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
+        }) { Text(stringResource(R.string.speech_history_delete)) }
+      }, dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.tiny_cancel)) } })
   }
 }
