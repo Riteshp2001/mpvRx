@@ -2831,14 +2831,17 @@ class JellyfinViewModel(
           }
       }
 
-      // Fire scrobble start non-blocking in background
-      launch {
-        jellyfinRepository.reportPlaybackStart(
-          serverUrl = server.serverUrl,
-          token = server.accessToken,
-          itemId = targetItem.id,
-          positionTicks = effectivePositionTicks,
-        )
+      // Video launches report start/progress/stop with a single PlaySessionId from PlayerActivity
+      // once the file actually opens; audio can route to MiniPlayer where PlayerActivity does not run.
+      if (isAudio) {
+        launch {
+          jellyfinRepository.reportPlaybackStart(
+            serverUrl = server.serverUrl,
+            token = server.accessToken,
+            itemId = targetItem.id,
+            positionTicks = effectivePositionTicks,
+          )
+        }
       }
 
       val externalSubs = subsDeferred.await()
@@ -3063,13 +3066,15 @@ class JellyfinViewModel(
           }
       }
 
-      launch {
-        jellyfinRepository.reportPlaybackStart(
-          serverUrl = server.serverUrl,
-          token = server.accessToken,
-          itemId = firstItem.id,
-          positionTicks = effectivePositionTicks,
-        )
+      if (isAudio) {
+        launch {
+          jellyfinRepository.reportPlaybackStart(
+            serverUrl = server.serverUrl,
+            token = server.accessToken,
+            itemId = firstItem.id,
+            positionTicks = effectivePositionTicks,
+          )
+        }
       }
 
       val playlistArtworks = if (isAudio) playable.map { jellyfinRepository.getImageUrl(server, it) } else emptyList()

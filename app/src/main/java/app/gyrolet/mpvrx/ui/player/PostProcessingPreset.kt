@@ -34,6 +34,7 @@ enum class PostProcessingPreset(
   Bloom(R.string.pp_preset_bloom, R.string.pp_desc_bloom),
   Scanlines(R.string.pp_preset_scanlines, R.string.pp_desc_scanlines),
   WhiteBalance(R.string.pp_preset_white_balance, R.string.pp_desc_white_balance),
+  ColorTemperature(R.string.pp_preset_color_temperature, R.string.pp_desc_color_temperature),
   Film(R.string.pp_preset_film, R.string.pp_desc_film),
 }
 
@@ -114,6 +115,11 @@ fun PostProcessingPreset.buildShaders(p: PostProcessingParams): List<String> =
     PostProcessingPreset.WhiteBalance ->
       listOf(
         WhiteBalanceShaderBuilder.build(p),
+      )
+
+    PostProcessingPreset.ColorTemperature ->
+      listOf(
+        ColorTemperatureShaderBuilder.build(p),
       )
 
     PostProcessingPreset.Film ->

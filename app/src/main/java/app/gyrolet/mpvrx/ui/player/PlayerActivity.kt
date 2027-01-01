@@ -528,6 +528,7 @@ open class PlayerActivity :
   private var playerControlsComposed = false
   private var systemBarsAutoHideJob: Job? = null
   private var videoParamRefreshJob: Job? = null
+  private var perceptualColorRefreshJob: Job? = null
   private var intentSubtitleJob: Job? = null
   private var subtitleAutoloadJob: Job? = null
   private var mediaLoadJob: Job? = null
@@ -726,6 +727,7 @@ open class PlayerActivity :
     val initialLightBars = initialAudio && !isAppDarkMode()
     applyEdgeToEdge(isDarkBars = !initialLightBars, isAudio = initialAudio)
     super.onCreate(savedInstanceState)
+    window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
     if (HyperOsDotHandle.redirectIfNeeded(this)) {
       return
     }
@@ -1905,6 +1907,7 @@ open class PlayerActivity :
             // renderer: FEL reconstruction in particular only runs on gpu-next/Vulkan.
             player.applyAnime4KShaders()
             viewModel.refreshHdrScreenOutputForCurrentVideo()
+            viewModel.syncPerceptualSaturation()
             PlaybackSession.applyDolbyVisionProfile7()
             viewModel.motionInterpolation.refresh()
             applyVideoTransform()
@@ -2387,6 +2390,7 @@ open class PlayerActivity :
     intentSubtitleJob?.cancel()
     subtitleAutoloadJob?.cancel()
     videoParamRefreshJob?.cancel()
+    perceptualColorRefreshJob?.cancel()
     backgroundServiceSyncJob?.cancel()
     deferredFontSyncJob?.cancel()
     deferredMpvAssetSyncJob?.cancel()
@@ -5554,6 +5558,10 @@ open class PlayerActivity :
           applySubtitlePositions(primaryPosition)
         }
       }
+      "video-out-params/gamma", "video-out-params/primaries" -> {
+        if (!mpvInitialized || player.isExiting || isFinishing) return
+        schedulePerceptualSaturationRefresh()
+      }
       else -> {
         when (property.substringBeforeLast("/")) {
           "user-data/mpvrx" -> viewModel.handleLuaInvocation(property, value)
@@ -5610,12 +5618,26 @@ open class PlayerActivity :
   }
 
   @Synchronized
+  private fun schedulePerceptualSaturationRefresh() {
+    perceptualColorRefreshJob?.cancel()
+    perceptualColorRefreshJob =
+      lifecycleScope.launch {
+        delay(32)
+        if (!mpvInitialized || player.isExiting || isFinishing) return@launch
+        withContext(playbackRenderDispatcher) {
+          viewModel.syncPerceptualSaturation()
+        }
+      }
+  }
+
+  @Synchronized
   private fun scheduleVideoParamRefresh(reloadShaders: Boolean) {
     pendingVideoParamRefreshRequiresShaderReload =
       pendingVideoParamRefreshRequiresShaderReload ||
       reloadShaders
 
     videoParamRefreshJob?.cancel()
+    perceptualColorRefreshJob?.cancel()
     videoParamRefreshJob =
       lifecycleScope.launch {
         delay(100)
@@ -6199,8 +6221,13 @@ open class PlayerActivity :
    */
   private fun applyVideoFilterPreferences() {
     if (viewModel.isAudioOnly.value || isCurrentMediaKnownAudio()) return
-    VideoFilters.entries.forEach {
-      PlaybackSession.setPropertyInt(it.mpvProperty, it.preference(decoderPreferences).get())
+    VideoFilters.entries.forEach { filter ->
+      val value = filter.preference(decoderPreferences).get()
+      if (filter == VideoFilters.SATURATION) {
+        viewModel.syncPerceptualSaturation(value)
+      } else {
+        PlaybackSession.setPropertyInt(filter.mpvProperty, value)
+      }
     }
     Log.d(TAG, "Applied video filter preferences")
   }

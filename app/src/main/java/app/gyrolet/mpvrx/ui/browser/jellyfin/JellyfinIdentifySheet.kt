@@ -478,7 +478,15 @@ fun JellyfinIdentifySheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
           ) {
-            items(results) { result ->
+            items(
+              count = results.size,
+              key = { index ->
+                val r = results[index]
+                val ids = r.providerIds.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }
+                "${r.searchProviderName.orEmpty()}:$ids:${r.name}:${r.year ?: ""}:$index"
+              },
+            ) { index ->
+              val result = results[index]
               IdentifyResultCard(
                 result = result,
                 isSquareArt = isSquareArt,

@@ -1,0 +1,47 @@
+# Cold-start DEX layout rules consumed directly by D8/R8 (no wildcards — D8/R8 does not expand
+# `**` in startup-prof.txt). Located under src/main/baselineProfiles/ so AGP's
+# merge<Variant>StartupProfile task picks it up. Keep strictly scoped to frame-1 cold launch.
+
+Lapp/gyrolet/mpvrx/App;
+SLapp/gyrolet/mpvrx/App;-><init>()V
+SLapp/gyrolet/mpvrx/App;->attachBaseContext(Landroid/content/Context;)V
+SLapp/gyrolet/mpvrx/App;->onCreate()V
+
+Lapp/gyrolet/mpvrx/MainActivity;
+SLapp/gyrolet/mpvrx/MainActivity;->attachBaseContext(Landroid/content/Context;)V
+SLapp/gyrolet/mpvrx/MainActivity;->onCreate(Landroid/os/Bundle;)V
+
+# Koin modules & preference bootstrap during Application.onCreate / frame 1.
+# Explicitly list module classes instead of di/** so Room MIGRATION_* classes stay out of startup DEX.
+Lapp/gyrolet/mpvrx/di/PreferencesModuleKt;
+SLapp/gyrolet/mpvrx/di/PreferencesModuleKt;->getPreferencesModule()Lorg/koin/core/module/Module;
+Lapp/gyrolet/mpvrx/di/DatabaseModuleKt;
+SLapp/gyrolet/mpvrx/di/DatabaseModuleKt;->getDatabaseModule()Lorg/koin/core/module/Module;
+Lapp/gyrolet/mpvrx/di/FileManagerModuleKt;
+SLapp/gyrolet/mpvrx/di/FileManagerModuleKt;->getFileManagerModule()Lorg/koin/core/module/Module;
+Lapp/gyrolet/mpvrx/di/DomainModuleKt;
+SLapp/gyrolet/mpvrx/di/DomainModuleKt;->getDomainModule()Lorg/koin/core/module/Module;
+Lapp/gyrolet/mpvrx/di/DownloadModuleKt;
+SLapp/gyrolet/mpvrx/di/DownloadModuleKt;->getDownloadModule()Lorg/koin/core/module/Module;
+Lapp/gyrolet/mpvrx/preferences/preference/AndroidPreferenceStore;
+SLapp/gyrolet/mpvrx/preferences/preference/AndroidPreferenceStore;-><init>(Landroid/content/Context;Landroid/content/SharedPreferences;)V
+Lapp/gyrolet/mpvrx/preferences/AppearancePreferences;
+Lapp/gyrolet/mpvrx/preferences/BrowserPreferences;
+Lapp/gyrolet/mpvrx/preferences/DecoderPreferences;
+Lapp/gyrolet/mpvrx/preferences/PlayerPreferences;
+
+# First-frame Compose theme, navigation shell, and folder browser
+Lapp/gyrolet/mpvrx/ui/theme/ThemeKt;
+SLapp/gyrolet/mpvrx/ui/theme/ThemeKt;->MpvrxTheme(Lapp/gyrolet/mpvrx/ui/theme/ThemeTransitionState;ZZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+Lapp/gyrolet/mpvrx/ui/theme/ThemeTransitionState;
+Lapp/gyrolet/mpvrx/ui/browser/MainScreen;
+SLapp/gyrolet/mpvrx/ui/browser/MainScreen;->Content(Landroidx/compose/runtime/Composer;I)V
+Lapp/gyrolet/mpvrx/ui/browser/NavigationBarState;
+SLapp/gyrolet/mpvrx/ui/browser/NavigationBarState;-><init>()V
+Lapp/gyrolet/mpvrx/ui/browser/NavigationGlassSurfaceKt;
+Lapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListScreen;
+SLapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListScreen;->Content(Landroidx/compose/runtime/Composer;I)V
+Lapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListViewModel;
+SLapp/gyrolet/mpvrx/ui/browser/folderlist/FolderListViewModel;-><init>(Landroid/app/Application;Z)V
+Lapp/gyrolet/mpvrx/repository/MediaFileRepository;
+SLapp/gyrolet/mpvrx/repository/MediaFileRepository;-><init>()V

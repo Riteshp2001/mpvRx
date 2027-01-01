@@ -110,7 +110,7 @@ object Log {
   @JvmStatic fun isLoggable(
     tag: String?,
     level: Int,
-  ): Boolean = android.util.Log.isLoggable(tag, level)
+  ): Boolean = AppLogging.isAppLoggingEnabled && android.util.Log.isLoggable(tag, level)
 
   @JvmStatic fun getStackTraceString(tr: Throwable?): String = android.util.Log.getStackTraceString(tr)
 
@@ -120,6 +120,7 @@ object Log {
     msg: String?,
     tr: Throwable?,
   ): Int {
+    if (!AppLogging.isAppLoggingEnabled) return 0
     AppLogging.ensureInstalled()
     Timber.tag(tag ?: AppLogging.DEFAULT_TAG).log(priority, tr, msg)
     return msg?.length ?: 0

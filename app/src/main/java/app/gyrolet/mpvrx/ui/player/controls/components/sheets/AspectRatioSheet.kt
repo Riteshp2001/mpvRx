@@ -91,16 +91,18 @@ fun AspectRatioSheet(
   modifier: Modifier = Modifier,
 ) {
   val presetRatios =
-    listOf(
-      AspectRatio("4:3", 4.0 / 3.0),
-      AspectRatio("16:9", 16.0 / 9.0),
-      AspectRatio("16:10", 16.0 / 10.0),
-      AspectRatio("21:9", 21.0 / 9.0),
-      AspectRatio("32:9", 32.0 / 9.0),
-      AspectRatio("1:1", 1.0),
-      AspectRatio("2.35:1", 2.35),
-      AspectRatio("2.39:1", 2.39),
-    )
+    remember {
+      listOf(
+        AspectRatio("4:3", 4.0 / 3.0),
+        AspectRatio("16:9", 16.0 / 9.0),
+        AspectRatio("16:10", 16.0 / 10.0),
+        AspectRatio("21:9", 21.0 / 9.0),
+        AspectRatio("32:9", 32.0 / 9.0),
+        AspectRatio("1:1", 1.0),
+        AspectRatio("2.35:1", 2.35),
+        AspectRatio("2.39:1", 2.39),
+      )
+    }
 
   PlayerSheet(
     onDismissRequest,

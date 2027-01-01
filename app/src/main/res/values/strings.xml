@@ -523,6 +523,8 @@
   <string name="mpv_config_owned_message">Controlled by mpv.conf. Change option ownership in Advanced settings to use this control.</string>
   <string name="pref_advanced_dump_logs_title">Dump logs</string>
   <string name="pref_advanced_dump_logs_summary">Dumps and copies the logs to be shared with the developers</string>
+  <string name="pref_advanced_app_logging_title">App logging</string>
+  <string name="pref_advanced_app_logging_summary">Record Kotlin app logs (excludes mpv native msg-level)</string>
   <string name="pref_advanced_verbose_logging_title">Verbose logging</string>
   <string name="pref_advanced_verbose_logging_summary">Helps in debugging but may hinder performance</string>
   <string name="pref_advanced_ui_diagnostics_title">UI &amp; animation diagnostics</string>
@@ -650,6 +652,12 @@
   <string name="player_sheets_filters_contrast">Contrast</string>
   <string name="player_sheets_filters_gamma">Gamma</string>
   <string name="player_sheets_filters_Saturation">Saturation</string>
+  <string name="player_sheets_filters_perceptual_saturation">Perceptual color saturation</string>
+  <string name="player_sheets_filters_perceptual_saturation_summary_active">Oklab luminance-locked shader with soft gamut compression</string>
+  <string name="player_sheets_filters_perceptual_saturation_summary_bypassed">Oklab shader active when non-zero (zero overhead at 0)</string>
+  <string name="player_sheets_filters_perceptual_saturation_summary_disabled">Disabled — using native mpv YCbCr saturation</string>
+  <string name="player_sheets_filters_perceptual_saturation_summary_mediacodec">Unavailable with MediaCodec (embed) — using native mpv</string>
+  <string name="player_sheets_filters_perceptual_saturation_summary_mpv_conf">Overridden by mpv.conf — using native mpv</string>
   <string name="player_sheets_filters_hue">Hue</string>
   <string name="player_sheets_filters_sharpness">Sharpness</string>
   <string name="player_sheets_filters_warning">Some filters may not work on your current video driver</string>
@@ -1440,6 +1448,7 @@
   <string name="ui_view_options">View Options</string>
   <string name="ambient_glow">Glow</string>
   <string name="ambient_style_youtube">YouTube</string>
+  <string name="ambient_style_youtube_2">Halo</string>
   <string name="ambient_color">Color</string>
   <string name="ambient_edge_blend">Edge blend</string>
   <string name="ambient_compositing">Compositing</string>
@@ -1451,6 +1460,7 @@
   <string name="lua_no_mpv_folder">No MPV folder selected</string>
   <string name="lua_no_scripts_found">No scripts found</string>
   <string name="ambient_youtube_auto_hint">Automatically lights the bars with a blurred projection of the video.</string>
+  <string name="ambient_youtube_2_auto_hint">Smooth, seamless color glow with zero banding around the video bars.</string>
   <string name="ambient_cinema">Cinema</string>
   <string name="ambient_echo">Echo</string>
   <string name="ambient_mirror">Mirror</string>
@@ -2876,6 +2886,7 @@
   <string name="pp_preset_bloom">Bloom</string>
   <string name="pp_preset_scanlines">Scanlines</string>
   <string name="pp_preset_white_balance">White Balance</string>
+  <string name="pp_preset_color_temperature">Color Temperature</string>
   <string name="pp_preset_film">Film</string>
   <string name="pp_desc_none">No post-processing shaders active.</string>
   <string name="pp_desc_natural">Warm YIQ colour boost from PPSSPP.</string>
@@ -2890,6 +2901,10 @@
   <string name="pp_desc_bloom">Additive halo glow on bright areas.</string>
   <string name="pp_desc_scanlines">CRT horizontal scanline overlay.</string>
   <string name="pp_desc_white_balance">Chromatic temperature correction.</string>
+  <string name="pp_desc_color_temperature">Warm Glow colour grade (5300 K, matte shadows, honeyed highlights, natural skin).</string>
+  <string name="pp_ct_mode_normal">Normal</string>
+  <string name="pp_ct_mode_advanced">Advanced</string>
+  <string name="pp_ct_normal_hint">Locked 1:1 to Warm Glow (5300 K, tint +0.20, 60% skin protection).</string>
   <string name="pp_desc_film">Film grain and corner vignette.</string>
   <string name="pp_on">Post-processing on</string>
   <string name="pp_off">Post-processing off</string>

@@ -5408,7 +5408,7 @@ private fun AudioVolumeSlider(
         Box(
           modifier =
             Modifier
-              .offset(x = rightTrackStart)
+              .offset { IntOffset(rightTrackStart.roundToPx(), 0) }
               .width(rightTrackWidth)
               .height(4.dp)
               .clip(CircleShape)
@@ -5418,7 +5418,7 @@ private fun AudioVolumeSlider(
       Box(
         modifier =
           Modifier
-            .offset(x = handleOffsetX)
+            .offset { IntOffset(handleOffsetX.roundToPx(), 0) }
             .size(width = handleWidth, height = handleHeight)
             .clip(CircleShape)
             .background(activeColor),

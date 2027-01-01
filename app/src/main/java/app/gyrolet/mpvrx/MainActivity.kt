@@ -70,6 +70,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -726,7 +727,7 @@ open class MainActivity : AppCompatActivity() {
                     bottom = TvSafeArea.Vertical,
                   ).widthIn(max = 480.dp)
                   .fillMaxWidth()
-                  .offset(y = -miniPlayerLift)
+                  .offset { IntOffset(0, -miniPlayerLift.roundToPx()) }
               } else {
                 Modifier
                   .align(if (isDualPane) Alignment.BottomEnd else Alignment.BottomStart)
@@ -741,7 +742,7 @@ open class MainActivity : AppCompatActivity() {
                   .graphicsLayer {
                     val offsetPx = besideSlideOffset.toPx()
                     translationX = if (layoutDirection == LayoutDirection.Ltr) offsetPx else -offsetPx
-                  }.offset(y = -miniPlayerLift)
+                  }.offset { IntOffset(0, -miniPlayerLift.roundToPx()) }
               }
 
             Box(

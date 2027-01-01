@@ -77,6 +77,7 @@ require(ciUpdateBaseCode == null || ciStableVersion.matches(Regex("""\d+\.\d+\.\
 
 plugins {
   alias(libs.plugins.android.application)
+  alias(libs.plugins.baselineprofile)
   alias(libs.plugins.kotlin.compose.compiler)
   alias(libs.plugins.kotlinx.serialization)
   alias(libs.plugins.ksp)
@@ -210,6 +211,11 @@ android {
         manifest.srcFile("src/sideload/AndroidManifest.xml")
         assets.directories.add("src/ytdlp/assets")
         jniLibs.directories.add("src/ytdlp/jniLibs")
+      }
+    }
+    fongMiDistributions.forEach { flavor ->
+      getByName(flavor).apply {
+        baselineProfiles.directories.add("src/fongmiShared/baselineProfiles")
       }
     }
   }
@@ -386,22 +392,19 @@ room {
   schemaDirectory("$projectDir/schemas")
 }
 
+baselineProfile {
+  // Ordinary release builds must not require a connected device or launch instrumentation tests.
+  automaticGenerationDuringBuild = false
+  saveInSrc = true
+}
+
 ktlint {
   // 1.8 is the first release that accepts Kotlin's unnamed `val _` for deliberately ignored results.
   version.set(libs.versions.ktlintCli.get())
 }
 
-// Ship no ART profiles: AGP otherwise compiles the AndroidX libraries' own profiles into each release.
-tasks.configureEach {
-  if (name.startsWith("compile") && name.endsWith("ArtProfile")) enabled = false
-}
-
-configurations.configureEach {
-  // AndroidX pulls ProfileInstaller in only to install those profiles.
-  exclude(group = "androidx.profileinstaller", module = "profileinstaller")
-}
-
 dependencies {
+  baselineProfile(project(":baselineprofile"))
   testImplementation("junit:junit:4.13.2")
   implementation("io.github.kyant0:taglib:1.0.6")
   implementation(libs.androidx.activity.compose)
@@ -458,6 +461,7 @@ dependencies {
   implementation(libs.truetype.parser)
   implementation(libs.fsaf)
   implementation(libs.mediainfo.lib)
+  implementation(libs.androidx.profileinstaller)
   implementation(libs.google.cast.framework)
 
   "standardImplementation"(variantOf(libs.mpvlib.standard) { artifactType("aar") })

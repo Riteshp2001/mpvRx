@@ -2107,6 +2107,8 @@ private fun LiquidSeekbar(
       }
     val thumbBackdrop =
       if (playerBackdrop != null) rememberCombinedBackdrop(playerBackdrop, trackLensBackdrop) else trackLensBackdrop
+    val thumbShape = remember { Capsule() }
+    val thumbShadow = remember { Shadow(radius = 4.dp, color = Color.Black.copy(alpha = 0.05f)) }
     Box(
       modifier =
         Modifier
@@ -2120,7 +2122,7 @@ private fun LiquidSeekbar(
             translationX = (safeCenterPx - thumbWidthPx / 2f) * if (isLtr) 1f else -1f
           }.drawBackdrop(
             backdrop = thumbBackdrop,
-            shape = { Capsule() },
+            shape = { thumbShape },
             effects = {
               val progress = dampedDragAnimation.pressProgress
               liquidGlassEffects(
@@ -2140,12 +2142,7 @@ private fun LiquidSeekbar(
                 ),
               )
             },
-            shadow = {
-              Shadow(
-                radius = 4.dp,
-                color = Color.Black.copy(alpha = 0.05f),
-              )
-            },
+            shadow = { thumbShadow },
             innerShadow = {
               val progress = dampedDragAnimation.pressProgress
               InnerShadow(

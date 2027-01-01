@@ -420,6 +420,13 @@ class PlayerPreferences(
   val ppWbTemperature = preferenceStore.getFloat("pp_wb_temperature", 0.0f)
   val ppWbTint = preferenceStore.getFloat("pp_wb_tint", 0.0f)
 
+  // ColorTemperature (Warm Glow 1:1)
+  val ppCtAdvancedMode = preferenceStore.getBoolean("pp_ct_advanced_mode", false)
+  val ppCtStrength = preferenceStore.getFloat("pp_ct_strength", 1.0f)
+  val ppCtTemperature = preferenceStore.getFloat("pp_ct_temperature", 5300.0f)
+  val ppCtTint = preferenceStore.getFloat("pp_ct_tint", 0.2f)
+  val ppCtSkinProtect = preferenceStore.getFloat("pp_ct_skin_protect", 0.6f)
+
   // CRT
   val ppCrtDensity = preferenceStore.getFloat("pp_crt_density", 272.0f)
   val ppCrtRollSpeed = preferenceStore.getFloat("pp_crt_roll_speed", 1.0f)

@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.domain.color.PerceptualSaturationManager
 import app.gyrolet.mpvrx.preferences.CustomFilterPreset
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
@@ -45,6 +46,7 @@ import app.gyrolet.mpvrx.presentation.components.ExpandableCard
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.FilterPreset
+import app.gyrolet.mpvrx.ui.player.PerceptualSaturationController
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlayerConnectedGrid
@@ -97,6 +99,7 @@ private val CustomFilterPreset.filterValues: FilterValues
  */
 private fun applyFilterValues(
   decoderPreferences: DecoderPreferences,
+  perceptualSaturationManager: PerceptualSaturationManager,
   values: FilterValues,
 ) {
   decoderPreferences.brightnessFilter.set(values.brightness)
@@ -107,7 +110,11 @@ private fun applyFilterValues(
   decoderPreferences.sharpnessFilter.set(values.sharpness)
 
   PlaybackSession.setPropertyInt("brightness", values.brightness)
-  PlaybackSession.setPropertyInt("saturation", values.saturation)
+  PerceptualSaturationController.syncRuntime(
+    decoderPreferences = decoderPreferences,
+    manager = perceptualSaturationManager,
+    saturationValue = values.saturation,
+  )
   PlaybackSession.setPropertyInt("contrast", values.contrast)
   PlaybackSession.setPropertyInt("gamma", values.gamma)
   PlaybackSession.setPropertyInt("hue", values.hue)
@@ -121,6 +128,7 @@ fun VideoSettingsFilterPresetsCard(
   shape: Shape = MaterialTheme.shapes.large,
 ) {
   val decoderPreferences = koinInject<DecoderPreferences>()
+  val perceptualSaturationManager = koinInject<PerceptualSaturationManager>()
   val configOwnedOptions = currentMpvConfigOverrideOptions()
   val presetOptions = setOf("brightness", "saturation", "contrast", "gamma", "hue", "sharpen")
   val presetsEnabled = presetOptions.none(configOwnedOptions::contains)
@@ -227,7 +235,7 @@ fun VideoSettingsFilterPresetsCard(
           shape = shape,
           selected = activeBuiltInPreset == preset,
           enabled = presetsEnabled,
-          onClick = { applyFilterValues(decoderPreferences, preset.filterValues) },
+          onClick = { applyFilterValues(decoderPreferences, perceptualSaturationManager, preset.filterValues) },
           label = { Text(stringResource(preset.displayNameRes)) },
         )
       }
@@ -296,7 +304,7 @@ fun VideoSettingsFilterPresetsCard(
               ),
               selected = activeCustomPreset?.name == preset.name,
               enabled = presetsEnabled,
-              onClick = { applyFilterValues(decoderPreferences, preset.filterValues) },
+              onClick = { applyFilterValues(decoderPreferences, perceptualSaturationManager, preset.filterValues) },
               label = {
                 Text(
                   text = preset.name,
