@@ -3577,6 +3577,11 @@
   <string name="tiny_checking_language_pack">Checking language pack…</string>
   <string name="tiny_could_not_install_model">Could not install model</string>
   <string name="tiny_could_not_remove_model">Could not remove model</string>
+  <string name="speech_detect_only">Detect</string>
+  <string name="speech_detect_start">Detect &amp; start</string>
+  <string name="speech_checkpoint">Saved progress found. Start to resume from the last checkpoint.</string>
+  <string name="speech_practice">Search and practice dialogue</string>
+  <string name="speech_search_selected">Search selected subtitle track</string>
   <string name="tiny_detect_start">Detect language and start</string>
   <string name="tiny_download_language">Download %1$s · %2$s</string>
   <string name="tiny_detected_language">Detected %1$s</string>

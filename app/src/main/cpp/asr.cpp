@@ -7,10 +7,11 @@ struct Recognition {
     tinyasr_models *models;
     tinyasr_file *file;
     std::string language;
+    uint32_t beam;
 };
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_app_gyrolet_mpvrx_repository_ai_Tiny_open(JNIEnv *env, jobject, jstring path, jstring vad, jstring language) {
+Java_app_gyrolet_mpvrx_repository_ai_Tiny_open(JNIEnv *env, jobject, jstring path, jstring vad, jstring language, jint beam, jint threads, jstring paragraph) {
     char error[512] = {};
     auto a = env->GetStringUTFChars(path, nullptr);
     if (!a) return 0;
@@ -19,23 +20,32 @@ Java_app_gyrolet_mpvrx_repository_ai_Tiny_open(JNIEnv *env, jobject, jstring pat
     if (v) env->ReleaseStringUTFChars(vad, v);
     env->ReleaseStringUTFChars(path, a);
     if (!models) return 0;
-    tinyasr_set_threads(models, 3);
+    tinyasr_set_threads(models, threads);
+    if (paragraph) {
+        auto p = env->GetStringUTFChars(paragraph, nullptr);
+        bool ok = p && tinyasr_set_para_file(models, p, error, sizeof error);
+        if (p) env->ReleaseStringUTFChars(paragraph, p);
+        if (!ok) {
+            tinyasr_free(models);
+            return 0;
+        }
+    }
     auto lang = env->GetStringUTFChars(language, nullptr);
     std::string code = lang ? lang : "";
-    auto file = lang ? tinyasr_file_new(models, lang, 0, error, sizeof error) : nullptr;
+    auto file = lang ? tinyasr_file_new(models, lang, beam, error, sizeof error) : nullptr;
     if (lang) env->ReleaseStringUTFChars(language, lang);
     if (!file) {
         tinyasr_free(models);
         return 0;
     }
-    return reinterpret_cast<jlong>(new Recognition{models, file, code});
+    return reinterpret_cast<jlong>(new Recognition{models, file, code, static_cast<uint32_t>(beam)});
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_app_gyrolet_mpvrx_repository_ai_Tiny_reset(JNIEnv *, jobject, jlong handle) {
     auto ctx = reinterpret_cast<Recognition *>(handle);
     char error[512] = {};
-    auto next = tinyasr_file_new(ctx->models, ctx->language.c_str(), 0, error, sizeof error);
+    auto next = tinyasr_file_new(ctx->models, ctx->language.c_str(), ctx->beam, error, sizeof error);
     if (!next) return JNI_FALSE;
     tinyasr_file_free(ctx->file);
     ctx->file = next;

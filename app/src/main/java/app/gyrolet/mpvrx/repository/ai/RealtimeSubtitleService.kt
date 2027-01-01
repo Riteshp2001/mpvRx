@@ -35,6 +35,8 @@ internal data class RealtimeSubtitleRequest(
   val targetLanguage: String?,
   val audioStillSelected: () -> Boolean = { true },
   val localSession: Tiny.LiveSession? = null,
+  val output: java.io.File? = null,
+  val archive: LiveArchive? = null,
 )
 
 class RealtimeSubtitleService(
@@ -78,8 +80,11 @@ class RealtimeSubtitleService(
         val timeline = RealtimeSubtitleTimeline()
         var local: Tiny.LiveSession? = null
         try {
-          local = Tiny.LiveSession(context, request.sourceLanguage)
-          val active = request.copy(localSession = local)
+          val mixed = context.getSharedPreferences("tinyasr", 0).getString("mixed", "Off") == "Installed languages"
+          if (mixed) installSpeechModel(context, request.sourceLanguage, true, { true }, {}, {})
+          local = Tiny.LiveSession(context, request.sourceLanguage, mixed && request.targetLanguage.isNullOrBlank())
+          val archive = request.output?.let { LiveArchive(it, request.videoDurationMs) }
+          val active = request.copy(localSession = local, archive = archive)
           requests
             .receiveAsFlow()
             .onStart { emit(request.startPositionMs) }
@@ -138,17 +143,20 @@ class RealtimeSubtitleService(
   ): Boolean {
     val firstChunkStart =
       (restartPositionMs - SEEK_PREROLL_MS)
-        .coerceIn(0L, (request.videoDurationMs - 1L).coerceAtLeast(0L))
+        .coerceIn(0L, (request.videoDurationMs - 1L).coerceAtLeast(0L)) / CHUNK_STEP_MS * CHUNK_STEP_MS
     val totalChunks =
       ((request.videoDurationMs - firstChunkStart + CHUNK_STEP_MS - 1L) / CHUNK_STEP_MS)
         .toInt()
         .coerceAtLeast(1)
     var nextChunkStart = firstChunkStart
     var completedChunks = 0
+    val preference = context.getSharedPreferences("tinyasr", 0).getString("lookahead", "20")
+    var lookAhead = preference?.toLongOrNull()?.coerceIn(10, 120)?.times(1000) ?: LOOKAHEAD_MS
+    val power = context.getSystemService(android.os.PowerManager::class.java)
 
     while (currentCoroutineContext().isActive && nextChunkStart < request.videoDurationMs) {
       val playbackPosition = maxOf(restartPositionMs, positionProvider()).coerceIn(0L, request.videoDurationMs)
-      val allowedStart = (playbackPosition + LOOKAHEAD_MS).coerceAtMost(request.videoDurationMs)
+      val allowedStart = (playbackPosition + lookAhead).coerceAtMost(request.videoDurationMs)
       if (nextChunkStart > allowedStart) {
         delay(POSITION_WAIT_MS)
         continue
@@ -164,7 +172,18 @@ class RealtimeSubtitleService(
           totalChunks,
         ),
       )
+      val before = android.os.SystemClock.elapsedRealtime()
       val chunk = transcribeChunk(request, nextChunkStart)
+      if (preference == "Adaptive") {
+        val cost = android.os.SystemClock.elapsedRealtime() - before
+        val hot = android.os.Build.VERSION.SDK_INT >= 29 &&
+          (power?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_MODERATE
+        lookAhead = when {
+          hot || power?.isPowerSaveMode == true -> 10_000L
+          cost < CHUNK_STEP_MS / 3 -> 60_000L
+          else -> 30_000L
+        }
+      }
       currentCoroutineContext().ensureActive()
       var candidates =
         timeline.absoluteCandidates(
@@ -226,9 +245,13 @@ class RealtimeSubtitleService(
   ): TranscribedChunk {
     val endMs = (startMs + CHUNK_DURATION_MS).coerceAtMost(request.videoDurationMs)
     check(request.audioStillSelected()) { "Audio track changed" }
+    request.archive?.get(startMs)?.let { return TranscribedChunk(startMs, endMs, it) }
     val audioFile = audioExtractor.extract(request.mediaInput, startMs, endMs)
     try {
-      return TranscribedChunk(startMs, endMs, checkNotNull(request.localSession).transcribe(audioFile))
+      val speech = checkNotNull(request.localSession).transcribe(audioFile)
+      currentCoroutineContext().ensureActive()
+      request.archive?.put(startMs, speech)
+      return TranscribedChunk(startMs, endMs, speech)
     } finally {
       audioFile.delete()
     }

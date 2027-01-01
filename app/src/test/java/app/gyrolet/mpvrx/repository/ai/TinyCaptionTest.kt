@@ -6,6 +6,19 @@ import org.junit.Test
 
 class TinyCaptionTest {
   @Test
+  fun detectionTriesCurrentSceneThenDistinctLaterSamples() {
+    assertEquals(listOf(0L, 90_000L, 300_000L), detectionWindows(0, 600_000).map { it.first })
+    assertEquals(listOf(85_000L, 300_000L, 0L), detectionWindows(85_000, 600_000).map { it.first })
+  }
+
+  @Test
+  fun detectionRespectsClipBoundaries() {
+    assertEquals(listOf(0L until 8_000L), detectionWindows(7_999, 8_000))
+    assertEquals(listOf(25_000L until 45_000L, 0L until 20_000L), detectionWindows(44_000, 45_000))
+    assertEquals(listOf(5_000L until 25_000L), detectionWindows(5_000, 0))
+  }
+
+  @Test
   fun punctuationAndSilencePreserveBothFormats() {
     val srt = TimedText(false)
     val lrc = TimedText(true)

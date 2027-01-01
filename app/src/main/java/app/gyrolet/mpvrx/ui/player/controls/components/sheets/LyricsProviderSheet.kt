@@ -35,10 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.presentation.components.AppComboBoxChip
 import app.gyrolet.mpvrx.repository.ai.asrLanguage
 import app.gyrolet.mpvrx.repository.ai.asrModel
-import app.gyrolet.mpvrx.repository.ai.packs
 import app.gyrolet.mpvrx.ui.preferences.speechLanguageLabel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -218,10 +216,8 @@ fun LyricsProviderSheet(
       if (speech) {
         item(key = "tinyasr") {
           val progress by viewModel.offlineProgress.collectAsState()
-          val installed = remember(context) {
-            packs.keys.filter { asrModel(context, it).isFile }.sortedBy(::speechLanguageLabel)
-          }
-          var language by remember { mutableStateOf(asrLanguage(context)) }
+          val language = remember(context, progress) { asrLanguage(context) }
+          val installed = asrModel(context, language).isFile
           val running = progress != null
           val status = when {
             running -> ProviderStatus.FETCHING
@@ -229,34 +225,25 @@ fun LyricsProviderSheet(
             else -> ProviderStatus.UNFETCHED
           }
           val generate: () -> Unit = {
-            if (running || language in installed) viewModel.toggleOfflineGeneration(true)
+            if (running || installed) viewModel.toggleOfflineGeneration(true)
             else manage = true
           }
           ProviderRow(
             title = "TinyASR",
-            subtitle = progress ?: stringResource(R.string.tiny_language),
+            subtitle = progress ?: speechLanguageLabel(language),
             status = status,
             autoRow = true,
             groupIndex = 1,
             groupSize = LyricsProvider.available.size + 2,
-            onClick = {
-              if (generated || running) manage = true
-              else if (viewModel.transcriptFile(true)?.isFile == true) viewModel.toggleOfflineGeneration(true, reuse = true)
-              else generate()
-            },
+            onClick = { manage = true },
             controls = {
-              if (installed.isNotEmpty()) {
-                AppComboBoxChip(
-                  options = installed, selected = language.takeIf { it in installed },
-                  valueText = language.uppercase(java.util.Locale.ROOT),
-                  enabled = !running,
-                  contentDescription = stringResource(R.string.tiny_language),
-                  optionLabel = { speechLanguageLabel(it) },
-                  onSelect = {
-                    language = it
-                    context.getSharedPreferences("tinyasr", 0).edit().putString("language", it).apply()
-                  },
-                )
+              if (!running) {
+                androidx.compose.material3.FilledTonalButton(
+                  onClick = { viewModel.toggleOfflineGeneration(true, detect = true) },
+                  contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                  Text(stringResource(R.string.speech_detect_only))
+                }
               }
               androidx.compose.material3.TextButton(onClick = generate, contentPadding = PaddingValues(horizontal = 6.dp)) {
                 Text(stringResource(if (running) R.string.tiny_cancel else R.string.tiny_start))

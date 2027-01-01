@@ -50,7 +50,27 @@ Do not publish provider API keys in bug reports or screenshots. Include the prov
 
 ## Speech-to-subtitle
 
-Supported cloud and offline Whisper providers can generate subtitles from the active audio. This feature is experimental. Processing time, language support, privacy, and network use depend on the selected provider.
+For a local file, select the audio track you want to transcribe. **TinyLID** and **Silero VAD** are included for offline detection. You can also select an installed language manually.
+
+Choose **Detect language and start** to use the selected live or full-file mode. If the current scene has too little speech for a confident match, mpvRx tries up to two other sections of the file. Use **Detect and select spoken language** to check the language without starting transcription.
+
+If the speech pack is missing, tap the download button showing the language and size, then start transcription when the download finishes. Full-file mode can reopen a matching saved transcript. TinyASR recognition runs on the device. Optional cloud providers require a network connection.
+
+### Automatic captions
+
+In **Speech & AI**, set **On local video without subtitles** to **Live captions** or **Full subtitles**. The default is **Off**. Automatic downloads also require a separate choice of **Wi-Fi only** or **Any network**. With **Ask**, use the subtitle panel to approve each download. The app remembers the detected language for each audio track. Run detection manually to replace a mistaken match.
+
+Live mode can reuse saved audio windows after a seek. **Session only** disables new live cache writes. With **Installed languages** enabled, live recognition switches packs after two consecutive samples agree. This can miss short language changes. Use **Adaptive** look-ahead to limit advance processing when Android reports battery saver or thermal pressure.
+
+Full-file recognition saves a checkpoint after roughly every minute of completed dialogue. Start the same file, track and language again to resume. The fallback Android decoder restarts from the beginning. **Transcript history** lets you export completed files or delete cached progress. Batch generation uses the selected language and the first audio stream of each chosen local file. Choose an output folder after selecting the files.
+
+### Dialogue and practice
+
+Open **Search and practice dialogue** on a saved transcript or **Search selected subtitle track** on a supported text track. Tap a sentence to seek, use the star to save it, or filter the list to search. Practice controls apply while the panel is open. Word highlighting and karaoke timing require a transcript that includes word timestamps.
+
+**Options** exports the visible results as SRT, VTT, text, JSON, CSV, ASS or enhanced LRC. Clear search and the saved-only filter to export the entire transcript.
+
+To fix a constant timing error, compare the generated transcript with a same-language SRT. At least three distinct matching lines and majority agreement are required. Preview the shift and export a corrected copy, or apply the proposed delay to the active subtitle track. The original file stays unchanged.
 
 ## Troubleshooting
 

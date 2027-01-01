@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.roundToLong
 
 /** TinyASR emits one JSON array per completed piece. Times are relative to the input stream. */
-internal fun parseTinyCaptions(pieces: String, send: (Long, Long, String) -> Unit) {
+internal fun parseTinyCaptions(pieces: String, onWord: ((TimedWord) -> Unit)? = null, send: (Long, Long, String) -> Unit) {
   val caption = StringBuilder()
   var start = 0L
   var end = 0L
@@ -34,6 +34,7 @@ internal fun parseTinyCaptions(pieces: String, send: (Long, Long, String) -> Uni
       if (caption.isEmpty()) start = time else if (!join) caption.append(' ')
       caption.append(token)
       end = (word.getValue("end").jsonPrimitive.double * 100).roundToLong()
+      onWord?.invoke(TimedWord(time * 10, maxOf(time + 1, end) * 10, token, join))
     }
     emit()
   }
@@ -44,6 +45,7 @@ data class SpeechSegment(
   val startMs: Long,
   val endMs: Long,
   val text: String,
+  internal val words: List<TimedWord> = emptyList(),
 )
 
 @Serializable

@@ -115,6 +115,20 @@ internal fun asrLanguage(c: android.content.Context) =
 internal fun asrModel(c: android.content.Context, lang: String) =
   File(c.noBackupFilesDir, "tinyasr-c2e03f26/${packs.getValue(lang)}")
 
+// Try the current scene first, then non-overlapping samples away from the opening.
+internal fun detectionWindows(positionMs: Long, durationMs: Long): List<LongRange> {
+  val window = 20_000L
+  if (durationMs <= 0) return listOf(positionMs until positionMs + window)
+  val last = (durationMs - window).coerceAtLeast(0)
+  val starts = mutableListOf<Long>()
+  for (candidate in listOf(positionMs, 90_000L, durationMs / 2, 0L, last)) {
+    val start = candidate.coerceIn(0L, last)
+    if (starts.none { kotlin.math.abs(it - start) < window }) starts.add(start)
+    if (starts.size == 3) break
+  }
+  return starts.map { it until minOf(durationMs, it + window) }
+}
+
 @Keep
 internal object Tiny {
   /** [engine] keeps another engine's transcript apart; null is TinyASR, keyed by its language. */
@@ -147,9 +161,17 @@ internal object Tiny {
 
   private external fun identify(model: ByteArray, vad: ByteArray, pcm: FloatArray, candidates: String): String?
 
-  suspend fun detect(context: Context, input: RealtimeMediaInput, start: Long): String? {
+  suspend fun detect(context: Context, input: RealtimeMediaInput, start: Long, durationMs: Long): String? {
+    for (window in detectionWindows(start, durationMs)) {
+      kotlinx.coroutines.currentCoroutineContext().ensureActive()
+      detectSample(context, input, window)?.let { return it }
+    }
+    return null
+  }
+
+  private suspend fun detectSample(context: Context, input: RealtimeMediaInput, window: LongRange): String? {
     val dir = asrModel(context, "en").parentFile
-    val sample = RealtimeAudioChunkExtractor(context).extract(input, start, start + 20000)
+    val sample = RealtimeAudioChunkExtractor(context).extract(input, window.first, window.last + 1)
     try {
       val data = java.nio.ByteBuffer.wrap(sample.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
       data.position(44)
@@ -162,13 +184,25 @@ internal object Tiny {
     }
   }
 
-  private external fun open(path: String, vad: String, language: String): Long
+  private external fun open(path: String, vad: String, language: String, beam: Int, threads: Int, paragraph: String?): Long
+
+  private fun openModel(context: Context, model: File, language: String): Long {
+    val prefs = context.getSharedPreferences("tinyasr", 0)
+    val quality = prefs.getString("quality", "Balanced")
+    val power = context.getSystemService(android.os.PowerManager::class.java)
+    val saving = quality == "Battery saver" || power?.isPowerSaveMode == true
+    val beam = if (saving) 1 else if (quality == "Wide beam") 8 else 4
+    val threads = if (saving) 1 else minOf(3, Runtime.getRuntime().availableProcessors())
+    val paragraph = File(model.parentFile, "tinypar.tpar").takeIf { it.isFile }?.absolutePath
+    return open(model.absolutePath, File(model.parentFile, "silero_vad.onnx").absolutePath, language, beam, threads, paragraph)
+  }
   private external fun close(handle: Long)
   private external fun reset(handle: Long): Boolean
 
-  class LiveSession(context: Context, private val language: String) : java.io.Closeable {
+  class LiveSession(private val context: Context, private var language: String, private val mixed: Boolean = false) : java.io.Closeable {
     private val model = asrModel(context, language)
-    private val handle = open(model.absolutePath, File(model.parentFile, "silero_vad.onnx").absolutePath, language)
+    private var candidate: String? = null
+    private var handle = openModel(context, model, language)
     init { check(handle != 0L) { "Could not load TinyASR" } }
 
     // Only accepts the fixed 44-byte header, mono PCM16 WAV produced by RealtimeAudioChunkExtractor.
@@ -178,12 +212,34 @@ internal object Tiny {
       data.position(44)
       val pcm = FloatArray(data.remaining() / 2) { data.short / 32768f }
       if (pcm.isEmpty()) return SpeechTranscript("", emptyList())
+      if (mixed) {
+        val detector = File(model.parentFile, "tinylid.bin")
+        val vad = File(model.parentFile, "silero_vad.onnx")
+        val detected = if (detector.isFile && vad.isFile) {
+          identify(detector.readBytes(), vad.readBytes(), pcm, packs.keys.joinToString(","))
+        } else null
+        // Two consecutive windows must agree before allocating a replacement session.
+        if (detected != null && detected != language && detected == candidate && detected in packs) {
+          val pack = asrModel(context, detected)
+          if (pack.isFile) {
+            val next = openModel(context, pack, detected)
+            if (next != 0L) {
+              Tiny.close(handle)
+              handle = next
+              language = detected
+            }
+          }
+        }
+        candidate = detected
+      }
       val pieces = requireNotNull(decode(handle, pcm, pcm.size)).decodeToString() +
         requireNotNull(decode(handle, pcm, 0)).decodeToString()
       check(reset(handle))
       val segments = mutableListOf<SpeechSegment>()
-      parseTinyCaptions(pieces) { start, end, caption ->
-        segments.add(SpeechSegment(startMs = start * 10, endMs = end * 10, text = caption))
+      val words = mutableListOf<TimedWord>()
+      parseTinyCaptions(pieces, { words.add(it) }) { start, end, caption ->
+        segments.add(SpeechSegment(startMs = start * 10, endMs = end * 10, text = caption, words = words.toList()))
+        words.clear()
       }
       return SpeechTranscript(segments.joinToString(" ") { it.text }, segments)
     }
@@ -211,15 +267,17 @@ internal object Tiny {
 
   suspend fun generate(
     context: Context, uri: Uri, model: File, lyrics: Boolean,
-    language: String, ordinal: Int = 0, expectedTracks: Int? = null, progress: (Long) -> Unit,
+    language: String, ordinal: Int = 0, expectedTracks: Int? = null, journal: TranscriptJournal? = null, progress: (Long) -> Unit,
   ): String {
     val windowMs = 20000
-    val initial = window(context, uri, ordinal, expectedTracks, 0, windowMs)
+    val resumeMs = journal?.resumeMs ?: 0L
+    val initial = window(context, uri, ordinal, expectedTracks, resumeMs, windowMs)
     if (initial != null && initial.isNotEmpty()) {
-      val handle = open(model.absolutePath, File(model.parentFile, "silero_vad.onnx").absolutePath, language)
+      val handle = openModel(context, model, language)
       check(handle != 0L) { "Could not load TinyASR" }
       try {
         val result = TimedText(lyrics)
+        journal?.restore(result)
         var elapsed = 0L
         var bytes: ByteArray = initial
         val pcm = FloatArray(80000)
@@ -227,10 +285,11 @@ internal object Tiny {
           currentCoroutineContext().ensureActive()
           val output = decode(handle, pcm, count) ?: error("TinyASR transcription failed")
           elapsed += count
-          parseTinyCaptions(output.decodeToString()) { start, end, caption ->
-            result.append("$start\t$end\t$caption", 0L, elapsed / 160)
+          parseTinyCaptions(output.decodeToString(), journal?.let { it::word }) { start, end, caption ->
+            journal?.cue(start, end, caption, resumeMs)
+            result.append("$start\t$end\t$caption", resumeMs / 10, elapsed / 160)
           }
-          progress(elapsed / 16000)
+          progress(resumeMs / 1000 + elapsed / 16000)
         }
         while (bytes.isNotEmpty()) {
           val data = java.nio.ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -240,7 +299,7 @@ internal object Tiny {
             feed(count)
           }
           if (bytes.size < windowMs * 32) break
-          bytes = window(context, uri, ordinal, expectedTracks, elapsed / 16, windowMs)
+          bytes = window(context, uri, ordinal, expectedTracks, resumeMs + elapsed / 16, windowMs)
             ?: error("Could not read audio at $elapsed samples")
         }
         feed(0)
@@ -265,10 +324,11 @@ internal object Tiny {
       try {
         codec.configure(format, null, null, 0)
         codec.start()
-        val handle = open(model.absolutePath, File(model.parentFile, "silero_vad.onnx").absolutePath, language)
+        val handle = openModel(context, model, language)
         check(handle != 0L) { "Could not load TinyASR" }
         try {
-          return process(extractor, codec, handle, lyrics, progress)
+          journal?.restart()
+          return process(extractor, codec, handle, lyrics, journal, progress)
         } finally {
           close(handle)
         }
@@ -281,7 +341,7 @@ internal object Tiny {
   }
 
   private suspend fun process(
-    source: MediaExtractor, codec: MediaCodec, handle: Long, lyrics: Boolean, progress: (Long) -> Unit,
+    source: MediaExtractor, codec: MediaCodec, handle: Long, lyrics: Boolean, journal: TranscriptJournal?, progress: (Long) -> Unit,
   ): String {
     val result = TimedText(lyrics)
     val pcm = FloatArray(5 * 16000)
@@ -295,7 +355,8 @@ internal object Tiny {
       currentCoroutineContext().ensureActive()
       val bytes = decode(handle, pcm, count) ?: error("TinyASR transcription failed")
       elapsed += count
-      parseTinyCaptions(bytes.decodeToString()) { start, end, caption ->
+      parseTinyCaptions(bytes.decodeToString(), journal?.let { it::word }) { start, end, caption ->
+        journal?.cue(start, end, caption, offset * 10)
         result.append("$start\t$end\t$caption", offset, elapsed / 160)
       }
       progress(elapsed / 16000)
