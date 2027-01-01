@@ -1314,7 +1314,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
 
     PreferenceCard {
       if (cloudAllowed) {
-        ListPreference(
+        SpeechChoicePreference(
           value = engine,
           onValueChange = preferences.fullSubtitleEngine::set,
           values = FullSubtitleEngine.entries,
@@ -1323,7 +1323,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
           valueToText = { AnnotatedString(it.displayName) },
         )
         if (engine == FullSubtitleEngine.GEMINI) {
-          ListPreference(
+          SpeechChoicePreference(
             value = model,
             onValueChange = preferences.geminiSttModel::set,
             values = listOf("") + GeminiModels.SPEECH_MODELS,

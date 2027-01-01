@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,7 +50,7 @@ internal fun TranscriptHistory() {
     title = { Text(stringResource(R.string.speech_history_title)) },
     summary = { Text(stringResource(R.string.speech_history_summary)) },
     onClick = { show = true },
-    action = PreferenceAction.Dialog,
+    action = PreferenceAction.Navigate,
   )
   if (!show) return
   LaunchedEffect(revision) {
