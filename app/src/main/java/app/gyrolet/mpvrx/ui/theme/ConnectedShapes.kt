@@ -10,8 +10,11 @@
 package app.gyrolet.mpvrx.ui.theme
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.AnimationVector4D
+import androidx.compose.animation.core.TwoWayConverter
+import androidx.compose.animation.core.animateValueAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -149,6 +152,28 @@ fun connectedShape(
   tokens: ConnectedShapeTokens = AppConnectedShapeTokens,
 ): Shape = connectedCornerRadii(index, itemCount, layout, columns, tokens).asShape()
 
+private val ConnectedCornerConverter =
+  TwoWayConverter<ConnectedCornerRadii, AnimationVector4D>(
+    convertToVector = {
+      AnimationVector4D(it.topStart.value, it.topEnd.value, it.bottomEnd.value, it.bottomStart.value)
+    },
+    convertFromVector = {
+      ConnectedCornerRadii(
+        it.v1.coerceAtLeast(0f).dp,
+        it.v2.coerceAtLeast(0f).dp,
+        it.v3.coerceAtLeast(0f).dp,
+        it.v4.coerceAtLeast(0f).dp,
+      )
+    },
+  )
+
+private val ConnectedCornerSpring =
+  spring(
+    dampingRatio = AppMotion.Spatial.SnappyDp.dampingRatio,
+    stiffness = AppMotion.Spatial.SnappyDp.stiffness,
+    visibilityThreshold = ConnectedCornerRadii(0.1.dp, 0.1.dp, 0.1.dp, 0.1.dp),
+  )
+
 /**
  * Animates shared connected geometry without moving layout or hit bounds. Logical corners keep
  * pressed and selected morphs correct in RTL; reduced motion applies their final shapes immediately.
@@ -178,19 +203,15 @@ fun rememberConnectedShape(
         ),
       )
     }
-  val animationSpec = if (reduceMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp
-  val topStart by animateDpAsState(target.topStart, animationSpec, label = "connectedTopStart")
-  val topEnd by animateDpAsState(target.topEnd, animationSpec, label = "connectedTopEnd")
-  val bottomEnd by animateDpAsState(target.bottomEnd, animationSpec, label = "connectedBottomEnd")
-  val bottomStart by animateDpAsState(target.bottomStart, animationSpec, label = "connectedBottomStart")
-  return remember(topStart, topEnd, bottomEnd, bottomStart, layoutDirection) {
-    RoundedCornerShape(
-      topStart = topStart,
-      topEnd = topEnd,
-      bottomEnd = bottomEnd,
-      bottomStart = bottomStart,
-    )
-  }
+  // One four-dimensional animation keeps corners phase-aligned during interruptions,
+  // rather than launching four independently observed animations for every control.
+  val radii by animateValueAsState(
+    targetValue = target,
+    typeConverter = ConnectedCornerConverter,
+    animationSpec = if (reduceMotion) snap() else ConnectedCornerSpring,
+    label = "connectedCorners",
+  )
+  return remember(radii, layoutDirection) { radii.asShape() }
 }
 
 @Composable

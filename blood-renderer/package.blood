@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+Package {
+    name: "mpvrx_renderer"
+    caps: []
+    deps: [
+        Dep { name: "ui", allow_ffi: true },
+        Dep { name: "ui.android", allow_ffi: true },
+        Dep { name: "motion" },
+    ]
+    ffi: Ffi {
+        symbols: ["blood_android_open", "blood_android_close", "blood_android_event", "blood_android_snapshot"]
+        common: Link {
+            c_sources: [
+                "android/host/native_activity.c",
+                "android/host/vulkan_android.c",
+                "android/host/vulkan_text_android.c",
+                "android/host/text_android.c",
+                "android/host/text_atlas_android.c",
+                "android/host/bootstrap_android.c",
+            ]
+            include_dirs: ["android"]
+            c_flags: ["-std=c23"]
+            libs: ["android", "log", "m", "dl"]
+        }
+    }
+}

@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+namespace mpvrx_core
+
+// Keep this ABI separate from the existing Android playback implementation.
+@export("mpvrx_blood_abi")
+pub fn abi_version() -> i32 { 1 }
+
+fn clamp_time(value: i64, duration: i64) -> i64 {
+    if value < 0 { return 0 }
+    if value > duration { return duration }
+    value
+}
+
+// Each consecutive pair contains the start and end of a relative subtitle cue.
+// Clip in place. Equal endpoints indicate a cue to discard. Negative return
+// means invalid input; do not mutate the slice in that case.
+@export("mpvrx_clip_times")
+pub fn clip_times(mut times: [i64], duration: i64) -> i32 {
+    if duration < 0 || times.len() % 2 != 0 { return -1 }
+    for pair in 0..(times.len() / 2) {
+        let i = pair * 2
+        let start = clamp_time(times[i], duration)
+        let end = clamp_time(times[i + 1], duration)
+        times[i] = start
+        times[i + 1] = if end < start { start } else { end }
+    }
+    0
+}
+
+test "clip subtitle timings at both ends" {
+    let values: [i64; 8] = [-100, 50, 900, 1100, 600, 500, -50, -20]
+    assert clip_times(mut values, 1000) == 0
+    assert values[0] == 0
+    assert values[1] == 50
+    assert values[2] == 900
+    assert values[3] == 1000
+    assert values[4] == 600
+    assert values[5] == 600
+    assert values[6] == 0
+    assert values[7] == 0
+}
+
+test "reject malformed batches before mutation" {
+    let values: [i64; 3] = [1, 2, 3]
+    assert clip_times(mut values, 1000) == -1
+    assert values[0] == 1
+}

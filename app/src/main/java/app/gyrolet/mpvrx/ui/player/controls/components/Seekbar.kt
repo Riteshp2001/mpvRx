@@ -13,6 +13,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -1178,9 +1179,18 @@ private fun ClipRangeSelection(
   trackHeight: Dp,
   modifier: Modifier = Modifier,
 ) {
+  if (!duration.isFinite() || duration <= 0f || !startSeconds.isFinite() || !endSeconds.isFinite()) return
   val targetStart = (startSeconds / duration).coerceIn(0f, 1f)
   val targetEnd = (endSeconds / duration).coerceIn(targetStart, 1f)
-  val boundaryMotion = AppMotion.noBounce<Float>(Spring.StiffnessMedium)
+  val reduceMotion = AppMotion.playerReducedMotion()
+  val boundaryMotion = remember(reduceMotion) {
+    if (reduceMotion) snap<Float>() else AppMotion.noBounce<Float>(Spring.StiffnessMedium)
+  }
+  val density = LocalDensity.current
+  // Dash geometry depends on density, not the changing timestamps.
+  val guideEffect = remember(density) {
+    with(density) { PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) }
+  }
   val animatedStart by animateFloatAsState(
     targetValue = targetStart,
     animationSpec = boundaryMotion,
@@ -1219,10 +1229,7 @@ private fun ClipRangeSelection(
     )
 
     val guideInset = 2.dp.toPx().coerceAtMost(size.height / 4f)
-    val dashLength = 4.dp.toPx()
-    val dashGap = 3.dp.toPx()
     val guideStroke = 2.dp.toPx()
-    val guideEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, dashGap))
 
     fun drawBoundary(markerX: Float) {
       drawLine(

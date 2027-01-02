@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+Package {
+    name: "mpvrx_core"
+    toolchain: "0.0.30"
+    caps: []
+    ffi: Ffi { symbols: ["mpvrx_blood_abi", "mpvrx_clip_times", "mpvrx_scan_rows"] }
+}

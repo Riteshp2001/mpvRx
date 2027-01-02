@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+namespace mpvrx_renderer
+
+@derive(Copy, Eq)
+pub enum Msg { Toggle }
+
+@derive(Copy)
+pub struct Model { active: bool = false }
+
+struct Session {
+    surface: ui.android.Surface<Msg>
+    model: Model
+}
+
+fn draw(model: Model, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(24.0) })
+    let title = v.style(ui.Style { font: ui.Font.sized(26.0, ui.FACE_SEMIBOLD) })
+    let subtitle = v.style(ui.Style { color: .Some(t.muted) })
+    let accent = ui.Color.srgb(185u8, 165u8, 245u8, 1.0)
+    let panel = v.style(ui.Style { bg: .Some(t.surface), radius: 28.0, corners: .Squircle, pad: ui.Insets.all(16.0) })
+    v.col("root", ui.Box { w: .Fill, h: .Fill, gap: 20.0, style: root }) { mut v =>
+        v.text("title", "mpvRx Graphics Lab", title)
+        v.text("subtitle", "Blood / Vulkan · synthetic waveform", subtitle)
+        v.col("panel", ui.Box { w: .Fill, gap: 16.0, style: panel }) { mut v =>
+            v.row("wave", ui.Box { w: .Fill, h: .Fixed(156.0), gap: 4.0, align: .Center }) { mut v =>
+                for i in 0..14u64 {
+                    let sample = ((i * 13 + 9) % 17).to_f32() / 16.0
+                    let level = if model.active { 12.0 + sample * 132.0 } else { 12.0 }
+                    let height = v.spring("height${i}", level, motion.REFLOW)
+                    let bar = v.style(ui.Style { bg: .Some(accent), radius: 8.0 })
+                    v.col("bar${i}", ui.Box { w: .Fill, h: .Fixed(height), style: bar }) { mut _v => }
+                }
+            }
+            let label = if model.active { "Reset waveform" } else { "Animate waveform" }
+            let button = ui.kit.ButtonStyle { kind: .Primary, size: .Lg, radius: 24.0, fill: true }
+            ui.kit.button(mut v, "toggle", label, button, .Dark, .Toggle)
+        }
+        v.text("status", "No media decoding or playback surface is used.", subtitle)
+    }
+}
+
+fn on(mut model: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg { .Toggle => model.active = !model.active }
+    move cmds
+}
+
+@export("blood_android_open")
+pub fn open(snapshot: [u8]) -> u64 {
+    let model = Model { active: snapshot.len() == 1 && snapshot[0] == 1 }
+    let state = Session { surface: ui.android.Surface.new<Msg>(128, .Dark), model }
+    match std.hot.try_box_new(move state) { .Ok(handle) => handle, .Err(_) => 0 }
+}
+
+@export("blood_android_close")
+pub fn close(handle: u64) -> bool {
+    std.hot.try_box_drop<Session>(handle)
+}
+
+@export("blood_android_event")
+pub fn event(handle: u64, kind: u32, mods: u32, a: i32, b: i32, now_ns: u64, reduce_motion: bool, text: [u8]) -> u32 needs { ui.WindowHost } {
+    let _ = text
+    let .Some(s) = std.hot.try_box_take<Session>(handle) else { return 0 }
+    s.surface.inner.window.prefer(if reduce_motion { .Instant } else { .Full })
+    let previous = s.model.active
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now_ns }
+    ui.android.route_with(mut s.surface.inner.window, mut s.model, ev, draw, on)
+    if kind == ui.engine.EV_TICK {
+        s.surface.frame_with(s.model, handle, draw)
+    }
+    let requests = s.surface.requests(0, previous != s.model.active)
+    let _ = std.hot.try_box_put(handle, move s)
+    requests
+}
+
+@export("blood_android_snapshot")
+pub fn snapshot(handle: u64, mut out: [u8]) -> u64 {
+    let .Some(s) = std.hot.try_box_take<Session>(handle) else { return 0 }
+    if out.len() >= 1 { out[0] = if s.model.active { 1 } else { 0 } }
+    let _ = std.hot.try_box_put(handle, move s)
+    1
+}

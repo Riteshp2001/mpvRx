@@ -1,0 +1,162 @@
+name: Blood experimental validation
+
+on:
+  push:
+    branches: [experiment/blood-engine]
+    paths:
+      - 'blood-core/**'
+      - 'blood-renderer/**'
+      - 'app/src/**'
+      - '.github/workflows/blood-experiment.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BLOOD_TOOLCHAIN: local
+      BLOOD_CPU: generic
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install pinned Blood compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/blood.tar.gz"
+          curl --fail --location --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-x86_64.tar.gz -o "$archive"
+          echo "634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/blood"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
+          binary="$(find "$RUNNER_TEMP/blood" -type f -name blood -print -quit)"
+          test -n "$binary"
+          chmod +x "$binary"
+          echo "$(dirname "$binary")" >> "$GITHUB_PATH"
+          "$binary" --version
+      - name: Build and test native host
+        working-directory: blood-core
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/blood-output"
+          blood check
+          blood test
+          blood build . --release --emit cdylib --emit-header "$RUNNER_TEMP/blood-output/mpvrx_core.h" -o "$RUNNER_TEMP/blood-output/libmpvrx_blood.so"
+      - name: Kotlin vs Blood parity and host microbenchmark
+        working-directory: blood-core
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/blood-output"
+          java_home="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          cc -O2 -Wall -Wextra -Werror -fPIC -shared -I"$out" -I"$java_home/include" -I"$java_home/include/linux" bench/jni.c -L"$out" -lmpvrx_blood -Wl,-rpath,'$ORIGIN' -o "$out/libmpvrx_blood_bench.so"
+          kotlinc bench/Benchmark.kt -include-runtime -d "$out/bench.jar"
+          java -Djava.library.path="$out" -jar "$out/bench.jar" | tee "$out/benchmark.csv"
+      - name: Cross-build Android ARM64 shared library
+        working-directory: blood-core
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
+          test -d "$ANDROID_NDK_HOME" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.3.13750724'
+          out="$RUNNER_TEMP/blood-output"
+          android="$out/android/arm64-v8a"
+          mkdir -p "$android"
+          blood build . --release --target android-arm64 --emit cdylib --emit-header "$out/mpvrx_android.h" -o "$android/libmpvrx_blood.so"
+          cp "$out/mpvrx_android.h" "$android/mpvrx_core.h"
+          clang="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          "$clang" -O2 -Wall -Wextra -Werror -fPIC -shared -I"$android" bench/jni.c -L"$android" -lmpvrx_blood -Wl,-z,max-page-size=16384 -o "$android/libmpvrx_blood_bridge.so"
+          rm "$android/mpvrx_core.h"
+          for so in "$android"/*.so; do
+            readelf -h -lW "$so" | tee "$so.elf.txt"
+            grep -q AArch64 "$so.elf.txt"
+            python3 -c 'import sys; rows=[l.split() for l in open(sys.argv[1]) if l.strip().startswith("LOAD ")]; assert rows and all(int(r[-1],16)>=16384 for r in rows), rows' "$so.elf.txt"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: blood-validation
+          path: ${{ runner.temp }}/blood-output/
+          retention-days: 7
+
+  android-app:
+    needs: parity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Install Android prerequisites
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.2' 'ndk;27.3.13750724' 'cmake;3.22.1'
+          rustup target add aarch64-linux-android
+          chmod +x ./gradlew
+      - name: Run unit tests with existing Kotlin fallback
+        run: ./gradlew :app:testStandardDebugUnitTest -PtargetAbi=arm64-v8a --no-daemon --max-workers=2 --stacktrace
+      - uses: actions/download-artifact@v4
+        with:
+          name: blood-validation
+          path: ${{ runner.temp }}/blood-validation
+      - name: Build opt-in debug APK
+        run: |
+          mkdir -p app/src/debug/jniLibs/arm64-v8a
+          cp "$RUNNER_TEMP"/blood-validation/android/arm64-v8a/*.so app/src/debug/jniLibs/arm64-v8a/
+          ./gradlew :app:assembleStandardDebug -PtargetAbi=arm64-v8a --no-daemon --max-workers=2 --stacktrace
+          python3 - <<'PY'
+          import pathlib, zipfile
+          apks = list(pathlib.Path("app/build/outputs/apk/standard/debug").glob("*.apk"))
+          assert apks, "No debug APK produced"
+          expected = {"lib/arm64-v8a/libmpvrx_blood.so", "lib/arm64-v8a/libmpvrx_blood_bridge.so"}
+          assert any(expected <= set(zipfile.ZipFile(p).namelist()) for p in apks), "Missing Blood libraries"
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: blood-debug-apk-and-tests
+          path: |
+            app/build/outputs/apk/standard/debug/*.apk
+            app/build/test-results/testStandardDebugUnitTest/
+          retention-days: 7
+
+  vulkan-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BLOOD_TOOLCHAIN: local
+      BLOOD_CPU: generic
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build pinned Blood Vulkan lab
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/blood.tar.gz"
+          curl --fail --location --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-x86_64.tar.gz -o "$archive"
+          echo "634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/blood"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
+          binary="$(find "$RUNNER_TEMP/blood" -type f -name blood -print -quit)"
+          chmod +x "$binary"
+          export PATH="$(dirname "$binary"):$PATH"
+          bash blood-renderer/build-android.sh "$RUNNER_TEMP/renderer-stage" "$RUNNER_TEMP/renderer"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: blood-vulkan-lab
+          path: |
+            ${{ runner.temp }}/renderer/mpvrx-blood-lab.apk
+            ${{ runner.temp }}/renderer/renderer-*.txt
+            ${{ runner.temp }}/renderer/Blood-LICENSE.txt
+          retention-days: 7

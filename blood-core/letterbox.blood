@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+namespace mpvrx_core
+
+// First pass of LetterboxDetector.measure. Keep the evidence and HDR policies in Kotlin.
+// Input is an 80 x 256 Android ARGB bitmap; each output row has lit,left,right,bright.
+@export("mpvrx_scan_rows")
+pub fn scan_rows(argb: [i32], mut rows: [i32]) -> i32 {
+    if argb.len() != 20480 || rows.len() != 1024 { return -1 }
+    for row in 0..256u64 {
+        let lit = 0i32
+        let left = 0i32
+        let right = 0i32
+        let bright = 0i32
+        for x in 0..80u64 {
+            let c = argb[row * 80 + x]
+            let y = 54 * ((c >> 16) & 255) + 183 * ((c >> 8) & 255) + 19 * (c & 255)
+            if y >= 2816 {
+                lit += 1
+                if x < 20 { left += 1 }
+                if x >= 60 { right += 1 }
+            }
+            if y >= 7168 { bright += 1 }
+        }
+        rows[row * 4] = lit
+        rows[row * 4 + 1] = left
+        rows[row * 4 + 2] = right
+        rows[row * 4 + 3] = bright
+    }
+    0
+}
+
+test "reject invalid bitmap size without touching output" {
+    let input: [i32; 1] = [0]
+    let out: [i32; 1] = [9]
+    assert scan_rows(input, mut out) == -1
+    assert out[0] == 9
+}

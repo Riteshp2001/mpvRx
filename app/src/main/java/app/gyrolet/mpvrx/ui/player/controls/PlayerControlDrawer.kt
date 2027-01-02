@@ -168,6 +168,8 @@ internal fun PlayerControlEdgeHandle(
   val density = LocalDensity.current
   val haptic = rememberAppHaptics()
   val interactionSource = remember { MutableInteractionSource() }
+  val reducedMotion = AppMotion.playerReducedMotion()
+  val onOpenCurrent by rememberUpdatedState(onOpen)
   val thresholdPx = with(density) { EdgePullThreshold.toPx() }
   val maxPullPx = with(density) { EdgePullMaximum.toPx() }
   var pullDistancePx by remember { mutableFloatStateOf(0f) }
@@ -175,13 +177,16 @@ internal fun PlayerControlEdgeHandle(
     animateFloatAsState(
       targetValue = pullDistancePx,
       animationSpec =
-        spring(
-          dampingRatio = 0.9f,
-          stiffness = 900f,
-        ),
+        if (reducedMotion) {
+          tween(0)
+        } else {
+          spring(
+            dampingRatio = 0.9f,
+            stiffness = 900f,
+          )
+        },
       label = "PlayerDrawerEdgePull",
     )
-  val pullProgress = (animatedPull / thresholdPx).coerceIn(0f, 1f)
 
   Box(
     modifier =
@@ -217,7 +222,7 @@ internal fun PlayerControlEdgeHandle(
                 if (!thresholdReached && pullDistancePx >= thresholdPx) {
                   thresholdReached = true
                   haptic.tick()
-                  onOpen()
+                  onOpenCurrent()
                 } else if (thresholdReached && pullDistancePx < thresholdPx * 0.82f) {
                   thresholdReached = false
                 }
@@ -241,9 +246,13 @@ internal fun PlayerControlEdgeHandle(
           .padding(end = 4.dp)
           .size(28.dp)
           .graphicsLayer {
-            translationX = -animatedPull * 0.72f
-            scaleX = 1f + pullProgress * 0.16f
-            scaleY = 1f + pullProgress * 0.16f
+            // Read animation state in the layer phase, not in composition.
+            val pull = animatedPull
+            val pullProgress = (pull / thresholdPx).coerceIn(0f, 1f)
+            translationX = -pull * 0.72f
+            val scale = if (reducedMotion) 1f else 1f + pullProgress * 0.16f
+            scaleX = scale
+            scaleY = scale
           },
     )
   }

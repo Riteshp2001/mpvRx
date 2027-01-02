@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug-only synthetic scene; no playback or user data. -->
+        <activity android:name=".benchmark.ComposeWaveformActivity" android:exported="true"
+            android:label="Compose Graphics Lab" />
+    </application>
+</manifest>

@@ -1,0 +1,32 @@
+name: Blood device benchmark tools
+
+on:
+  push:
+    branches: [experiment/blood-engine]
+    paths:
+      - 'scripts/benchmark-blood-device.sh'
+      - '.github/workflows/blood-device-tools.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  script-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check device capture script without a device
+        run: |
+          bash -n scripts/benchmark-blood-device.sh
+          if bash scripts/benchmark-blood-device.sh; then
+            echo "Expected missing arguments to fail"
+            exit 1
+          fi
+          if bash scripts/benchmark-blood-device.sh /tmp/blood-test invalid 0 10 10; then
+            echo "Expected invalid coordinates to fail"
+            exit 1
+          fi

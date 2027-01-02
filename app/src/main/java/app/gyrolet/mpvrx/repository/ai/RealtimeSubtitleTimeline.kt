@@ -25,14 +25,15 @@ internal class RealtimeSubtitleTimeline {
     chunkStartMs: Long,
     chunkDurationMs: Long,
     segments: List<SpeechSegment>,
-  ): List<RealtimeSubtitleCue> =
-    segments.mapNotNull { segment ->
+  ): List<RealtimeSubtitleCue> {
+    val clipped = ExperimentalBloodTiming.clip(segments, chunkDurationMs)
+    return segments.mapIndexedNotNull { index, segment ->
       val sourceText = segment.text.trim()
-      if (sourceText.isEmpty()) return@mapNotNull null
+      if (sourceText.isEmpty()) return@mapIndexedNotNull null
 
-      val relativeStart = segment.startMs.coerceIn(0L, chunkDurationMs)
-      val relativeEnd = segment.endMs.coerceIn(relativeStart, chunkDurationMs)
-      if (relativeEnd <= relativeStart) return@mapNotNull null
+      val relativeStart = clipped?.get(index * 2) ?: segment.startMs.coerceIn(0L, chunkDurationMs)
+      val relativeEnd = clipped?.get(index * 2 + 1) ?: segment.endMs.coerceIn(relativeStart, chunkDurationMs)
+      if (relativeEnd <= relativeStart) return@mapIndexedNotNull null
 
       RealtimeSubtitleCue(
         startMs = chunkStartMs + relativeStart,
@@ -40,6 +41,7 @@ internal class RealtimeSubtitleTimeline {
         sourceText = sourceText,
       )
     }
+  }
 
   fun merge(incoming: List<RealtimeSubtitleCue>): List<RealtimeSubtitleCue> {
     incoming.forEach { candidate ->

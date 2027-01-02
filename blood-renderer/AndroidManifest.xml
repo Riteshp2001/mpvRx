@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.gyrolet.mpvrx.bloodlab">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x00401000" android:required="true" />
+    <application android:label="mpvRx Graphics Lab" android:hasCode="false"
+        android:theme="@android:style/Theme.Material.NoActionBar" android:debuggable="true">
+        <activity android:name="android.app.NativeActivity" android:exported="true"
+            android:enableOnBackInvokedCallback="false">
+            <meta-data android:name="android.app.lib_name" android:value="mpvrx_renderer" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
