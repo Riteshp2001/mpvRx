@@ -124,6 +124,9 @@ data class JellyfinUiState(
   val dynamicSections: List<JellyfinDynamicSection> = emptyList(),
   val heroItems: List<JellyfinItem> = emptyList(),
   val resumeItems: List<JellyfinItem> = emptyList(),
+  val nextUpItems: List<JellyfinItem> = emptyList(),
+  val recentlyWatchedItems: List<JellyfinItem> = emptyList(),
+  val favoriteItems: List<JellyfinItem> = emptyList(),
   val latestMovies: List<JellyfinItem> = emptyList(),
   val latestShows: List<JellyfinItem> = emptyList(),
   val latestMusic: List<JellyfinItem> = emptyList(),
@@ -271,12 +274,45 @@ class JellyfinViewModel(
       delay(400) // Brief delay to ensure Jellyfin server has committed the stop/progress session data
       if (_uiState.value.activeServer != server) return@launch
       offlineSyncManager.syncPending()
-      val resumeResult = jellyfinRepository.getResumeItems(server, limit = 16).getOrNull()
-      if (resumeResult != null) {
-        val overlaidResume = offlineSyncManager.applyLocalStateOverlays(server.id, resumeResult)
+      val resumeDeferred = async { jellyfinRepository.getResumeItems(server, limit = 16).getOrNull() }
+      val nextUpDeferred = async { jellyfinRepository.getNextUpItems(server, limit = 16).getOrNull() }
+      val recentlyWatchedDeferred =
+        async {
+          jellyfinRepository
+            .getItems(
+              server = server,
+              includeItemTypes = "Movie,Series,Episode",
+              isPlayed = true,
+              sortBy = JellyfinSortBy.DATE_PLAYED,
+              sortOrder = JellyfinSortOrder.DESCENDING,
+              limit = 20,
+            ).getOrNull()
+            ?.items
+        }
+      val resumeResult = resumeDeferred.await()
+      val nextUpResult = nextUpDeferred.await()
+      val recentlyWatchedResult = recentlyWatchedDeferred.await()
+      if (resumeResult != null || nextUpResult != null || recentlyWatchedResult != null) {
         _uiState.update { state ->
           if (state.activeServer == server) {
-            state.copy(resumeItems = deduplicateContinueWatching(overlaidResume, limit = 16))
+            val updatedResume =
+              resumeResult?.let {
+                deduplicateContinueWatching(offlineSyncManager.applyLocalStateOverlays(server.id, it), limit = 16)
+              } ?: state.resumeItems
+            val resumeIds = updatedResume.mapTo(mutableSetOf()) { it.id }
+            val updatedNextUp =
+              nextUpResult?.let {
+                offlineSyncManager.applyLocalStateOverlays(server.id, it).filterNot { item -> item.id in resumeIds }
+              } ?: state.nextUpItems
+            val updatedRecentlyWatched =
+              recentlyWatchedResult?.let {
+                offlineSyncManager.applyLocalStateOverlays(server.id, it)
+              } ?: state.recentlyWatchedItems
+            state.copy(
+              resumeItems = updatedResume,
+              nextUpItems = updatedNextUp,
+              recentlyWatchedItems = updatedRecentlyWatched,
+            )
           } else {
             state
           }
@@ -450,6 +486,7 @@ class JellyfinViewModel(
 
         val libsDeferred = async { jellyfinRepository.getLibraries(server) }
         val resumeDeferred = async { jellyfinRepository.getResumeItems(server, limit = 16) }
+        val nextUpDeferred = async { jellyfinRepository.getNextUpItems(server, limit = 16) }
         val latestDeferred = async { jellyfinRepository.getLatestMedia(server, limit = 32) }
         val suggestionsDeferred = async { jellyfinRepository.getSuggestions(server, limit = 36) }
         val topMoviesDeferred =
@@ -496,11 +533,11 @@ class JellyfinViewModel(
           async {
             jellyfinRepository.getItems(
               server = server,
-              includeItemTypes = "Movie,Series",
+              includeItemTypes = "Movie,Series,Episode",
               isPlayed = true,
               sortBy = app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.DATE_PLAYED,
               sortOrder = app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortOrder.DESCENDING,
-              limit = 20,
+              limit = 24,
             )
           }
         val favoritesDeferred =
@@ -509,7 +546,7 @@ class JellyfinViewModel(
               server = server,
               includeItemTypes = "Movie,Series",
               isFavorite = true,
-              limit = 15,
+              limit = 20,
             )
           }
         val studiosDeferred =
@@ -519,6 +556,7 @@ class JellyfinViewModel(
 
         val libsResult = libsDeferred.await()
         val resumeResult = resumeDeferred.await()
+        val nextUpResult = nextUpDeferred.await()
         val latestResult = latestDeferred.await()
         val suggestionsResult = suggestionsDeferred.await()
         val topMoviesResult = topMoviesDeferred.await()
@@ -531,6 +569,7 @@ class JellyfinViewModel(
 
         val libs = sortJellyfinLibraries(libsResult.getOrDefault(emptyList()))
         val resumeRaw = resumeResult.getOrDefault(emptyList())
+        val nextUpRaw = nextUpResult.getOrDefault(emptyList())
         val latestRaw = latestResult.getOrDefault(emptyList())
         val suggestionsRaw = suggestionsResult.getOrDefault(emptyList())
         val topMoviesRaw = topMoviesResult.getOrNull()?.items ?: emptyList()
@@ -704,6 +743,16 @@ class JellyfinViewModel(
               .take(15)
           }
 
+        val resumeIds = resume.mapTo(mutableSetOf()) { it.id }
+        val nextUp =
+          offlineSyncManager
+            .applyLocalStateOverlays(server.id, nextUpRaw)
+            .filterNot { it.id in resumeIds }
+        val recentlyWatched =
+          offlineSyncManager.applyLocalStateOverlays(server.id, recentlyPlayedRaw).take(20)
+        val favorites =
+          offlineSyncManager.applyLocalStateOverlays(server.id, favoritesRaw)
+
         _uiState.update {
           it.copy(
             libraries = libs,
@@ -711,6 +760,9 @@ class JellyfinViewModel(
             criticsChoice = criticsChoice,
             popularStudios = popularStudios,
             resumeItems = resume,
+            nextUpItems = nextUp,
+            recentlyWatchedItems = recentlyWatched,
+            favoriteItems = favorites,
             latestMovies = latestMovies,
             latestShows = latestShows,
             latestMusic = latestMusic,
@@ -733,7 +785,7 @@ class JellyfinViewModel(
         buildAndPublishDynamicSections(
           server = server,
           resumeItems = resume,
-          recentlyPlayedRaw = recentlyPlayedRaw,
+          recentlyPlayedRaw = recentlyPlayedRaw.filterNot { it.type == "Episode" },
           favoritesRaw = favoritesRaw,
           latestRaw = latestRaw,
           topRatedRaw = topRatedRaw,
@@ -2549,6 +2601,15 @@ class JellyfinViewModel(
       state.copy(
         heroItems = updateItemInList(state.heroItems),
         resumeItems = updateItemInList(state.resumeItems),
+        nextUpItems = updateItemInList(state.nextUpItems),
+        recentlyWatchedItems = updateItemInList(state.recentlyWatchedItems),
+        favoriteItems =
+          if (newFavoriteState) {
+            val updatedItem = item.copy(isFavorite = true)
+            (listOf(updatedItem) + state.favoriteItems.filterNot { it.id == item.id })
+          } else {
+            state.favoriteItems.filterNot { it.id == item.id }
+          },
         latestMovies = updateItemInList(state.latestMovies),
         latestShows = updateItemInList(state.latestShows),
         librarySections = state.librarySections.map { it.copy(items = updateItemInList(it.items)) },

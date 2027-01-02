@@ -152,6 +152,14 @@ class AppearancePreferences(
       },
     )
   val profileHiddenSections = preferenceStore.getStringSet("profile_hidden_sections")
+  val jellyfinHomeRowOrder =
+    preferenceStore.profileLayoutOrder(
+      "jellyfin_home_row_order",
+      JellyfinHomeRow.entries.map {
+        it.name
+      },
+    )
+  val jellyfinHomeHiddenRows = preferenceStore.getStringSet("jellyfin_home_hidden_rows")
   val showNetworkTab = preferenceStore.getBoolean("show_network_tab", false)
   val showJellyfinTab = preferenceStore.getBoolean("show_jellyfin_tab", false)
 

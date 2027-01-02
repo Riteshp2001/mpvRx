@@ -3417,6 +3417,13 @@
   <string name="tv_picker_app_storage">mpvRx app storage</string>
   <string name="jellyfin_libraries">Libraries</string>
   <string name="jellyfin_continue_watching">Continue watching</string>
+  <string name="jellyfin_next_up">Next up</string>
+  <string name="jellyfin_recently_watched">Recently watched</string>
+  <string name="jellyfin_favorites">Favorites</string>
+  <string name="jellyfin_home_layout_title">Jellyfin home rows</string>
+  <string name="jellyfin_home_row_library_sections">Latest in libraries</string>
+  <string name="jellyfin_home_row_popular_studios">Popular studios</string>
+  <string name="jellyfin_home_row_discovery">Discovery sections</string>
   <string name="jellyfin_latest_movies">Latest movies</string>
   <string name="jellyfin_latest_series">Latest series</string>
   <string name="jellyfin_top_picks">Top picks for you</string>

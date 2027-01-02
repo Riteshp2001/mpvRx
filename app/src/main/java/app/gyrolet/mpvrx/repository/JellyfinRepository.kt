@@ -75,6 +75,11 @@ class JellyfinRepository(
     limit: Int = 16,
   ): Result<List<JellyfinItem>> = client.getResumeItems(server.serverUrl, server.userId, server.accessToken, limit)
 
+  suspend fun getNextUpItems(
+    server: JellyfinServer,
+    limit: Int = 16,
+  ): Result<List<JellyfinItem>> = client.getNextUpItems(server.serverUrl, server.userId, server.accessToken, limit)
+
   suspend fun getLatestMedia(
     server: JellyfinServer,
     parentId: String? = null,

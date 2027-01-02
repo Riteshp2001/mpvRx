@@ -315,6 +315,14 @@ object MediaServersPreferencesScreen : ScrollableSettingsScreen {
             }
           }
 
+          if (jellyfinUiState.servers.isNotEmpty()) {
+            item {
+              Column(modifier = Modifier.fillMaxWidth()) {
+                JellyfinHomeLayoutPreferences(appearancePreferences)
+              }
+            }
+          }
+
           // --- SEERR SECTION ---
           item {
             PreferenceSectionHeader(
