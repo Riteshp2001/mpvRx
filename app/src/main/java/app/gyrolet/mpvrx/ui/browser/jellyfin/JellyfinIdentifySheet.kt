@@ -148,8 +148,22 @@ fun JellyfinIdentifySheet(
     val effectiveYearText = overrideYear ?: yearText.text.toString()
     val name = searchName.text.toString().trim()
     val year = if (showYear) effectiveYearText.toIntOrNull() else null
-    val artist = if (showAlbumArtist) albumArtist.text.toString().trim().ifEmpty { null } else null
-    val filteredIds = providerIds.mapValues { it.value.text.toString().trim() }.filterValues { it.isNotEmpty() }
+    val artist =
+      if (showAlbumArtist) {
+        albumArtist.text
+          .toString()
+          .trim()
+          .ifEmpty { null }
+      } else {
+        null
+      }
+    val filteredIds =
+      providerIds
+        .mapValues {
+          it.value.text
+            .toString()
+            .trim()
+        }.filterValues { it.isNotEmpty() }
     if (name.isBlank() && filteredIds.isEmpty()) return
 
     keyboardController?.hide()
@@ -169,12 +183,10 @@ fun JellyfinIdentifySheet(
             year = year,
             providerIds = filteredIds,
             albumArtist = artist,
-          )
-          .onSuccess { list ->
+          ).onSuccess { list ->
             results = list
             isSearching = false
-          }
-          .onFailure { err ->
+          }.onFailure { err ->
             searchError = err.message ?: "Search failed"
             isSearching = false
           }
@@ -191,7 +203,11 @@ fun JellyfinIdentifySheet(
       if (!titleChanged && yearText.text.isBlank() && loaded.year != null) {
         yearText.setTextAndPlaceCursorAtEnd(loaded.year.toString())
       }
-      if (albumArtist.text.isBlank() && !loaded.albumArtist.isNullOrBlank()) albumArtist.setTextAndPlaceCursorAtEnd(loaded.albumArtist)
+      if (albumArtist.text.isBlank() &&
+        !loaded.albumArtist.isNullOrBlank()
+      ) {
+        albumArtist.setTextAndPlaceCursorAtEnd(loaded.albumArtist)
+      }
     }
     if (!initialSearchName.isNullOrBlank()) {
       performSearch()
@@ -214,8 +230,7 @@ fun JellyfinIdentifySheet(
           AppToast.makeText(context, "Metadata updated from ${result.name}", AppToast.LENGTH_SHORT).show()
           onApplied()
           onDismiss()
-        }
-        .onFailure { err ->
+        }.onFailure { err ->
           isApplying = false
           AppToast.makeText(context, err.message ?: "Failed to apply metadata", AppToast.LENGTH_LONG).show()
         }
@@ -235,8 +250,7 @@ fun JellyfinIdentifySheet(
           AppToast.makeText(context, "Cover image updated from ${result.name}", AppToast.LENGTH_SHORT).show()
           onApplied()
           onDismiss()
-        }
-        .onFailure { err ->
+        }.onFailure { err ->
           isApplying = false
           AppToast.makeText(context, err.message ?: "Failed to update cover image", AppToast.LENGTH_LONG).show()
         }
@@ -476,7 +490,9 @@ fun JellyfinIdentifySheet(
           LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
+            contentPadding =
+              androidx.compose.foundation.layout
+                .PaddingValues(vertical = 12.dp),
           ) {
             items(results) { result ->
               IdentifyResultCard(
@@ -536,7 +552,12 @@ fun JellyfinIdentifySheet(
               modifier = Modifier.weight(1f),
               verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-              val sub = listOfNotNull(match.albumArtist, match.year?.toString(), match.searchProviderName).joinToString(" • ")
+              val sub =
+                listOfNotNull(
+                  match.albumArtist,
+                  match.year?.toString(),
+                  match.searchProviderName,
+                ).joinToString(" • ")
               if (sub.isNotBlank()) {
                 Text(
                   text = sub,

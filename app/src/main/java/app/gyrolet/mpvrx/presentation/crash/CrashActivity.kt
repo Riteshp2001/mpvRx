@@ -71,9 +71,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.coroutineScope
 import app.gyrolet.mpvrx.BuildConfig
-import app.gyrolet.mpvrx.preferences.preference.defaultSharedPreferences
 import app.gyrolet.mpvrx.MainActivity
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.preferences.preference.defaultSharedPreferences
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
@@ -168,12 +168,13 @@ class CrashActivity : AppCompatActivity() {
     savingReport = true
     lifecycle.coroutineScope.launch {
       try {
-        val result = withContext(Dispatchers.IO) {
-          val uri = defaultSharedPreferences().getString("mpv_conf_storage_location_uri", null)
-          if (uri.isNullOrBlank()) return@withContext R.string.debug_logs_config_required
-          val saved = saveDebugLogsToConfigDir(this@CrashActivity, uri, report.readText(), crashReport = true)
-          if (saved == null) R.string.debug_logs_config_save_failed else R.string.crash_config_saved
-        }
+        val result =
+          withContext(Dispatchers.IO) {
+            val uri = defaultSharedPreferences().getString("mpv_conf_storage_location_uri", null)
+            if (uri.isNullOrBlank()) return@withContext R.string.debug_logs_config_required
+            val saved = saveDebugLogsToConfigDir(this@CrashActivity, uri, report.readText(), crashReport = true)
+            if (saved == null) R.string.debug_logs_config_save_failed else R.string.crash_config_saved
+          }
         Toast.makeText(this@CrashActivity, result, Toast.LENGTH_LONG).show()
       } catch (cancelled: CancellationException) {
         throw cancelled

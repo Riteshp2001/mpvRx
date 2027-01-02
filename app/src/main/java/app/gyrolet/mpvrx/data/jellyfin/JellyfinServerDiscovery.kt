@@ -175,8 +175,18 @@ class JellyfinServerDiscovery(
   ): DiscoveredJellyfinServer? =
     runCatching {
       val obj = json.parseToJsonElement(payload).jsonObject
-      val rawAddress = obj["Address"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-      val endpointAddress = obj["EndpointAddress"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+      val rawAddress =
+        obj["Address"]
+          ?.jsonPrimitive
+          ?.contentOrNull
+          ?.trim()
+          .orEmpty()
+      val endpointAddress =
+        obj["EndpointAddress"]
+          ?.jsonPrimitive
+          ?.contentOrNull
+          ?.trim()
+          .orEmpty()
       val candidate =
         when {
           rawAddress.isNotBlank() -> rawAddress.trimEnd('/')
@@ -185,8 +195,19 @@ class JellyfinServerDiscovery(
           else -> return@runCatching null
         }
       val address = normalizeDiscoveredAddress(candidate, senderAddress) ?: return@runCatching null
-      val name = obj["Name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty().ifBlank { "Jellyfin Server" }
-      val id = obj["Id"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+      val name =
+        obj["Name"]
+          ?.jsonPrimitive
+          ?.contentOrNull
+          ?.trim()
+          .orEmpty()
+          .ifBlank { "Jellyfin Server" }
+      val id =
+        obj["Id"]
+          ?.jsonPrimitive
+          ?.contentOrNull
+          ?.trim()
+          .orEmpty()
       DiscoveredJellyfinServer(
         id = id,
         name = name,

@@ -205,7 +205,10 @@ internal class PopupPlayerWindow(
       visibility = View.INVISIBLE
       background = controlScrim(GradientDrawable.Orientation.BOTTOM_TOP)
       addView(seekBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-      addView(seekTimeView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+      addView(
+        seekTimeView,
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+      )
     }
   private val resizeHint =
     ImageView(windowContext).apply {
@@ -302,11 +305,19 @@ internal class PopupPlayerWindow(
       )
       addView(
         transport,
-        FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+        FrameLayout.LayoutParams(
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+          Gravity.CENTER,
+        ),
       )
       addView(
         bottomBar,
-        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
+        FrameLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+          Gravity.BOTTOM,
+        ),
       )
       addView(
         resizeHint,
@@ -316,22 +327,23 @@ internal class PopupPlayerWindow(
       )
     }
   private val params =
-    WindowManager.LayoutParams(
-      0,
-      0,
-      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-      PixelFormat.TRANSLUCENT,
-    ).apply {
-      gravity = Gravity.TOP or Gravity.LEFT
-      alpha = 0.1f
-      title = windowContext.getString(R.string.popup_play_title)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setFitInsetsTypes(0)
-    }
+    WindowManager
+      .LayoutParams(
+        0,
+        0,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+          WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+          WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        PixelFormat.TRANSLUCENT,
+      ).apply {
+        gravity = Gravity.TOP or Gravity.LEFT
+        alpha = 0.1f
+        title = windowContext.getString(R.string.popup_play_title)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setFitInsetsTypes(0)
+      }
   private val configuration =
     object : ComponentCallbacks {
       override fun onConfigurationChanged(newConfig: Configuration) {
@@ -362,17 +374,18 @@ internal class PopupPlayerWindow(
   private var interceptingResize = false
   private val overlayEase = PathInterpolator(0.2f, 0f, 0f, 1f)
   private var layoutPending = false
-  private val layoutFrame = Runnable {
-    layoutPending = false
-    if (removed || !added) return@Runnable
-    try {
-      updateChromeSize()
-      windows.updateViewLayout(root, params)
-    } catch (error: IllegalArgumentException) {
-      Log.w(TAG, "Could not move the popup player", error)
-      onUnavailable("The popup player window is no longer attached")
+  private val layoutFrame =
+    Runnable {
+      layoutPending = false
+      if (removed || !added) return@Runnable
+      try {
+        updateChromeSize()
+        windows.updateViewLayout(root, params)
+      } catch (error: IllegalArgumentException) {
+        Log.w(TAG, "Could not move the popup player", error)
+        onUnavailable("The popup player window is no longer attached")
+      }
     }
-  }
 
   private data class CornerTouch(
     val corner: PopupCorner,
@@ -525,7 +538,11 @@ internal class PopupPlayerWindow(
     dy: Float,
   ) {
     val bounds = touch.start.resizeFrom(touch.corner, dx, dy, aspectRatio, touch.screen, dp(200f), dp(100f))
-    if (bounds.x == params.x && bounds.y == params.y && bounds.width == params.width && bounds.height == params.height) return
+    if (bounds.x == params.x && bounds.y == params.y && bounds.width == params.width &&
+      bounds.height == params.height
+    ) {
+      return
+    }
     params.x = bounds.x
     params.y = bounds.y
     params.width = bounds.width
@@ -677,7 +694,8 @@ internal class PopupPlayerWindow(
       hint.visibility = View.VISIBLE
     }
     val scale = if (visible) 1f else 0.82f
-    hint.animate()
+    hint
+      .animate()
       .alpha(if (visible) 1f else 0f)
       .scaleX(scale)
       .scaleY(scale)
@@ -695,6 +713,7 @@ internal class PopupPlayerWindow(
     if (width <= 0 || height <= 0) return
     if (PlaybackSession.resizeSurface(width, height, surfaceOwner)) return
     val version = ++surfaceVersion
+
     fun isCurrentSurface(): Boolean = videoSurface === surface && surfaceVersion == version
     val bound =
       PlaybackSession.bindSurface(
@@ -788,7 +807,8 @@ internal class PopupPlayerWindow(
       root.scaleX = 0.9f
       root.scaleY = 0.9f
       root.translationY = dp(10f).toFloat()
-      root.animate()
+      root
+        .animate()
         .alpha(1f)
         .scaleX(1f)
         .scaleY(1f)
@@ -863,7 +883,11 @@ internal class PopupPlayerWindow(
     val sideButton = rowHeight.coerceAtMost((width / 3).coerceAtLeast(1))
     val mainButton = dp(60f * scale).coerceIn(1, (width - 2 * sideButton).coerceAtLeast(1))
 
-    fun resize(view: View, w: Int, h: Int) {
+    fun resize(
+      view: View,
+      w: Int,
+      h: Int,
+    ) {
       val layout = view.layoutParams
       if (layout.width == w && layout.height == h) return
       layout.width = w
@@ -871,7 +895,11 @@ internal class PopupPlayerWindow(
       view.layoutParams = layout
     }
 
-    fun resizeIcon(view: ImageButton, widthPx: Int, iconSize: Float) {
+    fun resizeIcon(
+      view: ImageButton,
+      widthPx: Int,
+      iconSize: Float,
+    ) {
       resize(view, widthPx, rowHeight)
       val icon = dp(iconSize * scale)
       val x = ((widthPx - icon) / 2).coerceAtLeast(0)
@@ -967,17 +995,19 @@ internal class PopupPlayerWindow(
       }
     }
     val targetScale = if (!visible && animateIcons) 0.92f else 1f
-    val animator = bar.animate()
-      .alpha(targetAlpha)
-      .translationY(targetOffset)
-      .scaleX(targetScale)
-      .scaleY(targetScale)
-      .setDuration(if (visible) 210L else 140L)
-      .setInterpolator(overlayEase)
-      .withEndAction {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animateIcons) bar.setRenderEffect(null)
-        if (!controlsVisible) bar.visibility = View.INVISIBLE
-      }
+    val animator =
+      bar
+        .animate()
+        .alpha(targetAlpha)
+        .translationY(targetOffset)
+        .scaleX(targetScale)
+        .scaleY(targetScale)
+        .setDuration(if (visible) 210L else 140L)
+        .setInterpolator(overlayEase)
+        .withEndAction {
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animateIcons) bar.setRenderEffect(null)
+          if (!controlsVisible) bar.visibility = View.INVISIBLE
+        }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animateIcons) {
       // Only the moving glyphs are blurred, not the live decoder surface or the app behind it.
       val shallow = RenderEffect.createBlurEffect(1.5f * density, 1.5f * density, Shader.TileMode.DECAL)
@@ -1030,7 +1060,8 @@ internal class PopupPlayerWindow(
     seekBar.visibility = seekVisibility
     seekTimeView.visibility = seekVisibility
     if (duration <= 0 || scrubGeneration != null) return
-    val position = PlaybackSession.getPropertyDouble("time-pos")?.takeIf { it.isFinite() }?.coerceIn(0.0, duration) ?: 0.0
+    val position =
+      PlaybackSession.getPropertyDouble("time-pos")?.takeIf { it.isFinite() }?.coerceIn(0.0, duration) ?: 0.0
     seekBar.progress = (position / duration * SEEK_MAX).toInt().coerceIn(0, SEEK_MAX)
     showSeekTime(position, duration)
   }
@@ -1055,7 +1086,9 @@ internal class PopupPlayerWindow(
     }
     if (session.phase == PlaybackPhase.READY || session.phase == PlaybackPhase.BACKGROUND) {
       val videoAspect = videoAspect()
-      if (videoAspect != null && videoAspect != aspectRatio && !draggingWindow && cornerTouch == null && pinch == null) {
+      if (videoAspect != null && videoAspect != aspectRatio && !draggingWindow && cornerTouch == null &&
+        pinch == null
+      ) {
         aspectRatio = videoAspect
         sizeWindow(preferredWidth(params.width))
         placeWindow()
@@ -1080,8 +1113,15 @@ internal class PopupPlayerWindow(
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       val metrics = windows.maximumWindowMetrics
       val insets =
-        metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-      safeBounds.set(insets.left, insets.top, metrics.bounds.width() - insets.right, metrics.bounds.height() - insets.bottom)
+        metrics.windowInsets.getInsetsIgnoringVisibility(
+          WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
+        )
+      safeBounds.set(
+        insets.left,
+        insets.top,
+        metrics.bounds.width() - insets.right,
+        metrics.bounds.height() - insets.bottom,
+      )
     } else {
       val metrics = DisplayMetrics().also(display::getRealMetrics)
       // Older overlays only receive insets for their own window, not the whole display.

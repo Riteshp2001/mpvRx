@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-or-later */
+// SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.presentation.crash
 
 /**
@@ -15,15 +15,20 @@ internal object NativeTombstoneSummary {
       val signal = fields.firstOrNull { it.number == 10 }?.children().orEmpty()
       val abort = fields.firstOrNull { it.number == 14 }?.text()
       val thread =
-        fields.asSequence().filter { it.number == 16 }
+        fields
+          .asSequence()
+          .filter { it.number == 16 }
           .map { it.children() }
           .firstOrNull { entry -> entry.firstOrNull { it.number == 1 }?.value == tid }
-          ?.firstOrNull { it.number == 2 }?.children() ?: return null
+          ?.firstOrNull { it.number == 2 }
+          ?.children() ?: return null
       val frames = thread.filter { it.number == 4 }.take(64)
       if (frames.isEmpty()) return null
       buildString {
         appendLine("Native crash (crashing thread from Android tombstone)")
-        appendLine("pid: ${pid ?: "unknown"}, tid: $tid, name: ${thread.firstOrNull { it.number == 2 }?.text().orEmpty()}")
+        appendLine(
+          "pid: ${pid ?: "unknown"}, tid: $tid, name: ${thread.firstOrNull { it.number == 2 }?.text().orEmpty()}",
+        )
         val number = signal.firstOrNull { it.number == 1 }?.value
         val name = signal.firstOrNull { it.number == 2 }?.text().orEmpty()
         val code = signal.firstOrNull { it.number == 3 }?.value?.toInt()
@@ -50,34 +55,42 @@ internal object NativeTombstoneSummary {
     }.getOrNull()
   }
 
-  private data class Field(val number: Int, val value: Long? = null, val bytes: ByteArray? = null) {
+  private data class Field(
+    val number: Int,
+    val value: Long? = null,
+    val bytes: ByteArray? = null,
+  ) {
     fun children(): List<Field> = bytes?.let { Reader(it).fields() }.orEmpty()
+
     fun text(): String? = bytes?.toString(Charsets.UTF_8)
   }
 
-  private class Reader(private val bytes: ByteArray) {
+  private class Reader(
+    private val bytes: ByteArray,
+  ) {
     private var position = 0
 
-    fun fields(): List<Field> = buildList {
-      while (position < bytes.size) {
-        val tag = varint()
-        val number = (tag ushr 3).toInt()
-        require(number in 1..0x1fffffff)
-        when ((tag and 7).toInt()) {
-          0 -> add(Field(number, value = varint()))
-          1 -> skip(8)
-          2 -> {
-            val size = varint()
-            require(size >= 0 && size <= bytes.size - position)
-            val end = position + size.toInt()
-            add(Field(number, bytes = bytes.copyOfRange(position, end)))
-            position = end
+    fun fields(): List<Field> =
+      buildList {
+        while (position < bytes.size) {
+          val tag = varint()
+          val number = (tag ushr 3).toInt()
+          require(number in 1..0x1fffffff)
+          when ((tag and 7).toInt()) {
+            0 -> add(Field(number, value = varint()))
+            1 -> skip(8)
+            2 -> {
+              val size = varint()
+              require(size >= 0 && size <= bytes.size - position)
+              val end = position + size.toInt()
+              add(Field(number, bytes = bytes.copyOfRange(position, end)))
+              position = end
+            }
+            5 -> skip(4)
+            else -> error("Unsupported protobuf wire type")
           }
-          5 -> skip(4)
-          else -> error("Unsupported protobuf wire type")
         }
       }
-    }
 
     private fun skip(count: Int) {
       require(count <= bytes.size - position)

@@ -111,9 +111,6 @@ import app.gyrolet.mpvrx.preferences.MediaServerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.preferences.visibleProfileItems
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
-import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
-import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
-import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.cards.mediaSelectionNeighbors
 import app.gyrolet.mpvrx.ui.browser.components.BrowserHeaderCornerRadius
@@ -124,6 +121,9 @@ import app.gyrolet.mpvrx.ui.browser.components.browserHeaderColor
 import app.gyrolet.mpvrx.ui.browser.components.fastScrollGlyph
 import app.gyrolet.mpvrx.ui.browser.dialogs.JellyfinSortDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.MusicSortDialog
+import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
+import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
+import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
 import app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper
 import app.gyrolet.mpvrx.ui.browser.music.MusicSortField
@@ -1586,80 +1586,80 @@ fun JellyfinContent(
     val menuVisible = isFabExpanded && !quickPlayFabDirect
 
     FloatingActionButtonMenu(
-        modifier =
-          Modifier
-            .align(Alignment.BottomEnd)
-            .then(FabPlacement.overlayMenu()),
-        expanded = menuVisible,
-        button = {
-          AppToggleFab(
-            modifier =
-              Modifier
-                .animateFloatingActionButton(
-                  visible = isFabShouldBeVisible,
-                  alignment = Alignment.BottomEnd,
-                ).focusableWhen(isFabShouldBeVisible)
-                .tvFocusHighlight(MaterialTheme.shapes.large, clipToShape = false),
-            checked = menuVisible,
-            onCheckedChange = {
-              if (quickPlayFabDirect) {
-                viewModel.resumeLastPlayed(context)
-              } else {
-                isFabExpanded = !isFabExpanded
-              }
-            },
-          ) { checkedProgress ->
-            val showClose = checkedProgress > 0.5f && !quickPlayFabDirect
-            AppToggleFabIcon(
-              imageVector = if (showClose) Icons.RoundedFilled.Close else Icons.RoundedFilled.PlayArrow,
-              checkedProgress = checkedProgress,
-              contentDescription = stringResource(R.string.ui_quick_play),
-              enabled = !quickPlayFabDirect,
-            )
-          }
-        },
-      ) {
-        if (!quickPlayFabDirect) {
-          AppFabMenuItem(
-            modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
-            onClick = {
-              isFabExpanded = false
-              isSearching = true
-            },
-            icon = { Icon(Icons.RoundedFilled.Search, contentDescription = null) },
-            text = { Text(stringResource(R.string.settings_search_title)) },
-          )
-
-          AppFabMenuItem(
-            modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
-            onClick = {
-              isFabExpanded = false
-              viewModel.playRandom(context)
-            },
-            icon = { Icon(Icons.RoundedFilled.Shuffle, contentDescription = null) },
-            text = { Text(stringResource(R.string.jellyfin_play_random)) },
-          )
-
-          AppFabMenuItem(
-            modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
-            onClick = {
-              isFabExpanded = false
-              isManageServersOpen = true
-            },
-            icon = { Icon(Icons.RoundedFilled.Jellyfin, contentDescription = null) },
-            text = { Text(stringResource(R.string.jellyfin_switch_server)) },
-          )
-
-          AppFabMenuItem(
-            modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
-            onClick = {
-              isFabExpanded = false
+      modifier =
+        Modifier
+          .align(Alignment.BottomEnd)
+          .then(FabPlacement.overlayMenu()),
+      expanded = menuVisible,
+      button = {
+        AppToggleFab(
+          modifier =
+            Modifier
+              .animateFloatingActionButton(
+                visible = isFabShouldBeVisible,
+                alignment = Alignment.BottomEnd,
+              ).focusableWhen(isFabShouldBeVisible)
+              .tvFocusHighlight(MaterialTheme.shapes.large, clipToShape = false),
+          checked = menuVisible,
+          onCheckedChange = {
+            if (quickPlayFabDirect) {
               viewModel.resumeLastPlayed(context)
-            },
-            icon = { Icon(Icons.RoundedFilled.History, contentDescription = null) },
-            text = { Text(stringResource(R.string.pref_advanced_enable_recently_played_title)) },
+            } else {
+              isFabExpanded = !isFabExpanded
+            }
+          },
+        ) { checkedProgress ->
+          val showClose = checkedProgress > 0.5f && !quickPlayFabDirect
+          AppToggleFabIcon(
+            imageVector = if (showClose) Icons.RoundedFilled.Close else Icons.RoundedFilled.PlayArrow,
+            checkedProgress = checkedProgress,
+            contentDescription = stringResource(R.string.ui_quick_play),
+            enabled = !quickPlayFabDirect,
           )
         }
+      },
+    ) {
+      if (!quickPlayFabDirect) {
+        AppFabMenuItem(
+          modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
+          onClick = {
+            isFabExpanded = false
+            isSearching = true
+          },
+          icon = { Icon(Icons.RoundedFilled.Search, contentDescription = null) },
+          text = { Text(stringResource(R.string.settings_search_title)) },
+        )
+
+        AppFabMenuItem(
+          modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
+          onClick = {
+            isFabExpanded = false
+            viewModel.playRandom(context)
+          },
+          icon = { Icon(Icons.RoundedFilled.Shuffle, contentDescription = null) },
+          text = { Text(stringResource(R.string.jellyfin_play_random)) },
+        )
+
+        AppFabMenuItem(
+          modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
+          onClick = {
+            isFabExpanded = false
+            isManageServersOpen = true
+          },
+          icon = { Icon(Icons.RoundedFilled.Jellyfin, contentDescription = null) },
+          text = { Text(stringResource(R.string.jellyfin_switch_server)) },
+        )
+
+        AppFabMenuItem(
+          modifier = Modifier.focusableWhen(isFabExpanded).tvFocusHighlight(CircleShape, clipToShape = false),
+          onClick = {
+            isFabExpanded = false
+            viewModel.resumeLastPlayed(context)
+          },
+          icon = { Icon(Icons.RoundedFilled.History, contentDescription = null) },
+          text = { Text(stringResource(R.string.pref_advanced_enable_recently_played_title)) },
+        )
+      }
     }
   }
 
@@ -1692,7 +1692,10 @@ fun JellyfinContent(
         }
       },
       onEditMetadata = { itemToEdit -> editMetadataItemId = itemToEdit.id },
-      onIdentify = { itemToIdentify -> identifyTarget = Triple(itemToIdentify.id, itemToIdentify.type, itemToIdentify.name) },
+      onIdentify = { itemToIdentify ->
+        identifyTarget =
+          Triple(itemToIdentify.id, itemToIdentify.type, itemToIdentify.name)
+      },
       onDownload = { itemToDownload -> viewModel.downloadItem(itemToDownload) },
       onCancelDownload = { itemToCancel -> viewModel.cancelDownload(itemToCancel.id) },
       onDownloadSeason = { viewModel.downloadSelectedSeason() },

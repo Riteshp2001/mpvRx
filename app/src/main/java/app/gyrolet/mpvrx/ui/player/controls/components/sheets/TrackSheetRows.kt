@@ -120,7 +120,10 @@ internal fun Modifier.playerSheetOutline(
 }
 
 @Composable
-internal fun playbackFilterChipBorder(selected: Boolean, enabled: Boolean = true): BorderStroke? =
+internal fun playbackFilterChipBorder(
+  selected: Boolean,
+  enabled: Boolean = true,
+): BorderStroke? =
   (if (enabled) playerSheetBorder(selected) else null)
     ?: FilterChipDefaults.filterChipBorder(enabled = enabled, selected = selected)
 
@@ -195,7 +198,10 @@ internal fun trackInk(selected: Boolean): Color =
   }
 
 @Composable
-internal fun trackSurface(selected: Boolean, pressed: Boolean = false): Color =
+internal fun trackSurface(
+  selected: Boolean,
+  pressed: Boolean = false,
+): Color =
   playerSheetSelectionColor(selected).let { base ->
     if (pressed) lerp(base, MaterialTheme.colorScheme.primary, 0.10f) else base
   }
@@ -231,8 +237,7 @@ fun TrackBadgeFlow(
 }
 
 @Composable
-internal fun playbackRowColor() =
-  playerSheetSelectionColor(false)
+internal fun playbackRowColor() = playerSheetSelectionColor(false)
 
 @Composable
 internal fun PlaybackActionRow(
@@ -334,16 +339,17 @@ internal fun TrackSectionTitle(title: String) {
 }
 
 @Composable
-internal fun playbackSegmentColors() = with(MaterialTheme.colorScheme) {
-  SegmentedButtonDefaults.colors(
-    activeContainerColor = playerSheetSelectionColor(true),
-    activeContentColor = trackInk(true),
-    activeBorderColor = playerSheetOutlineColor(true) ?: onSurface.copy(alpha = 0.25f),
-    inactiveContainerColor = playerSheetSelectionColor(false),
-    inactiveContentColor = onSurface,
-    inactiveBorderColor = playerSheetOutlineColor(false) ?: onSurface.copy(alpha = 0.12f),
-  )
-}
+internal fun playbackSegmentColors() =
+  with(MaterialTheme.colorScheme) {
+    SegmentedButtonDefaults.colors(
+      activeContainerColor = playerSheetSelectionColor(true),
+      activeContentColor = trackInk(true),
+      activeBorderColor = playerSheetOutlineColor(true) ?: onSurface.copy(alpha = 0.25f),
+      inactiveContainerColor = playerSheetSelectionColor(false),
+      inactiveContentColor = onSurface,
+      inactiveBorderColor = playerSheetOutlineColor(false) ?: onSurface.copy(alpha = 0.12f),
+    )
+  }
 
 /**
  * A connected group with predictable row boundaries, including split screen, RTL and large fonts.
@@ -361,15 +367,21 @@ internal fun PlayerConnectedGrid(
   if (count == 0) return
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val gap = AppConnectedControlShapeTokens.spacing
-    val columns = if (constraints.hasBoundedWidth) {
-      playerConnectedColumnCount(maxWidth, LocalDensity.current.fontScale, count, minCellWidth, maxColumns)
-    } else 1
+    val columns =
+      if (constraints.hasBoundedWidth) {
+        playerConnectedColumnCount(maxWidth, LocalDensity.current.fontScale, count, minCellWidth, maxColumns)
+      } else {
+        1
+      }
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
       (0 until count).chunked(columns).forEach { row ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
           row.forEach { index ->
             Box(Modifier.weight(1f).fillMaxHeight()) {
-              content(index, connectedShape(index, count, ConnectedLayout.Grid, columns, AppConnectedControlShapeTokens))
+              content(
+                index,
+                connectedShape(index, count, ConnectedLayout.Grid, columns, AppConnectedControlShapeTokens),
+              )
             }
           }
           repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -388,7 +400,8 @@ internal fun playerConnectedColumnCount(
 ): Int {
   require(count > 0 && maxColumns > 0 && minCellWidth > 0.dp)
   val gap = AppConnectedControlShapeTokens.spacing
-  return ((width + gap) / (minCellWidth * fontScale.coerceAtLeast(1f) + gap)).toInt()
+  return ((width + gap) / (minCellWidth * fontScale.coerceAtLeast(1f) + gap))
+    .toInt()
     .coerceIn(1, maxColumns.coerceAtMost(count))
 }
 
@@ -404,20 +417,28 @@ internal fun PlayerConnectedOption(
   label: @Composable () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  val color = when {
-    selected -> playerSheetSelectionColor(true)
-    customPreset && LocalOverlayStyle.current -> colors.tertiary.copy(alpha = 0.15f)
-    customPreset && !LocalPlayerGlassSurfaceActive.current -> colors.tertiaryContainer
-    else -> playerSheetSelectionColor(false)
-  }
-  val ink = if (customPreset && !selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
-    colors.onTertiaryContainer
-  } else trackInk(selected)
+  val color =
+    when {
+      selected -> playerSheetSelectionColor(true)
+      customPreset && LocalOverlayStyle.current -> colors.tertiary.copy(alpha = 0.15f)
+      customPreset && !LocalPlayerGlassSurfaceActive.current -> colors.tertiaryContainer
+      else -> playerSheetSelectionColor(false)
+    }
+  val ink =
+    if (customPreset && !selected && !LocalOverlayStyle.current && !LocalPlayerGlassSurfaceActive.current) {
+      colors.onTertiaryContainer
+    } else {
+      trackInk(selected)
+    }
   Surface(
-    modifier = Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = 48.dp)
-      .tvFocusHighlight(shape, enabled = enabled)
-      .clip(shape)
-      .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .fillMaxHeight()
+        .heightIn(min = 48.dp)
+        .tvFocusHighlight(shape, enabled = enabled)
+        .clip(shape)
+        .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
     shape = shape,
     color = color,
     border = playerSheetBorder(selected && enabled),
@@ -441,7 +462,10 @@ internal fun PlayerConnectedOption(
 }
 
 /** Shape each contiguous entry run; headings, dividers and special rows start a new group. */
-internal fun <T> playerConnectedEntryShapes(entries: List<T>, isEntry: (T) -> Boolean): List<Shape?> {
+internal fun <T> playerConnectedEntryShapes(
+  entries: List<T>,
+  isEntry: (T) -> Boolean,
+): List<Shape?> {
   val shapes = MutableList<Shape?>(entries.size) { null }
   var start = 0
   while (start < entries.size) {

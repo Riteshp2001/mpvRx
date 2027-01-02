@@ -107,7 +107,6 @@ class FolderListViewModel(
   private val _scanStatus = MutableStateFlow<String?>(null)
   val scanStatus: StateFlow<String?> = _scanStatus.asStateFlow()
 
-
   // Track the current scan job to prevent concurrent scans
   private var currentScanJob: Job? = null
 

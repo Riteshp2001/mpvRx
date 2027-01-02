@@ -79,7 +79,11 @@ object VideoCodecSupportInspector {
                   videoCapabilities = videoCapabilities,
                   profiles =
                     runCatching {
-                      codecInfo.getCapabilitiesForType(mimeType).profileLevels?.map { it.profile }?.toList()
+                      codecInfo
+                        .getCapabilitiesForType(mimeType)
+                        .profileLevels
+                        ?.map { it.profile }
+                        ?.toList()
                     }.getOrNull().orEmpty(),
                 ),
               )

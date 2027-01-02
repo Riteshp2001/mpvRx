@@ -42,10 +42,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -88,13 +88,12 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.Screen
-import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
-import app.gyrolet.mpvrx.presentation.components.rememberTextFieldStateForValue
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
 import app.gyrolet.mpvrx.presentation.components.ConfirmDialog
+import app.gyrolet.mpvrx.presentation.components.rememberTextFieldStateForValue
 import app.gyrolet.mpvrx.ui.editor.MpvHelpScreen
 import app.gyrolet.mpvrx.ui.editor.MpvScriptEditor
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -117,6 +116,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalRootBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
+import app.gyrolet.mpvrx.utils.logging.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -773,23 +773,24 @@ data class LuaScriptEditorScreen(
                           .weight(1f)
                           .focusRequester(fileNameFocusRequester)
                           .onFocusChanged { isFileNameFocused = it.isFocused },
-                      decorator = TextFieldDecorator { innerTextField ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                          if (fileName.isEmpty()) {
-                            Text(
-                              text = stringResource(R.string.ui_script_name),
-                              style =
-                                MaterialTheme.typography.bodyMedium.copy(
-                                  fontFamily = FontFamily.Monospace,
-                                  color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                ),
-                              maxLines = 1,
-                              overflow = TextOverflow.Ellipsis,
-                            )
+                      decorator =
+                        TextFieldDecorator { innerTextField ->
+                          Box(contentAlignment = Alignment.CenterStart) {
+                            if (fileName.isEmpty()) {
+                              Text(
+                                text = stringResource(R.string.ui_script_name),
+                                style =
+                                  MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                  ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                              )
+                            }
+                            innerTextField()
                           }
-                          innerTextField()
-                        }
-                      },
+                        },
                     )
                     Surface(
                       shape = RoundedCornerShape(6.dp),

@@ -321,403 +321,403 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
       R.string.audiobook_not_started,
     )
   Box(modifier = Modifier.fillMaxSize()) {
-  Scaffold(
-    contentWindowInsets = FabPlacement.scaffoldInsets(),
-    containerColor =
-      app.gyrolet.mpvrx.ui.theme
-        .wallpaperAwareBackgroundColor(),
-    topBar = {
-      BrowserTopBar(
-        title =
-          if (isMusicTabMode) {
-            stringResource(R.string.ui_music)
-          } else if (isAbsSource) {
-            absState.activeServer?.name ?: stringResource(R.string.audiobook_source_audiobookshelf)
-          } else {
-            stringResource(R.string.audiobooks_title)
+    Scaffold(
+      contentWindowInsets = FabPlacement.scaffoldInsets(),
+      containerColor =
+        app.gyrolet.mpvrx.ui.theme
+          .wallpaperAwareBackgroundColor(),
+      topBar = {
+        BrowserTopBar(
+          title =
+            if (isMusicTabMode) {
+              stringResource(R.string.ui_music)
+            } else if (isAbsSource) {
+              absState.activeServer?.name ?: stringResource(R.string.audiobook_source_audiobookshelf)
+            } else {
+              stringResource(R.string.audiobooks_title)
+            },
+          isInSelectionMode = false,
+          selectedCount = 0,
+          totalCount = totalCount,
+          onBackClick =
+            if (isMusicTabMode) {
+              null
+            } else {
+              { backStack.popSafely() }
+            },
+          onCancelSelection = { },
+          onSortClick = { isSortMenuExpanded = true },
+          onSearchClick = {
+            search = !search
+            if (!search) query = ""
           },
-        isInSelectionMode = false,
-        selectedCount = 0,
-        totalCount = totalCount,
-        onBackClick =
-          if (isMusicTabMode) {
-            null
-          } else {
-            { backStack.popSafely() }
-          },
-        onCancelSelection = { },
-        onSortClick = { isSortMenuExpanded = true },
-        onSearchClick = {
-          search = !search
-          if (!search) query = ""
-        },
-        onSettingsClick = { backStack.navigateTo(PreferencesScreen) },
-        titleTrailing =
-          if (isMusicTabMode) {
-            {
-              app.gyrolet.mpvrx.ui.browser.music
-                .MusicSourceDropdown()
-            }
-          } else {
-            null
-          },
-        preSearchActions = {
-          if (absState.servers.isNotEmpty()) {
-            AppComboBoxChip(
-              options = AudiobookSourceProvider.entries,
-              selected = currentSource,
-              onSelect = { mediaServerPreferences.audiobookSourceProvider.set(it) },
-              optionLabel = { source ->
-                when (source) {
-                  AudiobookSourceProvider.AUDIOBOOKSHELF -> stringResource(R.string.audiobook_source_audiobookshelf)
-                  AudiobookSourceProvider.LOCAL -> stringResource(R.string.audiobook_source_local)
-                }
-              },
-              // The connected server's name says more than the generic source name.
-              valueText =
-                when (currentSource) {
-                  AudiobookSourceProvider.AUDIOBOOKSHELF ->
-                    absState.activeServer?.name ?: stringResource(R.string.audiobook_source_audiobookshelf)
-                  AudiobookSourceProvider.LOCAL -> stringResource(R.string.audiobook_source_local)
-                },
-              leadingIcon = { AudiobookSourceIcon(currentSource) },
-              optionLeadingIcon = { AudiobookSourceIcon(it) },
-              footer = { dismiss ->
-                HorizontalDivider(
-                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                  color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                )
-                AppComboBoxOption(
-                  text = stringResource(R.string.pref_media_servers_title),
-                  selected = false,
-                  index = 0,
-                  itemCount = 1,
-                  leadingIcon = {
-                    Icon(Icons.RoundedFilled.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
-                  },
-                  trailingContent = {
-                    Icon(Icons.RoundedFilled.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp))
-                  },
-                  onClick = {
-                    dismiss()
-                    backStack.navigateTo(MediaServersPreferencesScreen)
-                  },
-                )
-              },
-              modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp).widthIn(max = 200.dp),
-            )
-          }
-        },
-        additionalActions = {
-          if (isAbsSource && absState.libraries.size > 1) {
-            AppComboBoxChip(
-              options = absState.libraries,
-              selected = absState.libraries.firstOrNull { it.id == absState.activeLibrary?.id },
-              onSelect = { absModel.selectLibrary(it) },
-              optionLabel = { it.name },
-              valueText = "",
-              contentDescription = absState.activeLibrary?.name ?: stringResource(R.string.audiobooks_title),
-              leadingIcon = { Icon(Icons.RoundedFilled.Folder, contentDescription = null) },
-              modifier = Modifier.padding(horizontal = 4.dp),
-            )
-          }
-        },
-      )
-    },
-  ) { padding ->
-    Column(Modifier.fillMaxSize().padding(padding)) {
-      if (search) {
-        InlineSearchBar(
-          query = query,
-          onQueryChange = { query = it },
-          onSearch = { },
-          placeholder = { Text(stringResource(R.string.audiobook_search)) },
-          leadingIcon = { Icon(Icons.RoundedFilled.Search, contentDescription = null) },
-          trailingIcon = {
-            if (query.isNotEmpty()) {
-              AudiobookIconButton(Icons.RoundedFilled.Close, stringResource(R.string.pref_clear_content_desc)) {
-                query =
-                  ""
+          onSettingsClick = { backStack.navigateTo(PreferencesScreen) },
+          titleTrailing =
+            if (isMusicTabMode) {
+              {
+                app.gyrolet.mpvrx.ui.browser.music
+                  .MusicSourceDropdown()
               }
+            } else {
+              null
+            },
+          preSearchActions = {
+            if (absState.servers.isNotEmpty()) {
+              AppComboBoxChip(
+                options = AudiobookSourceProvider.entries,
+                selected = currentSource,
+                onSelect = { mediaServerPreferences.audiobookSourceProvider.set(it) },
+                optionLabel = { source ->
+                  when (source) {
+                    AudiobookSourceProvider.AUDIOBOOKSHELF -> stringResource(R.string.audiobook_source_audiobookshelf)
+                    AudiobookSourceProvider.LOCAL -> stringResource(R.string.audiobook_source_local)
+                  }
+                },
+                // The connected server's name says more than the generic source name.
+                valueText =
+                  when (currentSource) {
+                    AudiobookSourceProvider.AUDIOBOOKSHELF ->
+                      absState.activeServer?.name ?: stringResource(R.string.audiobook_source_audiobookshelf)
+                    AudiobookSourceProvider.LOCAL -> stringResource(R.string.audiobook_source_local)
+                  },
+                leadingIcon = { AudiobookSourceIcon(currentSource) },
+                optionLeadingIcon = { AudiobookSourceIcon(it) },
+                footer = { dismiss ->
+                  HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                  )
+                  AppComboBoxOption(
+                    text = stringResource(R.string.pref_media_servers_title),
+                    selected = false,
+                    index = 0,
+                    itemCount = 1,
+                    leadingIcon = {
+                      Icon(Icons.RoundedFilled.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
+                    },
+                    trailingContent = {
+                      Icon(Icons.RoundedFilled.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp))
+                    },
+                    onClick = {
+                      dismiss()
+                      backStack.navigateTo(MediaServersPreferencesScreen)
+                    },
+                  )
+                },
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp).widthIn(max = 200.dp),
+              )
             }
           },
-          inputFieldModifier = Modifier.focusRequester(searchFocusRequester),
-          windowInsets = WindowInsets(0, 0, 0, 0),
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+          additionalActions = {
+            if (isAbsSource && absState.libraries.size > 1) {
+              AppComboBoxChip(
+                options = absState.libraries,
+                selected = absState.libraries.firstOrNull { it.id == absState.activeLibrary?.id },
+                onSelect = { absModel.selectLibrary(it) },
+                optionLabel = { it.name },
+                valueText = "",
+                contentDescription = absState.activeLibrary?.name ?: stringResource(R.string.audiobooks_title),
+                leadingIcon = { Icon(Icons.RoundedFilled.Folder, contentDescription = null) },
+                modifier = Modifier.padding(horizontal = 4.dp),
+              )
+            }
+          },
         )
-      }
-
-      Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
-      ) {
-        filters.forEachIndexed { index, label ->
-          FilterChip(
-            selected = filter == index,
-            shape = rememberConnectedShape(index, filters.size, ConnectedLayout.Horizontal),
-            onClick = {
-              if (filter != index) {
-                filter = index
-                haptics.selection(true)
+      },
+    ) { padding ->
+      Column(Modifier.fillMaxSize().padding(padding)) {
+        if (search) {
+          InlineSearchBar(
+            query = query,
+            onQueryChange = { query = it },
+            onSearch = { },
+            placeholder = { Text(stringResource(R.string.audiobook_search)) },
+            leadingIcon = { Icon(Icons.RoundedFilled.Search, contentDescription = null) },
+            trailingIcon = {
+              if (query.isNotEmpty()) {
+                AudiobookIconButton(Icons.RoundedFilled.Close, stringResource(R.string.pref_clear_content_desc)) {
+                  query =
+                    ""
+                }
               }
             },
-            label = { Text(stringResource(label)) },
+            inputFieldModifier = Modifier.focusRequester(searchFocusRequester),
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
           )
         }
-      }
 
-      if (isAbsSource) {
-        // --- AUDIOBOOKSHELF VIEW ---
-        when {
-          absState.servers.isEmpty() -> {
-            Column(
-              Modifier.fillMaxSize().padding(24.dp),
-              verticalArrangement = Arrangement.Center,
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
-                  androidx.compose.material3.Icon(
-                    painter = painterResource(R.drawable.ic_audiobookshelf),
-                    contentDescription = null,
-                    modifier = Modifier.size(42.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState())
+              .padding(horizontal = 16.dp, vertical = 4.dp),
+          horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+        ) {
+          filters.forEachIndexed { index, label ->
+            FilterChip(
+              selected = filter == index,
+              shape = rememberConnectedShape(index, filters.size, ConnectedLayout.Horizontal),
+              onClick = {
+                if (filter != index) {
+                  filter = index
+                  haptics.selection(true)
+                }
+              },
+              label = { Text(stringResource(label)) },
+            )
+          }
+        }
+
+        if (isAbsSource) {
+          // --- AUDIOBOOKSHELF VIEW ---
+          when {
+            absState.servers.isEmpty() -> {
+              Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                  Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(
+                      painter = painterResource(R.drawable.ic_audiobookshelf),
+                      contentDescription = null,
+                      modifier = Modifier.size(42.dp),
+                      tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                  }
+                }
+                Text(
+                  stringResource(R.string.pref_audiobookshelf_no_server),
+                  modifier = Modifier.padding(16.dp),
+                  style = MaterialTheme.typography.titleLargeEmphasized,
+                  textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Button(
+                  onClick = { backStack.navigateTo(MediaServersPreferencesScreen) },
+                  shapes = ButtonDefaults.shapes(),
+                ) {
+                  Text(stringResource(R.string.pref_audiobookshelf_add_server))
+                }
+              }
+            }
+            absState.isLoading && absState.books.isEmpty() -> {
+              Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+              }
+            }
+            visibleAbsBooks.isEmpty() -> {
+              Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                Icon(
+                  Icons.RoundedFilled.MenuBook,
+                  null,
+                  modifier = Modifier.size(64.dp),
+                  tint = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                  stringResource(R.string.audiobook_empty),
+                  modifier = Modifier.padding(16.dp),
+                  style = MaterialTheme.typography.titleLargeEmphasized,
+                )
+                Button(onClick = { absModel.refresh() }) {
+                  Text(stringResource(R.string.ui_refresh))
+                }
+              }
+            }
+            layoutMode == MediaLayoutMode.GRID -> {
+              LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 145.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBarHeight + 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+              ) {
+                items(visibleAbsBooks, key = { it.id }) { book ->
+                  AudiobookGridCard(
+                    title = book.title,
+                    author = book.author,
+                    coverUri = book.coverUrl,
+                    progressPercent = book.progressPercent,
+                    isFinished = book.isFinished,
+                    remainingMs = book.remainingMs,
+                    opening = opening,
+                    onClick = {
+                      absDetailsBook = book
+                      absModel.openBookDetails(book)
+                    },
+                    onPlay = { playAbs(book) },
                   )
                 }
               }
-              Text(
-                stringResource(R.string.pref_audiobookshelf_no_server),
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-              )
-              Button(
-                onClick = { backStack.navigateTo(MediaServersPreferencesScreen) },
-                shapes = ButtonDefaults.shapes(),
+            }
+            else -> {
+              LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = navBarHeight + 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Text(stringResource(R.string.pref_audiobookshelf_add_server))
+                items(visibleAbsBooks, key = { it.id }) { book ->
+                  AudiobookListRow(
+                    title = book.title,
+                    author = book.author,
+                    coverUri = book.coverUrl,
+                    progressPercent = book.progressPercent,
+                    isFinished = book.isFinished,
+                    remainingMs = book.remainingMs,
+                    opening = opening,
+                    onClick = {
+                      absDetailsBook = book
+                      absModel.openBookDetails(book)
+                    },
+                    onPlay = { playAbs(book) },
+                  )
+                }
               }
             }
           }
-          absState.isLoading && absState.books.isEmpty() -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
-          }
-          visibleAbsBooks.isEmpty() -> {
-            Column(
-              Modifier.fillMaxSize().padding(24.dp),
-              verticalArrangement = Arrangement.Center,
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              Icon(
-                Icons.RoundedFilled.MenuBook,
-                null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.secondary,
-              )
-              Text(
-                stringResource(R.string.audiobook_empty),
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-              )
-              Button(onClick = { absModel.refresh() }) {
-                Text(stringResource(R.string.ui_refresh))
-              }
-            }
-          }
-          layoutMode == MediaLayoutMode.GRID -> {
-            LazyVerticalGrid(
-              columns = GridCells.Adaptive(minSize = 145.dp),
-              modifier = Modifier.fillMaxSize(),
-              contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBarHeight + 16.dp),
-              verticalArrangement = Arrangement.spacedBy(14.dp),
-              horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-              items(visibleAbsBooks, key = { it.id }) { book ->
-                AudiobookGridCard(
-                  title = book.title,
-                  author = book.author,
-                  coverUri = book.coverUrl,
-                  progressPercent = book.progressPercent,
-                  isFinished = book.isFinished,
-                  remainingMs = book.remainingMs,
-                  opening = opening,
-                  onClick = {
-                    absDetailsBook = book
-                    absModel.openBookDetails(book)
-                  },
-                  onPlay = { playAbs(book) },
-                )
-              }
-            }
-          }
-          else -> {
-            LazyColumn(
-              modifier = Modifier.fillMaxSize(),
-              contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = navBarHeight + 16.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              items(visibleAbsBooks, key = { it.id }) { book ->
-                AudiobookListRow(
-                  title = book.title,
-                  author = book.author,
-                  coverUri = book.coverUrl,
-                  progressPercent = book.progressPercent,
-                  isFinished = book.isFinished,
-                  remainingMs = book.remainingMs,
-                  opening = opening,
-                  onClick = {
-                    absDetailsBook = book
-                    absModel.openBookDetails(book)
-                  },
-                  onPlay = { playAbs(book) },
-                )
-              }
-            }
-          }
-        }
-      } else {
-        // --- LOCAL AUDIOBOOKS VIEW ---
-        importing?.let { progress ->
-          Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            if (progress.second >
-              0
-            ) {
-              LinearProgressIndicator(
-                progress = { progress.first.toFloat() / progress.second },
-                modifier = Modifier.fillMaxWidth(),
-              )
-            } else {
-              LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        } else {
+          // --- LOCAL AUDIOBOOKS VIEW ---
+          importing?.let { progress ->
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
               if (progress.second >
                 0
               ) {
-                Text(
-                  stringResource(R.string.audiobook_importing, progress.first, progress.second),
-                  Modifier.weight(1f),
-                  style = MaterialTheme.typography.bodySmall,
+                LinearProgressIndicator(
+                  progress = { progress.first.toFloat() / progress.second },
+                  modifier = Modifier.fillMaxWidth(),
                 )
               } else {
-                Spacer(Modifier.weight(1f))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
               }
-              TextButton(onClick = model::cancelImport) { Text(stringResource(R.string.generic_cancel)) }
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                if (progress.second >
+                  0
+                ) {
+                  Text(
+                    stringResource(R.string.audiobook_importing, progress.first, progress.second),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                  )
+                } else {
+                  Spacer(Modifier.weight(1f))
+                }
+                TextButton(onClick = model::cancelImport) { Text(stringResource(R.string.generic_cancel)) }
+              }
             }
           }
-        }
-        when {
-          books == null ->
-            Box(
-              Modifier.fillMaxSize(),
-              contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator() }
-          visibleLocalBooks.isEmpty() ->
-            Column(
-              Modifier.fillMaxSize().padding(24.dp),
-              verticalArrangement = Arrangement.Center,
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              Icon(
-                Icons.RoundedFilled.MenuBook,
-                null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.secondary,
-              )
-              Text(
-                stringResource(R.string.audiobook_empty),
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-              )
-              if (books.orEmpty().isEmpty()) {
-                Button(
-                  onClick = { files.launch(arrayOf("*/*")) },
-                  enabled = importing == null,
-                  shapes = ButtonDefaults.shapes(),
-                ) {
-                  Text(stringResource(R.string.audiobook_import_files))
-                }
-                FilledTonalButton(
-                  onClick = { folder.launch(null) },
-                  enabled = importing == null,
-                  shapes = ButtonDefaults.shapes(),
-                ) {
-                  Text(stringResource(R.string.audiobook_import_folder))
-                }
-              }
-            }
-          layoutMode == MediaLayoutMode.GRID ->
-            LazyVerticalGrid(
-              columns = GridCells.Adaptive(minSize = 145.dp),
-              modifier = Modifier.fillMaxSize(),
-              contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBarHeight + 88.dp),
-              verticalArrangement = Arrangement.spacedBy(14.dp),
-              horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-              items(visibleLocalBooks, key = { it.book.id }) { book ->
-                AudiobookGridCard(
-                  title = book.book.title,
-                  author = book.book.author,
-                  coverUri = book.book.coverUri,
-                  sourceUri = book.orderedTracks.firstOrNull()?.uri,
-                  progressPercent = book.progress,
-                  isFinished = book.book.finished,
-                  remainingMs = (
-                    (
-                      (book.durationMs - book.book.progressMs).coerceAtLeast(
-                        0,
-                      ) / book.book.playbackSpeed
-                    ).toLong()
-                  ),
-                  opening = opening,
-                  onClick = { detailsId = book.book.id },
-                  onPlay = { playLocal(book) },
+          when {
+            books == null ->
+              Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+              ) { CircularProgressIndicator() }
+            visibleLocalBooks.isEmpty() ->
+              Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                Icon(
+                  Icons.RoundedFilled.MenuBook,
+                  null,
+                  modifier = Modifier.size(64.dp),
+                  tint = MaterialTheme.colorScheme.secondary,
                 )
-              }
-            }
-          else ->
-            LazyColumn(
-              modifier = Modifier.fillMaxSize(),
-              contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = navBarHeight + 88.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              items(visibleLocalBooks, key = { it.book.id }) { book ->
-                AudiobookListRow(
-                  title = book.book.title,
-                  author = book.book.author,
-                  coverUri = book.book.coverUri,
-                  sourceUri = book.orderedTracks.firstOrNull()?.uri,
-                  progressPercent = book.progress,
-                  isFinished = book.book.finished,
-                  remainingMs = (
-                    (
-                      (book.durationMs - book.book.progressMs).coerceAtLeast(
-                        0,
-                      ) / book.book.playbackSpeed
-                    ).toLong()
-                  ),
-                  opening = opening,
-                  onClick = { detailsId = book.book.id },
-                  onPlay = { playLocal(book) },
+                Text(
+                  stringResource(R.string.audiobook_empty),
+                  modifier = Modifier.padding(16.dp),
+                  style = MaterialTheme.typography.titleLargeEmphasized,
                 )
+                if (books.orEmpty().isEmpty()) {
+                  Button(
+                    onClick = { files.launch(arrayOf("*/*")) },
+                    enabled = importing == null,
+                    shapes = ButtonDefaults.shapes(),
+                  ) {
+                    Text(stringResource(R.string.audiobook_import_files))
+                  }
+                  FilledTonalButton(
+                    onClick = { folder.launch(null) },
+                    enabled = importing == null,
+                    shapes = ButtonDefaults.shapes(),
+                  ) {
+                    Text(stringResource(R.string.audiobook_import_folder))
+                  }
+                }
               }
-            }
+            layoutMode == MediaLayoutMode.GRID ->
+              LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 145.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBarHeight + 88.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+              ) {
+                items(visibleLocalBooks, key = { it.book.id }) { book ->
+                  AudiobookGridCard(
+                    title = book.book.title,
+                    author = book.book.author,
+                    coverUri = book.book.coverUri,
+                    sourceUri = book.orderedTracks.firstOrNull()?.uri,
+                    progressPercent = book.progress,
+                    isFinished = book.book.finished,
+                    remainingMs = (
+                      (
+                        (book.durationMs - book.book.progressMs).coerceAtLeast(
+                          0,
+                        ) / book.book.playbackSpeed
+                      ).toLong()
+                    ),
+                    opening = opening,
+                    onClick = { detailsId = book.book.id },
+                    onPlay = { playLocal(book) },
+                  )
+                }
+              }
+            else ->
+              LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = navBarHeight + 88.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                items(visibleLocalBooks, key = { it.book.id }) { book ->
+                  AudiobookListRow(
+                    title = book.book.title,
+                    author = book.book.author,
+                    coverUri = book.book.coverUri,
+                    sourceUri = book.orderedTracks.firstOrNull()?.uri,
+                    progressPercent = book.progress,
+                    isFinished = book.book.finished,
+                    remainingMs = (
+                      (
+                        (book.durationMs - book.book.progressMs).coerceAtLeast(
+                          0,
+                        ) / book.book.playbackSpeed
+                      ).toLong()
+                    ),
+                    opening = opening,
+                    onClick = { detailsId = book.book.id },
+                    onPlay = { playLocal(book) },
+                  )
+                }
+              }
+          }
         }
       }
     }
-  }
 
-  if (!isAbsSource && importing == null) {
-    app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper.FabScrim(
-      visible = importMenu,
-      onDismiss = { importMenu = false },
-    )
-    FloatingActionButtonMenu(
+    if (!isAbsSource && importing == null) {
+      app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper.FabScrim(
+        visible = importMenu,
+        onDismiss = { importMenu = false },
+      )
+      FloatingActionButtonMenu(
         modifier =
           Modifier
             .align(Alignment.BottomEnd)
@@ -762,7 +762,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
           },
         )
       }
-  }
+    }
   }
 
   if (isSortMenuExpanded) {

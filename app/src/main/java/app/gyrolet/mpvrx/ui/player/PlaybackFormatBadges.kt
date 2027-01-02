@@ -79,9 +79,7 @@ internal fun dolbyVisionRoute(
 }
 
 /** The current track's Dolby Vision route, read from the live playback properties. */
-internal fun PlaybackSession.PropertyReader.dolbyVisionRouteLabel(
-  track: Map<String, MPVNode>,
-): String? {
+internal fun PlaybackSession.PropertyReader.dolbyVisionRouteLabel(track: Map<String, MPVNode>): String? {
   val nativeMediaCodec =
     track.text("decoder") != null &&
       (node("vo-configured") as? MPVNode.BooleanNode)?.value == true &&
@@ -222,7 +220,9 @@ private fun readPlaybackFormatBadges(
         val audioCodec = audio.text("codec")
         val audioProfile = audio.text("codec-profile") ?: media.string("current-tracks/audio/codec-profile")
         val audioTags = audio["metadata"].formatTags(AUDIO_FORMAT_METADATA_FIELDS)
-        primaryPlaybackAudioBadge(audioFormatBadges(audioCodec, audioProfile, audioTags, audio.text("title")))?.let(::add)
+        primaryPlaybackAudioBadge(
+          audioFormatBadges(audioCodec, audioProfile, audioTags, audio.text("title")),
+        )?.let(::add)
         audioChannelsBadge(
           audio.text("demux-channels") ?: decodedAudio.text("channels"),
           audio["demux-channel-count"]?.asInt() ?: decodedAudio["channel-count"]?.asInt(),
@@ -234,8 +234,12 @@ private fun readPlaybackFormatBadges(
 }
 
 /** More precise depth is worth calling out; 8-bit SDR and 10-bit HDR are ordinary defaults. */
-internal fun shouldShowPlaybackBitDepth(depth: Int, rangeBadges: List<PlaybackFormatBadge>): Boolean =
-  depth > 10 || depth > 8 && rangeBadges.none { it.label in setOf("Dolby Vision", "HDR10", HDR10_PLUS_LABEL, "HDR", "HLG") }
+internal fun shouldShowPlaybackBitDepth(
+  depth: Int,
+  rangeBadges: List<PlaybackFormatBadge>,
+): Boolean =
+  depth > 10 ||
+    depth > 8 && rangeBadges.none { it.label in setOf("Dolby Vision", "HDR10", HDR10_PLUS_LABEL, "HDR", "HLG") }
 
 /** Atmos / DTS:X already identify the audio experience; keep the carrier in the accessible detail. */
 internal fun primaryPlaybackAudioBadge(badges: List<PlaybackFormatBadge>): PlaybackFormatBadge? {
@@ -250,13 +254,39 @@ internal fun primaryPlaybackAudioBadge(badges: List<PlaybackFormatBadge>): Playb
  */
 internal fun compactPlaybackFormatBadge(badge: PlaybackFormatBadge): PlaybackFormatBadge {
   val branded =
-    badge.label in setOf(
-      "4K", "8K", "AV1", "VP9", "Dolby Vision", HDR10_PLUS_LABEL,
-      "Dolby Atmos", "Dolby Digital", "Dolby Digital Plus", "Dolby TrueHD",
-      "Dolby AC-4", "DTS", "DTS:X", "DTS:X IMAX", "DTS-HD", "DTS-HD MA",
-      "FLAC", "IMAX", "IMAX Enhanced", "AD",
+    badge.label in
+      setOf(
+        "4K",
+        "8K",
+        "AV1",
+        "VP9",
+        "Dolby Vision",
+        HDR10_PLUS_LABEL,
+        "Dolby Atmos",
+        "Dolby Digital",
+        "Dolby Digital Plus",
+        "Dolby TrueHD",
+        "Dolby AC-4",
+        "DTS",
+        "DTS:X",
+        "DTS:X IMAX",
+        "DTS-HD",
+        "DTS-HD MA",
+        "FLAC",
+        "IMAX",
+        "IMAX Enhanced",
+        "AD",
+      )
+  return if (branded) {
+    badge
+  } else {
+    badge.copy(
+      asset = null,
+      darkAsset = null,
+      artwork = BadgeArtwork.ThemeInk,
+      preserveColors = false,
     )
-  return if (branded) badge else badge.copy(asset = null, darkAsset = null, artwork = BadgeArtwork.ThemeInk, preserveColors = false)
+  }
 }
 
 internal fun PlaybackSession.PropertyReader.notificationFormatLabel(localize: (AudioQuality) -> String): String? {

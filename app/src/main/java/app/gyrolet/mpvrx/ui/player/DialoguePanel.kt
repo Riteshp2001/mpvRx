@@ -17,20 +17,31 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.repository.ai.*
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
-internal fun DialoguePanel(player: PlayerViewModel, file: File?, close: () -> Unit) {
+internal fun DialoguePanel(
+  player: PlayerViewModel,
+  file: File?,
+  close: () -> Unit,
+) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val prefs = remember { context.getSharedPreferences("tinyasr", 0) }
-  val key = remember(file) {
-    "quotes." + (file?.name ?: (player.transcriptFile(false)?.name.orEmpty() + ".sub." +
-      player.subtitleTracks.value.firstOrNull { it.isSelected }?.id))
-  }
+  val key =
+    remember(file) {
+      "quotes." + (
+        file?.name ?: (
+          player.transcriptFile(false)?.name.orEmpty() + ".sub." +
+            player.subtitleTracks.value
+              .firstOrNull { it.isSelected }
+              ?.id
+        )
+      )
+    }
   var stars by remember(file) { mutableStateOf(prefs.getStringSet(key, emptySet()).orEmpty()) }
   var rows by remember(file) { mutableStateOf(emptyList<Dialogue>()) }
   var imported by remember { mutableStateOf<List<Dialogue>?>(null) }
@@ -47,29 +58,42 @@ internal fun DialoguePanel(player: PlayerViewModel, file: File?, close: () -> Un
   val position by player.precisePosition.collectAsState()
   val now = (position * 1000).toLong()
   val list = rememberLazyListState()
+
   fun message(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
   LaunchedEffect(file) {
-    rows = try {
-      if (file != null) withContext(Dispatchers.IO) { file.dialogues() } else player.selectedDialogue()
-    } catch (cancel: kotlinx.coroutines.CancellationException) {
-      throw cancel
-    } catch (_: Exception) {
-      emptyList()
-    }
+    rows =
+      try {
+        if (file != null) withContext(Dispatchers.IO) { file.dialogues() } else player.selectedDialogue()
+      } catch (cancel: kotlinx.coroutines.CancellationException) {
+        throw cancel
+      } catch (_: Exception) {
+        emptyList()
+      }
     if (rows.isEmpty()) message("No readable dialogue")
   }
   val source = imported ?: rows
-  val filtered = remember(source, query, stars, onlyStars) {
-    source.filter { (!onlyStars || it.startMs.toString() in stars) && it.text.contains(query.trim(), true) }
-  }
+  val filtered =
+    remember(source, query, stars, onlyStars) {
+      source.filter { (!onlyStars || it.startMs.toString() in stars) && it.text.contains(query.trim(), true) }
+    }
+
   fun indexAt(time: Long): Int = source.binarySearchBy(time) { it.startMs }.let { if (it < 0) -it - 2 else it }
   val index = indexAt(now)
   val active = source.getOrNull(index)
   val searching = query.isNotBlank() || onlyStars
-  val previous = if (searching) filtered.lastOrNull { it.startMs < (active?.startMs ?: now) } ?: filtered.lastOrNull()
-    else source.getOrNull(index - 1)
-  val following = if (searching) filtered.firstOrNull { it.startMs > now } ?: filtered.firstOrNull()
-    else source.getOrNull(index + 1)
+  val previous =
+    if (searching) {
+      filtered.lastOrNull { it.startMs < (active?.startMs ?: now) } ?: filtered.lastOrNull()
+    } else {
+      source.getOrNull(index - 1)
+    }
+  val following =
+    if (searching) {
+      filtered.firstOrNull { it.startMs > now } ?: filtered.firstOrNull()
+    } else {
+      source.getOrNull(index + 1)
+    }
+
   fun jump(row: Dialogue) {
     player.seekToExact(row.startMs / 1000.0)
     if (searching) filtered.indexOf(row).takeIf { it >= 0 }?.let { scope.launch { list.scrollToItem(it) } }
@@ -111,61 +135,76 @@ internal fun DialoguePanel(player: PlayerViewModel, file: File?, close: () -> Un
         val spoken = source.getOrNull(indexAt(next))?.let { next < it.endMs } == true
         if (spoken != inSpeech) {
           inSpeech = spoken
-          val speed = when {
-            !spoken && practice == "Fast gaps" -> (initial * 2).coerceAtMost(4f)
-            spoken && practice == "Slow speech" -> initial * 0.75f
-            else -> initial
-          }
+          val speed =
+            when {
+              !spoken && practice == "Fast gaps" -> (initial * 2).coerceAtMost(4f)
+              spoken && practice == "Slow speech" -> initial * 0.75f
+              else -> initial
+            }
           player.setGesturePlaybackSpeed(speed, generation)
         }
       }
       previous = next
     }
   }
-  val save = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
-    if (uri != null) scope.launch {
-      val data = filtered
-      val type = format
-      val ok = withContext(Dispatchers.IO) {
-        runCatching { requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(data.export(type)) } }.isSuccess
+  val save =
+    rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
+      if (uri != null) {
+        scope.launch {
+          val data = filtered
+          val type = format
+          val ok =
+            withContext(Dispatchers.IO) {
+              runCatching {
+                requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use {
+                  it.write(data.export(type))
+                }
+              }.isSuccess
+            }
+          message(if (ok) "Saved" else "Export failed")
+        }
       }
-      message(if (ok) "Saved" else "Export failed")
     }
-  }
   var correction by remember { mutableStateOf<Long?>(null) }
   var undo by remember { mutableStateOf<Double?>(null) }
   var importOnly by remember { mutableStateOf(false) }
-  val compare = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-    if (uri != null) scope.launch {
-      val external = withContext(Dispatchers.IO) {
-        runCatching {
-          val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-            val out = java.io.ByteArrayOutputStream()
-            val buf = ByteArray(8192)
-            while (true) {
-              val n = input.read(buf)
-              if (n < 0) break
-              require(out.size() + n <= 8_000_000)
-              out.write(buf, 0, n)
+  val compare =
+    rememberLauncherForActivityResult(OpenDocument()) { uri ->
+      if (uri != null) {
+        scope.launch {
+          val external =
+            withContext(Dispatchers.IO) {
+              runCatching {
+                val bytes =
+                  requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    while (true) {
+                      val n = input.read(buf)
+                      if (n < 0) break
+                      require(out.size() + n <= 8_000_000)
+                      out.write(buf, 0, n)
+                    }
+                    out.toByteArray()
+                  }
+                parseDialogue(bytes.decodeToString())
+              }.getOrNull()
             }
-            out.toByteArray()
+          if (external.isNullOrEmpty()) {
+            message("Choose a readable UTF-8 SRT under 8 MB")
+          } else if (importOnly) {
+            imported = external
+            query = ""
+            onlyStars = false
+            practice = "Play"
+          } else {
+            compareRows = external
+            correction = withContext(Dispatchers.Default) { estimateDelay(rows, external) }
+            if (correction == null) message("No reliable match. Choose a same-language SRT.")
           }
-          parseDialogue(bytes.decodeToString())
-        }.getOrNull()
-      }
-      if (external.isNullOrEmpty()) message("Choose a readable UTF-8 SRT under 8 MB")
-      else if (importOnly) {
-        imported = external
-        query = ""
-        onlyStars = false
-        practice = "Play"
-      } else {
-        compareRows = external
-        correction = withContext(Dispatchers.Default) { estimateDelay(rows, external) }
-        if (correction == null) message("No reliable match. Choose a same-language SRT.")
+        }
       }
     }
-  }
   Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(8.dp)) {
     Row {
       TextButton(onClick = close) { Text("Back") }
@@ -174,30 +213,59 @@ internal fun DialoguePanel(player: PlayerViewModel, file: File?, close: () -> Un
         TextButton(onClick = { menu = true }) { Text("Options") }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
           for (mode in listOf("Play", "Repeat", "Pause", "Skip gaps", "Fast gaps", "Slow speech")) {
-            DropdownMenuItem(text = { Text("$mode · sentence") }, onClick = { practice = mode; menu = false })
+            DropdownMenuItem(text = { Text("$mode · sentence") }, onClick = {
+              practice = mode
+              menu = false
+            })
           }
           for (count in listOf(2, 3, 5)) {
             DropdownMenuItem(text = { Text("Play each sentence $count times") }, onClick = {
-              repetitions = count; practice = "Repeat N"; menu = false
+              repetitions = count
+              practice = "Repeat N"
+              menu = false
             })
           }
           DropdownMenuItem(text = { Text("Share current dialogue") }, enabled = active != null, onClick = {
             menu = false
             active?.let {
-              val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_TEXT, stamp(it.startMs) + " " + it.text)
+              val send =
+                android.content
+                  .Intent(android.content.Intent.ACTION_SEND)
+                  .setType("text/plain")
+                  .putExtra(android.content.Intent.EXTRA_TEXT, stamp(it.startMs) + " " + it.text)
               context.startActivity(android.content.Intent.createChooser(send, "Share dialogue"))
             }
           })
-          DropdownMenuItem(text = { Text(if (highlight) "Disable word highlighting" else "Highlight words") },
-            onClick = { highlight = !highlight; menu = false })
-          DropdownMenuItem(text = { Text(if (reveal) "Hide dialogue" else "Reveal dialogue") }, onClick = { reveal = !reveal; menu = false })
-          DropdownMenuItem(text = { Text(if (imported == null) "Open external SRT" else "Return to generated transcript") }, onClick = {
+          DropdownMenuItem(
+            text = { Text(if (highlight) "Disable word highlighting" else "Highlight words") },
+            onClick = {
+              highlight = !highlight
+              menu = false
+            },
+          )
+          DropdownMenuItem(text = { Text(if (reveal) "Hide dialogue" else "Reveal dialogue") }, onClick = {
+            reveal =
+              !reveal
+            ; menu = false
+          })
+          DropdownMenuItem(text = {
+            Text(
+              if (imported ==
+                null
+              ) {
+                "Open external SRT"
+              } else {
+                "Return to generated transcript"
+              },
+            )
+          }, onClick = {
             menu = false
             if (imported == null) {
               importOnly = true
               compare.launch(arrayOf("*/*"))
-            } else imported = null
+            } else {
+              imported = null
+            }
           })
           DropdownMenuItem(text = { Text("Compare with SRT") }, onClick = {
             menu = false
@@ -205,9 +273,11 @@ internal fun DialoguePanel(player: PlayerViewModel, file: File?, close: () -> Un
             correction = null
             compare.launch(arrayOf("*/*"))
           })
-          for (type in listOf("srt","txt","vtt","json","csv","ass","lrc")) {
+          for (type in listOf("srt", "txt", "vtt", "json", "csv", "ass", "lrc")) {
             DropdownMenuItem(text = { Text("Export results · " + type.uppercase()) }, onClick = {
-              format = type; menu = false; save.launch("dialogue.$type")
+              format = type
+              menu = false
+              save.launch("dialogue.$type")
             })
           }
         }
@@ -215,10 +285,11 @@ internal fun DialoguePanel(player: PlayerViewModel, file: File?, close: () -> Un
     }
     correction?.let { value ->
       TextButton(onClick = {
-        imported = compareRows?.mapNotNull {
-          val end = it.endMs + value
-          if (end <= 0) null else it.copy(startMs = (it.startMs + value).coerceAtLeast(0), endMs = end)
-        }
+        imported =
+          compareRows?.mapNotNull {
+            val end = it.endMs + value
+            if (end <= 0) null else it.copy(startMs = (it.startMs + value).coerceAtLeast(0), endMs = end)
+          }
         onlyStars = false
         query = ""
         correction = null
@@ -230,10 +301,21 @@ internal fun DialoguePanel(player: PlayerViewModel, file: File?, close: () -> Un
       }) { Text("Set active subtitle delay to $value ms") }
     }
     undo?.let { old ->
-      TextButton(onClick = { PlaybackSession.setPropertyDouble("sub-delay", old); undo = null }) { Text("Undo delay") }
+      TextButton(onClick = {
+        PlaybackSession.setPropertyDouble("sub-delay", old)
+        undo = null
+      }) { Text("Undo delay") }
     }
-    OutlinedTextField(query, { query = it; follow = it.isBlank() }, singleLine = true,
-      label = { Text("Search dialogue · " + filtered.size) }, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(
+      query,
+      {
+        query = it
+        follow = it.isBlank()
+      },
+      singleLine = true,
+      label = { Text("Search dialogue · " + filtered.size) },
+      modifier = Modifier.fillMaxWidth(),
+    )
     Row {
       TextButton(onClick = { previous?.let(::jump) }) { Text("Prev") }
       TextButton(onClick = { active?.let(::jump) }) { Text("Replay") }
@@ -249,29 +331,45 @@ internal fun DialoguePanel(player: PlayerViewModel, file: File?, close: () -> Un
         Row(Modifier.fillMaxWidth()) {
           Column(Modifier.weight(1f).clickable { jump(cue) }.padding(6.dp)) {
             Text(stamp(cue.startMs).take(8), color = accent, style = MaterialTheme.typography.labelSmall)
-            if (reveal) Text(buildAnnotatedString {
-              if (query.isNotBlank()) {
-                append(cue.text)
-                val match = query.trim()
-                var from = cue.text.indexOf(match, ignoreCase = true)
-                while (from >= 0) {
-                  addStyle(SpanStyle(background = accent.copy(alpha = .25f)), from, from + match.length)
-                  from = cue.text.indexOf(match, from + match.length, ignoreCase = true)
-                }
-              } else if (!highlight || !current || cue.words.isEmpty()) append(cue.text)
-              else cue.words.forEachIndexed { i, word ->
-                if (i > 0 && !word.join) append(" ")
-                if (now in word.startMs until word.endMs) withStyle(SpanStyle(background = accent.copy(alpha = .3f))) { append(word.text) }
-                else append(word.text)
-              }
-            }, color = if (current) accent else MaterialTheme.colorScheme.onSurface)
+            if (reveal) {
+              Text(
+                buildAnnotatedString {
+                  if (query.isNotBlank()) {
+                    append(cue.text)
+                    val match = query.trim()
+                    var from = cue.text.indexOf(match, ignoreCase = true)
+                    while (from >= 0) {
+                      addStyle(SpanStyle(background = accent.copy(alpha = .25f)), from, from + match.length)
+                      from = cue.text.indexOf(match, from + match.length, ignoreCase = true)
+                    }
+                  } else if (!highlight || !current || cue.words.isEmpty()) {
+                    append(cue.text)
+                  } else {
+                    cue.words.forEachIndexed { i, word ->
+                      if (i > 0 && !word.join) append(" ")
+                      if (now in
+                        word.startMs until word.endMs
+                      ) {
+                        withStyle(SpanStyle(background = accent.copy(alpha = .3f))) { append(word.text) }
+                      } else {
+                        append(word.text)
+                      }
+                    }
+                  }
+                },
+                color = if (current) accent else MaterialTheme.colorScheme.onSurface,
+              )
+            }
           }
           TextButton(onClick = {
             stars = if (id in stars) stars - id else stars + id
             prefs.edit().putStringSet(key, stars).apply()
           }) { Text(if (id in stars) "★" else "☆") }
           TextButton(onClick = {
-            context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Dialogue", cue.text))
+            context
+              .getSystemService(
+                android.content.ClipboardManager::class.java,
+              )?.setPrimaryClip(android.content.ClipData.newPlainText("Dialogue", cue.text))
           }) { Text("Copy") }
         }
       }

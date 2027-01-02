@@ -66,16 +66,29 @@ object MediaInfoOps {
   }
 
   private external fun nativeListExports(fd: Int): Array<String?>?
-  private external fun nativeExport(fd: Int, index: Int, expectedDescriptor: String, outputPath: String): Int
+
+  private external fun nativeExport(
+    fd: Int,
+    index: Int,
+    expectedDescriptor: String,
+    outputPath: String,
+  ): Int
 
   /** Probe only when a subtitle/attachment tab is requested, on a seekable file descriptor. */
-  internal suspend fun listEmbeddedExports(context: Context, uri: Uri): List<EmbeddedExport> {
+  internal suspend fun listEmbeddedExports(
+    context: Context,
+    uri: Uri,
+  ): List<EmbeddedExport> {
     if (uri.scheme !in setOf("file", "content") || !exportLibraryAvailable) return emptyList()
     return try {
       runInterruptible(Dispatchers.IO) {
-        context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-          nativeListExports(descriptor.fd)?.filterNotNull()?.mapNotNull(MediaInfoExportPolicy::parseExportDescriptor).orEmpty()
-        }.orEmpty()
+        context.contentResolver
+          .openFileDescriptor(uri, "r")
+          ?.use { descriptor ->
+            nativeListExports(
+              descriptor.fd,
+            )?.filterNotNull()?.mapNotNull(MediaInfoExportPolicy::parseExportDescriptor).orEmpty()
+          }.orEmpty()
       }
     } catch (cancellation: CancellationException) {
       throw cancellation
@@ -99,78 +112,98 @@ object MediaInfoOps {
     fileName: String,
     entry: EmbeddedExport,
     configurationUri: String,
-  ): String = withContext(Dispatchers.IO) {
-    exportMutex.withLock {
-      require(uri.scheme in setOf("file", "content") && entry.canExport && entry.extension in MediaInfoExportPolicy.exportExtensions)
-      val root = openPersistedTreeDocument(context, configurationUri, requireWrite = true)
-        ?.takeIf { it.canWrite() } ?: throw ExportConfigurationRequired()
-      check(exportLibraryAvailable) { "Media export is unavailable" }
-      val staged = File.createTempFile("mpvrx_media_export_", ".${entry.extension}", context.cacheDir)
-      try {
-        val result = runInterruptible {
-          context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-            nativeExport(descriptor.fd, entry.index, entry.descriptor, staged.absolutePath)
-          } ?: -1
-        }
-        if (result < 0 || staged.length() <= 0L) throw IOException("Media extraction failed ($result)")
-        currentCoroutineContext().ensureActive()
-        val existing = root.listFiles()
-        val existingNames = existing.mapNotNull { it.name }.map { it.lowercase(Locale.ROOT) }.toSet()
-        val existingUris = existing.mapTo(mutableSetOf()) { it.uri }
-        val requested = MediaInfoExportPolicy.uniqueExportName(MediaInfoExportPolicy.exportBaseName(fileName, entry), entry.extension, existingNames)
-        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(entry.extension)
-          ?: when (entry.extension) {
-            "srt" -> "application/x-subrip"
-            "ass" -> "text/x-ssa"
-            "sup" -> "application/x-pgs"
-            "mks" -> "video/x-matroska"
-            else -> "application/octet-stream"
-          }
-        val document = root.createFile(mime, requested) ?: throw IOException("Could not create export")
-        // A provider must return a new document. Never write to or delete a pre-existing URI.
-        if (document.uri in existingUris || root.uri == document.uri) throw IOException("Document provider returned an existing file")
-        var complete = false
+  ): String =
+    withContext(Dispatchers.IO) {
+      exportMutex.withLock {
+        require(
+          uri.scheme in setOf("file", "content") && entry.canExport &&
+            entry.extension in MediaInfoExportPolicy.exportExtensions,
+        )
+        val root =
+          openPersistedTreeDocument(context, configurationUri, requireWrite = true)
+            ?.takeIf { it.canWrite() } ?: throw ExportConfigurationRequired()
+        check(exportLibraryAvailable) { "Media export is unavailable" }
+        val staged = File.createTempFile("mpvrx_media_export_", ".${entry.extension}", context.cacheDir)
         try {
-          val actual = document.name ?: throw IOException("Export has no file name")
-          if (!actual.substringAfterLast('.', "").equals(entry.extension, ignoreCase = true)) {
-            // Some providers append the MIME type's default extension. Preserve the requested format.
-            if (root.listFiles().any { it.uri != document.uri && it.name.equals(requested, ignoreCase = true) } ||
-              !document.renameTo(requested) || document.uri in existingUris
-            ) throw IOException("Could not preserve export extension")
-          }
-          val savedName = document.name ?: throw IOException("Export has no file name")
-          if (!savedName.substringAfterLast('.', "").equals(entry.extension, ignoreCase = true) || savedName.lowercase(Locale.ROOT) in existingNames) {
-            throw IOException("Document provider returned an unsafe export name")
-          }
-          context.contentResolver.openOutputStream(document.uri, "w")?.use { output ->
-            staged.inputStream().use { input ->
-              val buffer = ByteArray(64 * 1024)
-              while (true) {
-                currentCoroutineContext().ensureActive()
-                val count = input.read(buffer)
-                if (count < 0) break
-                output.write(buffer, 0, count)
-              }
-              output.flush()
+          val result =
+            runInterruptible {
+              context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                nativeExport(descriptor.fd, entry.index, entry.descriptor, staged.absolutePath)
+              } ?: -1
             }
-          } ?: throw IOException("Could not open export document")
+          if (result < 0 || staged.length() <= 0L) throw IOException("Media extraction failed ($result)")
           currentCoroutineContext().ensureActive()
-          complete = true
-          savedName
-        } finally {
-          if (!complete && document.uri !in existingUris) {
-            try {
-              document.delete()
-            } catch (error: Exception) {
-              Log.w(TAG, "Unable to remove incomplete media export", error)
+          val existing = root.listFiles()
+          val existingNames = existing.mapNotNull { it.name }.map { it.lowercase(Locale.ROOT) }.toSet()
+          val existingUris = existing.mapTo(mutableSetOf()) { it.uri }
+          val requested =
+            MediaInfoExportPolicy.uniqueExportName(
+              MediaInfoExportPolicy.exportBaseName(fileName, entry),
+              entry.extension,
+              existingNames,
+            )
+          val mime =
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(entry.extension)
+              ?: when (entry.extension) {
+                "srt" -> "application/x-subrip"
+                "ass" -> "text/x-ssa"
+                "sup" -> "application/x-pgs"
+                "mks" -> "video/x-matroska"
+                else -> "application/octet-stream"
+              }
+          val document = root.createFile(mime, requested) ?: throw IOException("Could not create export")
+          // A provider must return a new document. Never write to or delete a pre-existing URI.
+          if (document.uri in existingUris ||
+            root.uri == document.uri
+          ) {
+            throw IOException("Document provider returned an existing file")
+          }
+          var complete = false
+          try {
+            val actual = document.name ?: throw IOException("Export has no file name")
+            if (!actual.substringAfterLast('.', "").equals(entry.extension, ignoreCase = true)) {
+              // Some providers append the MIME type's default extension. Preserve the requested format.
+              if (root.listFiles().any { it.uri != document.uri && it.name.equals(requested, ignoreCase = true) } ||
+                !document.renameTo(requested) || document.uri in existingUris
+              ) {
+                throw IOException("Could not preserve export extension")
+              }
+            }
+            val savedName = document.name ?: throw IOException("Export has no file name")
+            if (!savedName.substringAfterLast('.', "").equals(entry.extension, ignoreCase = true) ||
+              savedName.lowercase(Locale.ROOT) in existingNames
+            ) {
+              throw IOException("Document provider returned an unsafe export name")
+            }
+            context.contentResolver.openOutputStream(document.uri, "w")?.use { output ->
+              staged.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                  currentCoroutineContext().ensureActive()
+                  val count = input.read(buffer)
+                  if (count < 0) break
+                  output.write(buffer, 0, count)
+                }
+                output.flush()
+              }
+            } ?: throw IOException("Could not open export document")
+            currentCoroutineContext().ensureActive()
+            complete = true
+            savedName
+          } finally {
+            if (!complete && document.uri !in existingUris) {
+              try {
+                document.delete()
+              } catch (error: Exception) {
+                Log.w(TAG, "Unable to remove incomplete media export", error)
+              }
             }
           }
+        } finally {
+          staged.delete()
         }
-      } finally {
-        staged.delete()
       }
     }
-  }
 
   // Basic metadata is requested from several entry points (filesystem browser, playlists, recents,
   // thumbnail fallback and the persistent Room metadata repository). Keep the framework/Media3
@@ -189,9 +222,15 @@ object MediaInfoOps {
   private val basicMetadataCache = LruCache<String, VideoMetadata>(BASIC_METADATA_CACHE_ENTRIES)
   private val videoCodecCache = LruCache<String, VideoCodecDescriptor>(BASIC_METADATA_CACHE_ENTRIES)
   private const val INCOMPLETE_PROBE_RETRY_MS = 60_000L
-  private data class IncompleteProbe(val result: Result<VideoMetadata>, val attemptedAt: Long)
+
+  private data class IncompleteProbe(
+    val result: Result<VideoMetadata>,
+    val attemptedAt: Long,
+  )
+
   private val incompleteProbes = LruCache<String, IncompleteProbe>(BASIC_METADATA_CACHE_ENTRIES)
   private val incompleteCodecs = LruCache<String, Long>(BASIC_METADATA_CACHE_ENTRIES)
+
   // Independent folder/library/playlist jobs used to each start their own native probes.
   private val probeLocks = Array(64) { Mutex() }
   private val probeSlots = Semaphore(2)
@@ -528,8 +567,8 @@ object MediaInfoOps {
     context: Context,
     uri: Uri,
     fileName: String,
-  ): Result<VideoMetadata> {
-    return runCatching {
+  ): Result<VideoMetadata> =
+    runCatching {
       val metadata =
         platformProbe(context, uri)?.metadata
           ?: throw IOException("Could not open media file")
@@ -567,7 +606,6 @@ object MediaInfoOps {
       if (error is CancellationException) throw error
       Log.w(TAG, "Could not read metadata for $fileName", error)
     }
-  }
 
   suspend fun extractVideoCodec(
     context: Context,
@@ -582,9 +620,10 @@ object MediaInfoOps {
       lock.withLock {
         videoCodecCache.get(cacheKey)?.let { return@withLock it }
         val basic = basicMetadataCache.get(cacheKey)
-        val incomplete = incompleteProbes.get(cacheKey)?.takeIf {
-          versioned && SystemClock.elapsedRealtime() - it.attemptedAt < INCOMPLETE_PROBE_RETRY_MS
-        }
+        val incomplete =
+          incompleteProbes.get(cacheKey)?.takeIf {
+            versioned && SystemClock.elapsedRealtime() - it.attemptedAt < INCOMPLETE_PROBE_RETRY_MS
+          }
         if (basic?.videoCodec?.isNotBlank() == true || incomplete != null) {
           // The full probe already attempted the framework and container fallbacks.
           val metadata = basic ?: incomplete?.result?.getOrNull()
@@ -602,11 +641,13 @@ object MediaInfoOps {
 
         // A persisted metadata hit may still need its codec. Keep this path a cheap framework
         // probe rather than starting a full container scan just for the codec indicator.
-        val metadata = probeSlots.withPermit {
-          runCatching { platformProbe(context, uri)?.metadata }.onFailure {
-            if (it is CancellationException) throw it
-          }.getOrNull()
-        }
+        val metadata =
+          probeSlots.withPermit {
+            runCatching { platformProbe(context, uri)?.metadata }
+              .onFailure {
+                if (it is CancellationException) throw it
+              }.getOrNull()
+          }
         currentCoroutineContext().ensureActive()
         val codec =
           metadata?.let { VideoCodecDescriptor(it.videoCodec.ifBlank { "UNKNOWN" }, it.videoCodecMimeType) }
@@ -973,29 +1014,49 @@ internal object MediaInfoExportPolicy {
     return MediaInfoOps.EmbeddedExport(descriptor, parts[0], index, ordinal, trackId, extension, name)
   }
 
-  val exportExtensions = setOf("srt", "ass", "vtt", "sup", "mks", "mp4", "mov", "ttf", "otf", "ttc", "woff", "woff2", "png", "jpg", "gif", "webp", "bmp")
+  val exportExtensions =
+    setOf(
+      "srt",
+      "ass",
+      "vtt",
+      "sup",
+      "mks",
+      "mp4",
+      "mov",
+      "ttf",
+      "otf",
+      "ttc",
+      "woff",
+      "woff2",
+      "png",
+      "jpg",
+      "gif",
+      "webp",
+      "bmp",
+    )
 
   // The framework extractor may omit PGS/ASS tracks. Never try to attach a native
   // export to an incomplete report row by position; present the actual inventory instead.
   fun fallbackSubtitleExports(
-    entries: List<MediaInfoOps.EmbeddedExport>, reportCount: Int,
-  ): List<MediaInfoOps.EmbeddedExport> =
-    entries.filter { it.isSubtitle }.takeIf { it.size != reportCount }.orEmpty()
+    entries: List<MediaInfoOps.EmbeddedExport>,
+    reportCount: Int,
+  ): List<MediaInfoOps.EmbeddedExport> = entries.filter { it.isSubtitle }.takeIf { it.size != reportCount }.orEmpty()
 
   fun fallbackAttachmentExports(
-    entries: List<MediaInfoOps.EmbeddedExport>, reportNames: List<String>,
-  ): List<MediaInfoOps.EmbeddedExport> =
-    if (reportNames.isEmpty()) entries.filter { it.isAttachment } else emptyList()
+    entries: List<MediaInfoOps.EmbeddedExport>,
+    reportNames: List<String>,
+  ): List<MediaInfoOps.EmbeddedExport> = if (reportNames.isEmpty()) entries.filter { it.isAttachment } else emptyList()
 
   fun subtitleExportProperties(entry: MediaInfoOps.EmbeddedExport): List<Pair<String, String>> =
     buildList {
-      val format = when (entry.extension) {
-        "srt" -> "SubRip"
-        "ass" -> "ASS"
-        "vtt" -> "WebVTT"
-        "sup" -> "PGS"
-        else -> null
-      }
+      val format =
+        when (entry.extension) {
+          "srt" -> "SubRip"
+          "ass" -> "ASS"
+          "vtt" -> "WebVTT"
+          "sup" -> "PGS"
+          else -> null
+        }
       format?.let { add("Format" to it) }
       if (entry.trackId > 0) add("ID" to entry.trackId.toString())
       if (entry.name.isNotBlank()) add("Language" to entry.name)
@@ -1003,7 +1064,10 @@ internal object MediaInfoExportPolicy {
     }
 
   fun matchSubtitleExport(
-    entries: List<MediaInfoOps.EmbeddedExport>, reportCount: Int, ordinal: Int, reportId: Int?,
+    entries: List<MediaInfoOps.EmbeddedExport>,
+    reportCount: Int,
+    ordinal: Int,
+    reportId: Int?,
   ): MediaInfoOps.EmbeddedExport? {
     val subtitles = entries.filter { it.isSubtitle }
     if (reportId != null && reportId > 0) {
@@ -1013,7 +1077,10 @@ internal object MediaInfoExportPolicy {
   }
 
   fun matchAttachmentExport(
-    entries: List<MediaInfoOps.EmbeddedExport>, reportNames: List<String>, ordinal: Int, reportName: String,
+    entries: List<MediaInfoOps.EmbeddedExport>,
+    reportNames: List<String>,
+    ordinal: Int,
+    reportName: String,
   ): MediaInfoOps.EmbeddedExport? {
     val attachments = entries.filter { it.isAttachment }
     attachments.singleOrNull { it.name == reportName }?.let { return it }
@@ -1022,21 +1089,40 @@ internal object MediaInfoExportPolicy {
     return null
   }
 
-  fun exportBaseName(fileName: String, entry: MediaInfoOps.EmbeddedExport): String =
+  fun exportBaseName(
+    fileName: String,
+    entry: MediaInfoOps.EmbeddedExport,
+  ): String =
     if (entry.isAttachment) {
-      entry.name.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
+      entry.name
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .substringBeforeLast('.')
         .ifBlank { "attachment-${entry.index + 1}" }
     } else {
       val source = fileName.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
-      val language = entry.name.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,16}")) }?.let { "-$it" }.orEmpty()
+      val language =
+        entry.name
+          .takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,16}")) }
+          ?.let { "-$it" }
+          .orEmpty()
       "$source-subtitle-${entry.ordinal + 1}$language"
     }
 
-  fun uniqueExportName(base: String, extension: String, existingLowercaseNames: Set<String>): String {
+  fun uniqueExportName(
+    base: String,
+    extension: String,
+    existingLowercaseNames: Set<String>,
+  ): String {
     require(extension in exportExtensions)
     // Drop traversal, hidden files, separators, reserved/control characters and oversized names.
-    val safe = base.replace(Regex("[\\p{Cntrl}\\p{Cf}<>:\"/\\\\|?*]"), "_").trim(' ', '.')
-      .take(80).trimEnd(' ', '.').ifBlank { "media-export" }
+    val safe =
+      base
+        .replace(Regex("[\\p{Cntrl}\\p{Cf}<>:\"/\\\\|?*]"), "_")
+        .trim(' ', '.')
+        .take(80)
+        .trimEnd(' ', '.')
+        .ifBlank { "media-export" }
     val candidate = "$safe.$extension"
     if (candidate.lowercase(Locale.ROOT) !in existingLowercaseNames) return candidate
     for (number in 1..10000) {
@@ -1045,5 +1131,4 @@ internal object MediaInfoExportPolicy {
     }
     throw IOException("No unique export file name")
   }
-
 }

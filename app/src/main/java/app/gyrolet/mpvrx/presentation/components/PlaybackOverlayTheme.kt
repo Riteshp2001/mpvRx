@@ -64,29 +64,41 @@ internal val LocalOverlayStyle = staticCompositionLocalOf { false }
 internal val TrackShape = RoundedCornerShape(12.dp)
 
 @Composable
-internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), content: @Composable () -> Unit) {
+internal fun PlaybackOverlayTheme(
+  glass: Boolean = playerGlassSurfaceEnabled(),
+  content: @Composable () -> Unit,
+) {
   val primary = MaterialTheme.colorScheme.primary
-  val scheme = remember(primary) {
-    val accent = if (primary.luminance() < 0.36f) lerp(primary, Color.White, 0.54f) else primary
-    darkColorScheme(
-      primary = accent,
-      onPrimary = Color.Black,
-      primaryContainer = lerp(Color(0xFF121215), accent, 0.24f),
-      onPrimaryContainer = Color.White,
-      secondary = accent,
-      onSecondary = Color.Black,
-      secondaryContainer = lerp(Color(0xFF121215), accent, 0.22f),
-      onSecondaryContainer = Color.White,
-      surface = Color(0xFF111114),
-      onSurface = Color.White,
-      onSurfaceVariant = Color(0xFFC6C6CE),
-      surfaceContainerLow = Color(0xFF18181B),
-      surfaceContainer = Color(0xFF212125),
-      surfaceContainerHigh = Color(0xFF28282D),
-      surfaceContainerHighest = Color(0xFF34343A),
-    )
-  }
-  val shapes = remember { Shapes(small = TrackShape, medium = TrackShape, large = TrackShape, extraLarge = RoundedCornerShape(16.dp)) }
+  val scheme =
+    remember(primary) {
+      val accent = if (primary.luminance() < 0.36f) lerp(primary, Color.White, 0.54f) else primary
+      darkColorScheme(
+        primary = accent,
+        onPrimary = Color.Black,
+        primaryContainer = lerp(Color(0xFF121215), accent, 0.24f),
+        onPrimaryContainer = Color.White,
+        secondary = accent,
+        onSecondary = Color.Black,
+        secondaryContainer = lerp(Color(0xFF121215), accent, 0.22f),
+        onSecondaryContainer = Color.White,
+        surface = Color(0xFF111114),
+        onSurface = Color.White,
+        onSurfaceVariant = Color(0xFFC6C6CE),
+        surfaceContainerLow = Color(0xFF18181B),
+        surfaceContainer = Color(0xFF212125),
+        surfaceContainerHigh = Color(0xFF28282D),
+        surfaceContainerHighest = Color(0xFF34343A),
+      )
+    }
+  val shapes =
+    remember {
+      Shapes(
+        small = TrackShape,
+        medium = TrackShape,
+        large = TrackShape,
+        extraLarge = RoundedCornerShape(16.dp),
+      )
+    }
   CompositionLocalProvider(
     LocalOverlayStyle provides true,
     LocalCompactSheetControls provides true,
@@ -117,7 +129,9 @@ internal fun AnimatedVisibilityScope.PlaybackSlide(
         },
         label = "playbackScrimOffset",
       ) { if (it == EnterExitState.Visible) 0f else 0.25f }
-    } else null
+    } else {
+      null
+    }
   CompositionLocalProvider(LocalSlideDistance provides distance, content = content)
 }
 
@@ -136,7 +150,8 @@ internal fun PlaybackOverlay(
   PlaybackOverlayTheme(glass) {
     Box(modifier.fillMaxSize()) {
       Box(
-        Modifier.matchParentSize()
+        Modifier
+          .matchParentSize()
           .drawWithCache {
             val side = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)))
             val top = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.60f), Color.Transparent))
@@ -153,7 +168,9 @@ internal fun PlaybackOverlay(
                   1f to Color.Black,
                   endX = feather,
                 )
-              } else null
+              } else {
+                null
+              }
             val bounds = Rect(0f, 0f, size.width, size.height)
             val paint = if (mask != null) Paint() else null
             onDrawBehind {
@@ -171,8 +188,7 @@ internal fun PlaybackOverlay(
                 drawRect(top)
               }
             }
-          }
-          .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismissRequest),
+          }.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismissRequest),
       )
       BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
         val horizontal = if (maxWidth >= 840.dp) 32.dp else 16.dp
@@ -182,16 +198,21 @@ internal fun PlaybackOverlay(
         // null backdrop, in which case the shared surface uses a translucent tint.
         val material =
           if (glass) {
-            Modifier.playerGlassSurface(
-              backdrop = LocalKyantPlayerBackdrop.current,
-              shape = RoundedCornerShape(24.dp),
-              containerColor = MaterialTheme.colorScheme.surface,
-            ).padding(horizontal = 10.dp, vertical = 6.dp)
-          } else Modifier
+            Modifier
+              .playerGlassSurface(
+                backdrop = LocalKyantPlayerBackdrop.current,
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+              ).padding(horizontal = 10.dp, vertical = 6.dp)
+          } else {
+            Modifier
+          }
         Column(
-          Modifier.align(AbsoluteAlignment.BottomRight)
+          Modifier
+            .align(AbsoluteAlignment.BottomRight)
             .padding(horizontal = horizontal, vertical = vertical)
-            .widthIn(max = railWidth).fillMaxWidth()
+            .widthIn(max = railWidth)
+            .fillMaxWidth()
             // Fill the available height (instead of a fixed 620dp cap) so tall
             // content fits without scrolling; short content still wraps.
             .heightIn(max = maxHeight)
@@ -200,12 +221,22 @@ internal fun PlaybackOverlay(
             // while the size animates, instead of the whole rail snapping to a new origin.
             .animateContentSize(
               animationSpec =
-                if (reducedMotion) androidx.compose.animation.core.snap() else AppMotion.Spatial.StandardSize,
-            )
-            .then(material)
-            .tvFocusGroup().tvInitialFocus(focus)
+                if (reducedMotion) {
+                  androidx.compose.animation.core
+                    .snap()
+                } else {
+                  AppMotion.Spatial.StandardSize
+                },
+            ).then(material)
+            .tvFocusGroup()
+            .tvInitialFocus(focus)
             .pointerInput(Unit) {}
-            .semantics { dismiss { onDismissRequest(); true } },
+            .semantics {
+              dismiss {
+                onDismissRequest()
+                true
+              }
+            },
           content = content,
         )
       }
@@ -254,7 +285,12 @@ internal fun TrackSheet(
           if (adjustmentsFirst) adjustments()
           if (hasLanguages) {
             item {
-              LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) { languages(ConnectedLayout.Horizontal) }
+              LazyRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+              ) {
+                languages(ConnectedLayout.Horizontal)
+              }
             }
           }
           tracks()
@@ -306,13 +342,14 @@ internal fun PlaybackOptions(
 }
 
 @Composable
-internal fun playbackChipColors() = with(MaterialTheme.colorScheme) {
-  androidx.compose.material3.FilterChipDefaults.filterChipColors(
-    containerColor = playerSheetSelectionColor(false),
-    labelColor = onSurface,
-    selectedContainerColor = playerSheetSelectionColor(true),
-    selectedLabelColor = trackInk(true),
-    selectedLeadingIconColor = trackInk(true),
-    selectedTrailingIconColor = trackInk(true),
-  )
-}
+internal fun playbackChipColors() =
+  with(MaterialTheme.colorScheme) {
+    androidx.compose.material3.FilterChipDefaults.filterChipColors(
+      containerColor = playerSheetSelectionColor(false),
+      labelColor = onSurface,
+      selectedContainerColor = playerSheetSelectionColor(true),
+      selectedLabelColor = trackInk(true),
+      selectedLeadingIconColor = trackInk(true),
+      selectedTrailingIconColor = trackInk(true),
+    )
+  }

@@ -589,7 +589,9 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
 
           item {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-              val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+              val fontScale =
+                androidx.compose.ui.platform.LocalDensity.current.fontScale
+                  .coerceAtLeast(1f)
               if (embeddedInPlayer && BuildConfig.MPV_SUPPORTS_FONGMI_EXTENSIONS && maxWidth >= 536.dp * fontScale) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                   Column(Modifier.weight(1f)) {

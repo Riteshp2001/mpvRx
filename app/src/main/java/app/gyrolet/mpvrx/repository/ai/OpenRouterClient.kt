@@ -68,8 +68,10 @@ class OpenRouterClient(
 
   override suspend fun fetchModels(apiKey: String) = catalog(apiKey, "models?output_modalities=text")
 
-
-  private suspend fun catalog(apiKey: String, path: String): Result<List<AiModelInfo>> =
+  private suspend fun catalog(
+    apiKey: String,
+    path: String,
+  ): Result<List<AiModelInfo>> =
     withContext(Dispatchers.IO) {
       runCatchingCancellable {
         val request =

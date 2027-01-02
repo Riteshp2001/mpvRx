@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
 import androidx.compose.foundation.clickable
@@ -73,11 +82,14 @@ internal fun AutoEqControls(
   val unavailable by PlaybackSession.autoEqUnavailable.collectAsState()
   PlaybackSwitchRow(
     label = stringResource(R.string.autoeq_headphone_correction),
-    summary = stringResource(when {
-      !correctionEnabled || profile == null -> R.string.player_sheets_off
-      !enabled -> R.string.autoeq_correction_bypassed
-      else -> R.string.autoeq_correction_enabled
-    }),
+    summary =
+      stringResource(
+        when {
+          !correctionEnabled || profile == null -> R.string.player_sheets_off
+          !enabled -> R.string.autoeq_correction_bypassed
+          else -> R.string.autoeq_correction_enabled
+        },
+      ),
     checked = correctionEnabled && profile != null,
     enabled = enabled,
     onChange = { checked ->

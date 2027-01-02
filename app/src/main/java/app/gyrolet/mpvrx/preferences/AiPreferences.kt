@@ -15,11 +15,11 @@ import app.gyrolet.mpvrx.preferences.preference.Preference
 import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 import app.gyrolet.mpvrx.preferences.preference.getEnum
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 
 enum class AiProvider(
   val displayName: String,
@@ -76,14 +76,18 @@ class AiPreferences(
       preferenceStore.getBoolean("ai_enabled", false)
     }
 
-  val enabled: Preference<Boolean> = object : Preference<Boolean> by online {
-    override fun get() = globalEnabled.get() && online.get()
-    override fun changes() = kotlinx.coroutines.flow.combine(globalEnabled.changes(), online.changes()) { master, text ->
-      master && text
+  val enabled: Preference<Boolean> =
+    object : Preference<Boolean> by online {
+      override fun get() = globalEnabled.get() && online.get()
+
+      override fun changes() =
+        kotlinx.coroutines.flow.combine(globalEnabled.changes(), online.changes()) { master, text ->
+          master && text
+        }
+
+      override fun stateIn(scope: CoroutineScope) =
+        changes().stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, get())
     }
-    override fun stateIn(scope: CoroutineScope) =
-      changes().stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, get())
-  }
 
   val provider = preferenceStore.getEnum("ai_provider", AiProvider.OPENCODE)
 
@@ -178,5 +182,4 @@ class AiPreferences(
       AiProvider.TOGETHER -> togetherAvailableModels
       AiProvider.CUSTOM_OPENAI -> customOpenAiAvailableModels
     }
-
 }

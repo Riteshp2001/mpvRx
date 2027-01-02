@@ -14,7 +14,11 @@ private val RATING_REGEX = Regex("^\\d{0,2}(\\.\\d{0,2})?$")
 internal fun normalizeJellyfinYear(text: String): String = text.filter(Char::isDigit).take(4)
 
 internal fun normalizeJellyfinIndex(text: String): String =
-  text.filter(Char::isDigit).toIntOrNull()?.toString().orEmpty()
+  text
+    .filter(Char::isDigit)
+    .toIntOrNull()
+    ?.toString()
+    .orEmpty()
 
 /** Empty and partial decimal strings are valid while typing; null means reject the edit. */
 internal fun normalizeJellyfinRating(text: String): String? {

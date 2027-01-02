@@ -29,8 +29,7 @@ internal val LocalPlayerGlassSurfaceActive = staticCompositionLocalOf { false }
  * honouring the per-player Liquid Glass toggles via [LocalLiquidGlassPlayerKind].
  */
 @Composable
-internal fun playerGlassSurfaceEnabled(): Boolean =
-  liquidGlassMasterAndKindEnabled(LocalLiquidGlassPlayerKind.current)
+internal fun playerGlassSurfaceEnabled(): Boolean = liquidGlassMasterAndKindEnabled(LocalLiquidGlassPlayerKind.current)
 
 @Composable
 internal fun playerGlassContainerColor(

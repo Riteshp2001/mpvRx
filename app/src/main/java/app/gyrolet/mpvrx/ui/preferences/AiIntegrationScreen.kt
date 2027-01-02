@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,16 +48,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AiPreferences
-import app.gyrolet.mpvrx.preferences.FullSubtitleEngine
-import androidx.compose.ui.text.AnnotatedString
 import app.gyrolet.mpvrx.preferences.AiProvider
+import app.gyrolet.mpvrx.preferences.FullSubtitleEngine
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import app.gyrolet.mpvrx.repository.ai.AiModelInfo
 import app.gyrolet.mpvrx.repository.ai.AiService
 import app.gyrolet.mpvrx.repository.ai.GeminiClient
@@ -78,7 +79,6 @@ import me.zhanghai.compose.preference.TextFieldPreference
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
-import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import app.gyrolet.mpvrx.presentation.components.AppTextField as TextField
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.preferences.components.AppListPreference as ListPreference
@@ -143,7 +143,9 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
     val scope = rememberCoroutineScope()
 
     val master by preferences.globalEnabled.collectAsState()
-    val offline = androidx.lifecycle.viewmodel.compose.viewModel<OfflineTinyASRViewModel>()
+    val offline =
+      androidx.lifecycle.viewmodel.compose
+        .viewModel<OfflineTinyASRViewModel>()
     LaunchedEffect(master) {
       if (!master && offline.busy) offline.cancel()
     }

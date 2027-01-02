@@ -128,7 +128,6 @@ fun AspectRatioSheet(
           onClick = { onSelectMode(mode) },
           label = { Text(stringResource(mode.titleRes)) },
           leadingIcon = { Icon(mode.icon(), contentDescription = null) },
-
         )
       }
 
@@ -150,7 +149,6 @@ fun AspectRatioSheet(
           onClick = { onSelectRatio(ratio.ratio) },
           label = { Text(ratio.label) },
           leadingIcon = null,
-
         )
       }
 

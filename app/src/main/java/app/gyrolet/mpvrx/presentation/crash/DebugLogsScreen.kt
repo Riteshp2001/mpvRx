@@ -165,13 +165,14 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
     }
   }
 
-  suspend fun allCapturedText(includeDeviceInfo: Boolean = false): String = withContext(Dispatchers.IO) {
-    buildDebugLogText(
-      entries = AppLogBuffer.snapshot(),
-      includeDeviceInfo = includeDeviceInfo,
-      maxBytes = logSizeMb.coerceIn(1, 10) * 1024 * 1024,
-    )
-  }
+  suspend fun allCapturedText(includeDeviceInfo: Boolean = false): String =
+    withContext(Dispatchers.IO) {
+      buildDebugLogText(
+        entries = AppLogBuffer.snapshot(),
+        includeDeviceInfo = includeDeviceInfo,
+        maxBytes = logSizeMb.coerceIn(1, 10) * 1024 * 1024,
+      )
+    }
 
   fun togglePause() {
     if (isPaused) {

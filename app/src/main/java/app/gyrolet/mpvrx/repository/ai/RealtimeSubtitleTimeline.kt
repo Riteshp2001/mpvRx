@@ -67,8 +67,11 @@ internal class RealtimeSubtitleTimeline {
       val previous = visible.lastOrNull()
       if (previous != null && previous.endMs > cue.startMs) {
         if (cue.endMs <= previous.endMs) continue
-        if (previous.startMs == cue.startMs) visible.removeAt(visible.lastIndex)
-        else visible[visible.lastIndex] = previous.copy(endMs = cue.startMs)
+        if (previous.startMs == cue.startMs) {
+          visible.removeAt(visible.lastIndex)
+        } else {
+          visible[visible.lastIndex] = previous.copy(endMs = cue.startMs)
+        }
       }
       visible.add(cue)
     }

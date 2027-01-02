@@ -100,11 +100,11 @@ import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.ConnectedInfoStatCard
-import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
-import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
 import app.gyrolet.mpvrx.ui.browser.dialogs.VideoCompressorOverlay
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
+import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
 import app.gyrolet.mpvrx.ui.player.controls.components.MediaFormatBadges
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.imageFormatBadge
@@ -114,14 +114,14 @@ import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
-import app.gyrolet.mpvrx.utils.enableEdgeToEdgeCompat
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
+import app.gyrolet.mpvrx.utils.enableEdgeToEdgeCompat
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.media.MediaArtwork
 import app.gyrolet.mpvrx.utils.media.MediaArtworkOps
-import app.gyrolet.mpvrx.utils.media.MediaInfoOps
 import app.gyrolet.mpvrx.utils.media.MediaInfoExportPolicy
+import app.gyrolet.mpvrx.utils.media.MediaInfoOps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -625,9 +625,12 @@ internal object MediaInfoDetails {
     val canProbeExports = !playbackSnapshot && fileUri?.scheme in setOf("file", "content")
     val frameworkFallback = !Process.is64Bit()
     var requestedTab by rememberSaveable(fileUri, fileName) { mutableStateOf(InfoTab.OVERVIEW) }
-    val shouldProbe = canProbeExports && (frameworkFallback ||
-      requestedTab == InfoTab.SUBTITLES && subtitleSections.isNotEmpty() ||
-      requestedTab == InfoTab.OTHER && (otherSections.isNotEmpty() || attachmentNames.isNotEmpty()))
+    val shouldProbe =
+      canProbeExports && (
+        frameworkFallback ||
+          requestedTab == InfoTab.SUBTITLES && subtitleSections.isNotEmpty() ||
+          requestedTab == InfoTab.OTHER && (otherSections.isNotEmpty() || attachmentNames.isNotEmpty())
+      )
     val embeddedExports by produceState<Pair<Uri, List<MediaInfoOps.EmbeddedExport>>?>(null, fileUri, shouldProbe) {
       value = null
       if (shouldProbe && fileUri != null) value = fileUri to MediaInfoOps.listEmbeddedExports(context, fileUri)
@@ -635,20 +638,38 @@ internal object MediaInfoDetails {
     val exports = embeddedExports?.takeIf { canProbeExports && it.first == fileUri }?.second.orEmpty()
     val subtitleExports = exports.filter { it.isSubtitle }
     val attachmentExports = exports.filter { it.isAttachment }
-    val fallbackSubtitles = if (frameworkFallback) {
-      MediaInfoExportPolicy.fallbackSubtitleExports(exports, subtitleSections.size)
-    } else emptyList()
-    val fallbackAttachments = if (frameworkFallback) {
-      MediaInfoExportPolicy.fallbackAttachmentExports(exports, attachmentNames)
-    } else emptyList()
-    val shownSubtitles = if (fallbackSubtitles.isNotEmpty()) {
-      fallbackSubtitles.map { entry ->
-        InfoSection("Text", MediaInfoExportPolicy.subtitleExportProperties(entry))
+    val fallbackSubtitles =
+      if (frameworkFallback) {
+        MediaInfoExportPolicy.fallbackSubtitleExports(exports, subtitleSections.size)
+      } else {
+        emptyList()
       }
-    } else subtitleSections
-    val shownAttachments = if (fallbackAttachments.isNotEmpty()) {
-      fallbackAttachments.map { entry -> entry.name.ifBlank { MediaInfoExportPolicy.exportBaseName(fileName, entry) + "." + entry.extension } }
-    } else attachmentNames
+    val fallbackAttachments =
+      if (frameworkFallback) {
+        MediaInfoExportPolicy.fallbackAttachmentExports(exports, attachmentNames)
+      } else {
+        emptyList()
+      }
+    val shownSubtitles =
+      if (fallbackSubtitles.isNotEmpty()) {
+        fallbackSubtitles.map { entry ->
+          InfoSection("Text", MediaInfoExportPolicy.subtitleExportProperties(entry))
+        }
+      } else {
+        subtitleSections
+      }
+    val shownAttachments =
+      if (fallbackAttachments.isNotEmpty()) {
+        fallbackAttachments.map { entry ->
+          entry.name.ifBlank {
+            MediaInfoExportPolicy.exportBaseName(fileName, entry) +
+              "." +
+              entry.extension
+          }
+        }
+      } else {
+        attachmentNames
+      }
 
     // Artwork and the fallback inventory can add tabs after the report appears.
     val availableTabs =
@@ -676,24 +697,32 @@ internal object MediaInfoDetails {
       val source = fileUri ?: return
       if (activeExport != null || !entry.canExport) return
       activeExport = entry.index
-      exportJob = scope.launch {
-        try {
-          val saved = MediaInfoOps.exportEmbeddedMedia(context, source, fileName, entry, advancedPreferences.mpvConfStorageUri.get())
-          Toast.success(context, context.getString(R.string.media_info_export_saved, saved))
-        } catch (cancellation: CancellationException) {
-          throw cancellation
-        } catch (_: MediaInfoOps.ExportConfigurationRequired) {
-          Toast.error(context, context.getString(R.string.debug_logs_config_required))
-        } catch (error: Exception) {
-          Log.w("MediaInfo", "Media export failed", error)
-          Toast.error(context, context.getString(R.string.media_info_export_failed))
-        } catch (error: UnsatisfiedLinkError) {
-          Log.w("MediaInfo", "Media export unavailable", error)
-          Toast.error(context, context.getString(R.string.media_info_export_failed))
-        } finally {
-          activeExport = null
+      exportJob =
+        scope.launch {
+          try {
+            val saved =
+              MediaInfoOps.exportEmbeddedMedia(
+                context,
+                source,
+                fileName,
+                entry,
+                advancedPreferences.mpvConfStorageUri.get(),
+              )
+            Toast.success(context, context.getString(R.string.media_info_export_saved, saved))
+          } catch (cancellation: CancellationException) {
+            throw cancellation
+          } catch (_: MediaInfoOps.ExportConfigurationRequired) {
+            Toast.error(context, context.getString(R.string.debug_logs_config_required))
+          } catch (error: Exception) {
+            Log.w("MediaInfo", "Media export failed", error)
+            Toast.error(context, context.getString(R.string.media_info_export_failed))
+          } catch (error: UnsatisfiedLinkError) {
+            Log.w("MediaInfo", "Media export unavailable", error)
+            Toast.error(context, context.getString(R.string.media_info_export_failed))
+          } finally {
+            activeExport = null
+          }
         }
-      }
     }
 
     // Let the gap scroll away so content clips at the sheet's header divider.
@@ -730,24 +759,34 @@ internal object MediaInfoDetails {
             )
           InfoTab.VIDEO -> StreamTabContent(videoSections, "Video Stream", contentTopPadding)
           InfoTab.AUDIO -> StreamTabContent(audioSections, "Audio Stream", contentTopPadding)
-          InfoTab.SUBTITLES -> StreamTabContent(
-            shownSubtitles,
-            "Subtitle Track",
-            contentTopPadding,
-            exportAction = { index, section, tint ->
-              val reportId = section.properties.firstOrNull { it.first.equals("ID", ignoreCase = true) }?.second?.toIntOrNull()
-              // Matroska's FFmpeg stream IDs may be zero. Only fall back to the track ordinal
-              // for a complete file report when both demuxers see the same subtitle count.
-              val item = if (fallbackSubtitles.isNotEmpty()) {
-                fallbackSubtitles.getOrNull(index)
-              } else {
-                MediaInfoExportPolicy.matchSubtitleExport(subtitleExports, subtitleSections.size, index, reportId)
-              }
-              if (item != null && item.canExport) {
-                MediaExportButton(item.index == activeExport, activeExport == null, tint) { extract(item) }
-              }
-            },
-          )
+          InfoTab.SUBTITLES ->
+            StreamTabContent(
+              shownSubtitles,
+              "Subtitle Track",
+              contentTopPadding,
+              exportAction = { index, section, tint ->
+                val reportId =
+                  section.properties
+                    .firstOrNull {
+                      it.first.equals(
+                        "ID",
+                        ignoreCase = true,
+                      )
+                    }?.second
+                    ?.toIntOrNull()
+                // Matroska's FFmpeg stream IDs may be zero. Only fall back to the track ordinal
+                // for a complete file report when both demuxers see the same subtitle count.
+                val item =
+                  if (fallbackSubtitles.isNotEmpty()) {
+                    fallbackSubtitles.getOrNull(index)
+                  } else {
+                    MediaInfoExportPolicy.matchSubtitleExport(subtitleExports, subtitleSections.size, index, reportId)
+                  }
+                if (item != null && item.canExport) {
+                  MediaExportButton(item.index == activeExport, activeExport == null, tint) { extract(item) }
+                }
+              },
+            )
           InfoTab.IMAGE ->
             StreamTabContent(
               displayedImageSections,
@@ -766,21 +805,29 @@ internal object MediaInfoDetails {
                 },
             )
           InfoTab.CHAPTERS -> ChaptersTabContent(menuSections, contentTopPadding)
-          InfoTab.OTHER -> OtherTabContent(
-            otherSections,
-            shownAttachments,
-            contentTopPadding,
-            attachmentAction = { index, name ->
-              val item = if (fallbackAttachments.isNotEmpty()) {
-                fallbackAttachments.getOrNull(index)
-              } else {
-                MediaInfoExportPolicy.matchAttachmentExport(attachmentExports, attachmentNames, index, name)
-              }
-              if (item != null && item.canExport) {
-                MediaExportButton(item.index == activeExport, activeExport == null, MaterialTheme.colorScheme.onSurface) { extract(item) }
-              }
-            },
-          )
+          InfoTab.OTHER ->
+            OtherTabContent(
+              otherSections,
+              shownAttachments,
+              contentTopPadding,
+              attachmentAction = { index, name ->
+                val item =
+                  if (fallbackAttachments.isNotEmpty()) {
+                    fallbackAttachments.getOrNull(index)
+                  } else {
+                    MediaInfoExportPolicy.matchAttachmentExport(attachmentExports, attachmentNames, index, name)
+                  }
+                if (item != null && item.canExport) {
+                  MediaExportButton(
+                    item.index == activeExport,
+                    activeExport == null,
+                    MaterialTheme.colorScheme.onSurface,
+                  ) {
+                    extract(item)
+                  }
+                }
+              },
+            )
           InfoTab.RAW -> RawTabContent(fullMediaInfoText, sectionCount = sections.size, topPadding = contentTopPadding)
         }
       }
@@ -1430,18 +1477,32 @@ internal object MediaInfoDetails {
   }
 
   @Composable
-  private fun MediaExportButton(saving: Boolean, enabled: Boolean, tint: Color, onClick: () -> Unit) {
+  private fun MediaExportButton(
+    saving: Boolean,
+    enabled: Boolean,
+    tint: Color,
+    onClick: () -> Unit,
+  ) {
     FilledTonalIconButton(
       onClick = onClick,
       enabled = enabled,
       modifier = Modifier.size(40.dp).tvFocusHighlight(MaterialTheme.shapes.medium),
-      colors = IconButtonDefaults.filledTonalIconButtonColors(
-        containerColor = tint.copy(alpha = 0.12f),
-        contentColor = tint,
-      ),
+      colors =
+        IconButtonDefaults.filledTonalIconButtonColors(
+          containerColor = tint.copy(alpha = 0.12f),
+          contentColor = tint,
+        ),
     ) {
-      if (saving) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = tint)
-      else Icon(Icons.RoundedFilled.Download, stringResource(R.string.media_info_export), Modifier.size(18.dp), tint = tint)
+      if (saving) {
+        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = tint)
+      } else {
+        Icon(
+          Icons.RoundedFilled.Download,
+          stringResource(R.string.media_info_export),
+          Modifier.size(18.dp),
+          tint = tint,
+        )
+      }
     }
   }
 

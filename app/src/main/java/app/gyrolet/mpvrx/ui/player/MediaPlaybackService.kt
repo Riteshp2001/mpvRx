@@ -338,8 +338,7 @@ class MediaPlaybackService :
      * A scrub in the in-app player settled at the end of the file; the detached owner
      * re-checks end-of-file deterministically instead of relying on the one-shot edge.
      */
-    internal fun handleSeekSettledAtEndFromApp(): Boolean =
-      activeInstance?.handleDetachedSeekSettledAtEnd() == true
+    internal fun handleSeekSettledAtEndFromApp(): Boolean = activeInstance?.handleDetachedSeekSettledAtEnd() == true
 
     internal fun skipToPreviousFromApp() {
       activeInstance?.playPreviousFromSession()
@@ -833,9 +832,11 @@ class MediaPlaybackService :
       // Includes pause, EOF, error, stop and native shutdown; no periodic wake-up timer.
       PlaybackSession.state.collect { session ->
         if (isPopupPlayerOpen &&
-          (session.currentItem == null ||
-            session.currentItem.declaredMediaKind() == DeclaredPlaybackMediaKind.AUDIO ||
-            session.phase == PlaybackPhase.ERROR)
+          (
+            session.currentItem == null ||
+              session.currentItem.declaredMediaKind() == DeclaredPlaybackMediaKind.AUDIO ||
+              session.phase == PlaybackPhase.ERROR
+          )
         ) {
           dismissPopupPlayer()
         } else if (!session.paused && isPopupPlaybackBlockedByScreen()) {
@@ -870,7 +871,6 @@ class MediaPlaybackService :
           if (pauseChanged) updateNotification()
         }
     }
-
 
     serviceScope.launch {
       audioPreferences.ignoreAudioFocus.changes().distinctUntilChanged().collect { ignore ->
@@ -1239,7 +1239,8 @@ class MediaPlaybackService :
       try {
         PlaybackStateWriteCoordinator.shared.awaitPending(item.stableId)
         playbackStateRepository.getVideoDataByTitle(item.stableId)
-          ?: PlaybackIdentity.forUri(item.originalUri)
+          ?: PlaybackIdentity
+            .forUri(item.originalUri)
             .takeUnless { it == item.stableId }
             ?.let {
               PlaybackStateWriteCoordinator.shared.awaitPending(it)
@@ -1831,8 +1832,10 @@ class MediaPlaybackService :
   private fun setMediaPlayback(shouldPlay: Boolean? = null) {
     val play = shouldPlay ?: (PlaybackSession.getPropertyBoolean("pause") != false)
     if (play &&
-      (isPopupPlaybackBlockedByScreen() ||
-        ((isPopupPlayerOpen || !PlaybackSession.state.value.surfaceAttached) && !takeAudioOwnership(reclaim = true)))
+      (
+        isPopupPlaybackBlockedByScreen() ||
+          ((isPopupPlayerOpen || !PlaybackSession.state.value.surfaceAttached) && !takeAudioOwnership(reclaim = true))
+      )
     ) {
       return
     }
@@ -2140,7 +2143,12 @@ class MediaPlaybackService :
         setCallback(
           object : MediaSessionCompat.Callback() {
             override fun onMediaButtonEvent(mediaButtonEvent: Intent): Boolean {
-              val event = IntentCompat.getParcelableExtra(mediaButtonEvent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+              val event =
+                IntentCompat.getParcelableExtra(
+                  mediaButtonEvent,
+                  Intent.EXTRA_KEY_EVENT,
+                  KeyEvent::class.java,
+                )
               when (event?.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_NEXT -> {
                   if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -2885,7 +2893,9 @@ class MediaPlaybackService :
             val current = PlaybackSession.state.value
             if (titleState.generation != current.generation ||
               titleState.currentItem?.queueEntryId != current.currentItem?.queueEntryId
-            ) return@launch
+            ) {
+              return@launch
+            }
             if (mediaTitle == value) return@launch
             mediaTitle = value
             updateMediaSessionMetadata()

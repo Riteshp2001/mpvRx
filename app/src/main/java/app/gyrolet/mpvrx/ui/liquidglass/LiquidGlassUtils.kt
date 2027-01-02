@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.liquidglass
 
 import android.graphics.RuntimeShader
@@ -11,10 +20,10 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -170,7 +179,9 @@ fun Modifier.controlLiquidGlassSurface(
 ): Modifier {
   val backdrop = LocalKyantPlayerBackdrop.current ?: return this
   val glassSettings = rememberLiquidGlassSettings()
-  val reducedMotion = app.gyrolet.mpvrx.ui.theme.AppMotion.playerReducedMotion()
+  val reducedMotion =
+    app.gyrolet.mpvrx.ui.theme.AppMotion
+      .playerReducedMotion()
   val latestShape by rememberUpdatedState(shape)
   val currentShape: () -> Shape = remember(shapeProvider) { shapeProvider ?: { latestShape } }
   val highlight =

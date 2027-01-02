@@ -111,8 +111,11 @@ class FileSystemBrowserViewModel(
   val items: StateFlow<List<FileSystemItem>> = _items.asStateFlow()
   val recentlyPlayedFilePath =
     RecentlyPlayedOps
-      .observeLastPlayedVideoPath(items.map { listing -> listing.filterIsInstance<FileSystemItem.VideoFile>().map { it.video } })
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+      .observeLastPlayedVideoPath(
+        items.map { listing ->
+          listing.filterIsInstance<FileSystemItem.VideoFile>().map { it.video }
+        },
+      ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
   // Video playback progress map - similar to Fossify's playback tracking
   private val _videoFilesWithPlayback = MutableStateFlow<Map<Long, Float>>(emptyMap())

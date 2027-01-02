@@ -45,7 +45,6 @@ import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -54,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -265,293 +265,293 @@ object RecentlyPlayedScreen : Screen {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-    Scaffold(
-      contentWindowInsets = FabPlacement.scaffoldInsets(),
-      modifier =
-        Modifier
-          .onSizeChanged { size ->
-          contentWidthDp =
-            with(density) {
-              size.width
-                .toDp()
-                .value
-                .toInt()
-            }
-        },
-      containerColor =
-        app.gyrolet.mpvrx.ui.theme
-          .wallpaperAwareBackgroundColor(),
-      topBar = {
-        BrowserTopBar(
-          title = stringResource(R.string.pref_advanced_enable_recently_played_title),
-          isInSelectionMode = selectionManager.isInSelectionMode,
-          selectedCount = selectionManager.selectedCount,
-          totalCount = filteredRecentItems.size,
-          onBackClick =
-            if (app.gyrolet.mpvrx.ui.browser.LocalIsMainTabPage.current) {
-              null
-            } else {
-              { backStack.popSafely() }
-            },
-          onCancelSelection = { selectionManager.clear() },
-          onSortClick = { showSortDialog = true },
-          onSettingsClick = {
-            backStack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PreferencesScreen)
-          },
-          isSingleSelection = selectionManager.isSingleSelection,
-          onInfoClick = null, // No info in recently played
-          onShareClick = null,
-          onPlayClick = null,
-          onSelectAll = { selectionManager.selectAll() },
-          onInvertSelection = { selectionManager.invertSelection() },
-          onDeselectAll = { selectionManager.clear() },
-          onDeleteClick = { deleteDialogOpen.value = true },
-        )
-      },
-    ) { padding ->
-      Box(
+      Scaffold(
+        contentWindowInsets = FabPlacement.scaffoldInsets(),
         modifier =
           Modifier
-            .fillMaxSize()
-            .padding(padding),
-      ) {
-        Column(
-          modifier = Modifier.fillMaxSize(),
+            .onSizeChanged { size ->
+              contentWidthDp =
+                with(density) {
+                  size.width
+                    .toDp()
+                    .value
+                    .toInt()
+                }
+            },
+        containerColor =
+          app.gyrolet.mpvrx.ui.theme
+            .wallpaperAwareBackgroundColor(),
+        topBar = {
+          BrowserTopBar(
+            title = stringResource(R.string.pref_advanced_enable_recently_played_title),
+            isInSelectionMode = selectionManager.isInSelectionMode,
+            selectedCount = selectionManager.selectedCount,
+            totalCount = filteredRecentItems.size,
+            onBackClick =
+              if (app.gyrolet.mpvrx.ui.browser.LocalIsMainTabPage.current) {
+                null
+              } else {
+                { backStack.popSafely() }
+              },
+            onCancelSelection = { selectionManager.clear() },
+            onSortClick = { showSortDialog = true },
+            onSettingsClick = {
+              backStack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PreferencesScreen)
+            },
+            isSingleSelection = selectionManager.isSingleSelection,
+            onInfoClick = null, // No info in recently played
+            onShareClick = null,
+            onPlayClick = null,
+            onSelectAll = { selectionManager.selectAll() },
+            onInvertSelection = { selectionManager.invertSelection() },
+            onDeselectAll = { selectionManager.clear() },
+            onDeleteClick = { deleteDialogOpen.value = true },
+          )
+        },
+      ) { padding ->
+        Box(
+          modifier =
+            Modifier
+              .fillMaxSize()
+              .padding(padding),
         ) {
-          if (enableRecentlyPlayed) {
-            SingleChoiceSegmentedButtonRow(
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-              MediaLibraryType.entries.forEachIndexed { index, type ->
-                SegmentedButton(
-                  selected = recentlyPlayedFilter == type,
-                  onClick = {
-                    if (recentlyPlayedFilter != type) {
-                      selectionManager.clear()
-                      recentlyPlayedFilter = type
-                    }
-                  },
-                  shape = SegmentedButtonDefaults.itemShape(index, MediaLibraryType.entries.size),
-                  colors = themedSegmentedButtonColors(),
-                ) {
-                  Text(
-                    text =
-                      if (type == MediaLibraryType.Audio) {
-                        stringResource(R.string.ui_audio_tab)
-                      } else {
-                        stringResource(R.string.ui_videos)
-                      },
-                  )
-                }
-              }
-            }
-          }
-
-          Box(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .weight(1f),
+          Column(
+            modifier = Modifier.fillMaxSize(),
           ) {
-            when {
-              !enableRecentlyPlayed -> {
-                Box(
-                  modifier = Modifier.fillMaxSize(),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  EmptyState(
-                    icon = Icons.RoundedFilled.History,
-                    title = stringResource(R.string.ui_recently_played_disabled),
-                    message = stringResource(R.string.ui_recently_played_disabled_message),
-                  )
-                }
-              }
-
-              isLoading && recentItems.isEmpty() -> {
-                Box(
-                  modifier = Modifier.fillMaxSize(),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  CircularProgressIndicator(
-                    modifier = Modifier.size(48.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                  )
-                }
-              }
-
-              else -> {
-                NavigationPager(
-                  state = pagerState,
-                  modifier = Modifier.fillMaxSize(),
-                  allowNestedSwipes = true,
-                ) { page ->
-                  val pageType = MediaLibraryType.entries.getOrNull(page) ?: MediaLibraryType.Video
-                  val pageIsAudio = pageType == MediaLibraryType.Audio
-                  val pageItems = if (pageIsAudio) audioItems else videoItems
-                  val pageListState = if (pageIsAudio) audioListState else videoListState
-                  val pageGridState = if (pageIsAudio) audioGridState else videoGridState
-
-                  if (pageItems.isEmpty()) {
-                    Box(
-                      modifier = Modifier.fillMaxSize(),
-                      contentAlignment = Alignment.Center,
-                    ) {
-                      EmptyState(
-                        icon = Icons.RoundedFilled.History,
-                        title =
-                          if (pageIsAudio) {
-                            stringResource(R.string.ui_no_audio_found)
-                          } else {
-                            stringResource(R.string.ui_no_recently_played_videos)
-                          },
-                        message = "Items you play will appear here",
-                      )
-                    }
-                  } else {
-                    RecentItemsContent(
-                      onChanged = { coroutineScope.launch { viewModel.refresh() } },
-                      onRefresh = viewModel::refresh,
-                      recentItems = pageItems,
-                      selectionManager = selectionManager,
-                      onVideoClick = { video ->
-                        coroutineScope.launch {
-                          val playableVideo = viewModel.resolvePlayableRecentVideo(video)
-                          if (playableVideo != null) {
-                            // Always play individual videos without creating a playlist.
-                            MediaUtils.playFile(playableVideo, context, "recently_played")
-                          } else {
-                            Toast
-                              .makeText(
-                                context,
-                                context.getString(app.gyrolet.mpvrx.R.string.ui_recent_file_no_longer_exists),
-                                Toast.LENGTH_SHORT,
-                              ).show()
-                          }
-                        }
-                      },
-                      onPlaylistClick = { playlistItem ->
-                        // Navigate to playlist detail screen
-                        backStack.navigateTo(PlaylistDetailScreen(playlistItem.playlist.id))
-                      },
-                      modifier = Modifier,
-                      isInSelectionMode = selectionManager.isInSelectionMode,
-                      isAudioTab = pageIsAudio,
-                      listState = pageListState,
-                      gridState = pageGridState,
-                      availableWidthDp = contentWidthDp,
+            if (enableRecentlyPlayed) {
+              SingleChoiceSegmentedButtonRow(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+              ) {
+                MediaLibraryType.entries.forEachIndexed { index, type ->
+                  SegmentedButton(
+                    selected = recentlyPlayedFilter == type,
+                    onClick = {
+                      if (recentlyPlayedFilter != type) {
+                        selectionManager.clear()
+                        recentlyPlayedFilter = type
+                      }
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index, MediaLibraryType.entries.size),
+                    colors = themedSegmentedButtonColors(),
+                  ) {
+                    Text(
+                      text =
+                        if (type == MediaLibraryType.Audio) {
+                          stringResource(R.string.ui_audio_tab)
+                        } else {
+                          stringResource(R.string.ui_videos)
+                        },
                     )
                   }
                 }
               }
             }
-          }
-        }
 
-        RecentSortDialog(
-          isOpen = showSortDialog,
-          onDismiss = { showSortDialog = false },
-          isAudioTab = recentlyPlayedFilter == MediaLibraryType.Audio,
-          availableWidthDp = contentWidthDp,
-        )
+            Box(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .weight(1f),
+            ) {
+              when {
+                !enableRecentlyPlayed -> {
+                  Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    EmptyState(
+                      icon = Icons.RoundedFilled.History,
+                      title = stringResource(R.string.ui_recently_played_disabled),
+                      message = stringResource(R.string.ui_recently_played_disabled_message),
+                    )
+                  }
+                }
 
-        // Delete confirmation dialog
-        if (deleteDialogOpen.value && selectionManager.isInSelectionMode) {
-          // Remove selected items from history
-          val itemCount = selectionManager.selectedCount
-          val itemText = if (itemCount == 1) "item" else "items"
-          val deleteFiles = deleteFilesCheckbox.value
+                isLoading && recentItems.isEmpty() -> {
+                  Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    CircularProgressIndicator(
+                      modifier = Modifier.size(48.dp),
+                      color = MaterialTheme.colorScheme.primary,
+                    )
+                  }
+                }
 
-          val title =
-            if (deleteFiles) {
-              "Delete $itemCount $itemText?"
-            } else {
-              "Remove $itemCount $itemText from history?"
-            }
+                else -> {
+                  NavigationPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    allowNestedSwipes = true,
+                  ) { page ->
+                    val pageType = MediaLibraryType.entries.getOrNull(page) ?: MediaLibraryType.Video
+                    val pageIsAudio = pageType == MediaLibraryType.Audio
+                    val pageItems = if (pageIsAudio) audioItems else videoItems
+                    val pageListState = if (pageIsAudio) audioListState else videoListState
+                    val pageGridState = if (pageIsAudio) audioGridState else videoGridState
 
-          val subtitle =
-            buildString {
-              if (deleteFiles) {
-                append("This will permanently delete the original video file(s) from your device storage.\n\n")
-                append("This action cannot be undone.")
-              } else {
-                append("This will remove the selected $itemText from your recently played list. ")
-                append("The original video files will not be deleted.")
+                    if (pageItems.isEmpty()) {
+                      Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                      ) {
+                        EmptyState(
+                          icon = Icons.RoundedFilled.History,
+                          title =
+                            if (pageIsAudio) {
+                              stringResource(R.string.ui_no_audio_found)
+                            } else {
+                              stringResource(R.string.ui_no_recently_played_videos)
+                            },
+                          message = "Items you play will appear here",
+                        )
+                      }
+                    } else {
+                      RecentItemsContent(
+                        onChanged = { coroutineScope.launch { viewModel.refresh() } },
+                        onRefresh = viewModel::refresh,
+                        recentItems = pageItems,
+                        selectionManager = selectionManager,
+                        onVideoClick = { video ->
+                          coroutineScope.launch {
+                            val playableVideo = viewModel.resolvePlayableRecentVideo(video)
+                            if (playableVideo != null) {
+                              // Always play individual videos without creating a playlist.
+                              MediaUtils.playFile(playableVideo, context, "recently_played")
+                            } else {
+                              Toast
+                                .makeText(
+                                  context,
+                                  context.getString(app.gyrolet.mpvrx.R.string.ui_recent_file_no_longer_exists),
+                                  Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                          }
+                        },
+                        onPlaylistClick = { playlistItem ->
+                          // Navigate to playlist detail screen
+                          backStack.navigateTo(PlaylistDetailScreen(playlistItem.playlist.id))
+                        },
+                        modifier = Modifier,
+                        isInSelectionMode = selectionManager.isInSelectionMode,
+                        isAudioTab = pageIsAudio,
+                        listState = pageListState,
+                        gridState = pageGridState,
+                        availableWidthDp = contentWidthDp,
+                      )
+                    }
+                  }
+                }
               }
             }
+          }
 
-          ConfirmDialog(
-            title = title,
-            subtitle = subtitle,
-            confirmContent =
+          RecentSortDialog(
+            isOpen = showSortDialog,
+            onDismiss = { showSortDialog = false },
+            isAudioTab = recentlyPlayedFilter == MediaLibraryType.Audio,
+            availableWidthDp = contentWidthDp,
+          )
+
+          // Delete confirmation dialog
+          if (deleteDialogOpen.value && selectionManager.isInSelectionMode) {
+            // Remove selected items from history
+            val itemCount = selectionManager.selectedCount
+            val itemText = if (itemCount == 1) "item" else "items"
+            val deleteFiles = deleteFilesCheckbox.value
+
+            val title =
               if (deleteFiles) {
-                {
-                  app.gyrolet.mpvrx.presentation.components.DeleteSizeButton(
-                    paths =
-                      selectionManager.getSelectedItems().filterIsInstance<RecentlyPlayedItem.VideoItem>().map {
-                        it.video.uri.toString()
+                "Delete $itemCount $itemText?"
+              } else {
+                "Remove $itemCount $itemText from history?"
+              }
+
+            val subtitle =
+              buildString {
+                if (deleteFiles) {
+                  append("This will permanently delete the original video file(s) from your device storage.\n\n")
+                  append("This action cannot be undone.")
+                } else {
+                  append("This will remove the selected $itemText from your recently played list. ")
+                  append("The original video files will not be deleted.")
+                }
+              }
+
+            ConfirmDialog(
+              title = title,
+              subtitle = subtitle,
+              confirmContent =
+                if (deleteFiles) {
+                  {
+                    app.gyrolet.mpvrx.presentation.components.DeleteSizeButton(
+                      paths =
+                        selectionManager.getSelectedItems().filterIsInstance<RecentlyPlayedItem.VideoItem>().map {
+                          it.video.uri.toString()
+                        },
+                      onClick = {
+                        selectionManager.deleteSelected(true)
+                        deleteDialogOpen.value = false
+                        deleteFilesCheckbox.value = false
                       },
-                    onClick = {
-                      selectionManager.deleteSelected(true)
-                      deleteDialogOpen.value = false
-                      deleteFilesCheckbox.value = false
+                    )
+                  }
+                } else {
+                  null
+                },
+              customContent = {
+                androidx.compose.foundation.layout.Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                  androidx.compose.material3.Checkbox(
+                    checked = deleteFilesCheckbox.value,
+                    onCheckedChange = {
+                      deleteFilesCheckbox.value = it
                     },
                   )
+                  androidx.compose.material3.Text(
+                    text =
+                      androidx.compose.ui.res.stringResource(
+                        app.gyrolet.mpvrx.R.string.ui_also_delete_original_file_s,
+                      ),
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                  )
                 }
-              } else {
-                null
               },
-            customContent = {
-              androidx.compose.foundation.layout.Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-              ) {
-                androidx.compose.material3.Checkbox(
-                  checked = deleteFilesCheckbox.value,
-                  onCheckedChange = {
-                    deleteFilesCheckbox.value = it
-                  },
-                )
-                androidx.compose.material3.Text(
-                  text =
-                    androidx.compose.ui.res.stringResource(
-                      app.gyrolet.mpvrx.R.string.ui_also_delete_original_file_s,
-                    ),
-                  modifier = Modifier.padding(start = 8.dp),
-                  style = MaterialTheme.typography.bodyMedium,
-                )
-              }
-            },
-            onConfirm = {
-              selectionManager.deleteSelected(deleteFilesCheckbox.value)
-              deleteDialogOpen.value = false
-              deleteFilesCheckbox.value = false
-            },
-            onCancel = {
-              deleteDialogOpen.value = false
-              deleteFilesCheckbox.value = false
-            },
+              onConfirm = {
+                selectionManager.deleteSelected(deleteFilesCheckbox.value)
+                deleteDialogOpen.value = false
+                deleteFilesCheckbox.value = false
+              },
+              onCancel = {
+                deleteDialogOpen.value = false
+                deleteFilesCheckbox.value = false
+              },
+            )
+          }
+
+          // Link dialog
+          PlayLinkSheet(
+            isOpen = showLinkDialog.value,
+            onDismiss = { showLinkDialog.value = false },
+            onPlayLink = { url -> MediaUtils.playFile(url, context, "play_link") },
           )
         }
-
-        // Link dialog
-        PlayLinkSheet(
-          isOpen = showLinkDialog.value,
-          onDismiss = { showLinkDialog.value = false },
-          onPlayLink = { url -> MediaUtils.playFile(url, context, "play_link") },
-        )
       }
-    }
 
-    FabScrollHelper.FabScrim(
-      visible = isFabExpanded.value && !quickPlayFabDirect,
-      onDismiss = { isFabExpanded.value = false },
-    )
+      FabScrollHelper.FabScrim(
+        visible = isFabExpanded.value && !quickPlayFabDirect,
+        onDismiss = { isFabExpanded.value = false },
+      )
 
-    val isFabShouldBeVisible =
+      val isFabShouldBeVisible =
         showQuickPlayFab &&
           !selectionManager.isInSelectionMode &&
           isFabVisible.value &&
@@ -681,7 +681,7 @@ object RecentlyPlayedScreen : Screen {
             },
           )
         }
-    }
+      }
     }
   }
 }

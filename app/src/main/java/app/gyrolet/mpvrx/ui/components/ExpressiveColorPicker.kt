@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.components
 
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetBorder
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
-import app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,8 +70,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.presentation.components.LocalOverlayStyle
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetBorder
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
@@ -171,9 +171,30 @@ fun ExpressiveColorPicker(
                     onClick = { modeIndex = index },
                   ),
                 shape = shape,
-                color = if (LocalOverlayStyle.current) playerSheetSelectionColor(selected) else if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
-                contentColor = if (LocalOverlayStyle.current) trackInk(selected) else if (selected) colors.onSecondaryContainer else colors.onSurface,
-                border = if (LocalOverlayStyle.current) playerSheetBorder(selected) else BorderStroke(1.dp, if (selected) colors.secondaryContainer else colors.outlineVariant),
+                color =
+                  if (LocalOverlayStyle.current) {
+                    playerSheetSelectionColor(selected)
+                  } else if (selected) {
+                    colors.secondaryContainer
+                  } else {
+                    colors.surfaceContainerLow
+                  },
+                contentColor =
+                  if (LocalOverlayStyle.current) {
+                    trackInk(selected)
+                  } else if (selected) {
+                    colors.onSecondaryContainer
+                  } else {
+                    colors.onSurface
+                  },
+                border =
+                  if (LocalOverlayStyle.current) {
+                    playerSheetBorder(
+                      selected,
+                    )
+                  } else {
+                    BorderStroke(1.dp, if (selected) colors.secondaryContainer else colors.outlineVariant)
+                  },
               ) {
                 Row(
                   modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
@@ -394,7 +415,14 @@ private fun PickerTile(
 ) {
   Surface(
     shape = rememberConnectedShape(index, count, ConnectedLayout.Vertical),
-    color = if (LocalOverlayStyle.current) playerSheetSelectionColor(false) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
+    color =
+      if (LocalOverlayStyle.current) {
+        playerSheetSelectionColor(
+          false,
+        )
+      } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+      },
     border = if (LocalOverlayStyle.current) playerSheetBorder(false) else null,
     modifier = Modifier.fillMaxWidth(),
   ) { content() }

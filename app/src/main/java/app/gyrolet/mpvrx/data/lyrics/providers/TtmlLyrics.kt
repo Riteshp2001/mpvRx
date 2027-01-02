@@ -109,7 +109,11 @@ internal object TtmlLyrics {
         .mapNotNull { paragraph ->
           val sb = StringBuilder()
           appendPlainText(paragraph, sb)
-          sb.toString().replace(Regex("\\s+"), " ").trim().takeIf { it.isNotEmpty() }
+          sb
+            .toString()
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .takeIf { it.isNotEmpty() }
         }
     }.getOrNull()?.takeIf { it.isNotEmpty() }
 
@@ -151,8 +155,13 @@ internal object TtmlLyrics {
       val document = builder.parse(InputSource(StringReader(content)))
       val nodes = document.getElementsByTagName("songwriter")
       (0 until nodes.length)
-        .mapNotNull { nodes.item(it)?.textContent?.trim()?.takeIf { name -> name.isNotEmpty() } }
-        .distinct()
+        .mapNotNull {
+          nodes
+            .item(it)
+            ?.textContent
+            ?.trim()
+            ?.takeIf { name -> name.isNotEmpty() }
+        }.distinct()
     }.getOrDefault(emptyList())
 
   /** Removes a `<!DOCTYPE ...>` declaration, honouring quoted strings and an internal subset. */
@@ -285,7 +294,9 @@ internal object TtmlLyrics {
     for (i in 0 until containers.length) {
       val container = containers.item(i) as? Element ?: continue
       val tag = container.tagName
-      if (!tag.equals(containerLocalName, ignoreCase = true) && !tag.endsWith(":$containerLocalName", ignoreCase = true)) {
+      if (!tag.equals(containerLocalName, ignoreCase = true) &&
+        !tag.endsWith(":$containerLocalName", ignoreCase = true)
+      ) {
         continue
       }
       val children = container.childNodes
@@ -295,7 +306,11 @@ internal object TtmlLyrics {
         if (!textTag.equals("text", ignoreCase = true) && !textTag.endsWith(":text", ignoreCase = true)) continue
         val key = textEl.getAttribute("for").trim()
         if (key.isEmpty() || result.containsKey(key)) continue
-        val text = textEl.textContent?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        val text =
+          textEl.textContent
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            .orEmpty()
         if (text.isNotEmpty()) result[key] = text
       }
     }
@@ -423,11 +438,17 @@ internal object TtmlLyrics {
         is Element -> {
           val role = child.qualified("ttm:role")
           if (role == TRANSLATION_ROLE) {
-            child.textContent?.trim()?.takeIf { it.isNotEmpty() }?.let(translations::add)
+            child.textContent
+              ?.trim()
+              ?.takeIf { it.isNotEmpty() }
+              ?.let(translations::add)
             continue
           }
           if (role == ROMANIZATION_ROLE) {
-            child.textContent?.trim()?.takeIf { it.isNotEmpty() }?.let(romanizations::add)
+            child.textContent
+              ?.trim()
+              ?.takeIf { it.isNotEmpty() }
+              ?.let(romanizations::add)
             continue
           }
           val begin = time(child.getAttribute("begin"))

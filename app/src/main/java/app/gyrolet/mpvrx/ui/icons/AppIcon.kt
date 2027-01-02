@@ -50,7 +50,13 @@ class AppIcon(
     @DrawableRes drawableRes: Int,
     neutralTint: Boolean = false,
   ) :
-    this(ltrImageVector = null, rtlImageVector = null, mirrorInRtl = false, drawableRes = drawableRes, neutralTint = neutralTint)
+    this(
+      ltrImageVector = null,
+      rtlImageVector = null,
+      mirrorInRtl = false,
+      drawableRes = drawableRes,
+      neutralTint = neutralTint,
+    )
 
   internal fun resolve(isRtl: Boolean): ImageVector? = if (isRtl) rtlImageVector ?: ltrImageVector else ltrImageVector
 

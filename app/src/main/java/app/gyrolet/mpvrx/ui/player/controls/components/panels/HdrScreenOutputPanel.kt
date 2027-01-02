@@ -91,7 +91,14 @@ fun HdrScreenOutputPanel(
       }
       if (supportedModes.isNotEmpty()) {
         val peak = preview.peakNits
-        val peakLabel = if (peak == null) stringResource(R.string.hdr_preview_default) else stringResource(R.string.hdr_preview_nits, peak)
+        val peakLabel =
+          if (peak ==
+            null
+          ) {
+            stringResource(R.string.hdr_preview_default)
+          } else {
+            stringResource(R.string.hdr_preview_nits, peak)
+          }
         Column {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -197,11 +204,12 @@ private fun HdrModeOption(
 ) {
   val colors = MaterialTheme.colorScheme
   val containerColor = playerSheetSelectionColor(selected && enabled)
-  val contentColor = when {
-    !enabled -> colors.onSurface.copy(alpha = 0.38f)
-    selected -> trackInk(true)
-    else -> colors.onSurface
-  }
+  val contentColor =
+    when {
+      !enabled -> colors.onSurface.copy(alpha = 0.38f)
+      selected -> trackInk(true)
+      else -> colors.onSurface
+    }
 
   Surface(
     modifier =
@@ -245,7 +253,11 @@ private fun HdrModeOption(
           Box {
             TextButton(
               enabled = enabled,
-              colors = ButtonDefaults.textButtonColors(contentColor = contentColor, containerColor = contentColor.copy(alpha = 0.09f)),
+              colors =
+                ButtonDefaults.textButtonColors(
+                  contentColor = contentColor,
+                  containerColor = contentColor.copy(alpha = 0.09f),
+                ),
               onClick = { expanded = true },
             ) {
               Text(preview.algorithm.option + " ▾")

@@ -26,7 +26,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackStatePersistenceTest {
-
   private fun scriptQueue(): PlaybackQueueState {
     val first = PlaybackItem("same", "file:///movie.mkv", title = "First", playlistItemId = 11)
     val current = PlaybackItem("same", "file:///movie.mkv", title = "Playing", playlistItemId = 12)
@@ -48,15 +47,22 @@ class PlaybackStatePersistenceTest {
     )
   }
 
-  private fun queueSnapshot(queue: PlaybackQueueState, generation: Long = 4L): JsonObject =
-    Json.parseToJsonElement(
-      ScriptQueueCommands.execute(
-        """{"id":"list","action":"list"}""",
-        queue,
-        generation,
-        queue.currentItem?.queueEntryId,
-      ).response,
-    ).jsonObject.getValue("queue").jsonObject
+  private fun queueSnapshot(
+    queue: PlaybackQueueState,
+    generation: Long = 4L,
+  ): JsonObject =
+    Json
+      .parseToJsonElement(
+        ScriptQueueCommands
+          .execute(
+            """{"id":"list","action":"list"}""",
+            queue,
+            generation,
+            queue.currentItem?.queueEntryId,
+          ).response,
+      ).jsonObject
+      .getValue("queue")
+      .jsonObject
 
   private fun scriptMutation(
     action: String,
@@ -77,9 +83,21 @@ class PlaybackStatePersistenceTest {
   fun scriptsClearOtherRowsWithoutStoppingCurrentOrChangingSavedPlaylist() {
     val queue = scriptQueue()
     val outcome =
-      ScriptQueueCommands.execute(scriptMutation("clear", queueSnapshot(queue)), queue, 4, queue.currentItem!!.queueEntryId)
+      ScriptQueueCommands.execute(
+        scriptMutation("clear", queueSnapshot(queue)),
+        queue,
+        4,
+        queue.currentItem!!.queueEntryId,
+      )
     val updated = outcome.updatedQueue!!
-    assertEquals("true", Json.parseToJsonElement(outcome.response).jsonObject.getValue("ok").jsonPrimitive.content)
+    assertEquals(
+      "true",
+      Json
+        .parseToJsonElement(outcome.response)
+        .jsonObject
+        .getValue("ok")
+        .jsonPrimitive.content,
+    )
     assertEquals(listOf(queue.currentItem!!.queueEntryId), updated.items.map { it.queueEntryId })
     assertEquals(0, updated.currentIndex)
     assertEquals(null, updated.currentItem!!.playlistItemId)
@@ -99,7 +117,10 @@ class PlaybackStatePersistenceTest {
       )
     val updated = outcome.updatedQueue!!
     assertEquals(queue.currentItem!!.queueEntryId, updated.currentItem!!.queueEntryId)
-    assertEquals(listOf(queue.items[1].queueEntryId, queue.items[2].queueEntryId), updated.items.map { it.queueEntryId })
+    assertEquals(
+      listOf(queue.items[1].queueEntryId, queue.items[2].queueEntryId),
+      updated.items.map { it.queueEntryId },
+    )
     assertEquals(listOf(0, 1), updated.shuffleOrder)
     assertEquals(0, updated.shufflePosition)
   }
@@ -125,26 +146,41 @@ class PlaybackStatePersistenceTest {
   fun scriptQueueMutationRejectsPlayingRowProtectedQueueAndUnloadedTrack() {
     val queue = scriptQueue()
     val loaded = queue.currentItem!!.queueEntryId
-    val removeCurrent = ScriptQueueCommands.execute(
-      scriptMutation("remove", queueSnapshot(queue), index = queue.currentIndex),
-      queue, 4, loaded,
-    )
+    val removeCurrent =
+      ScriptQueueCommands.execute(
+        scriptMutation("remove", queueSnapshot(queue), index = queue.currentIndex),
+        queue,
+        4,
+        loaded,
+      )
     assertNull(removeCurrent.updatedQueue)
     assertTrue(removeCurrent.response.contains("current_item"))
-    for (protected in listOf(queue.copy(isM3u = true), queue.copy(items = queue.items.map {
-      it.copy(audiobook = AudiobookPlaybackInfo(7L, 1L))
-    }))) {
-      val outcome = ScriptQueueCommands.execute(
-        scriptMutation("clear", queueSnapshot(protected)),
-        protected, 4, loaded,
-      )
+    for (protected in listOf(
+      queue.copy(isM3u = true),
+      queue.copy(
+        items =
+          queue.items.map {
+            it.copy(audiobook = AudiobookPlaybackInfo(7L, 1L))
+          },
+      ),
+    )) {
+      val outcome =
+        ScriptQueueCommands.execute(
+          scriptMutation("clear", queueSnapshot(protected)),
+          protected,
+          4,
+          loaded,
+        )
       assertNull(outcome.updatedQueue)
       assertTrue(outcome.response.contains("protected_queue"))
     }
-    val unready = ScriptQueueCommands.execute(
-      scriptMutation("clear", queueSnapshot(queue)),
-      queue, 4, null,
-    )
+    val unready =
+      ScriptQueueCommands.execute(
+        scriptMutation("clear", queueSnapshot(queue)),
+        queue,
+        4,
+        null,
+      )
     assertNull(unready.updatedQueue)
     assertTrue(unready.response.contains("not_ready"))
   }
@@ -152,11 +188,19 @@ class PlaybackStatePersistenceTest {
   @Test
   fun scriptQueueSnapshotIsPagedAndOmitsRawUrisAndHeaders() {
     val queue = scriptQueue()
-    val outcome = ScriptQueueCommands.execute(
-      """{"id":"page","action":"list","offset":1,"limit":2}""",
-      queue, 4, queue.currentItem!!.queueEntryId,
-    )
-    val snapshot = Json.parseToJsonElement(outcome.response).jsonObject.getValue("queue").jsonObject
+    val outcome =
+      ScriptQueueCommands.execute(
+        """{"id":"page","action":"list","offset":1,"limit":2}""",
+        queue,
+        4,
+        queue.currentItem!!.queueEntryId,
+      )
+    val snapshot =
+      Json
+        .parseToJsonElement(outcome.response)
+        .jsonObject
+        .getValue("queue")
+        .jsonObject
     assertEquals("3", snapshot.getValue("count").jsonPrimitive.content)
     assertEquals("1", snapshot.getValue("currentIndex").jsonPrimitive.content)
     assertEquals(2, snapshot.getValue("entries").jsonArray.size)
@@ -177,7 +221,14 @@ class PlaybackStatePersistenceTest {
     assertFalse(ScriptQueueCommands.matchesRequest(request, """{"id":"next","action":"list"}"""))
     val outcome =
       ScriptQueueCommands.execute(stripped, queue, 4, queue.currentItem!!.queueEntryId)
-    assertEquals("true", Json.parseToJsonElement(outcome.response).jsonObject.getValue("ok").jsonPrimitive.content)
+    assertEquals(
+      "true",
+      Json
+        .parseToJsonElement(outcome.response)
+        .jsonObject
+        .getValue("ok")
+        .jsonPrimitive.content,
+    )
   }
 
   @Test
@@ -185,21 +236,30 @@ class PlaybackStatePersistenceTest {
     val queue = scriptQueue()
     val loaded = queue.currentItem!!.queueEntryId
     val snapshot = queueSnapshot(queue)
-    val requests = listOf(
-      "not JSON",
-      """{"id":"bad-page","action":"list","limit":501}""",
-      scriptMutation("remove", snapshot, index = 0, entryId = queue.items[0].queueEntryId),
-      scriptMutation("remove", snapshot, index = 999),
-      scriptMutation("remove", snapshot, index = -1),
-      scriptMutation("remove", snapshot),
-      scriptMutation("clear", snapshot, index = 0),
-    )
+    val requests =
+      listOf(
+        "not JSON",
+        """{"id":"bad-page","action":"list","limit":501}""",
+        scriptMutation("remove", snapshot, index = 0, entryId = queue.items[0].queueEntryId),
+        scriptMutation("remove", snapshot, index = 999),
+        scriptMutation("remove", snapshot, index = -1),
+        scriptMutation("remove", snapshot),
+        scriptMutation("clear", snapshot, index = 0),
+      )
     for (request in requests) {
       val outcome = ScriptQueueCommands.execute(request, queue, 4, loaded)
       assertNull(outcome.updatedQueue)
-      assertEquals("false", Json.parseToJsonElement(outcome.response).jsonObject.getValue("ok").jsonPrimitive.content)
+      assertEquals(
+        "false",
+        Json
+          .parseToJsonElement(outcome.response)
+          .jsonObject
+          .getValue("ok")
+          .jsonPrimitive.content,
+      )
     }
   }
+
   @Test
   fun inactiveAudioShowsAValidatedLayoutOrChannelCount() {
     val track = TrackNode(1, "audio", title = "Hindi DDP 5.1 640Kbps", demuxChannels = "unknown6")
@@ -213,9 +273,13 @@ class PlaybackStatePersistenceTest {
 
   @Test
   fun alternateDubCanOutlastSelectedStreamsWithoutAdvancingOnPauseOrSeek() {
-    fun ended(position: Double = 2717.111, eof: Boolean = true, paused: Boolean = true,
-      seeking: Boolean = false, network: Boolean = false) =
-      isShortTrackEnd(2739.96, position, eof, paused, seeking, network)
+    fun ended(
+      position: Double = 2717.111,
+      eof: Boolean = true,
+      paused: Boolean = true,
+      seeking: Boolean = false,
+      network: Boolean = false,
+    ) = isShortTrackEnd(2739.96, position, eof, paused, seeking, network)
     assertTrue(ended())
     assertFalse(ended(eof = false))
     assertFalse(ended(paused = false))
@@ -289,70 +353,81 @@ class PlaybackStatePersistenceTest {
   }
 
   @Test
-  fun reopeningCompletedVideoWaitsForOlderSaveAndCompletion() = runBlocking {
-    withTimeout(5_000) {
-      val coordinator = PlaybackStateWriteCoordinator(this)
-      val partial = snapshot()
-      val completed = snapshot(true)
-      val olderWriteStarted = CompletableDeferred<Unit>()
-      val releaseOlderWrite = CompletableDeferred<Unit>()
-      var stored: PlaybackStateEntity? = null
+  fun reopeningCompletedVideoWaitsForOlderSaveAndCompletion() =
+    runBlocking {
+      withTimeout(5_000) {
+        val coordinator = PlaybackStateWriteCoordinator(this)
+        val partial = snapshot()
+        val completed = snapshot(true)
+        val olderWriteStarted = CompletableDeferred<Unit>()
+        val releaseOlderWrite = CompletableDeferred<Unit>()
+        var stored: PlaybackStateEntity? = null
 
-      coordinator.enqueue(partial) {
-        olderWriteStarted.complete(Unit)
-        releaseOlderWrite.await()
-        stored = PlaybackStatePersistence.buildEntity(stored, partial, true, 100)
-      }
-      olderWriteStarted.await()
-      coordinator.enqueue(completed) {
-        stored = PlaybackStatePersistence.buildEntity(stored, completed, true, 100)
-      }
+        coordinator.enqueue(partial) {
+          olderWriteStarted.complete(Unit)
+          releaseOlderWrite.await()
+          stored = PlaybackStatePersistence.buildEntity(stored, partial, true, 100)
+        }
+        olderWriteStarted.await()
+        coordinator.enqueue(completed) {
+          stored = PlaybackStatePersistence.buildEntity(stored, completed, true, 100)
+        }
 
-      // Start video B, then immediately reopen video A before its EOF save has committed.
-      val reopenedPosition = async(start = CoroutineStart.UNDISPATCHED) {
-        coordinator.awaitPending(completed.mediaIdentifier)
-        stored?.lastPosition
+        // Start video B, then immediately reopen video A before its EOF save has committed.
+        val reopenedPosition =
+          async(start = CoroutineStart.UNDISPATCHED) {
+            coordinator.awaitPending(completed.mediaIdentifier)
+            stored?.lastPosition
+          }
+        assertFalse(reopenedPosition.isCompleted)
+        releaseOlderWrite.complete(Unit)
+        assertEquals(0, reopenedPosition.await())
       }
-      assertFalse(reopenedPosition.isCompleted)
-      releaseOlderWrite.complete(Unit)
-      assertEquals(0, reopenedPosition.await())
     }
-  }
 
   @Test
-  fun delayedOlderCaptureCannotOverwriteCompletedVideoButFreshPlaybackCan() = runBlocking {
-    withTimeout(5_000) {
-      val coordinator = PlaybackStateWriteCoordinator(this)
-      val staleServiceCapture = snapshot()
-      val completed = snapshot(true)
-      var stored: PlaybackStateEntity? = null
+  fun delayedOlderCaptureCannotOverwriteCompletedVideoButFreshPlaybackCan() =
+    runBlocking {
+      withTimeout(5_000) {
+        val coordinator = PlaybackStateWriteCoordinator(this)
+        val staleServiceCapture = snapshot()
+        val completed = snapshot(true)
+        var stored: PlaybackStateEntity? = null
 
-      coordinator.enqueue(completed) {
-        stored = PlaybackStatePersistence.buildEntity(stored, completed, true, 100)
-      }?.join()
-      coordinator.enqueue(staleServiceCapture) {
-        stored = PlaybackStatePersistence.buildEntity(stored, staleServiceCapture, true, 100)
-      }?.join()
-      assertEquals(0, stored?.lastPosition)
+        coordinator
+          .enqueue(completed) {
+            stored = PlaybackStatePersistence.buildEntity(stored, completed, true, 100)
+          }?.join()
+        coordinator
+          .enqueue(staleServiceCapture) {
+            stored = PlaybackStatePersistence.buildEntity(stored, staleServiceCapture, true, 100)
+          }?.join()
+        assertEquals(0, stored?.lastPosition)
 
-      val newPlayback = snapshot().copy(currentPosition = 100)
-      coordinator.enqueue(newPlayback) {
-        stored = PlaybackStatePersistence.buildEntity(stored, newPlayback, true, 100)
-      }?.join()
-      assertEquals(100, stored?.lastPosition)
+        val newPlayback = snapshot().copy(currentPosition = 100)
+        coordinator
+          .enqueue(newPlayback) {
+            stored = PlaybackStatePersistence.buildEntity(stored, newPlayback, true, 100)
+          }?.join()
+        assertEquals(100, stored?.lastPosition)
+      }
     }
-  }
 }
 
 class HdrOutputOptionStateTest {
-  private class NativeOptions(initial: Map<String, String>) {
+  private class NativeOptions(
+    initial: Map<String, String>,
+  ) {
     val values = initial.toMutableMap()
     val owned = mutableSetOf<String>()
     val writes = mutableListOf<List<Pair<String, String>>>()
     var reads = 0
     var rejectWrites = false
 
-    fun apply(state: HdrOutputOptionState, desired: List<Pair<String, String>>) {
+    fun apply(
+      state: HdrOutputOptionState,
+      desired: List<Pair<String, String>>,
+    ) {
       state.apply(
         requested = desired,
         isOwned = owned::contains,
@@ -387,15 +462,16 @@ class HdrOutputOptionStateTest {
   @Test
   fun offLeavesNativeColorTargetsUntouched() {
     val state = HdrOutputOptionState()
-    val native = NativeOptions(
-      mapOf(
-        "hdr-compute-peak" to "no",
-        "hdr-reference-white" to "auto",
-        "target-peak" to "auto",
-        "target-colorspace-hint-mode" to "source",
-        "tone-mapping" to "auto",
-      ),
-    )
+    val native =
+      NativeOptions(
+        mapOf(
+          "hdr-compute-peak" to "no",
+          "hdr-reference-white" to "auto",
+          "target-peak" to "auto",
+          "target-colorspace-hint-mode" to "source",
+          "tone-mapping" to "auto",
+        ),
+      )
     native.applyMode(state, HdrScreenMode.OFF)
     assertEquals("no", native.values["hdr-compute-peak"])
     assertEquals("auto", native.values["hdr-reference-white"])
@@ -409,7 +485,14 @@ class HdrOutputOptionStateTest {
   @Test
   fun explicitLinearThenOffRestoresProfileAndCustomShaderOptions() {
     val state = HdrOutputOptionState()
-    val native = NativeOptions(mapOf("hdr-compute-peak" to "no", "glsl-shader-opts" to "custom=1", "target-trc" to "auto"))
+    val native =
+      NativeOptions(
+        mapOf(
+          "hdr-compute-peak" to "no",
+          "glsl-shader-opts" to "custom=1",
+          "target-trc" to "auto",
+        ),
+      )
     val original = native.values.toMap()
     native.applyMode(state, HdrScreenMode.LINEAR)
     assertEquals("yes", native.values["hdr-compute-peak"])
@@ -507,14 +590,22 @@ class HdrOutputOptionStateTest {
 }
 
 class HdrToysShaderStackTest {
-  private class Runtime(private val shaderList: String?) : MpvShaderRuntime {
+  private class Runtime(
+    private val shaderList: String?,
+  ) : MpvShaderRuntime {
     val commands = mutableListOf<List<String>>()
     val propertyWrites = mutableListOf<Pair<String, String>>()
+
     override fun command(vararg args: String) {
       commands += args.toList()
     }
+
     override fun getPropertyString(property: String): String? = shaderList
-    override fun setPropertyString(property: String, value: String) {
+
+    override fun setPropertyString(
+      property: String,
+      value: String,
+    ) {
       propertyWrites += property to value
     }
   }
@@ -549,15 +640,19 @@ class HdrToysShaderStackTest {
 // Dynamic crop regression tests by Nikitendo, Mpv-infinity PR #238, adapted for mpvRx.
 class NativeDynamicCropTest {
   private val detector = LetterboxDetector()
-  private fun frame(isLit: (Int, Int) -> Boolean) = IntArray(80 * 256) { i ->
-    if (isLit(i % 80, i / 80)) 0xff807050.toInt() else 0xff000000.toInt()
-  }
+
+  private fun frame(isLit: (Int, Int) -> Boolean) =
+    IntArray(80 * 256) { i ->
+      if (isLit(i % 80, i / 80)) 0xff807050.toInt() else 0xff000000.toInt()
+    }
 
   private val tracker = LetterboxTracker()
+
   private fun observe(frame: IntArray): Float {
     tracker.observe(detector.measure(frame))
     return tracker.scale(2400, 1440)
   }
+
   private val wide = frame { _, y -> y in 55..200 }
   private val mid = frame { _, y -> y in 32..223 }
   private val full = frame { _, _ -> true }
@@ -626,10 +721,13 @@ class NativeDynamicCropTest {
   }
 
   @Test fun cropDoesNotRunBeforeTheActiveLoadIsReady() {
-    val video = PlaybackSessionState(
-      phase = PlaybackPhase.READY, generation = 7L, activeGeneration = 7L,
-      currentItem = PlaybackItem("video", "content://movie"),
-    )
+    val video =
+      PlaybackSessionState(
+        phase = PlaybackPhase.READY,
+        generation = 7L,
+        activeGeneration = 7L,
+        currentItem = PlaybackItem("video", "content://movie"),
+      )
     assertTrue(video.readyForCrop)
     assertTrue(video.copy(phase = PlaybackPhase.BACKGROUND).readyForCrop)
     assertFalse(video.copy(phase = PlaybackPhase.LOADING).readyForCrop)
@@ -644,16 +742,18 @@ class NativeDynamicCropTest {
     var retries = 0
     var queued: Pair<Long, () -> Unit>? = null
     lateinit var reads: CropReadSchedule
-    reads = CropReadSchedule(
-      eligible = { zoom == 0f },
-      postAt = { deadline, action -> queued = deadline to action },
-      retry = {
-        assertTrue(reads.ready(now))
-        retries++
-        reads.started(now)
-        reads.failed(now, allowRetry = false)
-      },
-    )
+    reads =
+      CropReadSchedule(
+        eligible = { zoom == 0f },
+        postAt = { deadline, action -> queued = deadline to action },
+        retry = {
+          assertTrue(reads.ready(now))
+          retries++
+          reads.started(now)
+          reads.failed(now, allowRetry = false)
+        },
+      )
+
     fun failAndAdvance(beforeRetry: () -> Unit) {
       reads.reset()
       reads.started(now)
@@ -704,18 +804,20 @@ class NativeDynamicCropTest {
 
   // The upper edge is lit mainly on the right, the lower one has only
   // scattered dim objects. Equally spaced probes can miss the highlights.
-  private fun dimScene(inset: Int) = IntArray(80 * 256) { i ->
-    val x = i % 80
-    val y = i / 80
-    val level = when {
-      y < inset || y >= 256 - inset -> 0
-      y < inset + 12 -> if (x in 43..69) 50 else 2
-      y >= 244 - inset -> if (x in 2..4 || x in 37..40 || x in 67..68) 13 else 0
-      x < 16 || x >= 66 -> if (y % 3 == 0) 48 else 15
-      else -> 1
+  private fun dimScene(inset: Int) =
+    IntArray(80 * 256) { i ->
+      val x = i % 80
+      val y = i / 80
+      val level =
+        when {
+          y < inset || y >= 256 - inset -> 0
+          y < inset + 12 -> if (x in 43..69) 50 else 2
+          y >= 244 - inset -> if (x in 2..4 || x in 37..40 || x in 67..68) 13 else 0
+          x < 16 || x >= 66 -> if (y % 3 == 0) 48 else 15
+          else -> 1
+        }
+      0xff000000.toInt() or (0x10101 * level)
     }
-    0xff000000.toInt() or (0x10101 * level)
-  }
 
   @Test fun directNativeFindsDimBoundariesWithoutChangingMpvMeasurement() {
     for (inset in listOf(8, 10, 13, 14, 26, 32, 54, 66)) {
@@ -728,13 +830,21 @@ class NativeDynamicCropTest {
     assertNull(detector.measureDirect(dimScene(6)))
   }
 
-  private fun dimSideLights(inset: Int) = IntArray(80 * 256) { i ->
-    val x = i % 80
-    val y = i / 80
-    val lit = y in inset until 256 - inset && (x < 12 || x >= 68)
-    val level = if (!lit) 0 else if (y % 3 == 0) 48 else 15
-    0xff000000.toInt() or (0x10101 * level)
-  }
+  private fun dimSideLights(inset: Int) =
+    IntArray(80 * 256) { i ->
+      val x = i % 80
+      val y = i / 80
+      val lit = y in inset until 256 - inset && (x < 12 || x >= 68)
+      val level =
+        if (!lit) {
+          0
+        } else if (y % 3 == 0) {
+          48
+        } else {
+          15
+        }
+      0xff000000.toInt() or (0x10101 * level)
+    }
 
   @Test fun directNativeDoesNotLearnDimSideLightsAsBars() {
     for (inset in listOf(8, 13, 26)) {
@@ -764,9 +874,10 @@ class NativeDynamicCropTest {
 
   @Test fun directNativeAcceptsMiddleDetailAtEitherBoundaryAlone() {
     for (boundary in listOf(26..35, 220..229)) {
-      val bright = frame { x, y ->
-        y in 26..229 && (x < 20 || x >= 60 || (y in boundary && x in 35..39))
-      }
+      val bright =
+        frame { x, y ->
+          y in 26..229 && (x < 20 || x >= 60 || (y in boundary && x in 35..39))
+        }
       assertEquals(LetterboxDetector.Evidence(26, strong = true), detector.measureDirect(bright))
 
       val dim = dimSideLights(26)
@@ -779,6 +890,7 @@ class NativeDynamicCropTest {
   @Test fun directNativeReopensOnFirstDimFullFrameAndRecallsDimBars() {
     val direct = LetterboxTracker(directNative = true)
     val bars = checkNotNull(detector.measureDirect(dimScene(26)))
+
     fun zoom() = direct.scale(2400, 1440)
     repeat(2) {
       direct.observe(bars)
@@ -827,14 +939,20 @@ class NativeDynamicCropTest {
     assertEquals(256f / 204, direct.scale(2400, 1440), 0f)
   }
 
-  private fun dimFullFrame() = IntArray(80 * 256) { i ->
-    val x = i % 80
-    val y = i / 80
-    val level = if (y < 13 || y >= 243) {
-      if (x < 12 || x in 47..68) 15 else 2
-    } else if (x < 15 || x > 63) 48 else 1
-    0xff000000.toInt() or (0x10101 * level)
-  }
+  private fun dimFullFrame() =
+    IntArray(80 * 256) { i ->
+      val x = i % 80
+      val y = i / 80
+      val level =
+        if (y < 13 || y >= 243) {
+          if (x < 12 || x in 47..68) 15 else 2
+        } else if (x < 15 || x > 63) {
+          48
+        } else {
+          1
+        }
+      0xff000000.toInt() or (0x10101 * level)
+    }
 
   @Test fun directNativeRequiresDetailAtBothEdgesToOpenADimScene() {
     val dim = dimFullFrame()
@@ -894,18 +1012,18 @@ class NativeDynamicCropTest {
   }
 
   @Test fun ambiguousBordersNeverZoom() {
-    val cases = listOf(
-      frame { _, _ -> false },
-      frame { x, y -> x in 20..60 && y in 55..200 },
-      frame { x, y -> x in 25..55 && y in 50..205 && y % 15 < 5 },
-      frame { x, y -> (x * 7129 + y * 173) % 97 == 1 },
-      frame { _, y -> y in 10..215 },
-      frame { _, y -> y in 55..59 || y in 196..200 },
-    )
+    val cases =
+      listOf(
+        frame { _, _ -> false },
+        frame { x, y -> x in 20..60 && y in 55..200 },
+        frame { x, y -> x in 25..55 && y in 50..205 && y % 15 < 5 },
+        frame { x, y -> (x * 7129 + y * 173) % 97 == 1 },
+        frame { _, y -> y in 10..215 },
+        frame { _, y -> y in 55..59 || y in 196..200 },
+      )
     for (sample in cases) {
       assertNull(detector.measure(sample))
       assertNull(detector.measureDirect(sample))
     }
   }
-
 }

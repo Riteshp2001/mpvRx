@@ -135,7 +135,8 @@ class MPVView(
     val mediaCodecEmbed = decoderPreferences.mediaCodecEmbed.get()
     setTextureRendering(
       shouldUseTextureRendering(
-        liquidGlass = appearancePreferences.liquidGlassEnabled.get() && appearancePreferences.liquidGlassInVideoPlayer.get(),
+        liquidGlass =
+          appearancePreferences.liquidGlassEnabled.get() && appearancePreferences.liquidGlassInVideoPlayer.get(),
         hdrOutput = decoderPreferences.hdrScreenOutput.get(),
         liquidGlassInHdr = appearancePreferences.liquidGlassInHdr.get(),
         mediaCodecEmbed = mediaCodecEmbed,
@@ -1306,10 +1307,16 @@ class MPVView(
         if (target.vo == current.vo) return@withVideoOutput null
         if (MpvConfigOverridePolicy.isOwnedByMpvConf("vo") ||
           MpvConfigOverridePolicy.isOwnedByMpvConf("hwdec")
-        ) return@withVideoOutput false
-        val switched = PlaybackSession.switchEmbeddedOutput(
-          target.vo, target.gpuApi, target.gpuContext, preferredHwdecMode(target.gpuApi == "vulkan"),
-        )
+        ) {
+          return@withVideoOutput false
+        }
+        val switched =
+          PlaybackSession.switchEmbeddedOutput(
+            target.vo,
+            target.gpuApi,
+            target.gpuContext,
+            preferredHwdecMode(target.gpuApi == "vulkan"),
+          )
         if (switched) preparedInitInputs = null
         return@withVideoOutput switched
       }

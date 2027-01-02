@@ -101,7 +101,10 @@ object MpvAutoCompleteProvider {
   private fun valuesForOption(name: String): List<CompletionDef> {
     val documentation =
       MpvDocumentationRepository.state.value.entries
-        .firstOrNull { it.canInsertInEditor && it.kind == HelpEntryKind.OPTION && it.name.equals(name, ignoreCase = true) }
+        .firstOrNull {
+          it.canInsertInEditor && it.kind == HelpEntryKind.OPTION &&
+            it.name.equals(name, ignoreCase = true)
+        }
         ?: return emptyList()
     if (name.equals("slang", true) || name.equals("alang", true) || name.equals("vlang", true)) {
       return listOf(

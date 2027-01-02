@@ -566,7 +566,9 @@ internal fun rememberMpvAlbumArt(
               // mpv album art can be a multi-megapixel embedded cover; sample it down instead of
               // allocating the full decode (same bounds-first pattern as decodeRetrieverArtwork).
               val bounds =
-                android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory
+                  .Options()
+                  .apply { inJustDecodeBounds = true }
               android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
               if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                 null
@@ -1203,7 +1205,13 @@ private fun ImmersiveArtworkBackground(
           CoverArtCardImage(
             bitmap = previousBitmap,
             artworkUrl = previousArtworkUrl,
-            modifier = Modifier.artworkParallaxContent(prevOffset, viewportWidth, reducedMotion, parallaxFactor = 0.12f),
+            modifier =
+              Modifier.artworkParallaxContent(
+                prevOffset,
+                viewportWidth,
+                reducedMotion,
+                parallaxFactor = 0.12f,
+              ),
           )
         }
       }
@@ -1218,7 +1226,13 @@ private fun ImmersiveArtworkBackground(
           CoverArtCardImage(
             bitmap = nextBitmap,
             artworkUrl = nextArtworkUrl,
-            modifier = Modifier.artworkParallaxContent(nextOffset, viewportWidth, reducedMotion, parallaxFactor = 0.12f),
+            modifier =
+              Modifier.artworkParallaxContent(
+                nextOffset,
+                viewportWidth,
+                reducedMotion,
+                parallaxFactor = 0.12f,
+              ),
           )
         }
       }
@@ -1243,7 +1257,13 @@ private fun ImmersiveArtworkBackground(
           // inset the square cover on a plain backdrop, which left a small clip in a blank area.
           remoteMotionQuery = remoteMotionQuery.takeUnless { reducedMotion },
           isPlaying = isPlaying && !reducedMotion,
-          modifier = Modifier.artworkParallaxContent(currentOffset, viewportWidth, reducedMotion, parallaxFactor = 0.12f),
+          modifier =
+            Modifier.artworkParallaxContent(
+              currentOffset,
+              viewportWidth,
+              reducedMotion,
+              parallaxFactor = 0.12f,
+            ),
         )
       }
     }
@@ -1669,7 +1689,10 @@ fun AudioPlayerControls(
         val muted = palette.mutedSwatch?.rgb ?: dominant
         if (dominant == 0 && muted == 0) return@runCatching null
 
-        fun darkened(rgb: Int, maxLightness: Float): Color {
+        fun darkened(
+          rgb: Int,
+          maxLightness: Float,
+        ): Color {
           val hsl = FloatArray(3)
           ColorUtils.colorToHSL(rgb, hsl)
           if (hsl[2] > maxLightness) hsl[2] = maxLightness
@@ -1940,687 +1963,695 @@ fun AudioPlayerControls(
       LocalKyantPlayerBackdrop provides controlsBackdrop.takeIf { liquidGlassEnabled },
     ) {
       BoxWithConstraints(
-      modifier =
-        Modifier
-          .then(
-            sheetCollapseModifier(!isSheetOpen && !showInPlaceLyrics && !isLyricsFullscreen),
-          ).fillMaxSize()
-          .windowInsetsPadding(
-            if (!isPortrait && !useDualPane) {
-              WindowInsets(0, 0, 0, 0)
-            } else if (edgeToEdgeVisualizer) {
-              stableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-            } else {
-              stableInsets
-            },
-          ).padding(
-            horizontal =
-              if ((!isPortrait && !useDualPane) || edgeToEdgeVisualizer || flushInPlaceLyrics) {
-                0.dp
-              } else if (useDualPane) {
-                if (dualPaneLandscape) 24.dp else 16.dp
+        modifier =
+          Modifier
+            .then(
+              sheetCollapseModifier(!isSheetOpen && !showInPlaceLyrics && !isLyricsFullscreen),
+            ).fillMaxSize()
+            .windowInsetsPadding(
+              if (!isPortrait && !useDualPane) {
+                WindowInsets(0, 0, 0, 0)
+              } else if (edgeToEdgeVisualizer) {
+                stableInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
               } else {
-                16.dp
+                stableInsets
               },
-          ).padding(
-            top = if ((!isPortrait && !useDualPane) || edgeToEdgeVisualizer || flushInPlaceLyrics) 0.dp else 6.dp,
-            bottom = if (isPortrait || useDualPane) 12.dp else 0.dp,
-          ),
-    ) {
-      val availableHeight =
-        maxHeight -
-          with(LocalDensity.current) {
-            (stableInsets.getTop(this) + stableInsets.getBottom(this)).toDp()
-          }
-      val isCompactLandscape = !isPortrait && availableHeight < 480.dp
-      val isShortLandscape = !isPortrait && availableHeight < 320.dp
-      val audioHeaderSize =
-        if (isShortLandscape) {
-          28.dp
-        } else if (isCompactLandscape) {
-          36.dp
-        } else {
-          48.dp
-        }
-      val musicSeekable by PlaybackSession.propBoolean["seekable"].collectAsStateWithLifecycle()
-      val isLiveMedia by viewModel.isLiveMedia.collectAsStateWithLifecycle()
-      val bestPartDurationMs = if (currentDurSec.isFinite()) (currentDurSec * 1_000.0).toLong() else 0L
-      val canJumpToBestPart =
-        currentItem != null && !isLiveMedia &&
-          musicSeekable == true && bestPartDurationMs >= BEST_PART_MIN_DURATION_MS &&
-          (playbackState.phase == PlaybackPhase.READY || playbackState.phase == PlaybackPhase.BACKGROUND) &&
-          (abLoopA == null || abLoopB == null)
-      val headerBar = @Composable {
-        Box(modifier = Modifier.fillMaxWidth()) {
-          val headerNavIcon =
-            if (showInPlaceLyrics || isLyricsFullscreen) {
-              Icons.RoundedFilled.ArrowBack
-            } else {
-              Icons.RoundedFilled.ExpandMore
+            ).padding(
+              horizontal =
+                if ((!isPortrait && !useDualPane) || edgeToEdgeVisualizer || flushInPlaceLyrics) {
+                  0.dp
+                } else if (useDualPane) {
+                  if (dualPaneLandscape) 24.dp else 16.dp
+                } else {
+                  16.dp
+                },
+            ).padding(
+              top = if ((!isPortrait && !useDualPane) || edgeToEdgeVisualizer || flushInPlaceLyrics) 0.dp else 6.dp,
+              bottom = if (isPortrait || useDualPane) 12.dp else 0.dp,
+            ),
+      ) {
+        val availableHeight =
+          maxHeight -
+            with(LocalDensity.current) {
+              (stableInsets.getTop(this) + stableInsets.getBottom(this)).toDp()
             }
-          val headerNavLabel =
-            stringResource(
-              if (showInPlaceLyrics || isLyricsFullscreen) {
-                R.string.back
-              } else {
-                R.string.ui_close
-              },
-            )
-          val headerNavClick = {
-            if (isLyricsFullscreen) {
-              isLyricsFullscreen = false
-            } else if (showInPlaceLyrics) {
-              showInPlaceLyrics = false
-            } else {
-              onBackPress()
-            }
-          }
-          val headerTint =
-            if (showImmersiveArtwork || edgeToEdgeVisualizer) {
-              immersiveHeaderContentColor
-            } else {
-              MaterialTheme.colorScheme.onSurface
-            }
-          if (liquidGlassEnabled) {
-            LiquidIconButton(
-              icon = headerNavIcon,
-              onClick = headerNavClick,
-              title = headerNavLabel,
-              tint = headerTint,
-              surfaceColor = liquidGlassTint(),
-              size = audioHeaderSize,
-              iconSize = if (showInPlaceLyrics || isLyricsFullscreen) 26.dp else 30.dp,
-              modifier = Modifier.align(Alignment.CenterStart),
-            )
+        val isCompactLandscape = !isPortrait && availableHeight < 480.dp
+        val isShortLandscape = !isPortrait && availableHeight < 320.dp
+        val audioHeaderSize =
+          if (isShortLandscape) {
+            28.dp
+          } else if (isCompactLandscape) {
+            36.dp
           } else {
-            ReactiveIconButton(
-              onClick = headerNavClick,
-              modifier = Modifier.align(Alignment.CenterStart).size(audioHeaderSize),
-            ) {
-              Icon(
-                imageVector = headerNavIcon,
-                contentDescription = headerNavLabel,
-                tint = headerTint,
-                modifier = Modifier.size(if (showInPlaceLyrics || isLyricsFullscreen) 28.dp else 32.dp),
-              )
-            }
+            48.dp
           }
-
-          val headerTextColor =
-            if (showImmersiveArtwork || edgeToEdgeVisualizer) {
-              immersiveHeaderContentColor.copy(alpha = 0.92f)
-            } else {
-              MaterialTheme.colorScheme.onSurfaceVariant
-            }
-          val headerTextModifier = Modifier.align(Alignment.Center).padding(horizontal = audioHeaderSize + 4.dp)
-          if (isCompactLandscape && audioFormatInfo != null && audioFormatInfo.codecBadge.asset != null) {
-            Row(
-              modifier = headerTextModifier.clickable { onOpenSheet(Sheets.AudioProperties) },
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-              FormatBadge(
-                badge = audioFormatInfo.codecBadge,
-                logoHeight = 14.dp,
-                foreground = headerTextColor,
-                darkBackground =
-                  if (showImmersiveArtwork || edgeToEdgeVisualizer) {
-                    immersiveHeaderContentColor.luminance() >= 0.45f
-                  } else {
-                    MaterialTheme.colorScheme.surface.luminance() < 0.45f
-                  },
+        val musicSeekable by PlaybackSession.propBoolean["seekable"].collectAsStateWithLifecycle()
+        val isLiveMedia by viewModel.isLiveMedia.collectAsStateWithLifecycle()
+        val bestPartDurationMs = if (currentDurSec.isFinite()) (currentDurSec * 1_000.0).toLong() else 0L
+        val canJumpToBestPart =
+          currentItem != null && !isLiveMedia &&
+            musicSeekable == true && bestPartDurationMs >= BEST_PART_MIN_DURATION_MS &&
+            (playbackState.phase == PlaybackPhase.READY || playbackState.phase == PlaybackPhase.BACKGROUND) &&
+            (abLoopA == null || abLoopB == null)
+        val headerBar = @Composable {
+          Box(modifier = Modifier.fillMaxWidth()) {
+            val headerNavIcon =
+              if (showInPlaceLyrics || isLyricsFullscreen) {
+                Icons.RoundedFilled.ArrowBack
+              } else {
+                Icons.RoundedFilled.ExpandMore
+              }
+            val headerNavLabel =
+              stringResource(
+                if (showInPlaceLyrics || isLyricsFullscreen) {
+                  R.string.back
+                } else {
+                  R.string.ui_close
+                },
               )
-              if (audioFormatInfo.quality != AudioQuality.Unknown) {
-                Text(
-                  text = "· $qualityLabel",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = headerTextColor,
-                  letterSpacing = 1.5.sp,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
+            val headerNavClick = {
+              if (isLyricsFullscreen) {
+                isLyricsFullscreen = false
+              } else if (showInPlaceLyrics) {
+                showInPlaceLyrics = false
+              } else {
+                onBackPress()
               }
             }
-          } else {
-            Text(
-              text =
-                if (isCompactLandscape && audioFormatInfo != null) {
-                  "${audioFormatInfo.codecLabel} · $qualityLabel"
-                } else {
-                  stringResource(R.string.ui_now_playing)
-                },
-              style = MaterialTheme.typography.labelSmall,
-              color = headerTextColor,
-              letterSpacing = 2.sp,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier =
-                headerTextModifier.clickable(enabled = isCompactLandscape && audioFormatInfo != null) {
-                  onOpenSheet(Sheets.AudioProperties)
-                },
-            )
-          }
-
-          Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
+            val headerTint =
+              if (showImmersiveArtwork || edgeToEdgeVisualizer) {
+                immersiveHeaderContentColor
+              } else {
+                MaterialTheme.colorScheme.onSurface
+              }
             if (liquidGlassEnabled) {
               LiquidIconButton(
-                icon = Icons.RoundedFilled.Info,
-                onClick = { onOpenSheet(Sheets.MediaInfo) },
-                onLongClick = { if (!isShortLandscape) onOpenSheet(Sheets.AudioProperties) },
-                title = stringResource(R.string.ui_media_info),
+                icon = headerNavIcon,
+                onClick = headerNavClick,
+                title = headerNavLabel,
                 tint = headerTint,
                 surfaceColor = liquidGlassTint(),
                 size = audioHeaderSize,
-                iconSize = 24.dp,
+                iconSize = if (showInPlaceLyrics || isLyricsFullscreen) 26.dp else 30.dp,
+                modifier = Modifier.align(Alignment.CenterStart),
               )
             } else {
               ReactiveIconButton(
-                onClick = { onOpenSheet(Sheets.MediaInfo) },
-                onLongClick = if (isShortLandscape) null else ({ onOpenSheet(Sheets.AudioProperties) }),
-                onLongClickLabel = stringResource(R.string.audio_information_title),
-                modifier = Modifier.size(audioHeaderSize),
+                onClick = headerNavClick,
+                modifier = Modifier.align(Alignment.CenterStart).size(audioHeaderSize),
               ) {
                 Icon(
-                  imageVector = Icons.RoundedFilled.Info,
-                  contentDescription = stringResource(R.string.ui_media_info),
+                  imageVector = headerNavIcon,
+                  contentDescription = headerNavLabel,
                   tint = headerTint,
-                  modifier = Modifier.size(28.dp),
+                  modifier = Modifier.size(if (showInPlaceLyrics || isLyricsFullscreen) 28.dp else 32.dp),
                 )
+              }
+            }
+
+            val headerTextColor =
+              if (showImmersiveArtwork || edgeToEdgeVisualizer) {
+                immersiveHeaderContentColor.copy(alpha = 0.92f)
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+              }
+            val headerTextModifier = Modifier.align(Alignment.Center).padding(horizontal = audioHeaderSize + 4.dp)
+            if (isCompactLandscape && audioFormatInfo != null && audioFormatInfo.codecBadge.asset != null) {
+              Row(
+                modifier = headerTextModifier.clickable { onOpenSheet(Sheets.AudioProperties) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+              ) {
+                FormatBadge(
+                  badge = audioFormatInfo.codecBadge,
+                  logoHeight = 14.dp,
+                  foreground = headerTextColor,
+                  darkBackground =
+                    if (showImmersiveArtwork || edgeToEdgeVisualizer) {
+                      immersiveHeaderContentColor.luminance() >= 0.45f
+                    } else {
+                      MaterialTheme.colorScheme.surface.luminance() < 0.45f
+                    },
+                )
+                if (audioFormatInfo.quality != AudioQuality.Unknown) {
+                  Text(
+                    text = "· $qualityLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = headerTextColor,
+                    letterSpacing = 1.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            } else {
+              Text(
+                text =
+                  if (isCompactLandscape && audioFormatInfo != null) {
+                    "${audioFormatInfo.codecLabel} · $qualityLabel"
+                  } else {
+                    stringResource(R.string.ui_now_playing)
+                  },
+                style = MaterialTheme.typography.labelSmall,
+                color = headerTextColor,
+                letterSpacing = 2.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                  headerTextModifier.clickable(enabled = isCompactLandscape && audioFormatInfo != null) {
+                    onOpenSheet(Sheets.AudioProperties)
+                  },
+              )
+            }
+
+            Row(
+              modifier = Modifier.align(Alignment.CenterEnd),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (liquidGlassEnabled) {
+                LiquidIconButton(
+                  icon = Icons.RoundedFilled.Info,
+                  onClick = { onOpenSheet(Sheets.MediaInfo) },
+                  onLongClick = { if (!isShortLandscape) onOpenSheet(Sheets.AudioProperties) },
+                  title = stringResource(R.string.ui_media_info),
+                  tint = headerTint,
+                  surfaceColor = liquidGlassTint(),
+                  size = audioHeaderSize,
+                  iconSize = 24.dp,
+                )
+              } else {
+                ReactiveIconButton(
+                  onClick = { onOpenSheet(Sheets.MediaInfo) },
+                  onLongClick = if (isShortLandscape) null else ({ onOpenSheet(Sheets.AudioProperties) }),
+                  onLongClickLabel = stringResource(R.string.audio_information_title),
+                  modifier = Modifier.size(audioHeaderSize),
+                ) {
+                  Icon(
+                    imageVector = Icons.RoundedFilled.Info,
+                    contentDescription = stringResource(R.string.ui_media_info),
+                    tint = headerTint,
+                    modifier = Modifier.size(28.dp),
+                  )
+                }
               }
             }
           }
         }
-      }
 
-      @OptIn(ExperimentalFoundationApi::class)
-      val centerVisualizerView = @Composable { visualizerModifier: Modifier ->
-        BoxWithConstraints(
-          modifier =
-            visualizerModifier
-              .then(if (showVisualizer) Modifier else Modifier.clipToBounds())
-              .then(
-                if (showVisualizer || (showInPlaceLyrics && !isPhoneLandscape)) {
-                  Modifier
-                } else {
-                  Modifier.audioPlaybackGestures(
-                    viewModel,
-                    onTap = resetInactivityTimer,
-                    onHold = { onOpenSheet(Sheets.VisualizerStyle) },
-                    enablePlaybackDoubleTap = false,
-                  )
-                },
-              ),
-          contentAlignment = Alignment.Center,
-        ) {
-          val containerWidthPx = constraints.maxWidth.toFloat()
-
-          if (showInPlaceLyrics && !useDualPane && !isPhoneLandscape) {
-            app.gyrolet.mpvrx.ui.player.controls.components.LyricsView(
-              viewModel = viewModel,
-              modifier = Modifier.fillMaxSize(),
-              isLyricsFullscreen = isLyricsFullscreen,
-              onTap = resetInactivityTimer,
-              onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
-              onToggleLyricsFullscreen = { isLyricsFullscreen = !isLyricsFullscreen },
-            )
-          } else {
-            AnimatedContent(
-              targetState = showVisualizer,
-              contentAlignment = Alignment.Center,
-              transitionSpec = {
-                val contentTransform =
-                  if (targetState) {
-                    (
-                      fadeIn(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
-                        scaleIn(animationSpec = tween(350, easing = FastOutSlowInEasing), initialScale = 0.90f)
-                    ).togetherWith(
-                      fadeOut(animationSpec = tween(280)) +
-                        scaleOut(animationSpec = tween(280), targetScale = 1.06f),
-                    )
-                  } else {
-                    (
-                      fadeIn(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
-                        scaleIn(animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f), initialScale = 0.88f)
-                    ).togetherWith(
-                      fadeOut(animationSpec = tween(280)) +
-                        scaleOut(animationSpec = tween(280), targetScale = 1.06f),
-                    )
-                  }
-                contentTransform.using(SizeTransform(clip = false))
-              },
-              label = "visualizer_toggle",
-              modifier = Modifier.fillMaxSize(),
-            ) { isVisualizerActive ->
-              if (isVisualizerActive) {
-                AudioVisualizerViewport(
-                  viewModel = viewModel,
-                  style = audioVisualizerStyle,
-                  palette = visualizerPalette,
-                  isPlaying = isPlaying,
-                  isSheetOpen = isSheetOpen,
-                  features = visualizerFeatures,
-                  onClick = viewModel::toggleAudioVisualizer,
-                  onLongClick = { onOpenSheet(Sheets.VisualizerStyle) },
-                  modifier = Modifier.fillMaxSize(),
-                  landscape = !isPortrait && !useDualPane,
-                )
-              } else {
-                val coverShape =
-                  if (isPortrait ||
-                    useDualPane
-                  ) {
-                    RoundedCornerShape(32.dp)
-                  } else {
-                    androidx.compose.ui.graphics.RectangleShape
-                  }
-                // Pinched in, a cover takes its own shape instead of being cropped to fill the card.
-                val coverSize = { cover: Bitmap? ->
-                  Modifier.artworkShape(
-                    progress = { fullArtworkProgress.value },
-                    ratio = cover.artworkRatio(),
-                    square = isPortrait || useDualPane,
-                    heightFirst = dualPaneLandscape,
-                  )
-                }
-                val fitCover = isAudiobook || (fullArtworkSettled && !showImmersiveArtwork)
-                val coverScale = if (fitCover) ContentScale.Fit else ContentScale.Crop
-                val coverTopShade =
-                  if (isPortrait) Modifier.artworkHeaderVignette(immersiveSurfaceColor, 120.dp) else Modifier
-                val density = LocalDensity.current
-                val gap = with(density) { 24.dp.toPx() }
-                val swipeWidth = if (showImmersiveArtwork) immersiveViewportWidthPx else containerWidthPx
-                val stride = if (showImmersiveArtwork) swipeWidth else swipeWidth + gap
-                val swipeAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
-                  if (AppMotion.playerReducedMotion()) {
-                    tween(durationMillis = 0)
-                  } else {
-                    spring(
-                      stiffness = Spring.StiffnessMediumLow,
-                      dampingRatio = if (showImmersiveArtwork) 1f else 0.85f,
-                    )
-                  }
-
-                Box(
-                  modifier =
+        @OptIn(ExperimentalFoundationApi::class)
+        val centerVisualizerView = @Composable { visualizerModifier: Modifier ->
+          BoxWithConstraints(
+            modifier =
+              visualizerModifier
+                .then(if (showVisualizer) Modifier else Modifier.clipToBounds())
+                .then(
+                  if (showVisualizer || (showInPlaceLyrics && !isPhoneLandscape)) {
                     Modifier
-                      .fillMaxHeight()
-                      .fillMaxWidth(
-                        if (useDualPane) {
-                          (if (dualPanePortrait) 0.92f else 0.88f)
-                        } else if (isPortrait) {
-                          0.88f
-                        } else {
-                          1f
-                        },
-                      ).then(
-                        if (!showImmersiveArtwork && hasArtwork) landscapeTopShade else Modifier,
-                      ).pointerInput(
-                        viewModel,
-                        showVisualizer,
-                        stride,
-                        showImmersiveArtwork,
-                        isAudiobook,
-                        isPortrait,
-                        containerWidthPx,
-                        swipeArtworkToSeek,
-                        swipeSeekSensitivity,
-                      ) {
-                        if (showVisualizer || isAudiobook || swipeWidth <= 0f) return@pointerInput
-                        if (swipeArtworkToSeek) {
-                          var seekTarget = 0f
-                          try {
-                            detectHorizontalDragGestures(
-                              onDragStart = {
-                                if (viewModel.preciseDuration.value > 0f) {
-                                  seekTarget = viewModel.precisePosition.value.coerceAtLeast(0f)
-                                  swipeSeekStart = seekTarget
-                                }
-                              },
-                              onDragEnd = {
-                                if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
-                                swipeSeekStart = null
-                              },
-                              onDragCancel = {
-                                if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
-                                swipeSeekStart = null
-                              },
-                              onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                if (swipeSeekStart != null) {
-                                  seekTarget = (seekTarget + dragAmount * swipeSeekSensitivity).coerceAtLeast(0f)
-                                  viewModel.gestureSeekTo(seekTarget)
-                                }
-                              },
-                            )
-                          } finally {
-                            if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
-                            swipeSeekStart = null
-                          }
-                          return@pointerInput
-                        }
-                        val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                        val flingVelocityThreshold = 1000f
-                        // Axis-locked: a mostly vertical drag (swipe down to minimise) must not
-                        // be read as a track change just because it leans a little sideways.
-                        detectAxisLockedHorizontalDragGestures(
-                          onDragStart = {
-                            velocityTracker.resetTracking()
-                            dragOffsetX.floatValue = animatableOffsetX.value
-                            coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                              animatableOffsetX.stop()
-                            }
+                  } else {
+                    Modifier.audioPlaybackGestures(
+                      viewModel,
+                      onTap = resetInactivityTimer,
+                      onHold = { onOpenSheet(Sheets.VisualizerStyle) },
+                      enablePlaybackDoubleTap = false,
+                    )
+                  },
+                ),
+            contentAlignment = Alignment.Center,
+          ) {
+            val containerWidthPx = constraints.maxWidth.toFloat()
+
+            if (showInPlaceLyrics && !useDualPane && !isPhoneLandscape) {
+              app.gyrolet.mpvrx.ui.player.controls.components.LyricsView(
+                viewModel = viewModel,
+                modifier = Modifier.fillMaxSize(),
+                isLyricsFullscreen = isLyricsFullscreen,
+                onTap = resetInactivityTimer,
+                onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
+                onToggleLyricsFullscreen = { isLyricsFullscreen = !isLyricsFullscreen },
+              )
+            } else {
+              AnimatedContent(
+                targetState = showVisualizer,
+                contentAlignment = Alignment.Center,
+                transitionSpec = {
+                  val contentTransform =
+                    if (targetState) {
+                      (
+                        fadeIn(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
+                          scaleIn(animationSpec = tween(350, easing = FastOutSlowInEasing), initialScale = 0.90f)
+                      ).togetherWith(
+                        fadeOut(animationSpec = tween(280)) +
+                          scaleOut(animationSpec = tween(280), targetScale = 1.06f),
+                      )
+                    } else {
+                      (
+                        fadeIn(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
+                          scaleIn(animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f), initialScale = 0.88f)
+                      ).togetherWith(
+                        fadeOut(animationSpec = tween(280)) +
+                          scaleOut(animationSpec = tween(280), targetScale = 1.06f),
+                      )
+                    }
+                  contentTransform.using(SizeTransform(clip = false))
+                },
+                label = "visualizer_toggle",
+                modifier = Modifier.fillMaxSize(),
+              ) { isVisualizerActive ->
+                if (isVisualizerActive) {
+                  AudioVisualizerViewport(
+                    viewModel = viewModel,
+                    style = audioVisualizerStyle,
+                    palette = visualizerPalette,
+                    isPlaying = isPlaying,
+                    isSheetOpen = isSheetOpen,
+                    features = visualizerFeatures,
+                    onClick = viewModel::toggleAudioVisualizer,
+                    onLongClick = { onOpenSheet(Sheets.VisualizerStyle) },
+                    modifier = Modifier.fillMaxSize(),
+                    landscape = !isPortrait && !useDualPane,
+                  )
+                } else {
+                  val coverShape =
+                    if (isPortrait ||
+                      useDualPane
+                    ) {
+                      RoundedCornerShape(32.dp)
+                    } else {
+                      androidx.compose.ui.graphics.RectangleShape
+                    }
+                  // Pinched in, a cover takes its own shape instead of being cropped to fill the card.
+                  val coverSize = { cover: Bitmap? ->
+                    Modifier.artworkShape(
+                      progress = { fullArtworkProgress.value },
+                      ratio = cover.artworkRatio(),
+                      square = isPortrait || useDualPane,
+                      heightFirst = dualPaneLandscape,
+                    )
+                  }
+                  val fitCover = isAudiobook || (fullArtworkSettled && !showImmersiveArtwork)
+                  val coverScale = if (fitCover) ContentScale.Fit else ContentScale.Crop
+                  val coverTopShade =
+                    if (isPortrait) Modifier.artworkHeaderVignette(immersiveSurfaceColor, 120.dp) else Modifier
+                  val density = LocalDensity.current
+                  val gap = with(density) { 24.dp.toPx() }
+                  val swipeWidth = if (showImmersiveArtwork) immersiveViewportWidthPx else containerWidthPx
+                  val stride = if (showImmersiveArtwork) swipeWidth else swipeWidth + gap
+                  val swipeAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+                    if (AppMotion.playerReducedMotion()) {
+                      tween(durationMillis = 0)
+                    } else {
+                      spring(
+                        stiffness = Spring.StiffnessMediumLow,
+                        dampingRatio = if (showImmersiveArtwork) 1f else 0.85f,
+                      )
+                    }
+
+                  Box(
+                    modifier =
+                      Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(
+                          if (useDualPane) {
+                            (if (dualPanePortrait) 0.92f else 0.88f)
+                          } else if (isPortrait) {
+                            0.88f
+                          } else {
+                            1f
                           },
-                          onDragEnd = {
-                            val threshold =
-                              (if (showImmersiveArtwork && !isPortrait) containerWidthPx else swipeWidth) * 0.3f
-                            val dragVal = currentSwipeOffset()
-                            val velocityX = velocityTracker.calculateVelocity().x
-                            // +1 next, -1 previous, 0 back to rest.
-                            val direction =
-                              when {
-                                (dragVal < -threshold || (dragVal < 0f && velocityX < -flingVelocityThreshold)) &&
-                                  latestNextItem != null -> 1
-                                (dragVal > threshold || (dragVal > 0f && velocityX > flingVelocityThreshold)) &&
-                                  latestPrevItem != null -> -1
-                                else -> 0
-                              }
-                            if (direction == 0) {
-                              coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                                animatableOffsetX.snapTo(dragVal)
-                                dragOffsetX.floatValue = Float.NaN
-                                animatableOffsetX.animateTo(
-                                  targetValue = 0f,
-                                  animationSpec = swipeAnimationSpec,
-                                  initialVelocity = velocityX,
-                                )
-                              }
-                            } else {
-                              haptic.pickup()
-                              // The track changes the moment the card is let go. It used to change only
-                              // once the slide had settled, and the next swipe stopped that slide and
-                              // with it the change, leaving the player stuck on the old track.
-                              val token = swipeHandoff.begin(latestAlbumArt)
-                              activeCoverOverride = if (direction > 0) swipeNextCoverBitmap else swipePrevCoverBitmap
-                              coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                                try {
-                                  // The card that came in is the current one now; it slides home from
-                                  // where it was let go instead of jumping.
-                                  animatableOffsetX.snapTo(dragVal + direction * stride)
-                                  dragOffsetX.floatValue = Float.NaN
-                                  if (direction > 0) {
-                                    if (viewModel.hasPlaylistSupport()) {
-                                      viewModel.playNext()
-                                    } else {
-                                      val _ = runCatching { PlaybackSession.command("playlist-next") }
-                                    }
-                                  } else {
-                                    if (viewModel.hasPlaylistSupport()) {
-                                      viewModel.playPrevious()
-                                    } else {
-                                      val _ = runCatching { PlaybackSession.command("playlist-prev") }
-                                    }
+                        ).then(
+                          if (!showImmersiveArtwork && hasArtwork) landscapeTopShade else Modifier,
+                        ).pointerInput(
+                          viewModel,
+                          showVisualizer,
+                          stride,
+                          showImmersiveArtwork,
+                          isAudiobook,
+                          isPortrait,
+                          containerWidthPx,
+                          swipeArtworkToSeek,
+                          swipeSeekSensitivity,
+                        ) {
+                          if (showVisualizer || isAudiobook || swipeWidth <= 0f) return@pointerInput
+                          if (swipeArtworkToSeek) {
+                            var seekTarget = 0f
+                            try {
+                              detectHorizontalDragGestures(
+                                onDragStart = {
+                                  if (viewModel.preciseDuration.value > 0f) {
+                                    seekTarget = viewModel.precisePosition.value.coerceAtLeast(0f)
+                                    swipeSeekStart = seekTarget
                                   }
+                                },
+                                onDragEnd = {
+                                  if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
+                                  swipeSeekStart = null
+                                },
+                                onDragCancel = {
+                                  if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
+                                  swipeSeekStart = null
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                  change.consume()
+                                  if (swipeSeekStart != null) {
+                                    seekTarget = (seekTarget + dragAmount * swipeSeekSensitivity).coerceAtLeast(0f)
+                                    viewModel.gestureSeekTo(seekTarget)
+                                  }
+                                },
+                              )
+                            } finally {
+                              if (swipeSeekStart != null) viewModel.finishGestureSeek(seekTarget)
+                              swipeSeekStart = null
+                            }
+                            return@pointerInput
+                          }
+                          val velocityTracker =
+                            androidx.compose.ui.input.pointer.util
+                              .VelocityTracker()
+                          val flingVelocityThreshold = 1000f
+                          // Axis-locked: a mostly vertical drag (swipe down to minimise) must not
+                          // be read as a track change just because it leans a little sideways.
+                          detectAxisLockedHorizontalDragGestures(
+                            onDragStart = {
+                              velocityTracker.resetTracking()
+                              dragOffsetX.floatValue = animatableOffsetX.value
+                              coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                animatableOffsetX.stop()
+                              }
+                            },
+                            onDragEnd = {
+                              val threshold =
+                                (if (showImmersiveArtwork && !isPortrait) containerWidthPx else swipeWidth) * 0.3f
+                              val dragVal = currentSwipeOffset()
+                              val velocityX = velocityTracker.calculateVelocity().x
+                              // +1 next, -1 previous, 0 back to rest.
+                              val direction =
+                                when {
+                                  (dragVal < -threshold || (dragVal < 0f && velocityX < -flingVelocityThreshold)) &&
+                                    latestNextItem != null -> 1
+                                  (dragVal > threshold || (dragVal > 0f && velocityX > flingVelocityThreshold)) &&
+                                    latestPrevItem != null -> -1
+                                  else -> 0
+                                }
+                              if (direction == 0) {
+                                coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                  animatableOffsetX.snapTo(dragVal)
+                                  dragOffsetX.floatValue = Float.NaN
                                   animatableOffsetX.animateTo(
                                     targetValue = 0f,
                                     animationSpec = swipeAnimationSpec,
                                     initialVelocity = velocityX,
                                   )
-                                } finally {
-                                  val outgoing = swipeHandoff.outgoingArtwork
-                                  if (swipeHandoff.end(token) &&
-                                    ((latestAlbumArt != null && latestAlbumArt !== outgoing) ||
-                                      (latestAlbumArt == null && currentAudioPresentation != null))
-                                  ) {
-                                    activeCoverOverride = null
+                                }
+                              } else {
+                                haptic.pickup()
+                                // The track changes the moment the card is let go. It used to change only
+                                // once the slide had settled, and the next swipe stopped that slide and
+                                // with it the change, leaving the player stuck on the old track.
+                                val token = swipeHandoff.begin(latestAlbumArt)
+                                activeCoverOverride = if (direction > 0) swipeNextCoverBitmap else swipePrevCoverBitmap
+                                coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                  try {
+                                    // The card that came in is the current one now; it slides home from
+                                    // where it was let go instead of jumping.
+                                    animatableOffsetX.snapTo(dragVal + direction * stride)
+                                    dragOffsetX.floatValue = Float.NaN
+                                    if (direction > 0) {
+                                      if (viewModel.hasPlaylistSupport()) {
+                                        viewModel.playNext()
+                                      } else {
+                                        val _ = runCatching { PlaybackSession.command("playlist-next") }
+                                      }
+                                    } else {
+                                      if (viewModel.hasPlaylistSupport()) {
+                                        viewModel.playPrevious()
+                                      } else {
+                                        val _ = runCatching { PlaybackSession.command("playlist-prev") }
+                                      }
+                                    }
+                                    animatableOffsetX.animateTo(
+                                      targetValue = 0f,
+                                      animationSpec = swipeAnimationSpec,
+                                      initialVelocity = velocityX,
+                                    )
+                                  } finally {
+                                    val outgoing = swipeHandoff.outgoingArtwork
+                                    if (swipeHandoff.end(token) &&
+                                      (
+                                        (latestAlbumArt != null && latestAlbumArt !== outgoing) ||
+                                          (latestAlbumArt == null && currentAudioPresentation != null)
+                                      )
+                                    ) {
+                                      activeCoverOverride = null
+                                    }
                                   }
                                 }
                               }
-                            }
-                          },
-                          onDragCancel = {
-                            val dragVal = currentSwipeOffset()
-                            coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                              animatableOffsetX.snapTo(dragVal)
-                              dragOffsetX.floatValue = Float.NaN
-                              animatableOffsetX.animateTo(0f, swipeAnimationSpec)
-                            }
-                          },
-                          onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            velocityTracker.addPosition(change.uptimeMillis, change.position)
-                            val target = currentSwipeOffset() + dragAmount
-                            dragOffsetX.floatValue =
-                              if (showImmersiveArtwork) {
-                                target.coerceIn(
-                                  if (latestNextItem != null) -stride else 0f,
-                                  if (latestPrevItem != null) stride else 0f,
-                                )
-                              } else {
-                                target
+                            },
+                            onDragCancel = {
+                              val dragVal = currentSwipeOffset()
+                              coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                animatableOffsetX.snapTo(dragVal)
+                                dragOffsetX.floatValue = Float.NaN
+                                animatableOffsetX.animateTo(0f, swipeAnimationSpec)
                               }
-                          },
-                        )
-                      }.pointerInput(
-                        viewModel,
-                        tapArtworkSideToSeek,
-                        showVisualizer,
-                        isAudiobook,
-                        doubleTapSeekAreaWidth,
-                      ) {
-                        if (!tapArtworkSideToSeek || showVisualizer || isAudiobook || size.width <= 0) {
-                          return@pointerInput
-                        }
-                        // A tap must lose to the slide detector above: anything that moves past
-                        // the touch slop (or is held into a long press) is left unconsumed for it,
-                        // which either changes the song or swipe-seeks. Only a quick release
-                        // inside the slop seeks, by the gesture tap-seek duration, on the same
-                        // side areas the video player's tap gestures use.
-                        awaitEachGesture {
-                          val down = awaitFirstDown(requireUnconsumed = true)
-                          val areaFraction = (doubleTapSeekAreaWidth / 100f).coerceIn(0.01f, 0.5f)
-                          val isLeftSide = down.position.x < size.width * areaFraction
-                          val isRightSide = down.position.x > size.width * (1f - areaFraction)
-                          if (!isLeftSide && !isRightSide) return@awaitEachGesture
-                          var releasedAsTap = false
-                          while (true) {
-                            val event = awaitPointerEvent()
-                            val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (event.changes.count { it.pressed } > 1) break
-                            if ((pointer.position - down.position).getDistance() >
-                              viewConfiguration.touchSlop
-                            ) {
-                              break
-                            }
-                            if (!pointer.pressed) {
-                              releasedAsTap =
-                                pointer.uptimeMillis - down.uptimeMillis <
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                              change.consume()
+                              velocityTracker.addPosition(change.uptimeMillis, change.position)
+                              val target = currentSwipeOffset() + dragAmount
+                              dragOffsetX.floatValue =
+                                if (showImmersiveArtwork) {
+                                  target.coerceIn(
+                                    if (latestNextItem != null) -stride else 0f,
+                                    if (latestPrevItem != null) stride else 0f,
+                                  )
+                                } else {
+                                  target
+                                }
+                            },
+                          )
+                        }.pointerInput(
+                          viewModel,
+                          tapArtworkSideToSeek,
+                          showVisualizer,
+                          isAudiobook,
+                          doubleTapSeekAreaWidth,
+                        ) {
+                          if (!tapArtworkSideToSeek || showVisualizer || isAudiobook || size.width <= 0) {
+                            return@pointerInput
+                          }
+                          // A tap must lose to the slide detector above: anything that moves past
+                          // the touch slop (or is held into a long press) is left unconsumed for it,
+                          // which either changes the song or swipe-seeks. Only a quick release
+                          // inside the slop seeks, by the gesture tap-seek duration, on the same
+                          // side areas the video player's tap gestures use.
+                          awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = true)
+                            val areaFraction = (doubleTapSeekAreaWidth / 100f).coerceIn(0.01f, 0.5f)
+                            val isLeftSide = down.position.x < size.width * areaFraction
+                            val isRightSide = down.position.x > size.width * (1f - areaFraction)
+                            if (!isLeftSide && !isRightSide) return@awaitEachGesture
+                            var releasedAsTap = false
+                            while (true) {
+                              val event = awaitPointerEvent()
+                              val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                              if (event.changes.count { it.pressed } > 1) break
+                              if ((pointer.position - down.position).getDistance() >
+                                viewConfiguration.touchSlop
+                              ) {
+                                break
+                              }
+                              if (!pointer.pressed) {
+                                releasedAsTap =
+                                  pointer.uptimeMillis - down.uptimeMillis <
                                   viewConfiguration.longPressTimeoutMillis
-                              break
-                            }
-                          }
-                          if (releasedAsTap) {
-                            if (tapSeekStart == null) {
-                              tapSeekStart = viewModel.precisePosition.value.coerceAtLeast(0f)
-                            }
-                            haptic.confirm()
-                            if (isLeftSide) viewModel.leftSeek() else viewModel.rightSeek()
-                          }
-                        }
-                      }.pointerInput(audioPreferences, showImmersiveArtwork, showVisualizer) {
-                        if (showImmersiveArtwork || showVisualizer) return@pointerInput
-                        // Pinch in for the whole artwork, out for the square crop. Seen in the
-                        // Initial pass, so once two fingers are down their moves are consumed
-                        // before the slide and tap detectors above can change the song or seek.
-                        awaitEachGesture {
-                          awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                          var startSpan = 0f
-                          var switched = false
-                          while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val pressed = event.changes.filter { it.pressed }
-                            if (pressed.isEmpty()) break
-                            if (startSpan == 0f && pressed.size < 2) continue
-                            event.changes.forEach { it.consume() }
-                            if (switched || pressed.size < 2) continue
-                            val span = (pressed[0].position - pressed[1].position).getDistance()
-                            if (startSpan == 0f) {
-                              startSpan = span.coerceAtLeast(1f)
-                              continue
-                            }
-                            val zoom = span / startSpan
-                            val full =
-                              when {
-                                zoom < PINCH_FULL_ARTWORK_ZOOM -> true
-                                zoom > 1f / PINCH_FULL_ARTWORK_ZOOM -> false
-                                else -> continue
+                                break
                               }
-                            switched = true
-                            if (audioPreferences.fullArtwork.get() != full) {
-                              audioPreferences.fullArtwork.set(full)
+                            }
+                            if (releasedAsTap) {
+                              if (tapSeekStart == null) {
+                                tapSeekStart = viewModel.precisePosition.value.coerceAtLeast(0f)
+                              }
                               haptic.confirm()
+                              if (isLeftSide) viewModel.leftSeek() else viewModel.rightSeek()
                             }
                           }
-                        }
-                      },
-                  contentAlignment = Alignment.Center,
-                ) {
-                  val reducedMotion = AppMotion.playerReducedMotion()
-                  // 1. Previous Cover Art Card (Visible when dragging right -> currentSwipeOffset() > 0f)
-                  if (!showImmersiveArtwork && prevItem != null) {
-                    val prevOffset = { -stride + currentSwipeOffset() }
-                    Box(
-                      modifier =
-                        Modifier
-                          .then(coverSize(prevCoverBitmap))
-                          .artworkParallaxFrame(
-                            prevOffset,
-                            stride,
-                            reducedMotion,
-                            scaleDown = true,
-                            visible = { currentSwipeOffset() > 0f },
-                          ).clip(coverShape),
-                    ) {
-                      CoverArtCardImage(
-                        bitmap = prevCoverBitmap,
-                        artworkUrl =
-                          prevItem.artworkUri?.takeIf {
-                            it.isNotBlank() && !isLocalArtworkSource(prevItem.originalUri)
-                          },
-                        contentScale = coverScale,
-                        modifier =
-                          coverTopShade.artworkParallaxContent(prevOffset, stride, reducedMotion),
-                      )
-                    }
-                  }
-
-                  // 2. Next Cover Art Card (Visible when dragging left -> currentSwipeOffset() < 0f)
-                  if (!showImmersiveArtwork && nextItem != null) {
-                    val nextOffset = { stride + currentSwipeOffset() }
-                    Box(
-                      modifier =
-                        Modifier
-                          .then(coverSize(nextCoverBitmap))
-                          .artworkParallaxFrame(
-                            nextOffset,
-                            stride,
-                            reducedMotion,
-                            scaleDown = true,
-                            visible = { currentSwipeOffset() < 0f },
-                          ).clip(coverShape),
-                    ) {
-                      CoverArtCardImage(
-                        bitmap = nextCoverBitmap,
-                        artworkUrl =
-                          nextItem.artworkUri?.takeIf {
-                            it.isNotBlank() && !isLocalArtworkSource(nextItem.originalUri)
-                          },
-                        contentScale = coverScale,
-                        modifier =
-                          coverTopShade.artworkParallaxContent(nextOffset, stride, reducedMotion),
-                      )
-                    }
-                  }
-
-                  // 3. Current Cover Art Card
-                  val currentOffset = currentSwipeOffset
-                  val artworkMorphModifier =
-                    if (inAppSheet != null) {
-                      Modifier
-                        .onGloballyPositioned { coords ->
-                          if (inAppSheet.expansion >= 0.99f) {
-                            inAppSheet.fullArtworkBounds = coords.boundsInRoot()
+                        }.pointerInput(audioPreferences, showImmersiveArtwork, showVisualizer) {
+                          if (showImmersiveArtwork || showVisualizer) return@pointerInput
+                          // Pinch in for the whole artwork, out for the square crop. Seen in the
+                          // Initial pass, so once two fingers are down their moves are consumed
+                          // before the slide and tap detectors above can change the song or seek.
+                          awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            var startSpan = 0f
+                            var switched = false
+                            while (true) {
+                              val event = awaitPointerEvent(PointerEventPass.Initial)
+                              val pressed = event.changes.filter { it.pressed }
+                              if (pressed.isEmpty()) break
+                              if (startSpan == 0f && pressed.size < 2) continue
+                              event.changes.forEach { it.consume() }
+                              if (switched || pressed.size < 2) continue
+                              val span = (pressed[0].position - pressed[1].position).getDistance()
+                              if (startSpan == 0f) {
+                                startSpan = span.coerceAtLeast(1f)
+                                continue
+                              }
+                              val zoom = span / startSpan
+                              val full =
+                                when {
+                                  zoom < PINCH_FULL_ARTWORK_ZOOM -> true
+                                  zoom > 1f / PINCH_FULL_ARTWORK_ZOOM -> false
+                                  else -> continue
+                                }
+                              switched = true
+                              if (audioPreferences.fullArtwork.get() != full) {
+                                audioPreferences.fullArtwork.set(full)
+                                haptic.confirm()
+                              }
+                            }
                           }
-                        }.graphicsLayer {
-                          val fraction = inAppSheet.expansion
-                          val fullArt = inAppSheet.fullArtworkBounds
-                          val miniArt = inAppSheet.miniArtworkBounds
-                          if (fraction < 1f && !fullArt.isEmpty && !miniArt.isEmpty && fullArt.width > 0f) {
-                            val targetScale = (miniArt.width / fullArt.width).coerceIn(0.08f, 1f)
-                            val s = androidx.compose.ui.util.lerp(targetScale, 1f, fraction)
-                            scaleX = s
-                            scaleY = s
-                            translationX =
-                              androidx.compose.ui.util.lerp(
-                                miniArt.center.x - fullArt.center.x,
-                                0f,
-                                fraction,
-                              ) * (1f - fraction)
-                            translationY =
-                              androidx.compose.ui.util.lerp(
-                                miniArt.center.y - fullArt.center.y,
-                                0f,
-                                fraction,
-                              ) * (1f - fraction) * 0.25f
-                          }
-                        }
-                    } else {
-                      Modifier
-                    }
-                  Box(
-                    modifier =
-                      Modifier
-                        .then(coverSize(activeCoverOverride ?: albumArtBitmap))
-                        .then(artworkMorphModifier)
-                        .artworkParallaxFrame(currentOffset, stride, reducedMotion, scaleDown = true)
-                        .clip(coverShape),
+                        },
+                    contentAlignment = Alignment.Center,
                   ) {
-                    Box(Modifier.fillMaxSize()) {
-                      if (!showImmersiveArtwork) {
+                    val reducedMotion = AppMotion.playerReducedMotion()
+                    // 1. Previous Cover Art Card (Visible when dragging right -> currentSwipeOffset() > 0f)
+                    if (!showImmersiveArtwork && prevItem != null) {
+                      val prevOffset = { -stride + currentSwipeOffset() }
+                      Box(
+                        modifier =
+                          Modifier
+                            .then(coverSize(prevCoverBitmap))
+                            .artworkParallaxFrame(
+                              prevOffset,
+                              stride,
+                              reducedMotion,
+                              scaleDown = true,
+                              visible = { currentSwipeOffset() > 0f },
+                            ).clip(coverShape),
+                      ) {
                         CoverArtCardImage(
-                          bitmap = activeCoverOverride ?: albumArtBitmap,
-                          artworkUrl = currentArtworkUri?.takeUnless { isLocalArtworkSource(currentMediaSource) },
+                          bitmap = prevCoverBitmap,
+                          artworkUrl =
+                            prevItem.artworkUri?.takeIf {
+                              it.isNotBlank() && !isLocalArtworkSource(prevItem.originalUri)
+                            },
                           contentScale = coverScale,
-                          motionArtwork =
-                            currentAudioPresentation?.motionArtwork?.takeIf {
-                              activeCoverOverride == null
-                            },
-                          localMotionArtworkUri =
-                            currentAudioPresentation?.folderMotionArtworkUri?.takeIf {
-                              activeCoverOverride ==
-                                null
-                            },
-                          isPlaying = isPlaying,
-                          remoteMotionQuery =
-                            motionQuery?.takeIf {
-                              activeCoverOverride == null && !showVisualizer && (!showInPlaceLyrics || isPhoneLandscape)
-                            },
                           modifier =
-                            coverTopShade.artworkParallaxContent(currentOffset, stride, reducedMotion),
+                            coverTopShade.artworkParallaxContent(prevOffset, stride, reducedMotion),
                         )
                       }
+                    }
 
-                      if (isAudioOnly && !isAudiobook && activeCoverOverride == null) {
-                        BestPartArtworkBadge(
-                          format = audioFormatInfo,
-                          viewModel = viewModel,
-                          generation = playbackState.generation,
-                          durationMs = bestPartDurationMs,
-                          enabled = canJumpToBestPart,
-                          modifier = Modifier.align(Alignment.BottomEnd),
+                    // 2. Next Cover Art Card (Visible when dragging left -> currentSwipeOffset() < 0f)
+                    if (!showImmersiveArtwork && nextItem != null) {
+                      val nextOffset = { stride + currentSwipeOffset() }
+                      Box(
+                        modifier =
+                          Modifier
+                            .then(coverSize(nextCoverBitmap))
+                            .artworkParallaxFrame(
+                              nextOffset,
+                              stride,
+                              reducedMotion,
+                              scaleDown = true,
+                              visible = { currentSwipeOffset() < 0f },
+                            ).clip(coverShape),
+                      ) {
+                        CoverArtCardImage(
+                          bitmap = nextCoverBitmap,
+                          artworkUrl =
+                            nextItem.artworkUri?.takeIf {
+                              it.isNotBlank() && !isLocalArtworkSource(nextItem.originalUri)
+                            },
+                          contentScale = coverScale,
+                          modifier =
+                            coverTopShade.artworkParallaxContent(nextOffset, stride, reducedMotion),
                         )
+                      }
+                    }
+
+                    // 3. Current Cover Art Card
+                    val currentOffset = currentSwipeOffset
+                    val artworkMorphModifier =
+                      if (inAppSheet != null) {
+                        Modifier
+                          .onGloballyPositioned { coords ->
+                            if (inAppSheet.expansion >= 0.99f) {
+                              inAppSheet.fullArtworkBounds = coords.boundsInRoot()
+                            }
+                          }.graphicsLayer {
+                            val fraction = inAppSheet.expansion
+                            val fullArt = inAppSheet.fullArtworkBounds
+                            val miniArt = inAppSheet.miniArtworkBounds
+                            if (fraction < 1f && !fullArt.isEmpty && !miniArt.isEmpty && fullArt.width > 0f) {
+                              val targetScale = (miniArt.width / fullArt.width).coerceIn(0.08f, 1f)
+                              val s =
+                                androidx.compose.ui.util
+                                  .lerp(targetScale, 1f, fraction)
+                              scaleX = s
+                              scaleY = s
+                              translationX =
+                                androidx.compose.ui.util.lerp(
+                                  miniArt.center.x - fullArt.center.x,
+                                  0f,
+                                  fraction,
+                                ) * (1f - fraction)
+                              translationY =
+                                androidx.compose.ui.util.lerp(
+                                  miniArt.center.y - fullArt.center.y,
+                                  0f,
+                                  fraction,
+                                ) * (1f - fraction) * 0.25f
+                            }
+                          }
+                      } else {
+                        Modifier
+                      }
+                    Box(
+                      modifier =
+                        Modifier
+                          .then(coverSize(activeCoverOverride ?: albumArtBitmap))
+                          .then(artworkMorphModifier)
+                          .artworkParallaxFrame(currentOffset, stride, reducedMotion, scaleDown = true)
+                          .clip(coverShape),
+                    ) {
+                      Box(Modifier.fillMaxSize()) {
+                        if (!showImmersiveArtwork) {
+                          CoverArtCardImage(
+                            bitmap = activeCoverOverride ?: albumArtBitmap,
+                            artworkUrl = currentArtworkUri?.takeUnless { isLocalArtworkSource(currentMediaSource) },
+                            contentScale = coverScale,
+                            motionArtwork =
+                              currentAudioPresentation?.motionArtwork?.takeIf {
+                                activeCoverOverride == null
+                              },
+                            localMotionArtworkUri =
+                              currentAudioPresentation?.folderMotionArtworkUri?.takeIf {
+                                activeCoverOverride ==
+                                  null
+                              },
+                            isPlaying = isPlaying,
+                            remoteMotionQuery =
+                              motionQuery?.takeIf {
+                                activeCoverOverride == null && !showVisualizer &&
+                                  (!showInPlaceLyrics || isPhoneLandscape)
+                              },
+                            modifier =
+                              coverTopShade.artworkParallaxContent(currentOffset, stride, reducedMotion),
+                          )
+                        }
+
+                        if (isAudioOnly && !isAudiobook && activeCoverOverride == null) {
+                          BestPartArtworkBadge(
+                            format = audioFormatInfo,
+                            viewModel = viewModel,
+                            generation = playbackState.generation,
+                            durationMs = bestPartDurationMs,
+                            enabled = canJumpToBestPart,
+                            modifier = Modifier.align(Alignment.BottomEnd),
+                          )
+                        }
                       }
                     }
                   }
@@ -2629,518 +2660,697 @@ fun AudioPlayerControls(
             }
           }
         }
-      }
 
-      @OptIn(ExperimentalFoundationApi::class)
-      val trackMetadataView = @Composable {
-        Column(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalAlignment = Alignment.Start,
-        ) {
-          val displayTitle =
-            remember(audiobook?.book?.title, lastValidTitle, displayArtist) {
-              audiobook?.book?.title ?: cleanSongTitle(lastValidTitle, displayArtist)
-            }
-
-          // 1. Song Title Only
-          Text(
-            text = displayTitle,
-            style =
-              (if (isCompactLandscape) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
-                .copy(
-                  fontWeight = FontWeight.ExtraBold,
-                  fontSize =
-                    if (isShortLandscape) {
-                      18.sp
-                    } else if (isCompactLandscape) {
-                      22.sp
-                    } else {
-                      MaterialTheme.typography.headlineMedium.fontSize
-                    },
-                  lineHeight =
-                    if (isShortLandscape) {
-                      22.sp
-                    } else if (isCompactLandscape) {
-                      26.sp
-                    } else {
-                      MaterialTheme.typography.headlineMedium.lineHeight
-                    },
-                ),
-            fontFamily = fontFamilyForText(displayTitle),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            minLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-          )
-          Spacer(modifier = Modifier.height(2.dp))
-
-          // 2. Singer / Artist Name
-          Text(
-            text = displayArtist,
-            style =
-              (if (isCompactLandscape) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium)
-                .copy(fontWeight = FontWeight.Medium),
-            fontFamily = fontFamilyForText(displayArtist),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            minLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-          )
-          Spacer(modifier = Modifier.height(2.dp))
-
-          // 3. Track Info | A-B Loop Control
-          audiobook?.book?.narrator?.takeIf(String::isNotBlank)?.let { narrator ->
-            Text(
-              text = "${stringResource(R.string.audiobook_narrator)}: $narrator",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-          }
-          val playlistInfo = viewModel.getPlaylistInfo()
-          val trackText =
-            if (isAudiobook && bookChapterIndex >= 0) {
-              "${stringResource(R.string.audiobook_chapter_number, bookChapterIndex + 1)} / ${chapters.size}"
-            } else if (songChapterIndex >= 0) {
-              "${songChapterIndex + 1} / ${songChapters.size} · ${songChapters[songChapterIndex].name}"
-            } else if (playlistInfo != null) {
-              "Track $playlistInfo"
-            } else {
-              "Audio Media"
-            }
-
-          Row(
+        @OptIn(ExperimentalFoundationApi::class)
+        val trackMetadataView = @Composable {
+          Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.Start,
           ) {
-            Row(
-              modifier =
-                Modifier
-                  .weight(
-                    1f,
-                  ).horizontalScroll(rememberScrollState()),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              Text(
-                text = trackText,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                  Modifier.combinedClickable(
-                    onClick = { onOpenSheet(Sheets.Chapters) },
-                    onLongClick = {
-                      if (viewModel.preparePlaybackBookmark()) onOpenSheet(Sheets.BookmarkEditor)
-                    },
-                  ),
-              )
-              Text(
-                text = "|",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-              )
-
-              // 4. Playback Speed (left of A-B Loop) — clean icon+text, no glass pill
-              Surface(
-                shape = CircleShape,
-                color = Color.Transparent,
-                modifier =
-                  Modifier
-                    .height(30.dp)
-                    .clip(CircleShape)
-                    .combinedClickable(
-                      enabled = !speedConfigOwned,
-                      onClick = { onOpenSheet(Sheets.PlaybackSpeed) },
-                      onLongClick = { viewModel.resetPlaybackSpeed() },
-                      onLongClickLabel = stringResource(R.string.player_speed_reset),
-                    ),
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                  modifier = Modifier.padding(horizontal = 10.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.RoundedFilled.Speed,
-                    contentDescription = stringResource(R.string.ui_playback_speed),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (speedConfigOwned) 0.38f else 1f),
-                    modifier = Modifier.size(16.dp),
-                  )
-                  val speedText = String.format("%.2fx", playbackSpeed ?: 1f)
-                  Text(
-                    text = speedText,
-                    style =
-                      MaterialTheme.typography.titleSmall
-                        .copy(fontWeight = FontWeight.Bold)
-                        .withTabularDigits(),
-                    color =
-                      MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                        alpha = if (speedConfigOwned) 0.38f else 1f,
-                      ),
-                    modifier = Modifier.stableNumericWidth(speedText),
-                  )
-                }
+            val displayTitle =
+              remember(audiobook?.book?.title, lastValidTitle, displayArtist) {
+                audiobook?.book?.title ?: cleanSongTitle(lastValidTitle, displayArtist)
               }
 
-              AnimatedContent(
-                targetState = abLoop.isExpanded,
-                transitionSpec = {
-                  (fadeIn(animationSpec = tween(200)) + expandHorizontally(animationSpec = tween(250)))
-                    .togetherWith(fadeOut(animationSpec = tween(200)) + shrinkHorizontally(animationSpec = tween(250)))
-                },
-                label = "AudioABLoopExpand",
-              ) { expanded ->
-                if (expanded) {
+            // 1. Song Title Only
+            Text(
+              text = displayTitle,
+              style =
+                (if (isCompactLandscape) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
+                  .copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize =
+                      if (isShortLandscape) {
+                        18.sp
+                      } else if (isCompactLandscape) {
+                        22.sp
+                      } else {
+                        MaterialTheme.typography.headlineMedium.fontSize
+                      },
+                    lineHeight =
+                      if (isShortLandscape) {
+                        22.sp
+                      } else if (isCompactLandscape) {
+                        26.sp
+                      } else {
+                        MaterialTheme.typography.headlineMedium.lineHeight
+                      },
+                  ),
+              fontFamily = fontFamilyForText(displayTitle),
+              color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 1,
+              minLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // 2. Singer / Artist Name
+            Text(
+              text = displayArtist,
+              style =
+                (if (isCompactLandscape) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium)
+                  .copy(fontWeight = FontWeight.Medium),
+              fontFamily = fontFamilyForText(displayArtist),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              minLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // 3. Track Info | A-B Loop Control
+            audiobook?.book?.narrator?.takeIf(String::isNotBlank)?.let { narrator ->
+              Text(
+                text = "${stringResource(R.string.audiobook_narrator)}: $narrator",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Spacer(Modifier.height(4.dp))
+            }
+            val playlistInfo = viewModel.getPlaylistInfo()
+            val trackText =
+              if (isAudiobook && bookChapterIndex >= 0) {
+                "${stringResource(R.string.audiobook_chapter_number, bookChapterIndex + 1)} / ${chapters.size}"
+              } else if (songChapterIndex >= 0) {
+                "${songChapterIndex + 1} / ${songChapters.size} · ${songChapters[songChapterIndex].name}"
+              } else if (playlistInfo != null) {
+                "Track $playlistInfo"
+              } else {
+                "Audio Media"
+              }
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Row(
+                modifier =
+                  Modifier
+                    .weight(
+                      1f,
+                    ).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  text = trackText,
+                  style = MaterialTheme.typography.labelLarge,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier =
+                    Modifier.combinedClickable(
+                      onClick = { onOpenSheet(Sheets.Chapters) },
+                      onLongClick = {
+                        if (viewModel.preparePlaybackBookmark()) onOpenSheet(Sheets.BookmarkEditor)
+                      },
+                    ),
+                )
+                Text(
+                  text = "|",
+                  style = MaterialTheme.typography.labelLarge,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                )
+
+                // 4. Playback Speed (left of A-B Loop) — clean icon+text, no glass pill
+                Surface(
+                  shape = CircleShape,
+                  color = Color.Transparent,
+                  modifier =
+                    Modifier
+                      .height(30.dp)
+                      .clip(CircleShape)
+                      .combinedClickable(
+                        enabled = !speedConfigOwned,
+                        onClick = { onOpenSheet(Sheets.PlaybackSpeed) },
+                        onLongClick = { viewModel.resetPlaybackSpeed() },
+                        onLongClickLabel = stringResource(R.string.player_speed_reset),
+                      ),
+                ) {
                   Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp),
                   ) {
-                    val loopAColor =
-                      when {
-                        liquidGlassEnabled -> liquidGlassTint(selected = abLoopA != null)
-                        abLoopA != null -> MaterialTheme.colorScheme.primaryContainer
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                      }
-                    Surface(
-                      shape = CircleShape,
-                      color = if (liquidGlassEnabled) Color.Transparent else loopAColor,
-                      modifier =
-                        Modifier
-                          .height(30.dp)
-                          .then(
-                            if (liquidGlassEnabled) {
-                              Modifier.audioLiquidGlassSurface(
-                                shape = CircleShape,
-                                tintColor = loopAColor,
-                                shadowElevation = 4.dp,
-                              )
-                            } else {
-                              Modifier
-                            },
-                          ).clip(CircleShape)
-                          .clickable(onClick = { viewModel.setLoopA() }),
-                    ) {
-                      Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                        Text(
-                          text = if (abLoopA != null) formatSec(abLoopA.toLong()) else "A",
-                          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                          color =
-                            when {
-                              liquidGlassEnabled && abLoopA != null -> MaterialTheme.colorScheme.onSurface
-                              liquidGlassEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
-                              abLoopA != null -> MaterialTheme.colorScheme.onPrimaryContainer
-                              else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                      }
-                    }
-                    val loopClearColor =
-                      if (liquidGlassEnabled) liquidGlassTint() else MaterialTheme.colorScheme.surfaceVariant
-                    Surface(
-                      shape = CircleShape,
-                      color = if (liquidGlassEnabled) Color.Transparent else loopClearColor,
-                      modifier =
-                        Modifier
-                          .size(30.dp)
-                          .then(
-                            if (liquidGlassEnabled) {
-                              Modifier.audioLiquidGlassSurface(
-                                shape = CircleShape,
-                                tintColor = loopClearColor,
-                                shadowElevation = 4.dp,
-                              )
-                            } else {
-                              Modifier
-                            },
-                          ).clip(CircleShape)
-                          .clickable(onClick = {
-                            viewModel.clearABLoop()
-                            viewModel.toggleABLoopExpanded()
-                          }),
-                    ) {
-                      Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                          imageVector = Icons.RoundedFilled.Close,
-                          contentDescription = "Clear A-B Loop",
-                          tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                          modifier = Modifier.size(16.dp),
-                        )
-                      }
-                    }
-                    val loopBColor =
-                      when {
-                        liquidGlassEnabled -> liquidGlassTint(selected = abLoopB != null)
-                        abLoopB != null -> MaterialTheme.colorScheme.primaryContainer
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                      }
-                    Surface(
-                      shape = CircleShape,
-                      color = if (liquidGlassEnabled) Color.Transparent else loopBColor,
-                      modifier =
-                        Modifier
-                          .height(30.dp)
-                          .then(
-                            if (liquidGlassEnabled) {
-                              Modifier.audioLiquidGlassSurface(
-                                shape = CircleShape,
-                                tintColor = loopBColor,
-                                shadowElevation = 4.dp,
-                              )
-                            } else {
-                              Modifier
-                            },
-                          ).clip(CircleShape)
-                          .clickable(onClick = { viewModel.setLoopB() }),
-                    ) {
-                      Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                        Text(
-                          text = if (abLoopB != null) formatSec(abLoopB.toLong()) else "B",
-                          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                          color =
-                            when {
-                              liquidGlassEnabled && abLoopB != null -> MaterialTheme.colorScheme.onSurface
-                              liquidGlassEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
-                              abLoopB != null -> MaterialTheme.colorScheme.onPrimaryContainer
-                              else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                      }
-                    }
-                  }
-                } else {
-                  val hasAnyLoop = abLoopA != null || abLoopB != null
-                  val useCollapsedGlassPill = liquidGlassEnabled && hasAnyLoop
-                  val abPillColor =
-                    when {
-                      useCollapsedGlassPill -> liquidGlassTint(selected = true)
-                      liquidGlassEnabled -> Color.Transparent
-                      hasAnyLoop -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
-                      else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
-                    }
-                  Surface(
-                    shape = CircleShape,
-                    color = if (liquidGlassEnabled) Color.Transparent else abPillColor,
-                    modifier =
-                      Modifier
-                        .then(
-                          if (useCollapsedGlassPill) {
-                            Modifier.audioLiquidGlassSurface(
-                              shape = CircleShape,
-                              tintColor = abPillColor,
-                              shadowElevation = 4.dp,
-                            )
-                          } else {
-                            Modifier
-                          },
-                        ).clip(CircleShape)
-                        .clickable(onClick = viewModel::toggleABLoopExpanded),
-                  ) {
-                    AbLoopIcon(
-                      modifier = Modifier.size(30.dp),
+                    Icon(
+                      imageVector = Icons.RoundedFilled.Speed,
+                      contentDescription = stringResource(R.string.ui_playback_speed),
                       tint =
-                        when {
-                          liquidGlassEnabled && hasAnyLoop -> MaterialTheme.colorScheme.primary
-                          hasAnyLoop -> MaterialTheme.colorScheme.primary
-                          else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                      isASet = abLoopA != null,
-                      isBSet = abLoopB != null,
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                          alpha = if (speedConfigOwned) 0.38f else 1f,
+                        ),
+                      modifier = Modifier.size(16.dp),
+                    )
+                    val speedText = String.format("%.2fx", playbackSpeed ?: 1f)
+                    Text(
+                      text = speedText,
+                      style =
+                        MaterialTheme.typography.titleSmall
+                          .copy(fontWeight = FontWeight.Bold)
+                          .withTabularDigits(),
+                      color =
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                          alpha = if (speedConfigOwned) 0.38f else 1f,
+                        ),
+                      modifier = Modifier.stableNumericWidth(speedText),
                     )
                   }
                 }
-              }
-            }
 
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              ReactiveIconButton(
-                onClick = onSwitchToVideo,
-                modifier = Modifier.size(if (isCompactLandscape) 32.dp else 40.dp),
-              ) {
-                Icon(
-                  imageVector = PlayerButton.SWITCH_PLAYER_LAYOUT.icon,
-                  contentDescription = stringResource(R.string.player_switch_to_video),
-                  tint = MaterialTheme.colorScheme.onSurface,
-                  modifier = Modifier.size(24.dp),
-                )
-              }
-              // Favorite Button (right before Add to Playlist)
-              ReactiveIconButton(
-                onClick = {
-                  val item = currentItem ?: return@ReactiveIconButton
-                  coroutineScope.launch {
-                    val favorite =
-                      PlaybackFavorites.toggle(context, item, displayTitle, playsAsAudio = true) ?: return@launch
-                    actionHaptics.selection(favorite)
+                AnimatedContent(
+                  targetState = abLoop.isExpanded,
+                  transitionSpec = {
+                    (fadeIn(animationSpec = tween(200)) + expandHorizontally(animationSpec = tween(250)))
+                      .togetherWith(
+                        fadeOut(animationSpec = tween(200)) + shrinkHorizontally(animationSpec = tween(250)),
+                      )
+                  },
+                  label = "AudioABLoopExpand",
+                ) { expanded ->
+                  if (expanded) {
+                    Row(
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      val loopAColor =
+                        when {
+                          liquidGlassEnabled -> liquidGlassTint(selected = abLoopA != null)
+                          abLoopA != null -> MaterialTheme.colorScheme.primaryContainer
+                          else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
+                      Surface(
+                        shape = CircleShape,
+                        color = if (liquidGlassEnabled) Color.Transparent else loopAColor,
+                        modifier =
+                          Modifier
+                            .height(30.dp)
+                            .then(
+                              if (liquidGlassEnabled) {
+                                Modifier.audioLiquidGlassSurface(
+                                  shape = CircleShape,
+                                  tintColor = loopAColor,
+                                  shadowElevation = 4.dp,
+                                )
+                              } else {
+                                Modifier
+                              },
+                            ).clip(CircleShape)
+                            .clickable(onClick = { viewModel.setLoopA() }),
+                      ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                          Text(
+                            text = if (abLoopA != null) formatSec(abLoopA.toLong()) else "A",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color =
+                              when {
+                                liquidGlassEnabled && abLoopA != null -> MaterialTheme.colorScheme.onSurface
+                                liquidGlassEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                                abLoopA != null -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                              },
+                          )
+                        }
+                      }
+                      val loopClearColor =
+                        if (liquidGlassEnabled) liquidGlassTint() else MaterialTheme.colorScheme.surfaceVariant
+                      Surface(
+                        shape = CircleShape,
+                        color = if (liquidGlassEnabled) Color.Transparent else loopClearColor,
+                        modifier =
+                          Modifier
+                            .size(30.dp)
+                            .then(
+                              if (liquidGlassEnabled) {
+                                Modifier.audioLiquidGlassSurface(
+                                  shape = CircleShape,
+                                  tintColor = loopClearColor,
+                                  shadowElevation = 4.dp,
+                                )
+                              } else {
+                                Modifier
+                              },
+                            ).clip(CircleShape)
+                            .clickable(onClick = {
+                              viewModel.clearABLoop()
+                              viewModel.toggleABLoopExpanded()
+                            }),
+                      ) {
+                        Box(contentAlignment = Alignment.Center) {
+                          Icon(
+                            imageVector = Icons.RoundedFilled.Close,
+                            contentDescription = "Clear A-B Loop",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                          )
+                        }
+                      }
+                      val loopBColor =
+                        when {
+                          liquidGlassEnabled -> liquidGlassTint(selected = abLoopB != null)
+                          abLoopB != null -> MaterialTheme.colorScheme.primaryContainer
+                          else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
+                      Surface(
+                        shape = CircleShape,
+                        color = if (liquidGlassEnabled) Color.Transparent else loopBColor,
+                        modifier =
+                          Modifier
+                            .height(30.dp)
+                            .then(
+                              if (liquidGlassEnabled) {
+                                Modifier.audioLiquidGlassSurface(
+                                  shape = CircleShape,
+                                  tintColor = loopBColor,
+                                  shadowElevation = 4.dp,
+                                )
+                              } else {
+                                Modifier
+                              },
+                            ).clip(CircleShape)
+                            .clickable(onClick = { viewModel.setLoopB() }),
+                      ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                          Text(
+                            text = if (abLoopB != null) formatSec(abLoopB.toLong()) else "B",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color =
+                              when {
+                                liquidGlassEnabled && abLoopB != null -> MaterialTheme.colorScheme.onSurface
+                                liquidGlassEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                                abLoopB != null -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                              },
+                          )
+                        }
+                      }
+                    }
+                  } else {
+                    val hasAnyLoop = abLoopA != null || abLoopB != null
+                    val useCollapsedGlassPill = liquidGlassEnabled && hasAnyLoop
+                    val abPillColor =
+                      when {
+                        useCollapsedGlassPill -> liquidGlassTint(selected = true)
+                        liquidGlassEnabled -> Color.Transparent
+                        hasAnyLoop -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f)
+                      }
+                    Surface(
+                      shape = CircleShape,
+                      color = if (liquidGlassEnabled) Color.Transparent else abPillColor,
+                      modifier =
+                        Modifier
+                          .then(
+                            if (useCollapsedGlassPill) {
+                              Modifier.audioLiquidGlassSurface(
+                                shape = CircleShape,
+                                tintColor = abPillColor,
+                                shadowElevation = 4.dp,
+                              )
+                            } else {
+                              Modifier
+                            },
+                          ).clip(CircleShape)
+                          .clickable(onClick = viewModel::toggleABLoopExpanded),
+                    ) {
+                      AbLoopIcon(
+                        modifier = Modifier.size(30.dp),
+                        tint =
+                          when {
+                            liquidGlassEnabled && hasAnyLoop -> MaterialTheme.colorScheme.primary
+                            hasAnyLoop -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                          },
+                        isASet = abLoopA != null,
+                        isBSet = abLoopB != null,
+                      )
+                    }
                   }
-                },
-                modifier = Modifier.size(if (isCompactLandscape) 32.dp else 40.dp),
-              ) {
-                AnimatedIcon(
-                  imageVector =
-                    if (isCurrentTrackFavorite) {
-                      Icons.RoundedFilled.Favorite
-                    } else {
-                      Icons.RoundedFilled.FavoriteBorder
-                    },
-                  contentDescription =
-                    stringResource(
-                      if (isCurrentTrackFavorite) {
-                        R.string.generic_remove_from_favorites
-                      } else {
-                        R.string.notification_add_to_favorites
-                      },
-                    ),
-                  tint = if (isCurrentTrackFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                  modifier = Modifier.size(28.dp),
-                  reduceMotion = AppMotion.playerReducedMotion(),
-                )
-              }
-
-              ReactiveIconButton(
-                onClick = { addToPlaylistDialogOpen = true },
-                modifier = Modifier.size(40.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.PlaylistAdd,
-                  contentDescription = stringResource(R.string.ui_add_to_playlist),
-                  tint = MaterialTheme.colorScheme.onSurface,
-                  modifier = Modifier.size(32.dp),
-                )
-              }
-            }
-          }
-        }
-      }
-
-      val lyricsSourceLineView = @Composable {
-        val lyricsState by viewModel.lyricsUiState.collectAsState()
-        app.gyrolet.mpvrx.ui.player.controls.components.LyricsSourceLine(
-          preferredProvider = lyricsState.preferredProvider,
-          onlineProvider = lyricsState.onlineProvider,
-          generatedOffline = lyricsState.originalLyrics?.generatedOffline == true,
-          isLoading = lyricsState.isLoading,
-          hasSavedEdits =
-            lyricsState.hasSavedEdits &&
-              lyricsState.selectedSource == app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType.LOCAL,
-          onOpenSheet = {
-            onOpenSheet(Sheets.LyricsProvider)
-            resetInactivityTimer()
-          },
-        )
-      }
-
-      val currentLyricStripView = @Composable {
-        val lyricsState by viewModel.lyricsUiState.collectAsState()
-        val translationDisplayMode by audioPreferences.lyricsTranslationDisplayMode.collectAsState()
-        val activeLyrics = lyricsState.lyrics
-        val syncedLines = activeLyrics?.synced
-        val precisePosition = viewModel.precisePosition.collectAsStateWithLifecycle()
-        val paused by PlaybackSession.propBoolean["pause"].collectAsState()
-        val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsState()
-
-        val syncOffsetMs = lyricsState.syncOffsetMs
-        val smoothPositionMs =
-          rememberSmoothedPositionMs(
-            rawPositionMs = { (precisePosition.value * 1000).toLong() + syncOffsetMs },
-            isPlaying = paused == false,
-            speed = playbackSpeed ?: 1f,
-            syncOffsetMs = syncOffsetMs,
-          )
-        val activeIndex by remember(syncedLines, smoothPositionMs) {
-          derivedStateOf {
-            if (syncedLines.isNullOrEmpty()) {
-              lyricsState.activeLineIndex
-            } else {
-              app.gyrolet.mpvrx.utils.media.LyricsUtils
-                .getActiveLineIndex(syncedLines, smoothPositionMs.value, 0)
-            }
-          }
-        }
-
-        val currentLine = syncedLines?.getOrNull(activeIndex)
-        val hasSyncedLyrics = !syncedLines.isNullOrEmpty()
-        val isInstrumentalGap =
-          hasSyncedLyrics &&
-            (
-              currentLine == null ||
-                currentLine.line.isBlank() ||
-                currentLine.line.trim().equals("[instrumental]", ignoreCase = true) ||
-                currentLine.line.trim().equals("instrumental", ignoreCase = true)
-            )
-
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.Start,
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .height(with(LocalDensity.current) { 36.sp.toDp() })
-              .clip(RoundedCornerShape(8.dp))
-              .clickable {
-                val volumeSliderView = @Composable { sliderModifier: Modifier ->
-        AudioVolumeSlider(
-          volumePercent = currentVolumePercent,
-          onVolumePercentChange = { percent ->
-            viewModel.changeVolumePercentTo(percent, showUi = false)
-          },
-          modifier = sliderModifier,
-        )
-      }
-
-      if (useDualPane) {
-                  tabletDualPaneTab = 1
-                } else {
-                  showInPlaceLyrics = true
                 }
-                resetInactivityTimer()
-              }.padding(horizontal = 4.dp),
-        ) {
-          Box(
-            modifier = Modifier.weight(1f, fill = false),
-            contentAlignment = Alignment.CenterStart,
-          ) {
-            if (lyricsState.isLoading) {
+              }
+
               Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
               ) {
-                CircularProgressIndicator(
-                  modifier = Modifier.size(14.dp),
-                  strokeWidth = 2.dp,
-                  color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.width(8.dp))
-                val loadingLine =
-                  app.gyrolet.mpvrx.ui.player.controls.components.rememberPlaceholderLine(
-                    app.gyrolet.mpvrx.ui.player.controls.components.LyricsPlaceholders.LOADING,
-                    app.gyrolet.mpvrx.ui.player.controls.components.PLACEHOLDER_ROTATE_MS,
+                ReactiveIconButton(
+                  onClick = onSwitchToVideo,
+                  modifier = Modifier.size(if (isCompactLandscape) 32.dp else 40.dp),
+                ) {
+                  Icon(
+                    imageVector = PlayerButton.SWITCH_PLAYER_LAYOUT.icon,
+                    contentDescription = stringResource(R.string.player_switch_to_video),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(24.dp),
                   )
-                Text(
-                  text = loadingLine,
-                  style =
-                    MaterialTheme.typography.titleMedium.copy(
-                      fontSize = 18.sp,
-                      fontWeight = FontWeight.Bold,
-                      fontFamily = fontFamilyForText(loadingLine),
-                    ),
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                  textAlign = TextAlign.Start,
-                )
+                }
+                // Favorite Button (right before Add to Playlist)
+                ReactiveIconButton(
+                  onClick = {
+                    val item = currentItem ?: return@ReactiveIconButton
+                    coroutineScope.launch {
+                      val favorite =
+                        PlaybackFavorites.toggle(context, item, displayTitle, playsAsAudio = true) ?: return@launch
+                      actionHaptics.selection(favorite)
+                    }
+                  },
+                  modifier = Modifier.size(if (isCompactLandscape) 32.dp else 40.dp),
+                ) {
+                  AnimatedIcon(
+                    imageVector =
+                      if (isCurrentTrackFavorite) {
+                        Icons.RoundedFilled.Favorite
+                      } else {
+                        Icons.RoundedFilled.FavoriteBorder
+                      },
+                    contentDescription =
+                      stringResource(
+                        if (isCurrentTrackFavorite) {
+                          R.string.generic_remove_from_favorites
+                        } else {
+                          R.string.notification_add_to_favorites
+                        },
+                      ),
+                    tint = if (isCurrentTrackFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp),
+                    reduceMotion = AppMotion.playerReducedMotion(),
+                  )
+                }
+
+                ReactiveIconButton(
+                  onClick = { addToPlaylistDialogOpen = true },
+                  modifier = Modifier.size(40.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.RoundedFilled.PlaylistAdd,
+                    contentDescription = stringResource(R.string.ui_add_to_playlist),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(32.dp),
+                  )
+                }
               }
-            } else if (hasSyncedLyrics) {
-              if (isInstrumentalGap) {
+            }
+          }
+        }
+
+        val lyricsSourceLineView = @Composable {
+          val lyricsState by viewModel.lyricsUiState.collectAsState()
+          app.gyrolet.mpvrx.ui.player.controls.components.LyricsSourceLine(
+            preferredProvider = lyricsState.preferredProvider,
+            onlineProvider = lyricsState.onlineProvider,
+            generatedOffline = lyricsState.originalLyrics?.generatedOffline == true,
+            isLoading = lyricsState.isLoading,
+            hasSavedEdits =
+              lyricsState.hasSavedEdits &&
+                lyricsState.selectedSource == app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType.LOCAL,
+            onOpenSheet = {
+              onOpenSheet(Sheets.LyricsProvider)
+              resetInactivityTimer()
+            },
+          )
+        }
+
+        val currentLyricStripView = @Composable {
+          val lyricsState by viewModel.lyricsUiState.collectAsState()
+          val translationDisplayMode by audioPreferences.lyricsTranslationDisplayMode.collectAsState()
+          val activeLyrics = lyricsState.lyrics
+          val syncedLines = activeLyrics?.synced
+          val precisePosition = viewModel.precisePosition.collectAsStateWithLifecycle()
+          val paused by PlaybackSession.propBoolean["pause"].collectAsState()
+          val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsState()
+
+          val syncOffsetMs = lyricsState.syncOffsetMs
+          val smoothPositionMs =
+            rememberSmoothedPositionMs(
+              rawPositionMs = { (precisePosition.value * 1000).toLong() + syncOffsetMs },
+              isPlaying = paused == false,
+              speed = playbackSpeed ?: 1f,
+              syncOffsetMs = syncOffsetMs,
+            )
+          val activeIndex by remember(syncedLines, smoothPositionMs) {
+            derivedStateOf {
+              if (syncedLines.isNullOrEmpty()) {
+                lyricsState.activeLineIndex
+              } else {
+                app.gyrolet.mpvrx.utils.media.LyricsUtils
+                  .getActiveLineIndex(syncedLines, smoothPositionMs.value, 0)
+              }
+            }
+          }
+
+          val currentLine = syncedLines?.getOrNull(activeIndex)
+          val hasSyncedLyrics = !syncedLines.isNullOrEmpty()
+          val isInstrumentalGap =
+            hasSyncedLyrics &&
+              (
+                currentLine == null ||
+                  currentLine.line.isBlank() ||
+                  currentLine.line.trim().equals("[instrumental]", ignoreCase = true) ||
+                  currentLine.line.trim().equals("instrumental", ignoreCase = true)
+              )
+
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start,
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .height(with(LocalDensity.current) { 36.sp.toDp() })
+                .clip(RoundedCornerShape(8.dp))
+                .clickable {
+                  val volumeSliderView = @Composable { sliderModifier: Modifier ->
+                    AudioVolumeSlider(
+                      volumePercent = currentVolumePercent,
+                      onVolumePercentChange = { percent ->
+                        viewModel.changeVolumePercentTo(percent, showUi = false)
+                      },
+                      modifier = sliderModifier,
+                    )
+                  }
+
+                  if (useDualPane) {
+                    tabletDualPaneTab = 1
+                  } else {
+                    showInPlaceLyrics = true
+                  }
+                  resetInactivityTimer()
+                }.padding(horizontal = 4.dp),
+          ) {
+            Box(
+              modifier = Modifier.weight(1f, fill = false),
+              contentAlignment = Alignment.CenterStart,
+            ) {
+              if (lyricsState.isLoading) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.Start,
+                ) {
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                  Spacer(Modifier.width(8.dp))
+                  val loadingLine =
+                    app.gyrolet.mpvrx.ui.player.controls.components.rememberPlaceholderLine(
+                      app.gyrolet.mpvrx.ui.player.controls.components.LyricsPlaceholders.LOADING,
+                      app.gyrolet.mpvrx.ui.player.controls.components.PLACEHOLDER_ROTATE_MS,
+                    )
+                  Text(
+                    text = loadingLine,
+                    style =
+                      MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = fontFamilyForText(loadingLine),
+                      ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Start,
+                  )
+                }
+              } else if (hasSyncedLyrics) {
+                if (isInstrumentalGap) {
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start,
+                  ) {
+                    Icon(
+                      imageVector = Icons.RoundedFilled.Audiotrack,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.primary,
+                      modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    // Before the first line it is the intro, which deserves more than a label.
+                    val gapLabel =
+                      if (activeIndex <= 0) {
+                        app.gyrolet.mpvrx.ui.player.controls.components.rememberPlaceholderLine(
+                          app.gyrolet.mpvrx.ui.player.controls.components.LyricsPlaceholders.INTRO,
+                        )
+                      } else {
+                        stringResource(R.string.instrumental)
+                      }
+                    Text(
+                      text = gapLabel,
+                      style =
+                        MaterialTheme.typography.titleMedium.copy(
+                          fontSize = 18.sp,
+                          fontWeight = FontWeight.Medium,
+                          fontFamily = fontFamilyForText(gapLabel),
+                        ),
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                      textAlign = TextAlign.Start,
+                    )
+                  }
+                } else {
+                  val rawTrans = currentLine?.translation?.trim()
+                  val displayText =
+                    if (translationDisplayMode == LyricsTranslationDisplayMode.Replace &&
+                      !rawTrans.isNullOrBlank()
+                    ) {
+                      rawTrans
+                    } else {
+                      currentLine?.line?.trim() ?: ""
+                    }
+
+                  AnimatedContent(
+                    targetState = Triple(currentLine, syncedLines.getOrNull(activeIndex + 1)?.time, displayText),
+                    transitionSpec = {
+                      (
+                        fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing)) +
+                          slideInVertically(animationSpec = tween(300, easing = FastOutSlowInEasing)) { height ->
+                            (
+                              height *
+                                0.4f
+                            ).toInt()
+                          }
+                      ).togetherWith(
+                        fadeOut(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
+                          slideOutVertically(animationSpec = tween(280, easing = FastOutSlowInEasing)) { height ->
+                            -(
+                              height *
+                                0.4f
+                            ).toInt()
+                          },
+                      ).using(
+                        SizeTransform(clip = false),
+                      )
+                    },
+                    label = "currentLyricTransition",
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier.fillMaxWidth(),
+                  ) { (line, nextLineTime, text) ->
+                    val estimatedWordAnimation by audioPreferences.lyricsEstimatedWordAnimation.collectAsState()
+                    val words =
+                      if (line != null && text == line.line.trim()) {
+                        line.words?.takeIf { list -> list.any { !it.estimated } || estimatedWordAnimation }
+                      } else {
+                        null
+                      }
+                    val scrollState = rememberScrollState()
+                    val lyricLayout = remember(line, text) { mutableStateOf<TextLayoutResult?>(null) }
+                    val isRtl = text.hasRtlDirection()
+                    val lineStartMs = line?.time?.toLong() ?: 0L
+                    val lineEndMs = nextLineTime?.toLong()?.takeIf { it > lineStartMs } ?: (lineStartMs + 8_000L)
+                    val sweepEndMs =
+                      if (!words.isNullOrEmpty()) {
+                        lyricWordEndTime(
+                          words,
+                          words.lastIndex,
+                          line?.endTime?.toLong(),
+                          nextLineTime?.toLong()?.coerceAtMost(lineStartMs + 8_000L),
+                        )
+                      } else {
+                        lineEndMs
+                      }
+                    val spans =
+                      remember(text, words, sweepEndMs) {
+                        lyricWordSpans(text, words.orEmpty(), sweepEndMs)
+                      }
+
+                    LaunchedEffect(line, nextLineTime, text, scrollState, spans, isRtl) {
+                      snapshotFlow {
+                        val maxScroll = scrollState.maxValue
+                        val viewportWidth = scrollState.viewportSize
+                        if (maxScroll <= 0 || maxScroll == Int.MAX_VALUE || viewportWidth <= 0) {
+                          0
+                        } else {
+                          val positionMs = smoothPositionMs.value
+                          val highlightPosition =
+                            if (!words.isNullOrEmpty()) {
+                              val layout = lyricLayout.value
+                              if (layout == null || spans.isEmpty()) {
+                                0f
+                              } else {
+                                val head = lyricCharacterPosition(text.length, spans, positionMs)
+                                val x = lyricSweepX(layout, head, isRtl)
+                                if (isRtl) layout.size.width - x else x
+                              }
+                            } else {
+                              val progress =
+                                ((positionMs - lineStartMs).toFloat() / (lineEndMs - lineStartMs))
+                                  .coerceIn(0f, 1f)
+                              (maxScroll.toFloat() + viewportWidth) * progress
+                            }
+                          (highlightPosition - viewportWidth * 0.65f).roundToInt().coerceIn(0, maxScroll)
+                        }
+                      }.collect { offset ->
+                        scrollState.scrollTo(offset)
+                      }
+                    }
+
+                    if (!words.isNullOrEmpty()) {
+                      val activeColor = MaterialTheme.colorScheme.onSurface
+                      val inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f)
+                      CompositionLocalProvider(
+                        LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                      ) {
+                        SweepingLyricText(
+                          text = text,
+                          words = words,
+                          endTimeMs = sweepEndMs,
+                          positionMs = smoothPositionMs,
+                          activeColor = activeColor,
+                          inactiveColor = inactiveColor,
+                          fontSize = 19.sp,
+                          textAlign = TextAlign.Start,
+                          modifier =
+                            Modifier
+                              .fillMaxWidth()
+                              .horizontalScroll(scrollState, enabled = false),
+                          maxLines = 1,
+                          softWrap = false,
+                          onTextLayout = { lyricLayout.value = it },
+                        )
+                      }
+                    } else {
+                      Text(
+                        text = text,
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState, enabled = false),
+                        style =
+                          MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = fontFamilyForText(text),
+                          ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        textAlign = TextAlign.Start,
+                      )
+                    }
+                  }
+                }
+              } else if (!activeLyrics?.plain.isNullOrEmpty()) {
                 Row(
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.Start,
@@ -3152,787 +3362,718 @@ fun AudioPlayerControls(
                     modifier = Modifier.size(18.dp),
                   )
                   Spacer(Modifier.width(6.dp))
-                  // Before the first line it is the intro, which deserves more than a label.
-                  val gapLabel =
-                    if (activeIndex <= 0) {
-                      app.gyrolet.mpvrx.ui.player.controls.components.rememberPlaceholderLine(
-                        app.gyrolet.mpvrx.ui.player.controls.components.LyricsPlaceholders.INTRO,
-                      )
-                    } else {
-                      stringResource(R.string.instrumental)
-                    }
                   Text(
-                    text = gapLabel,
+                    text = stringResource(R.string.player_lyrics_title),
                     style =
                       MaterialTheme.typography.titleMedium.copy(
                         fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = fontFamilyForText(gapLabel),
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = fontFamilyForText(stringResource(R.string.player_lyrics_title)),
                       ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Start,
                   )
                 }
               } else {
-                val rawTrans = currentLine?.translation?.trim()
-                val displayText =
-                  if (translationDisplayMode == LyricsTranslationDisplayMode.Replace &&
-                    !rawTrans.isNullOrBlank()
-                  ) {
-                    rawTrans
-                  } else {
-                    currentLine?.line?.trim() ?: ""
-                  }
-
-                AnimatedContent(
-                  targetState = Triple(currentLine, syncedLines.getOrNull(activeIndex + 1)?.time, displayText),
-                  transitionSpec = {
-                    (
-                      fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing)) +
-                        slideInVertically(animationSpec = tween(300, easing = FastOutSlowInEasing)) { height ->
-                          (
-                            height *
-                              0.4f
-                          ).toInt()
-                        }
-                    ).togetherWith(
-                      fadeOut(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
-                        slideOutVertically(animationSpec = tween(280, easing = FastOutSlowInEasing)) { height ->
-                          -(
-                            height *
-                              0.4f
-                          ).toInt()
-                        },
-                    ).using(
-                      SizeTransform(clip = false),
-                    )
-                  },
-                  label = "currentLyricTransition",
-                  contentAlignment = Alignment.CenterStart,
-                  modifier = Modifier.fillMaxWidth(),
-                ) { (line, nextLineTime, text) ->
-                  val estimatedWordAnimation by audioPreferences.lyricsEstimatedWordAnimation.collectAsState()
-                  val words =
-                    if (line != null && text == line.line.trim()) {
-                      line.words?.takeIf { list -> list.any { !it.estimated } || estimatedWordAnimation }
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.Start,
+                ) {
+                  Icon(
+                    imageVector = Icons.RoundedFilled.Lyrics,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Spacer(Modifier.width(6.dp))
+                  val emptyLine =
+                    if (isAudiobook) {
+                      stringResource(R.string.audiobook_no_text)
                     } else {
-                      null
-                    }
-                  val scrollState = rememberScrollState()
-                  val lyricLayout = remember(line, text) { mutableStateOf<TextLayoutResult?>(null) }
-                  val isRtl = text.hasRtlDirection()
-                  val lineStartMs = line?.time?.toLong() ?: 0L
-                  val lineEndMs = nextLineTime?.toLong()?.takeIf { it > lineStartMs } ?: (lineStartMs + 8_000L)
-                  val sweepEndMs =
-                    if (!words.isNullOrEmpty()) {
-                      lyricWordEndTime(
-                        words,
-                        words.lastIndex,
-                        line?.endTime?.toLong(),
-                        nextLineTime?.toLong()?.coerceAtMost(lineStartMs + 8_000L),
-                      )
-                    } else {
-                      lineEndMs
-                    }
-                  val spans =
-                    remember(text, words, sweepEndMs) {
-                      lyricWordSpans(text, words.orEmpty(), sweepEndMs)
-                    }
-
-                  LaunchedEffect(line, nextLineTime, text, scrollState, spans, isRtl) {
-                    snapshotFlow {
-                      val maxScroll = scrollState.maxValue
-                      val viewportWidth = scrollState.viewportSize
-                      if (maxScroll <= 0 || maxScroll == Int.MAX_VALUE || viewportWidth <= 0) {
-                        0
-                      } else {
-                        val positionMs = smoothPositionMs.value
-                        val highlightPosition =
-                          if (!words.isNullOrEmpty()) {
-                            val layout = lyricLayout.value
-                            if (layout == null || spans.isEmpty()) {
-                              0f
-                            } else {
-                              val head = lyricCharacterPosition(text.length, spans, positionMs)
-                              val x = lyricSweepX(layout, head, isRtl)
-                              if (isRtl) layout.size.width - x else x
-                            }
-                          } else {
-                            val progress =
-                              ((positionMs - lineStartMs).toFloat() / (lineEndMs - lineStartMs))
-                                .coerceIn(0f, 1f)
-                            (maxScroll.toFloat() + viewportWidth) * progress
-                          }
-                        (highlightPosition - viewportWidth * 0.65f).roundToInt().coerceIn(0, maxScroll)
-                      }
-                    }.collect { offset ->
-                      scrollState.scrollTo(offset)
-                    }
-                  }
-
-                  if (!words.isNullOrEmpty()) {
-                    val activeColor = MaterialTheme.colorScheme.onSurface
-                    val inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f)
-                    CompositionLocalProvider(
-                      LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
-                    ) {
-                      SweepingLyricText(
-                        text = text,
-                        words = words,
-                        endTimeMs = sweepEndMs,
-                        positionMs = smoothPositionMs,
-                        activeColor = activeColor,
-                        inactiveColor = inactiveColor,
-                        fontSize = 19.sp,
-                        textAlign = TextAlign.Start,
-                        modifier =
-                          Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(scrollState, enabled = false),
-                        maxLines = 1,
-                        softWrap = false,
-                        onTextLayout = { lyricLayout.value = it },
+                      app.gyrolet.mpvrx.ui.player.controls.components.rememberPlaceholderLine(
+                        app.gyrolet.mpvrx.ui.player.controls.components.LyricsPlaceholders.EMPTY,
                       )
                     }
-                  } else {
-                    Text(
-                      text = text,
-                      modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState, enabled = false),
-                      style =
-                        MaterialTheme.typography.titleMedium.copy(
-                          fontSize = 19.sp,
-                          fontWeight = FontWeight.ExtraBold,
-                          fontFamily = fontFamilyForText(text),
-                        ),
-                      color = MaterialTheme.colorScheme.onSurface,
-                      maxLines = 1,
-                      softWrap = false,
-                      overflow = TextOverflow.Clip,
-                      textAlign = TextAlign.Start,
-                    )
-                  }
+                  Text(
+                    text = emptyLine,
+                    style =
+                      MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Normal,
+                        fontFamily = fontFamilyForText(emptyLine),
+                      ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Start,
+                  )
                 }
-              }
-            } else if (!activeLyrics?.plain.isNullOrEmpty()) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
-              ) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.Audiotrack,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                  text = stringResource(R.string.player_lyrics_title),
-                  style =
-                    MaterialTheme.typography.titleMedium.copy(
-                      fontSize = 18.sp,
-                      fontWeight = FontWeight.Bold,
-                      fontFamily = fontFamilyForText(stringResource(R.string.player_lyrics_title)),
-                    ),
-                  color = MaterialTheme.colorScheme.onSurface,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                  textAlign = TextAlign.Start,
-                )
-              }
-            } else {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
-              ) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.Lyrics,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                  modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                val emptyLine =
-                  if (isAudiobook) {
-                    stringResource(R.string.audiobook_no_text)
-                  } else {
-                    app.gyrolet.mpvrx.ui.player.controls.components.rememberPlaceholderLine(
-                      app.gyrolet.mpvrx.ui.player.controls.components.LyricsPlaceholders.EMPTY,
-                    )
-                  }
-                Text(
-                  text = emptyLine,
-                  style =
-                    MaterialTheme.typography.titleMedium.copy(
-                      fontSize = 18.sp,
-                      fontWeight = FontWeight.Normal,
-                      fontFamily = fontFamilyForText(emptyLine),
-                    ),
-                  color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                  textAlign = TextAlign.Start,
-                )
               }
             }
-          }
 
-          Spacer(Modifier.width(6.dp))
-          Icon(
-            imageVector = Icons.RoundedFilled.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.size(18.dp),
-          )
-        }
-      }
-
-      val seekbarView = @Composable {
-        val position by PlaybackSession.propInt["time-pos"].collectAsStateWithLifecycle()
-        val remaining by PlaybackSession.propFloat["playtime-remaining"].collectAsState()
-        val precisePosition by viewModel.precisePosition.collectAsStateWithLifecycle()
-        val currentPosSec = if (precisePosition > 0f) precisePosition else position?.toFloat() ?: 0f
-        val isPaused = paused ?: false
-        val bookOffset = currentItem?.audiobook?.let { audiobook?.positionInBook(it.trackId, 0) }?.div(1000f) ?: 0f
-        val timelinePosition =
-          if (audiobook !=
-            null
-          ) {
-            (bookOffset + currentPosSec).coerceIn(0f, audiobook.durationMs / 1000f)
-          } else {
-            currentPosSec
-          }
-        val timelineDuration = audiobook?.durationMs?.div(1000f) ?: currentDurSec
-        val effectiveRemaining =
-          if (audiobook !=
-            null
-          ) {
-            (timelineDuration - timelinePosition).coerceAtLeast(0f) / (playbackSpeed ?: 1f).coerceAtLeast(0.1f)
-          } else {
-            (remaining ?: 0f).takeIf { it > 0f }
-              ?: (currentDurSec - currentPosSec).coerceAtLeast(0f)
-          }
-
-        androidx.compose.runtime.key(audiobook?.book?.id ?: currentItem?.stableId) {
-          SeekbarWithTimers(
-            isLive = isLiveMedia,
-            position = timelinePosition,
-            duration = timelineDuration.coerceAtLeast(1f),
-            remaining = effectiveRemaining,
-            speed = playbackSpeed ?: 1f,
-            onValueChange = { value -> if (!isAudiobook) viewModel.scrubTo(value) },
-            onValueChangeFinished = viewModel::seekAudioTo,
-            timersInverted = Pair(false, invertDuration),
-            durationTimerOnCLick = { playerPreferences.invertDuration.set(!invertDuration) },
-            positionTimerOnClick = {},
-            chapters = seekbarChapters,
-            skipSegments = persistentListOf(),
-            paused = isPaused,
-            seekbarStyle = seekbarStyle,
-            showWavyVisualizer = audioWavySeekbar,
-            waveFeatures = if (audioWavySeekbar) visualizerFeatures else null,
-            wavePalette = visualizerPalette,
-            waveSheetOpen = isSheetOpen,
-            loopStart = abLoopA?.toFloat()?.plus(bookOffset),
-            loopEnd = abLoopB?.toFloat()?.plus(bookOffset),
-            isPortrait = !isCompactLandscape,
-            applyHorizontalPadding = false,
-            centerContent = {
-              Box(Modifier.height(28.dp).widthIn(max = 200.dp), contentAlignment = Alignment.Center) {
-                audioFormatInfo?.let { format ->
-                  val chipShape = RoundedCornerShape(8.dp)
-                  val pillBg =
-                    if (liquidGlassEnabled) {
-                      MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                    } else {
-                      MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                    }
-                  val pillFg =
-                    if (liquidGlassEnabled) {
-                      MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                      MaterialTheme.colorScheme.onSecondaryContainer
-                    }
-                  Surface(
-                    shape = chipShape,
-                    color = pillBg,
-                    modifier =
-                      Modifier
-                        .clip(chipShape)
-                        .combinedClickable(
-                        // Tap flips the chip between the plain codec text and the full details;
-                        // the audio information panel is the long press.
-                        onClick = { showAudioFormatDetails = !showAudioFormatDetails },
-                        onClickLabel = stringResource(R.string.audio_info_toggle_chip_details),
-                        onLongClick = { onOpenSheet(Sheets.AudioProperties) },
-                        onLongClickLabel = stringResource(R.string.audio_information_title),
-                      ),
-                  ) {
-                    Text(
-                      text =
-                        when {
-                          showAudioFormatDetails -> format.details(qualityLabel)
-                          format.quality == AudioQuality.Unknown -> format.codecLabel
-                          else -> "${format.codecLabel} · $qualityLabel"
-                        },
-                      style =
-                        MaterialTheme.typography.labelSmall.copy(
-                          fontWeight = FontWeight.Bold,
-                          fontSize = 10.sp,
-                          letterSpacing = 0.8.sp,
-                        ),
-                      color = pillFg,
-                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                      maxLines = 1,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                  }
-                }
-              }
-            },
-            modifier = Modifier.fillMaxWidth(),
-          )
-        }
-      }
-
-      val playbackControlsRow = @Composable {
-        val seekable by PlaybackSession.propBoolean["seekable"].collectAsStateWithLifecycle()
-        val canSeek = seekable == true && playbackState.phase in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
-        // The first track has no previous and the last no next, unless Repeat All wraps the queue
-        // (in shuffle, first and last follow the shuffle order). Matches the artwork swipe and the
-        // video player, which already stop at the ends.
-        val prevEnabled =
-          if (isAudiobook) bookChapterIndex >= 0 else songChapterIndex >= 0 || playlistModeEnabled && prevItem != null
-        val nextEnabled =
-          if (isAudiobook) {
-            bookChapterIndex >= 0 && bookChapterIndex < chapters.lastIndex
-          } else {
-            songChapterIndex in 0 until songChapters.lastIndex || playlistModeEnabled && nextItem != null
-          }
-        val sideSize =
-          when {
-            isShortLandscape -> 42.dp
-            isCompactLandscape -> 48.dp
-            isAudiobook -> 48.dp
-            isPortrait || useDualPane -> 64.dp
-            else -> 56.dp
-          }
-        val playHeight =
-          when {
-            isShortLandscape -> 44.dp
-            isCompactLandscape -> 52.dp
-            isPortrait || useDualPane -> 72.dp
-            else -> 60.dp
-          }
-        val sideIconSize = if (isCompactLandscape || isAudiobook) 24.dp else 30.dp
-        val controlSpacing = if (isCompactLandscape || isAudiobook) 10.dp else 12.dp
-        val controlPadding = if (isPortrait || useDualPane) 8.dp else 0.dp
-        val halfWidth = !isPortrait && !isAudiobook
-        val sideHeight = if (isAudiobook) sideSize else playHeight
-        val sideWeight = if (isCompactLandscape || isShortLandscape) 56f else 68f
-        val playWeight = if (isCompactLandscape || isShortLandscape) 80f else 104f
-        val reducedMotion = AppMotion.playerReducedMotion()
-        val prevInteractionSource = remember { MutableInteractionSource() }
-        val playInteractionSource = remember { MutableInteractionSource() }
-        val nextInteractionSource = remember { MutableInteractionSource() }
-        val prevPressed by prevInteractionSource.collectIsPressedAsState()
-        val playPressed by playInteractionSource.collectIsPressedAsState()
-        val nextPressed by nextInteractionSource.collectIsPressedAsState()
-        val squishRatio = 0.15f
-        val targetPrevWeight =
-          when {
-            isAudiobook -> 1f
-            prevPressed && prevEnabled -> sideWeight * (1f + squishRatio)
-            playPressed -> sideWeight - (playWeight * squishRatio * 0.5f)
-            else -> sideWeight
-          }
-        val targetPlayWeight =
-          when {
-            isAudiobook -> 1f
-            playPressed -> playWeight * (1f + squishRatio)
-            prevPressed && prevEnabled -> playWeight - (sideWeight * squishRatio)
-            nextPressed && nextEnabled -> playWeight - (sideWeight * squishRatio)
-            else -> playWeight
-          }
-        val targetNextWeight =
-          when {
-            isAudiobook -> 1f
-            nextPressed && nextEnabled -> sideWeight * (1f + squishRatio)
-            playPressed -> sideWeight - (playWeight * squishRatio * 0.5f)
-            else -> sideWeight
-          }
-        val squishSpec: androidx.compose.animation.core.AnimationSpec<Float> =
-          if (reducedMotion) {
-            androidx.compose.animation.core
-              .snap()
-          } else {
-            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-          }
-        val animatedPrevWeight by animateFloatAsState(
-          targetValue = targetPrevWeight,
-          animationSpec = squishSpec,
-          label = "prevSquishWeight",
-        )
-        val animatedPlayWeight by animateFloatAsState(
-          targetValue = targetPlayWeight,
-          animationSpec = squishSpec,
-          label = "playSquishWeight",
-        )
-        val animatedNextWeight by animateFloatAsState(
-          targetValue = targetNextWeight,
-          animationSpec = squishSpec,
-          label = "nextSquishWeight",
-        )
-        Row(
-          modifier =
-            Modifier
-              .then(
-                // Preserve usable touch targets when a narrow pane cannot fit the half-width row.
-                if (halfWidth) {
-                  Modifier.widthIn(min = maxOf(sideSize, 48.dp) * 2 + 48.dp + controlSpacing * 2 + controlPadding * 2)
-                } else {
-                  Modifier
-                },
-              ).fillMaxWidth(if (halfWidth) 0.5f else 1f)
-              .padding(horizontal = controlPadding),
-          horizontalArrangement = Arrangement.spacedBy(controlSpacing),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          ExpressiveTransportSideButton(
-            onClick = {
-              viewModel.handleMediaPrevious(isAudiobook)
-              actionHaptics.confirm()
-            },
-            enabled = prevEnabled,
-            size = sideHeight,
-            width = if (isAudiobook) sideSize else null,
-            interactionSource = prevInteractionSource,
-            pressedScale = if (isAudiobook) 0.90f else 0.98f,
-            modifier = if (isAudiobook) Modifier else Modifier.weight(animatedPrevWeight.coerceAtLeast(1f)),
-          ) {
+            Spacer(Modifier.width(6.dp))
             Icon(
-              imageVector = Icons.RoundedFilled.SkipPrevious,
-              contentDescription = if (isAudiobook) stringResource(R.string.audiobook_previous_chapter) else null,
-              tint =
-                (if (liquidGlassEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer).copy(
-                  alpha = if (prevEnabled) 1f else 0.38f,
-                ),
-              modifier = Modifier.size(sideIconSize),
+              imageVector = Icons.RoundedFilled.ChevronRight,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+              modifier = Modifier.size(18.dp),
             )
           }
-          if (isAudiobook) {
-            AudioSeekButton(forward = false, seconds = 30, enabled = canSeek, modifier = Modifier.size(sideSize)) {
-              viewModel.seekBy(-30)
-              actionHaptics.confirm()
+        }
+
+        val seekbarView = @Composable {
+          val position by PlaybackSession.propInt["time-pos"].collectAsStateWithLifecycle()
+          val remaining by PlaybackSession.propFloat["playtime-remaining"].collectAsState()
+          val precisePosition by viewModel.precisePosition.collectAsStateWithLifecycle()
+          val currentPosSec = if (precisePosition > 0f) precisePosition else position?.toFloat() ?: 0f
+          val isPaused = paused ?: false
+          val bookOffset = currentItem?.audiobook?.let { audiobook?.positionInBook(it.trackId, 0) }?.div(1000f) ?: 0f
+          val timelinePosition =
+            if (audiobook !=
+              null
+            ) {
+              (bookOffset + currentPosSec).coerceIn(0f, audiobook.durationMs / 1000f)
+            } else {
+              currentPosSec
             }
+          val timelineDuration = audiobook?.durationMs?.div(1000f) ?: currentDurSec
+          val effectiveRemaining =
+            if (audiobook !=
+              null
+            ) {
+              (timelineDuration - timelinePosition).coerceAtLeast(0f) / (playbackSpeed ?: 1f).coerceAtLeast(0.1f)
+            } else {
+              (remaining ?: 0f).takeIf { it > 0f }
+                ?: (currentDurSec - currentPosSec).coerceAtLeast(0f)
+            }
+
+          androidx.compose.runtime.key(audiobook?.book?.id ?: currentItem?.stableId) {
+            SeekbarWithTimers(
+              isLive = isLiveMedia,
+              position = timelinePosition,
+              duration = timelineDuration.coerceAtLeast(1f),
+              remaining = effectiveRemaining,
+              speed = playbackSpeed ?: 1f,
+              onValueChange = { value -> if (!isAudiobook) viewModel.scrubTo(value) },
+              onValueChangeFinished = viewModel::seekAudioTo,
+              timersInverted = Pair(false, invertDuration),
+              durationTimerOnCLick = { playerPreferences.invertDuration.set(!invertDuration) },
+              positionTimerOnClick = {},
+              chapters = seekbarChapters,
+              skipSegments = persistentListOf(),
+              paused = isPaused,
+              seekbarStyle = seekbarStyle,
+              showWavyVisualizer = audioWavySeekbar,
+              waveFeatures = if (audioWavySeekbar) visualizerFeatures else null,
+              wavePalette = visualizerPalette,
+              waveSheetOpen = isSheetOpen,
+              loopStart = abLoopA?.toFloat()?.plus(bookOffset),
+              loopEnd = abLoopB?.toFloat()?.plus(bookOffset),
+              isPortrait = !isCompactLandscape,
+              applyHorizontalPadding = false,
+              centerContent = {
+                Box(Modifier.height(28.dp).widthIn(max = 200.dp), contentAlignment = Alignment.Center) {
+                  audioFormatInfo?.let { format ->
+                    val chipShape = RoundedCornerShape(8.dp)
+                    val pillBg =
+                      if (liquidGlassEnabled) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                      } else {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                      }
+                    val pillFg =
+                      if (liquidGlassEnabled) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                      } else {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                      }
+                    Surface(
+                      shape = chipShape,
+                      color = pillBg,
+                      modifier =
+                        Modifier
+                          .clip(chipShape)
+                          .combinedClickable(
+                            // Tap flips the chip between the plain codec text and the full details;
+                            // the audio information panel is the long press.
+                            onClick = { showAudioFormatDetails = !showAudioFormatDetails },
+                            onClickLabel = stringResource(R.string.audio_info_toggle_chip_details),
+                            onLongClick = { onOpenSheet(Sheets.AudioProperties) },
+                            onLongClickLabel = stringResource(R.string.audio_information_title),
+                          ),
+                    ) {
+                      Text(
+                        text =
+                          when {
+                            showAudioFormatDetails -> format.details(qualityLabel)
+                            format.quality == AudioQuality.Unknown -> format.codecLabel
+                            else -> "${format.codecLabel} · $qualityLabel"
+                          },
+                        style =
+                          MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.8.sp,
+                          ),
+                        color = pillFg,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    }
+                  }
+                }
+              },
+              modifier = Modifier.fillMaxWidth(),
+            )
           }
-          ExpressivePlayPauseButton(
-            isPlaying = isPlaying,
-            height = playHeight,
-            compact = isCompactLandscape || isShortLandscape,
-            interactionSource = playInteractionSource,
-            pressedScale = if (isAudiobook) 0.94f else 0.98f,
-            onClick = {
-              viewModel.handleMediaPlayPause()
-              actionHaptics.confirm()
-            },
+        }
+
+        val playbackControlsRow = @Composable {
+          val seekable by PlaybackSession.propBoolean["seekable"].collectAsStateWithLifecycle()
+          val canSeek = seekable == true && playbackState.phase in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
+          // The first track has no previous and the last no next, unless Repeat All wraps the queue
+          // (in shuffle, first and last follow the shuffle order). Matches the artwork swipe and the
+          // video player, which already stop at the ends.
+          val prevEnabled =
+            if (isAudiobook) bookChapterIndex >= 0 else songChapterIndex >= 0 || playlistModeEnabled && prevItem != null
+          val nextEnabled =
+            if (isAudiobook) {
+              bookChapterIndex >= 0 && bookChapterIndex < chapters.lastIndex
+            } else {
+              songChapterIndex in 0 until songChapters.lastIndex || playlistModeEnabled && nextItem != null
+            }
+          val sideSize =
+            when {
+              isShortLandscape -> 42.dp
+              isCompactLandscape -> 48.dp
+              isAudiobook -> 48.dp
+              isPortrait || useDualPane -> 64.dp
+              else -> 56.dp
+            }
+          val playHeight =
+            when {
+              isShortLandscape -> 44.dp
+              isCompactLandscape -> 52.dp
+              isPortrait || useDualPane -> 72.dp
+              else -> 60.dp
+            }
+          val sideIconSize = if (isCompactLandscape || isAudiobook) 24.dp else 30.dp
+          val controlSpacing = if (isCompactLandscape || isAudiobook) 10.dp else 12.dp
+          val controlPadding = if (isPortrait || useDualPane) 8.dp else 0.dp
+          val halfWidth = !isPortrait && !isAudiobook
+          val sideHeight = if (isAudiobook) sideSize else playHeight
+          val sideWeight = if (isCompactLandscape || isShortLandscape) 56f else 68f
+          val playWeight = if (isCompactLandscape || isShortLandscape) 80f else 104f
+          val reducedMotion = AppMotion.playerReducedMotion()
+          val prevInteractionSource = remember { MutableInteractionSource() }
+          val playInteractionSource = remember { MutableInteractionSource() }
+          val nextInteractionSource = remember { MutableInteractionSource() }
+          val prevPressed by prevInteractionSource.collectIsPressedAsState()
+          val playPressed by playInteractionSource.collectIsPressedAsState()
+          val nextPressed by nextInteractionSource.collectIsPressedAsState()
+          val squishRatio = 0.15f
+          val targetPrevWeight =
+            when {
+              isAudiobook -> 1f
+              prevPressed && prevEnabled -> sideWeight * (1f + squishRatio)
+              playPressed -> sideWeight - (playWeight * squishRatio * 0.5f)
+              else -> sideWeight
+            }
+          val targetPlayWeight =
+            when {
+              isAudiobook -> 1f
+              playPressed -> playWeight * (1f + squishRatio)
+              prevPressed && prevEnabled -> playWeight - (sideWeight * squishRatio)
+              nextPressed && nextEnabled -> playWeight - (sideWeight * squishRatio)
+              else -> playWeight
+            }
+          val targetNextWeight =
+            when {
+              isAudiobook -> 1f
+              nextPressed && nextEnabled -> sideWeight * (1f + squishRatio)
+              playPressed -> sideWeight - (playWeight * squishRatio * 0.5f)
+              else -> sideWeight
+            }
+          val squishSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+            if (reducedMotion) {
+              androidx.compose.animation.core
+                .snap()
+            } else {
+              spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            }
+          val animatedPrevWeight by animateFloatAsState(
+            targetValue = targetPrevWeight,
+            animationSpec = squishSpec,
+            label = "prevSquishWeight",
+          )
+          val animatedPlayWeight by animateFloatAsState(
+            targetValue = targetPlayWeight,
+            animationSpec = squishSpec,
+            label = "playSquishWeight",
+          )
+          val animatedNextWeight by animateFloatAsState(
+            targetValue = targetNextWeight,
+            animationSpec = squishSpec,
+            label = "nextSquishWeight",
+          )
+          Row(
             modifier =
               Modifier
-                .weight(if (isAudiobook) 1f else animatedPlayWeight.coerceAtLeast(1f))
-                .tvInitialFocus(tvPlayFocusRequester),
-          ) {
-            AnimatedIcon(
-              imageVector = if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
-              contentDescription = stringResource(if (isPlaying) R.string.audiobook_pause else R.string.ui_play),
-              tint = MaterialTheme.colorScheme.onPrimary,
-              modifier = Modifier.size(if (isPortrait || useDualPane) 34.dp else 28.dp),
-              reduceMotion = AppMotion.playerReducedMotion(),
-            )
-          }
-          if (isAudiobook) {
-            AudioSeekButton(forward = true, seconds = 30, enabled = canSeek, modifier = Modifier.size(sideSize)) {
-              viewModel.seekBy(30)
-              actionHaptics.confirm()
-            }
-          }
-          ExpressiveTransportSideButton(
-            onClick = {
-              viewModel.handleMediaNext(isAudiobook)
-              actionHaptics.confirm()
-            },
-            enabled = nextEnabled,
-            size = sideHeight,
-            width = if (isAudiobook) sideSize else null,
-            interactionSource = nextInteractionSource,
-            pressedScale = if (isAudiobook) 0.90f else 0.98f,
-            modifier = if (isAudiobook) Modifier else Modifier.weight(animatedNextWeight.coerceAtLeast(1f)),
-          ) {
-            Icon(
-              imageVector = Icons.RoundedFilled.SkipNext,
-              contentDescription = if (isAudiobook) stringResource(R.string.audiobook_next_chapter) else null,
-              tint =
-                (if (liquidGlassEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer).copy(
-                  alpha = if (nextEnabled) 1f else 0.38f,
-                ),
-              modifier = Modifier.size(sideIconSize),
-            )
-          }
-        }
-      }
-
-      val bottomActionRow = @Composable {
-        val timer by app.gyrolet.mpvrx.ui.player.AudiobookPlayback.timer
-          .collectAsStateWithLifecycle()
-        val equalizerEnabled by audioPreferences.equalizerEnabled.collectAsState()
-        val musicSleepTimerRemaining by PlaybackSession.sleepTimerRemaining.collectAsStateWithLifecycle()
-        val sleepTimerActive = musicSleepTimerRemaining > 0 || (isAudiobook && timer != null)
-        val showPlaylistButton = !useDualPane
-        val isQueueActive = showPlaylistButton && sheetShown == Sheets.Playlist
-        val barHeight =
-          if (isShortLandscape) {
-            38.dp
-          } else if (isCompactLandscape) {
-            42.dp
-          } else {
-            50.dp
-          }
-        val centerCount = if (isAudiobook) 3 else 4
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-          val endCount = if (showPlaylistButton) 2 else 1
-          val endWidth = minOf(barHeight, maxWidth * 0.15f)
-          val outerSpacing = if (maxWidth < 280.dp) 4.dp else 8.dp
-          val centerSpacing = if (maxWidth < 320.dp) 2.dp else 4.dp
-          val centerWidth = (maxWidth - (endWidth + outerSpacing) * endCount.toFloat()).coerceAtLeast(0.dp)
-          val centerCellWidth =
-            ((centerWidth - centerSpacing * (centerCount - 1).toFloat()) / centerCount.toFloat()).coerceAtLeast(0.dp)
-          val iconSize = minOf(if (isCompactLandscape) 20.dp else 22.dp, centerCellWidth * 0.72f)
-          val endIconSize = minOf(if (isCompactLandscape) 20.dp else 22.dp, endWidth * 0.72f)
-          Row(
-            modifier = Modifier.fillMaxWidth(),
+                .then(
+                  // Preserve usable touch targets when a narrow pane cannot fit the half-width row.
+                  if (halfWidth) {
+                    Modifier.widthIn(min = maxOf(sideSize, 48.dp) * 2 + 48.dp + controlSpacing * 2 + controlPadding * 2)
+                  } else {
+                    Modifier
+                  },
+                ).fillMaxWidth(if (halfWidth) 0.5f else 1f)
+                .padding(horizontal = controlPadding),
+            horizontalArrangement = Arrangement.spacedBy(controlSpacing),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(outerSpacing),
           ) {
             ExpressiveTransportSideButton(
               onClick = {
-                onOpenSheet(Sheets.Equalizer)
+                viewModel.handleMediaPrevious(isAudiobook)
                 actionHaptics.confirm()
               },
-              size = barHeight,
-              modifier = Modifier.width(endWidth),
-              enabled = !audioFiltersConfigOwned,
-              active = equalizerEnabled && !audioFiltersConfigOwned,
+              enabled = prevEnabled,
+              size = sideHeight,
+              width = if (isAudiobook) sideSize else null,
+              interactionSource = prevInteractionSource,
+              pressedScale = if (isAudiobook) 0.90f else 0.98f,
+              modifier = if (isAudiobook) Modifier else Modifier.weight(animatedPrevWeight.coerceAtLeast(1f)),
             ) {
               Icon(
-                imageVector = Icons.RoundedFilled.Equalizer,
-                contentDescription = stringResource(R.string.btn_label_equalizer),
+                imageVector = Icons.RoundedFilled.SkipPrevious,
+                contentDescription = if (isAudiobook) stringResource(R.string.audiobook_previous_chapter) else null,
                 tint =
-                  when {
-                    audioFiltersConfigOwned -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                    liquidGlassEnabled -> MaterialTheme.colorScheme.onSurface
-                    equalizerEnabled -> MaterialTheme.colorScheme.onPrimaryContainer
-                    else -> MaterialTheme.colorScheme.onSecondaryContainer
-                  },
-                modifier = Modifier.size(endIconSize),
+                  (if (liquidGlassEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer)
+                    .copy(
+                      alpha = if (prevEnabled) 1f else 0.38f,
+                    ),
+                modifier = Modifier.size(sideIconSize),
               )
             }
-            Row(
-              modifier = Modifier.weight(1f).height(barHeight),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(centerSpacing),
-            ) {
-              if (isAudiobook) {
-                ExpressiveConnectedBarButton(
-                  index = 0,
-                  itemCount = centerCount,
-                  height = barHeight,
-                  selected = false,
-                  onClick = {
-                    onOpenSheet(Sheets.AudiobookRewind)
-                    actionHaptics.confirm()
-                  },
-                ) { tint ->
-                  Icon(
-                    Icons.RoundedFilled.Replay,
-                    contentDescription = stringResource(R.string.audiobook_smart_rewind),
-                    tint = tint,
-                    modifier = Modifier.size(iconSize),
-                  )
-                }
-                ExpressiveConnectedBarButton(
-                  index = 1,
-                  itemCount = centerCount,
-                  height = barHeight,
-                  selected = timer != null,
-                  onClick = {
-                    onOpenSheet(Sheets.AudiobookSleepTimer)
-                    actionHaptics.confirm()
-                  },
-                ) { tint ->
-                  Icon(
-                    Icons.RoundedFilled.Timer,
-                    contentDescription = stringResource(R.string.audiobook_sleep_timer),
-                    tint = tint,
-                    modifier = Modifier.size(iconSize),
-                  )
-                }
-              } else {
-                ExpressiveConnectedBarButton(
-                  index = 0,
-                  itemCount = centerCount,
-                  height = barHeight,
-                  selected = shuffleEnabled,
-                  enabled = playlistModeEnabled,
-                  onClick = {
-                    viewModel.toggleShuffle()
-                    actionHaptics.selection(!shuffleEnabled)
-                  },
-                ) { tint ->
-                  AnimatedIcon(
-                    imageVector = if (shuffleEnabled) Icons.RoundedFilled.ShuffleOn else Icons.RoundedFilled.Shuffle,
-                    contentDescription = stringResource(R.string.btn_label_shuffle),
-                    tint = tint,
-                    modifier = Modifier.size(iconSize),
-                    reduceMotion = AppMotion.playerReducedMotion(),
-                  )
-                }
-                ExpressiveConnectedBarButton(
-                  index = 1,
-                  itemCount = centerCount,
-                  height = barHeight,
-                  selected = repeatMode != RepeatMode.OFF,
-                  onClick = {
-                    viewModel.cycleRepeatMode()
-                    actionHaptics.confirm()
-                  },
-                ) { tint ->
-                  AnimatedIcon(
-                    imageVector =
-                      when (repeatMode) {
-                        RepeatMode.OFF -> Icons.RoundedFilled.Repeat
-                        RepeatMode.ONE -> Icons.RoundedFilled.RepeatOne
-                        RepeatMode.ALL -> Icons.RoundedFilled.RepeatOn
-                      },
-                    contentDescription = stringResource(R.string.btn_label_repeat_mode),
-                    tint = tint,
-                    modifier = Modifier.size(iconSize),
-                    reduceMotion = AppMotion.playerReducedMotion(),
-                  )
-                }
-              }
-              val isLyricsFlipBack = showInPlaceLyrics && !useDualPane
-              ExpressiveConnectedBarButton(
-                index = 2,
-                itemCount = centerCount,
-                height = barHeight,
-                selected = showVisualizer && !isLyricsFlipBack,
-                onClick = {
-                  if (isLyricsFlipBack) {
-                    showInPlaceLyrics = false
-                    actionHaptics.selection(true)
-                  } else if (viewModel.toggleAudioVisualizer()) {
-                    actionHaptics.selection(!showVisualizer)
-                  }
-                },
-                onLongClick = { onOpenSheet(Sheets.VisualizerStyle) },
-                onLongClickLabel = stringResource(R.string.pref_audio_visualizer_style_title),
-              ) { tint ->
-                AnimatedIcon(
-                  imageVector =
-                    when {
-                      isLyricsFlipBack && showVisualizer -> Icons.RoundedFilled.Flip
-                      isLyricsFlipBack -> Icons.RoundedFilled.Image
-                      showVisualizer -> Icons.RoundedFilled.AutoAwesome
-                      else -> Icons.RoundedFilled.Audiotrack
-                    },
-                  contentDescription =
-                    stringResource(
-                      if (isLyricsFlipBack) {
-                        if (showVisualizer) R.string.audio_footer_show_visualizer else R.string.audio_footer_show_artwork
-                      } else if (showVisualizer) {
-                        R.string.audio_footer_show_artwork
-                      } else {
-                        R.string.audio_footer_show_visualizer
-                      },
-                    ),
-                  tint = tint,
-                  modifier = Modifier.size(iconSize),
-                  reduceMotion = AppMotion.playerReducedMotion(),
-                )
-              }
-              if (!isAudiobook) {
-                ExpressiveConnectedBarButton(
-                  index = 3,
-                  itemCount = centerCount,
-                  height = barHeight,
-                  selected = sheetShown == Sheets.AudioOutput,
-                  onClick = {
-                    onOpenSheet(Sheets.AudioOutput)
-                    actionHaptics.confirm()
-                  },
-                ) { tint ->
-                  AudioOutputGlyph(
-                    label = stringResource(R.string.pref_audio_output_title),
-                    tint = tint,
-                    modifier = Modifier.size(iconSize),
-                  )
-                }
+            if (isAudiobook) {
+              AudioSeekButton(forward = false, seconds = 30, enabled = canSeek, modifier = Modifier.size(sideSize)) {
+                viewModel.seekBy(-30)
+                actionHaptics.confirm()
               }
             }
-            if (showPlaylistButton) {
+            ExpressivePlayPauseButton(
+              isPlaying = isPlaying,
+              height = playHeight,
+              compact = isCompactLandscape || isShortLandscape,
+              interactionSource = playInteractionSource,
+              pressedScale = if (isAudiobook) 0.94f else 0.98f,
+              onClick = {
+                viewModel.handleMediaPlayPause()
+                actionHaptics.confirm()
+              },
+              modifier =
+                Modifier
+                  .weight(if (isAudiobook) 1f else animatedPlayWeight.coerceAtLeast(1f))
+                  .tvInitialFocus(tvPlayFocusRequester),
+            ) {
+              AnimatedIcon(
+                imageVector = if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
+                contentDescription = stringResource(if (isPlaying) R.string.audiobook_pause else R.string.ui_play),
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(if (isPortrait || useDualPane) 34.dp else 28.dp),
+                reduceMotion = AppMotion.playerReducedMotion(),
+              )
+            }
+            if (isAudiobook) {
+              AudioSeekButton(forward = true, seconds = 30, enabled = canSeek, modifier = Modifier.size(sideSize)) {
+                viewModel.seekBy(30)
+                actionHaptics.confirm()
+              }
+            }
+            ExpressiveTransportSideButton(
+              onClick = {
+                viewModel.handleMediaNext(isAudiobook)
+                actionHaptics.confirm()
+              },
+              enabled = nextEnabled,
+              size = sideHeight,
+              width = if (isAudiobook) sideSize else null,
+              interactionSource = nextInteractionSource,
+              pressedScale = if (isAudiobook) 0.90f else 0.98f,
+              modifier = if (isAudiobook) Modifier else Modifier.weight(animatedNextWeight.coerceAtLeast(1f)),
+            ) {
+              Icon(
+                imageVector = Icons.RoundedFilled.SkipNext,
+                contentDescription = if (isAudiobook) stringResource(R.string.audiobook_next_chapter) else null,
+                tint =
+                  (if (liquidGlassEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer)
+                    .copy(
+                      alpha = if (nextEnabled) 1f else 0.38f,
+                    ),
+                modifier = Modifier.size(sideIconSize),
+              )
+            }
+          }
+        }
+
+        val bottomActionRow = @Composable {
+          val timer by app.gyrolet.mpvrx.ui.player.AudiobookPlayback.timer
+            .collectAsStateWithLifecycle()
+          val equalizerEnabled by audioPreferences.equalizerEnabled.collectAsState()
+          val musicSleepTimerRemaining by PlaybackSession.sleepTimerRemaining.collectAsStateWithLifecycle()
+          val sleepTimerActive = musicSleepTimerRemaining > 0 || (isAudiobook && timer != null)
+          val showPlaylistButton = !useDualPane
+          val isQueueActive = showPlaylistButton && sheetShown == Sheets.Playlist
+          val barHeight =
+            if (isShortLandscape) {
+              38.dp
+            } else if (isCompactLandscape) {
+              42.dp
+            } else {
+              50.dp
+            }
+          val centerCount = if (isAudiobook) 3 else 4
+          BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val endCount = if (showPlaylistButton) 2 else 1
+            val endWidth = minOf(barHeight, maxWidth * 0.15f)
+            val outerSpacing = if (maxWidth < 280.dp) 4.dp else 8.dp
+            val centerSpacing = if (maxWidth < 320.dp) 2.dp else 4.dp
+            val centerWidth = (maxWidth - (endWidth + outerSpacing) * endCount.toFloat()).coerceAtLeast(0.dp)
+            val centerCellWidth =
+              ((centerWidth - centerSpacing * (centerCount - 1).toFloat()) / centerCount.toFloat()).coerceAtLeast(0.dp)
+            val iconSize = minOf(if (isCompactLandscape) 20.dp else 22.dp, centerCellWidth * 0.72f)
+            val endIconSize = minOf(if (isCompactLandscape) 20.dp else 22.dp, endWidth * 0.72f)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(outerSpacing),
+            ) {
               ExpressiveTransportSideButton(
-                size = barHeight,
-                modifier = Modifier.width(endWidth),
-                // Same active fill/corner as the equalizer button: queue open, or a sleep
-                // timer running, so the timer state stays visible from the main screen.
-                active = isQueueActive || sleepTimerActive,
                 onClick = {
-                  onOpenSheet(Sheets.Playlist)
+                  onOpenSheet(Sheets.Equalizer)
                   actionHaptics.confirm()
                 },
+                size = barHeight,
+                modifier = Modifier.width(endWidth),
+                enabled = !audioFiltersConfigOwned,
+                active = equalizerEnabled && !audioFiltersConfigOwned,
               ) {
                 Icon(
-                  Icons.RoundedFilled.QueueMusic,
-                  contentDescription =
-                    stringResource(
-                      if (isAudiobook) R.string.audiobook_chapters else R.string.player_up_next_title,
-                    ),
+                  imageVector = Icons.RoundedFilled.Equalizer,
+                  contentDescription = stringResource(R.string.btn_label_equalizer),
                   tint =
                     when {
+                      audioFiltersConfigOwned -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                       liquidGlassEnabled -> MaterialTheme.colorScheme.onSurface
-                      isQueueActive || sleepTimerActive -> MaterialTheme.colorScheme.onPrimaryContainer
+                      equalizerEnabled -> MaterialTheme.colorScheme.onPrimaryContainer
                       else -> MaterialTheme.colorScheme.onSecondaryContainer
                     },
                   modifier = Modifier.size(endIconSize),
                 )
               }
+              Row(
+                modifier = Modifier.weight(1f).height(barHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(centerSpacing),
+              ) {
+                if (isAudiobook) {
+                  ExpressiveConnectedBarButton(
+                    index = 0,
+                    itemCount = centerCount,
+                    height = barHeight,
+                    selected = false,
+                    onClick = {
+                      onOpenSheet(Sheets.AudiobookRewind)
+                      actionHaptics.confirm()
+                    },
+                  ) { tint ->
+                    Icon(
+                      Icons.RoundedFilled.Replay,
+                      contentDescription = stringResource(R.string.audiobook_smart_rewind),
+                      tint = tint,
+                      modifier = Modifier.size(iconSize),
+                    )
+                  }
+                  ExpressiveConnectedBarButton(
+                    index = 1,
+                    itemCount = centerCount,
+                    height = barHeight,
+                    selected = timer != null,
+                    onClick = {
+                      onOpenSheet(Sheets.AudiobookSleepTimer)
+                      actionHaptics.confirm()
+                    },
+                  ) { tint ->
+                    Icon(
+                      Icons.RoundedFilled.Timer,
+                      contentDescription = stringResource(R.string.audiobook_sleep_timer),
+                      tint = tint,
+                      modifier = Modifier.size(iconSize),
+                    )
+                  }
+                } else {
+                  ExpressiveConnectedBarButton(
+                    index = 0,
+                    itemCount = centerCount,
+                    height = barHeight,
+                    selected = shuffleEnabled,
+                    enabled = playlistModeEnabled,
+                    onClick = {
+                      viewModel.toggleShuffle()
+                      actionHaptics.selection(!shuffleEnabled)
+                    },
+                  ) { tint ->
+                    AnimatedIcon(
+                      imageVector = if (shuffleEnabled) Icons.RoundedFilled.ShuffleOn else Icons.RoundedFilled.Shuffle,
+                      contentDescription = stringResource(R.string.btn_label_shuffle),
+                      tint = tint,
+                      modifier = Modifier.size(iconSize),
+                      reduceMotion = AppMotion.playerReducedMotion(),
+                    )
+                  }
+                  ExpressiveConnectedBarButton(
+                    index = 1,
+                    itemCount = centerCount,
+                    height = barHeight,
+                    selected = repeatMode != RepeatMode.OFF,
+                    onClick = {
+                      viewModel.cycleRepeatMode()
+                      actionHaptics.confirm()
+                    },
+                  ) { tint ->
+                    AnimatedIcon(
+                      imageVector =
+                        when (repeatMode) {
+                          RepeatMode.OFF -> Icons.RoundedFilled.Repeat
+                          RepeatMode.ONE -> Icons.RoundedFilled.RepeatOne
+                          RepeatMode.ALL -> Icons.RoundedFilled.RepeatOn
+                        },
+                      contentDescription = stringResource(R.string.btn_label_repeat_mode),
+                      tint = tint,
+                      modifier = Modifier.size(iconSize),
+                      reduceMotion = AppMotion.playerReducedMotion(),
+                    )
+                  }
+                }
+                val isLyricsFlipBack = showInPlaceLyrics && !useDualPane
+                ExpressiveConnectedBarButton(
+                  index = 2,
+                  itemCount = centerCount,
+                  height = barHeight,
+                  selected = showVisualizer && !isLyricsFlipBack,
+                  onClick = {
+                    if (isLyricsFlipBack) {
+                      showInPlaceLyrics = false
+                      actionHaptics.selection(true)
+                    } else if (viewModel.toggleAudioVisualizer()) {
+                      actionHaptics.selection(!showVisualizer)
+                    }
+                  },
+                  onLongClick = { onOpenSheet(Sheets.VisualizerStyle) },
+                  onLongClickLabel = stringResource(R.string.pref_audio_visualizer_style_title),
+                ) { tint ->
+                  AnimatedIcon(
+                    imageVector =
+                      when {
+                        isLyricsFlipBack && showVisualizer -> Icons.RoundedFilled.Flip
+                        isLyricsFlipBack -> Icons.RoundedFilled.Image
+                        showVisualizer -> Icons.RoundedFilled.AutoAwesome
+                        else -> Icons.RoundedFilled.Audiotrack
+                      },
+                    contentDescription =
+                      stringResource(
+                        if (isLyricsFlipBack) {
+                          if (showVisualizer) R.string.audio_footer_show_visualizer else R.string.audio_footer_show_artwork
+                        } else if (showVisualizer) {
+                          R.string.audio_footer_show_artwork
+                        } else {
+                          R.string.audio_footer_show_visualizer
+                        },
+                      ),
+                    tint = tint,
+                    modifier = Modifier.size(iconSize),
+                    reduceMotion = AppMotion.playerReducedMotion(),
+                  )
+                }
+                if (!isAudiobook) {
+                  ExpressiveConnectedBarButton(
+                    index = 3,
+                    itemCount = centerCount,
+                    height = barHeight,
+                    selected = sheetShown == Sheets.AudioOutput,
+                    onClick = {
+                      onOpenSheet(Sheets.AudioOutput)
+                      actionHaptics.confirm()
+                    },
+                  ) { tint ->
+                    AudioOutputGlyph(
+                      label = stringResource(R.string.pref_audio_output_title),
+                      tint = tint,
+                      modifier = Modifier.size(iconSize),
+                    )
+                  }
+                }
+              }
+              if (showPlaylistButton) {
+                ExpressiveTransportSideButton(
+                  size = barHeight,
+                  modifier = Modifier.width(endWidth),
+                  // Same active fill/corner as the equalizer button: queue open, or a sleep
+                  // timer running, so the timer state stays visible from the main screen.
+                  active = isQueueActive || sleepTimerActive,
+                  onClick = {
+                    onOpenSheet(Sheets.Playlist)
+                    actionHaptics.confirm()
+                  },
+                ) {
+                  Icon(
+                    Icons.RoundedFilled.QueueMusic,
+                    contentDescription =
+                      stringResource(
+                        if (isAudiobook) R.string.audiobook_chapters else R.string.player_up_next_title,
+                      ),
+                    tint =
+                      when {
+                        liquidGlassEnabled -> MaterialTheme.colorScheme.onSurface
+                        isQueueActive || sleepTimerActive -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onSecondaryContainer
+                      },
+                    modifier = Modifier.size(endIconSize),
+                  )
+                }
+              }
             }
           }
         }
-      }
 
-      val volumeSliderView = @Composable { sliderModifier: Modifier ->
-        AudioVolumeSlider(
-          volumePercent = currentVolumePercent,
-          onVolumePercentChange = { percent ->
-            viewModel.changeVolumePercentTo(percent, showUi = false)
-          },
-          modifier = sliderModifier,
-        )
-      }
+        val volumeSliderView = @Composable { sliderModifier: Modifier ->
+          AudioVolumeSlider(
+            volumePercent = currentVolumePercent,
+            onVolumePercentChange = { percent ->
+              viewModel.changeVolumePercentTo(percent, showUi = false)
+            },
+            modifier = sliderModifier,
+          )
+        }
 
-      if (useDualPane) {
-        Row(
-          modifier = Modifier.fillMaxSize(),
-          horizontalArrangement = Arrangement.spacedBy(if (dualPaneLandscape) 24.dp else 16.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
+        if (useDualPane) {
+          Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(if (dualPaneLandscape) 24.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .fillMaxHeight(),
+              verticalArrangement = Arrangement.SpaceBetween,
+              horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+              if (edgeToEdgeVisualizer) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                  centerVisualizerView(Modifier.fillMaxSize())
+                  Column(
+                    modifier =
+                      Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(stableInsets.only(WindowInsetsSides.Top))
+                        .padding(horizontal = controlsSidePadding)
+                        .padding(top = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                  ) {
+                    headerBar()
+                  }
+                }
+              } else {
+                Column(
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = controlsSidePadding),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                  headerBar()
+                  Spacer(modifier = Modifier.height(6.dp))
+                }
+                centerVisualizerView(
+                  Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(
+                      vertical = if (dualPanePortrait) 16.dp else 8.dp,
+                      horizontal = if (dualPanePortrait) 8.dp else 16.dp,
+                    ),
+                )
+              }
+              Column(
+                modifier = Modifier.padding(horizontal = controlsSidePadding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                Spacer(modifier = Modifier.height(4.dp))
+                trackMetadataView()
+                if (tabletDualPaneTab != 1) {
+                  Spacer(modifier = Modifier.height(4.dp))
+                  currentLyricStripView()
+                  Spacer(modifier = Modifier.height(4.dp))
+                } else {
+                  Spacer(modifier = Modifier.height(4.dp))
+                  lyricsSourceLineView()
+                  Spacer(modifier = Modifier.height(4.dp))
+                }
+                seekbarView()
+                Spacer(modifier = Modifier.height(if (dualPanePortrait) 18.dp else 12.dp))
+                playbackControlsRow()
+                if (showVolumeSlider) {
+                  Spacer(modifier = Modifier.height(if (dualPanePortrait) 8.dp else 4.dp))
+                  volumeSliderView(Modifier.fillMaxWidth())
+                  Spacer(modifier = Modifier.height(if (dualPanePortrait) 10.dp else 6.dp))
+                } else {
+                  Spacer(modifier = Modifier.height(if (dualPanePortrait) 18.dp else 14.dp))
+                }
+                bottomActionRow()
+              }
+            }
+
+            val sidePanelShape = RoundedCornerShape(24.dp)
+            Surface(
+              modifier =
+                Modifier
+                  .weight(if (dualPaneLandscape) 1.1f else 1f)
+                  .fillMaxHeight()
+                  .padding(end = if (dualPaneLandscape) 16.dp else 12.dp)
+                  .then(
+                    if (edgeToEdgeVisualizer) {
+                      Modifier.windowInsetsPadding(stableInsets.only(WindowInsetsSides.Top)).padding(top = 6.dp)
+                    } else {
+                      Modifier
+                    },
+                  ).clip(sidePanelShape),
+              color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.45f),
+              shape = sidePanelShape,
+            ) {
+              DualPaneSidePanel(
+                viewModel = viewModel,
+                playlist = filteredPlaylist,
+                selectedTab = tabletDualPaneTab,
+                onTabSelected = { tabletDualPaneTab = it },
+                onOpenSleepTimer = {
+                  onOpenSheet(Sheets.MusicSleepTimer)
+                  actionHaptics.confirm()
+                },
+                onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
+              )
+            }
+          }
+        } else if (isPortrait) {
           Column(
             modifier =
               Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .fillMaxSize()
+                .clickable(
+                  enabled = showInPlaceLyrics,
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null,
+                ) { resetInactivityTimer() },
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             if (edgeToEdgeVisualizer) {
@@ -3951,110 +4092,37 @@ fun AudioPlayerControls(
                 }
               }
             } else {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = controlsSidePadding),
-                horizontalAlignment = Alignment.CenterHorizontally,
+              androidx.compose.animation.AnimatedVisibility(
+                visible = !isLyricsFullscreen,
+                enter =
+                  fadeIn(animationSpec = tween(300)) +
+                    androidx.compose.animation.expandVertically(animationSpec = tween(300)),
+                exit =
+                  fadeOut(animationSpec = tween(300)) +
+                    androidx.compose.animation.shrinkVertically(animationSpec = tween(300)),
               ) {
-                headerBar()
-                Spacer(modifier = Modifier.height(6.dp))
-              }
-              centerVisualizerView(
-                Modifier
-                  .weight(1f)
-                  .fillMaxWidth()
-                  .padding(
-                    vertical = if (dualPanePortrait) 16.dp else 8.dp,
-                    horizontal = if (dualPanePortrait) 8.dp else 16.dp,
-                  ),
-              )
-            }
-            Column(
-              modifier = Modifier.padding(horizontal = controlsSidePadding),
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              Spacer(modifier = Modifier.height(4.dp))
-              trackMetadataView()
-              if (tabletDualPaneTab != 1) {
-                Spacer(modifier = Modifier.height(4.dp))
-                currentLyricStripView()
-                Spacer(modifier = Modifier.height(4.dp))
-              } else {
-                Spacer(modifier = Modifier.height(4.dp))
-                lyricsSourceLineView()
-                Spacer(modifier = Modifier.height(4.dp))
-              }
-              seekbarView()
-              Spacer(modifier = Modifier.height(if (dualPanePortrait) 18.dp else 12.dp))
-              playbackControlsRow()
-              if (showVolumeSlider) {
-                Spacer(modifier = Modifier.height(if (dualPanePortrait) 8.dp else 4.dp))
-                volumeSliderView(Modifier.fillMaxWidth())
-                Spacer(modifier = Modifier.height(if (dualPanePortrait) 10.dp else 6.dp))
-              } else {
-                Spacer(modifier = Modifier.height(if (dualPanePortrait) 18.dp else 14.dp))
-              }
-              bottomActionRow()
-            }
-          }
-
-          val sidePanelShape = RoundedCornerShape(24.dp)
-          Surface(
-            modifier =
-              Modifier
-                .weight(if (dualPaneLandscape) 1.1f else 1f)
-                .fillMaxHeight()
-                .padding(end = if (dualPaneLandscape) 16.dp else 12.dp)
-                .then(
-                  if (edgeToEdgeVisualizer) {
-                    Modifier.windowInsetsPadding(stableInsets.only(WindowInsetsSides.Top)).padding(top = 6.dp)
-                  } else {
+                Column(
+                  modifier =
                     Modifier
-                  },
-                ).clip(sidePanelShape),
-            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.45f),
-            shape = sidePanelShape,
-          ) {
-            DualPaneSidePanel(
-              viewModel = viewModel,
-              playlist = filteredPlaylist,
-              selectedTab = tabletDualPaneTab,
-              onTabSelected = { tabletDualPaneTab = it },
-              onOpenSleepTimer = {
-                onOpenSheet(Sheets.MusicSleepTimer)
-                actionHaptics.confirm()
-              },
-              onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
-            )
-          }
-        }
-      } else if (isPortrait) {
-        Column(
-          modifier =
-            Modifier
-              .fillMaxSize()
-              .clickable(
-                enabled = showInPlaceLyrics,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-              ) { resetInactivityTimer() },
-          horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          if (edgeToEdgeVisualizer) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-              centerVisualizerView(Modifier.fillMaxSize())
-              Column(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(stableInsets.only(WindowInsetsSides.Top))
-                    .padding(horizontal = controlsSidePadding)
-                    .padding(top = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-              ) {
-                headerBar()
+                      .fillMaxWidth()
+                      .then(headerContentPadding)
+                      .then(
+                        if (showInPlaceLyrics) {
+                          sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen)
+                        } else {
+                          Modifier
+                        },
+                      ),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                  headerBar()
+                  if (!showInPlaceLyrics) Spacer(modifier = Modifier.height(16.dp))
+                }
               }
+
+              centerVisualizerView(Modifier.weight(1f).fillMaxWidth())
             }
-          } else {
+
             androidx.compose.animation.AnimatedVisibility(
               visible = !isLyricsFullscreen,
               enter =
@@ -4067,8 +4135,7 @@ fun AudioPlayerControls(
               Column(
                 modifier =
                   Modifier
-                    .fillMaxWidth()
-                    .then(headerContentPadding)
+                    .padding(horizontal = controlsSidePadding)
                     .then(
                       if (showInPlaceLyrics) {
                         sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen)
@@ -4078,156 +4145,126 @@ fun AudioPlayerControls(
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
               ) {
-                headerBar()
-                if (!showInPlaceLyrics) Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(4.dp))
+                trackMetadataView()
+                if (!showInPlaceLyrics) {
+                  Spacer(modifier = Modifier.height(6.dp))
+                  currentLyricStripView()
+                  Spacer(modifier = Modifier.height(4.dp))
+                } else {
+                  Spacer(modifier = Modifier.height(6.dp))
+                  lyricsSourceLineView()
+                  Spacer(modifier = Modifier.height(4.dp))
+                }
+                seekbarView()
+                Spacer(modifier = Modifier.height(22.dp))
+                playbackControlsRow()
+                if (showVolumeSlider) {
+                  Spacer(modifier = Modifier.height(8.dp))
+                  volumeSliderView(Modifier.fillMaxWidth())
+                  Spacer(modifier = Modifier.height(10.dp))
+                } else {
+                  Spacer(modifier = Modifier.height(18.dp))
+                }
+                bottomActionRow()
               }
             }
-
-            centerVisualizerView(Modifier.weight(1f).fillMaxWidth())
           }
-
-          androidx.compose.animation.AnimatedVisibility(
-            visible = !isLyricsFullscreen,
-            enter =
-              fadeIn(animationSpec = tween(300)) +
-                androidx.compose.animation.expandVertically(animationSpec = tween(300)),
-            exit =
-              fadeOut(animationSpec = tween(300)) +
-                androidx.compose.animation.shrinkVertically(animationSpec = tween(300)),
+        } else {
+          Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
+            centerVisualizerView(
+              Modifier
+                .weight(0.42f)
+                .fillMaxHeight(),
+            )
             Column(
               modifier =
                 Modifier
-                  .padding(horizontal = controlsSidePadding)
-                  .then(
-                    if (showInPlaceLyrics) {
-                      sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen)
-                    } else {
-                      Modifier
-                    },
+                  .weight(0.58f)
+                  .fillMaxHeight()
+                  // The art pane owns the start edge, so this pane only insets its own edges.
+                  .windowInsetsPadding(stableInsets.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+                  .padding(
+                    horizontal = if (isCompactLandscape) 12.dp else 24.dp,
+                    vertical = if (isCompactLandscape) 4.dp else 8.dp,
                   ),
+              verticalArrangement = Arrangement.SpaceBetween,
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              Spacer(modifier = Modifier.height(4.dp))
-              trackMetadataView()
-              if (!showInPlaceLyrics) {
-                Spacer(modifier = Modifier.height(6.dp))
-                currentLyricStripView()
-                Spacer(modifier = Modifier.height(4.dp))
-              } else {
-                Spacer(modifier = Modifier.height(6.dp))
-                lyricsSourceLineView()
-                Spacer(modifier = Modifier.height(4.dp))
+              val landscapeControlsContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+                Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { trackMetadataView() }
+                if (!isShortLandscape) {
+                  Box(
+                    Modifier
+                      .weight(0.4f, fill = false)
+                      .fillMaxWidth()
+                      .height(with(LocalDensity.current) { 36.sp.toDp() }),
+                    contentAlignment = Alignment.CenterStart,
+                  ) { currentLyricStripView() }
+                }
+                seekbarView()
+                playbackControlsRow()
+                if (showVolumeSlider && !isShortLandscape) {
+                  volumeSliderView(Modifier.fillMaxWidth().height(36.dp))
+                }
+                bottomActionRow()
               }
-              seekbarView()
-              Spacer(modifier = Modifier.height(22.dp))
-              playbackControlsRow()
-              if (showVolumeSlider) {
-                Spacer(modifier = Modifier.height(8.dp))
-                volumeSliderView(Modifier.fillMaxWidth())
-                Spacer(modifier = Modifier.height(10.dp))
-              } else {
-                Spacer(modifier = Modifier.height(18.dp))
-              }
-              bottomActionRow()
-            }
-          }
-        }
-      } else {
-        Row(
-          modifier = Modifier.fillMaxSize(),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          centerVisualizerView(
-            Modifier
-              .weight(0.42f)
-              .fillMaxHeight(),
-          )
-          Column(
-            modifier =
-              Modifier
-                .weight(0.58f)
-                .fillMaxHeight()
-                // The art pane owns the start edge, so this pane only insets its own edges.
-                .windowInsetsPadding(stableInsets.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
-                .padding(
-                  horizontal = if (isCompactLandscape) 12.dp else 24.dp,
-                  vertical = if (isCompactLandscape) 4.dp else 8.dp,
-                ),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally,
-          ) {
-            val landscapeControlsContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-              Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { trackMetadataView() }
-              if (!isShortLandscape) {
-                Box(
-                  Modifier
-                    .weight(0.4f, fill = false)
-                    .fillMaxWidth()
-                    .height(with(LocalDensity.current) { 36.sp.toDp() }),
-                  contentAlignment = Alignment.CenterStart,
-                ) { currentLyricStripView() }
-              }
-              seekbarView()
-              playbackControlsRow()
-              if (showVolumeSlider && !isShortLandscape) {
-                volumeSliderView(Modifier.fillMaxWidth().height(36.dp))
-              }
-              bottomActionRow()
-            }
-            // Rows keep their natural, content-independent heights and share the spare height evenly;
-            // only the text rows may shrink when the window is too short.
-            Box(Modifier.fillMaxWidth().height(audioHeaderSize), contentAlignment = Alignment.Center) { headerBar() }
-            if (isPhoneLandscape) {
-              val lyricsFadeDuration = if (AppMotion.playerReducedMotion()) 0 else 220
-              AnimatedContent(
-                targetState = showInPlaceLyrics,
-                transitionSpec = {
-                  fadeIn(animationSpec = tween(lyricsFadeDuration))
-                    .togetherWith(fadeOut(animationSpec = tween(lyricsFadeDuration)))
-                },
-                label = "phone_landscape_right_pane",
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-              ) { lyricsOpen ->
-                if (lyricsOpen) {
-                  Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                  ) {
-                    if (!isShortLandscape && !isLyricsFullscreen) {
-                      Box(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        contentAlignment = Alignment.CenterStart,
-                      ) {
-                        lyricsSourceLineView()
+              // Rows keep their natural, content-independent heights and share the spare height evenly;
+              // only the text rows may shrink when the window is too short.
+              Box(Modifier.fillMaxWidth().height(audioHeaderSize), contentAlignment = Alignment.Center) { headerBar() }
+              if (isPhoneLandscape) {
+                val lyricsFadeDuration = if (AppMotion.playerReducedMotion()) 0 else 220
+                AnimatedContent(
+                  targetState = showInPlaceLyrics,
+                  transitionSpec = {
+                    fadeIn(animationSpec = tween(lyricsFadeDuration))
+                      .togetherWith(fadeOut(animationSpec = tween(lyricsFadeDuration)))
+                  },
+                  label = "phone_landscape_right_pane",
+                  modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) { lyricsOpen ->
+                  if (lyricsOpen) {
+                    Column(
+                      modifier = Modifier.fillMaxSize(),
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                      if (!isShortLandscape && !isLyricsFullscreen) {
+                        Box(
+                          modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                          contentAlignment = Alignment.CenterStart,
+                        ) {
+                          lyricsSourceLineView()
+                        }
                       }
+                      app.gyrolet.mpvrx.ui.player.controls.components.LyricsView(
+                        viewModel = viewModel,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        isLyricsFullscreen = isLyricsFullscreen,
+                        onTap = resetInactivityTimer,
+                        onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
+                        onToggleLyricsFullscreen = { isLyricsFullscreen = !isLyricsFullscreen },
+                      )
                     }
-                    app.gyrolet.mpvrx.ui.player.controls.components.LyricsView(
-                      viewModel = viewModel,
-                      modifier = Modifier.weight(1f).fillMaxWidth(),
-                      isLyricsFullscreen = isLyricsFullscreen,
-                      onTap = resetInactivityTimer,
-                      onOpenTranslateSheet = { onOpenSheet(Sheets.LyricsTranslate) },
-                      onToggleLyricsFullscreen = { isLyricsFullscreen = !isLyricsFullscreen },
-                    )
-                  }
-                } else {
-                  Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                  ) {
-                    landscapeControlsContent()
+                  } else {
+                    Column(
+                      modifier = Modifier.fillMaxSize(),
+                      verticalArrangement = Arrangement.SpaceBetween,
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                      landscapeControlsContent()
+                    }
                   }
                 }
+              } else {
+                landscapeControlsContent()
               }
-            } else {
-              landscapeControlsContent()
             }
           }
         }
       }
-    }
     }
   }
 
@@ -5361,6 +5398,7 @@ private fun AudioVolumeSlider(
               val down = awaitFirstDown(requireUnconsumed = false)
               down.consume()
               isInteracting = true
+
               fun updateFromX(x: Float) {
                 val width = size.width.toFloat().coerceAtLeast(1f)
                 val rawFraction = (x / width).coerceIn(0f, 1f)

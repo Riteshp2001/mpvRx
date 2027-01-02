@@ -21,8 +21,8 @@ import app.gyrolet.mpvrx.repository.GitHubContributorsRepository
 import app.gyrolet.mpvrx.repository.IntroDbRepository
 import app.gyrolet.mpvrx.repository.ai.AiClient
 import app.gyrolet.mpvrx.repository.ai.AiService
-import app.gyrolet.mpvrx.repository.ai.GeminiClient
 import app.gyrolet.mpvrx.repository.ai.AnthropicClient
+import app.gyrolet.mpvrx.repository.ai.GeminiClient
 import app.gyrolet.mpvrx.repository.ai.GroqClient
 import app.gyrolet.mpvrx.repository.ai.OpenAiClient
 import app.gyrolet.mpvrx.repository.ai.OpenCodeClient

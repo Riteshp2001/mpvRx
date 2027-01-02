@@ -27,6 +27,7 @@ class AudioPreferences(
   val volumeBoostCap = preferenceStore.getInt("audio_volume_boost_cap", 30)
   val ignoreAudioFocus = preferenceStore.getBoolean("ignore_audio_focus", false)
   val fastVolumeButtons = preferenceStore.getBoolean("audio_fast_volume_buttons", false)
+
   /** Music and audiobooks keep playing when mpvRx is removed from Recents; video always ends. */
   val keepAudioOnTaskRemoved = preferenceStore.getBoolean("audio_keep_on_task_removed", true)
   val skipSilence = preferenceStore.getBoolean("audio_skip_silence", false)

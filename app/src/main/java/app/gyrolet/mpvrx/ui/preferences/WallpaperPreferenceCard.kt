@@ -199,14 +199,18 @@ private val presetRenderer = Dispatchers.Default.limitedParallelism(1)
 @Composable
 internal fun WallpaperPresetThumbnail(preset: WallpaperPreset) {
   androidx.compose.runtime.key(preset) {
-    val thumbnail = produceState<ImageBitmap?>(presetThumbnails.get(preset)) {
-      if (value == null) {
-        value = withContext(presetRenderer) {
-          presetThumbnails.get(preset) ?: createWallpaperPresetBitmap(preset, 216, 336)
-            .apply { prepareToDraw() }.asImageBitmap().also { presetThumbnails.put(preset, it) }
+    val thumbnail =
+      produceState<ImageBitmap?>(presetThumbnails.get(preset)) {
+        if (value == null) {
+          value =
+            withContext(presetRenderer) {
+              presetThumbnails.get(preset) ?: createWallpaperPresetBitmap(preset, 216, 336)
+                .apply { prepareToDraw() }
+                .asImageBitmap()
+                .also { presetThumbnails.put(preset, it) }
+            }
         }
       }
-    }
     thumbnail.value?.let {
       Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }

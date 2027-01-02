@@ -1,0 +1,60 @@
+# Perfetto capture config for the offline audit (scripts/audit-offline.ps1 -CaptureTrace
+# rewrites duration_ms to match -TraceSeconds before pushing). Captures: app atrace slices
+# (incl. mpvRx:* from PlaybackPerformanceTrace), sched/power ftrace, FrameTimeline +
+# SurfaceFlinger, process stats. Android 12+ recommended for FrameTimeline tables.
+buffers {
+  size_kb: 32768
+  fill_policy: RING_BUFFER
+}
+buffers {
+  size_kb: 8192
+  fill_policy: RING_BUFFER
+}
+data_sources {
+  config {
+    name: "linux.ftrace"
+    target_buffer: 0
+    ftrace_config {
+      buffer_size_kb: 4096
+      drain_period_ms: 1000
+      atrace_apps: "app.gyrolet.mpvrx"
+      atrace_categories: "am"
+      atrace_categories: "wm"
+      atrace_categories: "gfx"
+      atrace_categories: "view"
+      atrace_categories: "input"
+      atrace_categories: "res"
+      atrace_categories: "dalvik"
+      atrace_categories: "sched"
+      atrace_categories: "power"
+      ftrace_events: "sched/sched_switch"
+      ftrace_events: "sched/sched_wakeup"
+      ftrace_events: "sched/sched_blocked_reason"
+      ftrace_events: "power/thermal_temperature"
+      ftrace_events: "power/cpu_frequency"
+      ftrace_events: "power/cpu_idle"
+    }
+  }
+}
+data_sources {
+  config {
+    name: "android.surfacefinger"
+    target_buffer: 1
+  }
+}
+data_sources {
+  config {
+    name: "android.frames"
+    target_buffer: 1
+  }
+}
+data_sources {
+  config {
+    name: "linux.process_stats"
+    target_buffer: 1
+    process_stats_config {
+      proc_stats_poll_ms: 1000
+    }
+  }
+}
+duration_ms: 30000

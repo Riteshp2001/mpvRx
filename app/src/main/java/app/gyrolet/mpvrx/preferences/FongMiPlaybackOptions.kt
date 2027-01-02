@@ -115,5 +115,4 @@ enum class DolbyVisionOutputPolicy(
     R.string.pref_decoder_dovi_policy_off,
     DolbyVisionOptions(),
   ),
-  ;
 }

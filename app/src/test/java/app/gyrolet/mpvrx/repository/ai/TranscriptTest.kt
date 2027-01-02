@@ -7,7 +7,10 @@ import org.junit.Test
 
 class TranscriptTest {
   @Test fun liveCacheCannotPromoteAudioAfterASeekAcrossAGap() {
-    val dir = java.nio.file.Files.createTempDirectory("mpvrx-live").toFile()
+    val dir =
+      java.nio.file.Files
+        .createTempDirectory("mpvrx-live")
+        .toFile()
     try {
       val file = dir.resolve("video.srt")
       val archive = LiveArchive(file, 12_000)
@@ -30,7 +33,8 @@ class TranscriptTest {
   }
 
   @Test fun exportAndParse() {
-    val row = Dialogue(3_720_120, 3_722_200, "Hello, \"world\"", listOf(TimedWord(3_720_120, 3_722_200, "Hello", false)))
+    val row =
+      Dialogue(3_720_120, 3_722_200, "Hello, \"world\"", listOf(TimedWord(3_720_120, 3_722_200, "Hello", false)))
     val rows = listOf(row)
     assertEquals(rows, Json.decodeFromString<List<Dialogue>>(rows.export("json")))
     assertEquals(row.text, rows.export("txt"))
@@ -38,7 +42,10 @@ class TranscriptTest {
     assertTrue(rows.export("csv").contains("\"Hello, \"\"world\"\"\""))
     assertTrue(rows.export("ass").contains("{\\kf208}Hello"))
     assertTrue(rows.export("lrc").startsWith("[62:00.12]<62:00.12>"))
-    assertEquals(listOf(row.copy(words = emptyList())), parseDialogue("1\r\n01:02:00,120 --> 01:02:02,200\r\nHello, \"world\"\r\n\r\n"))
+    assertEquals(
+      listOf(row.copy(words = emptyList())),
+      parseDialogue("1\r\n01:02:00,120 --> 01:02:02,200\r\nHello, \"world\"\r\n\r\n"),
+    )
   }
 
   @Test fun requiresUniqueConsistentMatches() {
@@ -51,7 +58,10 @@ class TranscriptTest {
   }
 
   @Test fun resumeRestoresCompletedWordsWithoutDuplicatingTime() {
-    val dir = java.nio.file.Files.createTempDirectory("mpvrx-resume").toFile()
+    val dir =
+      java.nio.file.Files
+        .createTempDirectory("mpvrx-resume")
+        .toFile()
     try {
       val file = dir.resolve("test.srt")
       val journal = TranscriptJournal(file, 120000)
@@ -66,7 +76,15 @@ class TranscriptTest {
       restored.word(TimedWord(100, 1000, "two", false))
       restored.cue(10, 100, "two", restored.resumeMs)
       restored.finish()
-      assertEquals(60100L, file.dialogues().last().words.single().startMs)
+      assertEquals(
+        60100L,
+        file
+          .dialogues()
+          .last()
+          .words
+          .single()
+          .startMs,
+      )
       assertFalse(file.companionFile("partial").exists())
     } finally {
       dir.deleteRecursively()

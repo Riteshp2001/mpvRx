@@ -250,7 +250,9 @@ internal fun DrawScope.drawLyricFill(
       val isDevanagari = containsDevanagari(text)
       val x = lyricSweepX(layout, head, rtl, graphemes)
       val direction = if (rtl) -1f else 1f
-      val fontSizePx = layout.layoutInput.style.fontSize.toPx()
+      val fontSizePx =
+        layout.layoutInput.style.fontSize
+          .toPx()
       // Slightly tighter gradient edge on Devanagari prevents double-bright conjunct bleed.
       val feather = if (isDevanagari) 0.25f else 0.55f
       val brush =
@@ -367,7 +369,17 @@ internal fun AnimatedRomanizationText(
     words = if (animate) words else emptyList(),
     endTimeMs = endTimeMs,
     positionMs = positionMs,
-    activeColor = baseColor.copy(alpha = if (animate) 0.85f else if (isActiveLine) 0.60f else 0.50f),
+    activeColor =
+      baseColor.copy(
+        alpha =
+          if (animate) {
+            0.85f
+          } else if (isActiveLine) {
+            0.60f
+          } else {
+            0.50f
+          },
+      ),
     inactiveColor = baseColor.copy(alpha = 0.40f),
     fontSize = 16.sp,
     textAlign = textAlign,

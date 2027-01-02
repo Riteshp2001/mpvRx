@@ -199,15 +199,16 @@ fun M3UVideoCard(
       mutableStateOf<String?>(null)
     }
     LaunchedEffect(actualVideo, url, thumbWidthPx, thumbHeightPx, isNetwork, networkReference) {
-      thumbnailKey = withContext(Dispatchers.IO) {
-        if (networkReference != null) {
-          "network-m3u|${networkReference.connectionId}|${networkReference.path.value}|$thumbWidthPx|$thumbHeightPx"
-        } else if (isNetwork) {
-          thumbnailRepository.thumbnailKeyForNetworkPath(url, thumbWidthPx, thumbHeightPx)
-        } else {
-          thumbnailRepository.thumbnailKey(actualVideo, thumbWidthPx, thumbHeightPx)
+      thumbnailKey =
+        withContext(Dispatchers.IO) {
+          if (networkReference != null) {
+            "network-m3u|${networkReference.connectionId}|${networkReference.path.value}|$thumbWidthPx|$thumbHeightPx"
+          } else if (isNetwork) {
+            thumbnailRepository.thumbnailKeyForNetworkPath(url, thumbWidthPx, thumbHeightPx)
+          } else {
+            thumbnailRepository.thumbnailKey(actualVideo, thumbWidthPx, thumbHeightPx)
+          }
         }
-      }
     }
 
     LaunchedEffect(thumbnailKey) {

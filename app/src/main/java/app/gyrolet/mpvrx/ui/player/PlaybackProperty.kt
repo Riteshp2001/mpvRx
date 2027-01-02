@@ -1,10 +1,10 @@
-/* SPDX-License-Identifier: AGPL-3.0-or-later */
+// SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.player
 
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.ConcurrentHashMap
 
 /** A native-backed property that remains safe to access before the libmpv core exists. */
 class PlaybackProperty<T> internal constructor(
@@ -42,7 +42,10 @@ class PlaybackProperty<T> internal constructor(
     states.forEach { (property, state) -> if (matches(property)) state.value = null }
   }
 
-  internal fun refreshMatching(matches: (String) -> Boolean, read: (String) -> T?) {
+  internal fun refreshMatching(
+    matches: (String) -> Boolean,
+    read: (String) -> T?,
+  ) {
     states.forEach { (property, state) -> if (matches(property)) state.value = read(property) }
   }
 

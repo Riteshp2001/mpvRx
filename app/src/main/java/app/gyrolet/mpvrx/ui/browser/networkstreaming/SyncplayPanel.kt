@@ -43,9 +43,9 @@ import app.gyrolet.mpvrx.domain.syncplay.SyncplayEndpoint
 import app.gyrolet.mpvrx.domain.syncplay.SyncplayManager
 import app.gyrolet.mpvrx.presentation.components.AppComboBoxMenu
 import app.gyrolet.mpvrx.presentation.components.AppComboBoxOption
+import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppComboBoxAnchor as ExposedDropdownMenuBox
-import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 
 /**

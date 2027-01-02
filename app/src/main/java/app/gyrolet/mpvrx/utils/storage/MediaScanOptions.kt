@@ -59,7 +59,7 @@ data class MediaScanOptions(
     get() =
       "minVideo=$minimumVideoDurationSeconds|minSize=$minimumMediaFileSizeBytes|" +
         "whitelist=$whitelistEnabled|allowed=${whitelistedPaths.sorted().joinToString(",")}|" +
-          "audioWhitelist=$audioWhitelistEnabled|allowedAudio=${whitelistedAudioPaths.sorted().joinToString(",")}"
+        "audioWhitelist=$audioWhitelistEnabled|allowedAudio=${whitelistedAudioPaths.sorted().joinToString(",")}"
 
   /** The blacklist part of [cacheKey], hashed: it also keys every row of the hidden-folder index. */
   val blacklistKey: String

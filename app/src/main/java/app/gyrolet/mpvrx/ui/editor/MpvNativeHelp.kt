@@ -110,7 +110,10 @@ internal val mpvNativeHelpEntries =
     option("sub-offset-y=<-100..100>", "Move rendered primary subtitles vertically, in percent of the viewport."),
     option("secondary-sub-offset-y=<-100..100>", "Move rendered secondary subtitles vertically."),
     option("image-subs-brightness=<0.5..2.0>", "Multiply the brightness of bitmap subtitles. Default: 1."),
-    option("image-subs-override=<yes|no>", "Use a custom color for bitmap subtitles instead of their original palette."),
+    option(
+      "image-subs-override=<yes|no>",
+      "Use a custom color for bitmap subtitles instead of their original palette.",
+    ),
     option("image-subs-color=<color>", "Set the replacement color used with image-subs-override=yes."),
     option(
       "config-ignore-options=<option1,option2,...>",
@@ -142,26 +145,50 @@ internal val mpvNativeHelpEntries =
       hostOnly = true,
     ),
     property("media-live", "Reports live media when the demuxer knows; unavailable while detection is undecided."),
-    property("hls-ad-timeline", "Original HLS VOD duration and removed intervals, in microseconds, if the demuxer reports them."),
+    property(
+      "hls-ad-timeline",
+      "Original HLS VOD duration and removed intervals, in microseconds, if the demuxer reports them.",
+    ),
     property("vo-presentation-delay", "Measured time from a frame's audio-clock deadline to display, in seconds."),
-    property("audio-passthrough-failed", "Whether the current audio chain fell back to PCM after passthrough failed to open."),
-    property("motion-interpolation-info", "Motion renderer state, capability, target FPS, frame counters and GPU timings."),
-    property("android-gpu-output-switch-supported", "Whether Android can currently use its live renderer switch command."),
+    property(
+      "audio-passthrough-failed",
+      "Whether the current audio chain fell back to PCM after passthrough failed to open.",
+    ),
+    property(
+      "motion-interpolation-info",
+      "Motion renderer state, capability, target FPS, frame counters and GPU timings.",
+    ),
+    property(
+      "android-gpu-output-switch-supported",
+      "Whether Android can currently use its live renderer switch command.",
+    ),
     property("android-video-surface-transform-active", "Whether the current renderer is using host geometry."),
-    property("android-video-surface-frame", "Last output submission matching the active request, as token:width:height."),
+    property(
+      "android-video-surface-frame",
+      "Last output submission matching the active request, as token:width:height.",
+    ),
     property("disc-navigation-active", "Whether the current optical-disc stream has navigation enabled."),
     property("disc-menu-supported", "Whether the current DVD or Blu-ray can open a menu."),
     property("sub-bitmap", "Decoded primary bitmap subtitle frame, independently of visibility."),
     property("secondary-sub-bitmap", "Decoded secondary bitmap subtitle frame, independently of visibility."),
-    property("track-list/N/source-dolby-vision-profile", "Original Dolby Vision profile before any demuxer conversion."),
+    property(
+      "track-list/N/source-dolby-vision-profile",
+      "Original Dolby Vision profile before any demuxer conversion.",
+    ),
     property("track-list/N/source-dolby-vision-level", "Original Dolby Vision level before any demuxer conversion."),
-    property("dolby-vision-fel-active", "Whether gpu-next submitted video from the dual-MediaCodec Profile 7 FEL path."),
+    property(
+      "dolby-vision-fel-active",
+      "Whether gpu-next submitted video from the dual-MediaCodec Profile 7 FEL path.",
+    ),
     property(
       "dolby-vision-fel-info",
       "While dolby-vision-fel-active: bl-decoder and el-decoder names plus rendered-frames, the count of " +
         "enhancement-layer frames reconstructed since the last output reset.",
     ),
-    property("track-list/N/albumart-data", "Encoded cover-art bytes for an attached-image track, exposed via the native API."),
+    property(
+      "track-list/N/albumart-data",
+      "Encoded cover-art bytes for an attached-image track, exposed via the native API.",
+    ),
     property("user-data/stats/text", "Plain-text stats from FongMi's stats script when it exports the general page."),
   )
 

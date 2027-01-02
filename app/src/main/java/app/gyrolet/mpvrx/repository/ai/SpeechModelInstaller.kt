@@ -2,24 +2,42 @@
 package app.gyrolet.mpvrx.repository.ai
 
 import app.gyrolet.mpvrx.R
-import java.io.File
-import java.net.URL
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import java.io.File
+import java.net.URL
 
 private val packLock = kotlinx.coroutines.sync.Mutex()
 
 internal suspend fun installSpeechModel(
-  app: android.content.Context, language: String, detector: Boolean,
-  allowed: () -> Boolean, onProgress: (Float) -> Unit, onStatus: (String) -> Unit, paragraph: Boolean = false,
+  app: android.content.Context,
+  language: String,
+  detector: Boolean,
+  allowed: () -> Boolean,
+  onProgress: (Float) -> Unit,
+  onStatus: (String) -> Unit,
+  paragraph: Boolean = false,
 ) {
   packLock.lock()
   try {
     val model = asrModel(app, language)
     val vad = File(model.parentFile, "silero_vad.onnx")
-    val catalog = org.json.JSONObject(app.assets.open("tinyasr-models.json").bufferedReader().use { it.readText() })
+    val catalog =
+      org.json.JSONObject(
+        app.assets
+          .open("tinyasr-models.json")
+          .bufferedReader()
+          .use { it.readText() },
+      )
     model.parentFile?.mkdirs()
-    val targets = if (paragraph) listOf(File(model.parentFile, "tinypar.tpar")) else listOf(vad, if (detector) File(model.parentFile, "tinylid.bin") else model)
+    val targets =
+      if (paragraph) {
+        listOf(
+          File(model.parentFile, "tinypar.tpar"),
+        )
+      } else {
+        listOf(vad, if (detector) File(model.parentFile, "tinylid.bin") else model)
+      }
     val expected = targets.filterNot { it.isFile }.sumOf { catalog.getJSONObject(it.name).getLong("size") }
     var received = 0L
     val hadVad = vad.isFile
@@ -28,12 +46,16 @@ internal suspend fun installSpeechModel(
       val temp = File.createTempFile("tiny", ".part", target.parentFile)
       try {
         val url = "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/${target.name}"
-        fun fetch(address: String) = URL(address).openConnection().apply {
-          check(allowed()) { "Waiting for a permitted network" }
-          connectTimeout = 15000
-          readTimeout = 30000
-          setRequestProperty("Accept-Encoding", "identity")
-        }.getInputStream()
+
+        fun fetch(address: String) =
+          URL(address)
+            .openConnection()
+            .apply {
+              check(allowed()) { "Waiting for a permitted network" }
+              connectTimeout = 15000
+              readTimeout = 30000
+              setRequestProperty("Accept-Encoding", "identity")
+            }.getInputStream()
         val entry = catalog.getJSONObject(target.name)
         val size = entry.getLong("size")
         // Verify the pinned Git blob (including the Git object header) before native parsing.
@@ -57,7 +79,9 @@ internal suspend fun installSpeechModel(
                 output.write(buffer, 0, n)
                 onProgress((received + bytes).toFloat() / expected)
               }
-              check(bytes == size && digest.digest().joinToString("") { "%02x".format(it) } == entry.getString("blob")) {
+              check(
+                bytes == size && digest.digest().joinToString("") { "%02x".format(it) } == entry.getString("blob"),
+              ) {
                 app.getString(R.string.tiny_incomplete_or_invalid_model_download)
               }
             }

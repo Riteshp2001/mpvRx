@@ -18,8 +18,7 @@ internal fun getTrackSelectionId(property: String): Int =
  * has no value yet (register `propInt[property]` during composition to populate it). See
  * [PlaybackSession.getCachedPropertyInt] (#1134).
  */
-internal fun getCachedTrackSelectionId(property: String): Int =
-  PlaybackSession.getCachedPropertyInt(property) ?: 0
+internal fun getCachedTrackSelectionId(property: String): Int = PlaybackSession.getCachedPropertyInt(property) ?: 0
 
 internal fun setTrackSelectionId(
   property: String,

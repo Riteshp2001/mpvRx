@@ -15,8 +15,8 @@ import app.gyrolet.mpvrx.preferences.preference.isRetiredPreference
 import app.gyrolet.mpvrx.sync.SyncSettingsFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClipboardLinkDetectorTest {
@@ -73,10 +73,12 @@ class ClipboardLinkDetectorTest {
   fun disabledSuggestionDoesNotReadClipboard() {
     val session = ClipboardLinkDetector.PromptSession()
     var reads = 0
-    assertNull(session.offer(enabled = false) {
-      reads++
-      "https://example.com/video.mp4"
-    })
+    assertNull(
+      session.offer(enabled = false) {
+        reads++
+        "https://example.com/video.mp4"
+      },
+    )
     assertEquals(0, reads)
   }
 

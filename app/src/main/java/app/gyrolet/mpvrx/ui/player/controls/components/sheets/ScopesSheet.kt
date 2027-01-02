@@ -79,12 +79,21 @@ fun ScopesSheet(
           .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
       verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
-      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth(), space = -AppConnectedControlShapeTokens.spacing) {
+      SingleChoiceSegmentedButtonRow(
+        modifier = Modifier.fillMaxWidth(),
+        space = -AppConnectedControlShapeTokens.spacing,
+      ) {
         tabs.forEachIndexed { index, tab ->
           SegmentedButton(
             selected = state.tab == tab,
             onClick = { viewModel.setMediaScopeTab(tab) },
-            shape = connectedShape(index, tabs.size, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
+            shape =
+              connectedShape(
+                index,
+                tabs.size,
+                ConnectedLayout.Horizontal,
+                tokens = AppConnectedControlShapeTokens,
+              ),
             colors = playbackSegmentColors(),
             label = {
               Text(
@@ -125,7 +134,13 @@ fun ScopesSheet(
                 onSelectAudio(track)
                 viewModel.setMediaScopesOverlayVisible(true)
               },
-              label = { Text(getTrackTitle(track), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+              label = {
+                Text(
+                  getTrackTitle(track),
+                  maxLines = 2,
+                  overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+              },
             )
           }
           Text(
@@ -141,12 +156,21 @@ fun ScopesSheet(
 
         MediaScopeTab.Video -> {
           val modes = VideoScopeMode.entries
-          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth(), space = -AppConnectedControlShapeTokens.spacing) {
+          SingleChoiceSegmentedButtonRow(
+            modifier = Modifier.fillMaxWidth(),
+            space = -AppConnectedControlShapeTokens.spacing,
+          ) {
             modes.forEachIndexed { index, mode ->
               SegmentedButton(
                 selected = state.videoMode == mode,
                 onClick = { viewModel.setVideoScopeMode(mode) },
-                shape = connectedShape(index, modes.size, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
+                shape =
+                  connectedShape(
+                    index,
+                    modes.size,
+                    ConnectedLayout.Horizontal,
+                    tokens = AppConnectedControlShapeTokens,
+                  ),
                 colors = playbackSegmentColors(),
                 label = {
                   Text(

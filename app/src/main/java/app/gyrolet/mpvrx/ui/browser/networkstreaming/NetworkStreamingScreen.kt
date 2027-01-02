@@ -77,8 +77,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.database.entities.NetworkStreamEntryEntity
 import app.gyrolet.mpvrx.database.repository.NetworkStreamEntryRepository
-import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
-import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
 import app.gyrolet.mpvrx.domain.network.ConnectionStatus
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
 import app.gyrolet.mpvrx.domain.torrent.TorrentStreamingEngine
@@ -87,6 +85,8 @@ import app.gyrolet.mpvrx.domain.torrent.normalizeTorrentSource
 import app.gyrolet.mpvrx.preferences.NetworkBookmarkPreferences
 import app.gyrolet.mpvrx.preferences.YtdlPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
 import app.gyrolet.mpvrx.repository.wyzie.WyzieSearchRepository
 import app.gyrolet.mpvrx.ui.browser.cards.NetworkConnectionCard
 import app.gyrolet.mpvrx.ui.browser.components.BrowserHeaderCornerRadius
@@ -223,11 +223,17 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
       }
     }
 
-    fun openTorrent(source: String, title: String? = null): Boolean {
+    fun openTorrent(
+      source: String,
+      title: String? = null,
+    ): Boolean {
       if (torrentPickerViewModel == null) {
         app.gyrolet.mpvrx.ui.components.AppToast
-          .makeText(context, R.string.network_torrent_unavailable, app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT)
-          .show()
+          .makeText(
+            context,
+            R.string.network_torrent_unavailable,
+            app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
+          ).show()
         return false
       }
       torrentPickerViewModel.open(TorrentSelectionInput(source = source, title = title))
@@ -898,11 +904,12 @@ private fun LocalNetworkContent(
             onUseLink = {
               linkUrl = entry.canonicalSourceUri
               if (searching) onClearSearch()
-              val linkItemIndex = if (streamLinkLast && !searching) {
-                2 + connections.size + if (bookmarks.isNotEmpty()) 1 else 0
-              } else {
-                0
-              }
+              val linkItemIndex =
+                if (streamLinkLast && !searching) {
+                  2 + connections.size + if (bookmarks.isNotEmpty()) 1 else 0
+                } else {
+                  0
+                }
               scope.launch { listState.animateScrollToItem(linkItemIndex) }
             },
             onDownload = { onSaveToMedia(entry) },
@@ -943,7 +950,10 @@ private fun NetworkSectionHeader(
 }
 
 @Composable
-private fun NetworkAddButton(labelRes: Int, onClick: () -> Unit) {
+private fun NetworkAddButton(
+  labelRes: Int,
+  onClick: () -> Unit,
+) {
   FilledTonalButton(onClick = onClick) {
     Icon(Icons.RoundedFilled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
     Text(stringResource(labelRes), modifier = Modifier.padding(start = 6.dp))
@@ -1022,12 +1032,16 @@ private fun MediaContent(
         item {
           EmptyStateCard(
             icon = Icons.RoundedFilled.Movie,
-            title = stringResource(
-              if (searchQuery.isBlank()) R.string.ui_no_saved_media_title else R.string.ui_no_results_found,
-            ),
+            title =
+              stringResource(
+                if (searchQuery.isBlank()) R.string.ui_no_saved_media_title else R.string.ui_no_results_found,
+              ),
             subtitle =
-              if (searchQuery.isBlank()) stringResource(R.string.ui_no_saved_media_description) else
-                stringResource(R.string.ui_no_items_match, searchQuery),
+              if (searchQuery.isBlank()) {
+                stringResource(R.string.ui_no_saved_media_description)
+              } else {
+                stringResource(R.string.ui_no_items_match, searchQuery)
+              },
           )
         }
       }
@@ -1215,7 +1229,9 @@ private fun StreamLinkSection(
 ) {
   val context = LocalContext.current
   val keyboardController = LocalSoftwareKeyboardController.current
-  val isTelevision = app.gyrolet.mpvrx.utils.device.DeviceFormFactor.isTelevision(context)
+  val isTelevision =
+    app.gyrolet.mpvrx.utils.device.DeviceFormFactor
+      .isTelevision(context)
 
   fun playCurrentLink() {
     val source = SharedUrlExtractor.normalizeInput(linkUrl)
@@ -1281,7 +1297,12 @@ private fun StreamLinkSection(
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
             val clip = clipboard?.primaryClip
             if (clip != null && clip.itemCount > 0) {
-              val text = clip.getItemAt(0).text?.toString().orEmpty()
+              val text =
+                clip
+                  .getItemAt(0)
+                  .text
+                  ?.toString()
+                  .orEmpty()
               if (text.isNotBlank()) onLinkChanged(SharedUrlExtractor.normalizeInput(text))
             }
           },
@@ -1318,12 +1339,17 @@ private fun RecentStreamRow(
   onRemove: () -> Unit,
 ) {
   var menuOpen by remember { mutableStateOf(false) }
-  val title = remember(entry.fileName, entry.canonicalSourceUri) {
-    MediaInfoParser.parseStreamTitle(entry.canonicalSourceUri, entry.fileName)
-  }
-  val host = remember(entry.canonicalSourceUri) {
-    android.net.Uri.parse(entry.canonicalSourceUri).host.orEmpty()
-  }
+  val title =
+    remember(entry.fileName, entry.canonicalSourceUri) {
+      MediaInfoParser.parseStreamTitle(entry.canonicalSourceUri, entry.fileName)
+    }
+  val host =
+    remember(entry.canonicalSourceUri) {
+      android.net.Uri
+        .parse(entry.canonicalSourceUri)
+        .host
+        .orEmpty()
+    }
   Surface(
     onClick = onPlay,
     modifier = Modifier.fillMaxWidth(),

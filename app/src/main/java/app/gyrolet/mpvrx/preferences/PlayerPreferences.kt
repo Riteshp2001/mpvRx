@@ -134,6 +134,7 @@ class PlayerPreferences(
   val persistentStatusShowSpeed = preferenceStore.getBoolean("persistent_status_show_speed", true)
   val persistentStatusMicroBattery = preferenceStore.getBoolean("persistent_status_micro_battery", true)
   val persistentStatusProgressLine = preferenceStore.getBoolean("persistent_status_progress_line", false)
+
   /**
    * Snapshot of the queue that was actually playing most recently (first line = current index,
    * then one item URI per line). The last-played FAB resume restores its queue from here, so a

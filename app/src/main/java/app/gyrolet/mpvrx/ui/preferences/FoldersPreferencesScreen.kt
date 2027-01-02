@@ -715,7 +715,14 @@ object FolderBlacklistScreen : Screen {
         }
       },
     ) { padding ->
-      Column(modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding).padding(bottom = padding.calculateBottomPadding())) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .settingsScaffoldPadding(
+              padding,
+            ).padding(bottom = padding.calculateBottomPadding()),
+      ) {
         if (!selectionState.isInSelectionMode) {
           FolderListIntro(stringResource(R.string.pref_blacklist_summary))
         }
@@ -879,7 +886,14 @@ object FolderWhitelistScreen : Screen {
         }
       },
     ) { padding ->
-      Column(modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding).padding(bottom = padding.calculateBottomPadding())) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .settingsScaffoldPadding(
+              padding,
+            ).padding(bottom = padding.calculateBottomPadding()),
+      ) {
         if (!selectionState.isInSelectionMode) {
           FolderListIntro(stringResource(R.string.pref_whitelist_summary))
           ProvideExpressivePreferenceLocals {

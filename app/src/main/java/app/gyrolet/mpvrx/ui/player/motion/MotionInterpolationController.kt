@@ -15,8 +15,8 @@ import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.motion.MotionAvailability
 import app.gyrolet.mpvrx.domain.motion.MotionBackend
-import app.gyrolet.mpvrx.domain.motion.MotionEnginePreference
 import app.gyrolet.mpvrx.domain.motion.MotionConfig
+import app.gyrolet.mpvrx.domain.motion.MotionEnginePreference
 import app.gyrolet.mpvrx.domain.motion.MotionInterpolation
 import app.gyrolet.mpvrx.domain.motion.MotionState
 import app.gyrolet.mpvrx.domain.motion.MotionTargetMode
@@ -131,8 +131,8 @@ class MotionInterpolationController(
           R.string.motion_renderer_enabled
         } else {
           R.string.motion_renderer_enabled_gl
-        }
-      )
+        },
+      ),
     )
   }
 
@@ -181,7 +181,8 @@ class MotionInterpolationController(
         val config = MotionInterpolation.config(preferences)
         val coreReady = PlaybackSession.getPropertyString("mpv-version") != null
         val optionKnown =
-          coreReady && PlaybackSession.getPropertyString("option-info/${MotionInterpolation.optionName(preferences)}/name") != null
+          coreReady &&
+            PlaybackSession.getPropertyString("option-info/${MotionInterpolation.optionName(preferences)}/name") != null
         val running = optionKnown && currentTargetFps(config) > 0
         // mpv.conf may switch the core on without claiming the option; leave that alone.
         val configOwned =
@@ -243,7 +244,7 @@ class MotionInterpolationController(
         if (currentTargetFps() > 0) setOption(MotionInterpolation.OPTION, "0")
         if (
           PlaybackSession.getPropertyString(MotionInterpolation.UPSTREAM_OPTION) !=
-            MotionInterpolation.UPSTREAM_ENABLED_VALUE
+          MotionInterpolation.UPSTREAM_ENABLED_VALUE
         ) {
           setOption(MotionInterpolation.UPSTREAM_OPTION, MotionInterpolation.UPSTREAM_ENABLED_VALUE)
         }
@@ -258,7 +259,7 @@ class MotionInterpolationController(
         // keeps its custom core disabled.
         if (
           PlaybackSession.getPropertyString(MotionInterpolation.UPSTREAM_OPTION) ==
-            MotionInterpolation.UPSTREAM_ENABLED_VALUE
+          MotionInterpolation.UPSTREAM_ENABLED_VALUE
         ) {
           setOption(MotionInterpolation.UPSTREAM_OPTION, MotionInterpolation.UPSTREAM_DISABLED_VALUE)
         }
@@ -303,7 +304,7 @@ class MotionInterpolationController(
     if (MotionInterpolation.activeBackend(preferences) == MotionBackend.UPSTREAM_LIBPLACEBO) {
       if (
         PlaybackSession.getPropertyString(MotionInterpolation.UPSTREAM_OPTION) ==
-          MotionInterpolation.UPSTREAM_ENABLED_VALUE
+        MotionInterpolation.UPSTREAM_ENABLED_VALUE
       ) {
         MotionInterpolation.mpvTargetFps(config, context)
       } else {

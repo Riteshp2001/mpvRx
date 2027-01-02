@@ -86,8 +86,11 @@ fun DelayPanel(
 @Composable
 private fun delayTitle(type: DelayType) =
   stringResource(
-    if (type == DelayType.Audio) R.string.player_sheets_audio_delay_card_title
-    else R.string.player_sheets_sub_delay_card_title,
+    if (type == DelayType.Audio) {
+      R.string.player_sheets_audio_delay_card_title
+    } else {
+      R.string.player_sheets_sub_delay_card_title
+    },
   )
 
 @Composable
@@ -99,6 +102,7 @@ internal fun TrackSyncRow(type: DelayType) {
   if (!enabled && (audio || "sub-speed" in options)) return
   val delay by PlaybackSession.propDouble[property].collectAsState()
   val milliseconds = ((delay ?: 0.0) * 1000).roundToInt()
+
   fun setOffset(ms: Int) {
     if (!enabled) return
     PlaybackSession.setPropertyDouble(property, ms / 1000.0)
@@ -127,7 +131,9 @@ internal fun TrackSyncRow(type: DelayType) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
       ) {
-        DelayStepButton(onStep = { setOffset(milliseconds - 50) }, shape = connectedShape(0, 3, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens)) {
+        DelayStepButton(onStep = {
+          setOffset(milliseconds - 50)
+        }, shape = connectedShape(0, 3, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens)) {
           Icon(Icons.RoundedFilled.Remove, stringResource(R.string.generic_decrease))
         }
         Surface(
@@ -143,7 +149,9 @@ internal fun TrackSyncRow(type: DelayType) {
             style = MaterialTheme.typography.titleMedium,
           )
         }
-        DelayStepButton(onStep = { setOffset(milliseconds + 50) }, shape = connectedShape(2, 3, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens)) {
+        DelayStepButton(onStep = {
+          setOffset(milliseconds + 50)
+        }, shape = connectedShape(2, 3, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens)) {
           Icon(Icons.RoundedFilled.Add, stringResource(R.string.generic_increase))
         }
       }
@@ -155,7 +163,11 @@ internal fun TrackSyncRow(type: DelayType) {
 }
 
 @Composable
-private fun DelayStepButton(onStep: () -> Unit, shape: Shape = TrackShape, content: @Composable () -> Unit) {
+private fun DelayStepButton(
+  onStep: () -> Unit,
+  shape: Shape = TrackShape,
+  content: @Composable () -> Unit,
+) {
   val interactions = remember { MutableInteractionSource() }
   val pressed by interactions.collectIsPressedAsState()
   val step by rememberUpdatedState(onStep)
@@ -291,6 +303,7 @@ fun DelayCardContent(
   ) {
     var isDirectionPositive by remember { mutableStateOf<Boolean?>(null) }
     var startedAt by remember { mutableStateOf(0L) }
+
     fun mark(positive: Boolean) {
       val direction = isDirectionPositive
       val now = SystemClock.elapsedRealtime()

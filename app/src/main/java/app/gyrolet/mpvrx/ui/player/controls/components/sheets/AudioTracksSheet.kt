@@ -92,7 +92,11 @@ fun AudioTracksSheet(
     tracks = {
       item(key = "add_audio_track") {
         Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
-          PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_audio), onAddAudioTrack)
+          PlaybackActionRow(
+            Icons.RoundedFilled.Add,
+            stringResource(R.string.player_sheets_add_ext_audio),
+            onAddAudioTrack,
+          )
         }
       }
       if (embeddedTracks.isNotEmpty()) {
@@ -209,22 +213,31 @@ internal fun PlaybackSwitchRow(
   verticalInset: Dp = 2.dp,
 ) {
   Row(
-    modifier = modifier
-      .fillMaxWidth()
-      .padding(horizontal = horizontalInset, vertical = verticalInset)
-      .heightIn(min = 56.dp)
-      .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.01f)
-      .animatedPlayerSheetBackground(checked, shape)
-      .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-      .padding(horizontal = contentHorizontalPadding, vertical = 8.dp),
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .padding(horizontal = horizontalInset, vertical = verticalInset)
+        .heightIn(min = 56.dp)
+        .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.01f)
+        .animatedPlayerSheetBackground(checked, shape)
+        .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+        .padding(horizontal = contentHorizontalPadding, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f)) {
       val alpha = if (enabled) 1f else 0.38f
-      Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+      Text(
+        label,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+      )
       if (summary != null) {
-        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
+        Text(
+          summary,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
+        )
       }
     }
     IconSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
@@ -329,8 +342,11 @@ fun AudioTrackRow(
           color = trackInk(isSelected).copy(alpha = if (enabled) 1f else 0.48f),
         )
         details?.let { value ->
-          Text(value, style = MaterialTheme.typography.bodySmall,
-            color = trackInk(isSelected).copy(alpha = if (enabled) 0.76f else 0.38f))
+          Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            color = trackInk(isSelected).copy(alpha = if (enabled) 0.76f else 0.38f),
+          )
         }
       }
       TrackCheck(isSelected)

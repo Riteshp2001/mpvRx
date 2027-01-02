@@ -9,8 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.panels
 
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +47,8 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.CARDS_MAX_WIDTH
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlayerConnectedGrid
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlayerConnectedOption
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelectionColor
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.trackInk
 import app.gyrolet.mpvrx.ui.player.controls.panelCardsColors
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
@@ -289,11 +289,12 @@ fun VideoSettingsFilterPresetsCard(
           customPresets.forEach { preset ->
             val menuExpanded = presetMenuOwner?.name == preset.name
             InputChip(
-              colors = androidx.compose.material3.InputChipDefaults.inputChipColors(
-                containerColor = playerSheetSelectionColor(false),
-                selectedContainerColor = playerSheetSelectionColor(true),
-                selectedLabelColor = trackInk(true),
-              ),
+              colors =
+                androidx.compose.material3.InputChipDefaults.inputChipColors(
+                  containerColor = playerSheetSelectionColor(false),
+                  selectedContainerColor = playerSheetSelectionColor(true),
+                  selectedLabelColor = trackInk(true),
+                ),
               selected = activeCustomPreset?.name == preset.name,
               enabled = presetsEnabled,
               onClick = { applyFilterValues(decoderPreferences, preset.filterValues) },

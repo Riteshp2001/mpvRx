@@ -37,7 +37,19 @@ internal object GeminiModels {
   enum class Tier { FREE, PAID, UNKNOWN }
 
   private val NON_TEXT_MARKERS =
-    listOf("image", "tts", "transcribe", "embed", "live", "audio", "omni", "veo", "robotics", "computer-use", "decision")
+    listOf(
+      "image",
+      "tts",
+      "transcribe",
+      "embed",
+      "live",
+      "audio",
+      "omni",
+      "veo",
+      "robotics",
+      "computer-use",
+      "decision",
+    )
 
   fun isTextModel(id: String): Boolean = NON_TEXT_MARKERS.none { it in id }
 

@@ -12,8 +12,8 @@ import android.graphics.SurfaceTexture
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.SystemClock
 import android.os.Looper
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.PixelCopy
 import android.view.Surface
@@ -544,11 +544,17 @@ abstract class MpvSurfaceHost(
 // Dynamic crop by Nikitendo, Mpv-infinity PR #238 (ea76c343), adapted for mpvRx with permission.
 // https://github.com/ZHINFINITY/Mpv-infinity/pull/238
 internal val PlaybackSessionState.readyForCrop: Boolean
-  get() = generation > 0L && generation == activeGeneration && currentItem != null &&
-    (phase == PlaybackPhase.READY || phase == PlaybackPhase.BACKGROUND)
+  get() =
+    generation > 0L && generation == activeGeneration && currentItem != null &&
+      (phase == PlaybackPhase.READY || phase == PlaybackPhase.BACKGROUND)
 
 // time-pos notifications can coalesce while the main thread is busy, especially at 4x.
-internal fun cropClockJump(deltaSeconds: Double, elapsedMs: Long, speed: Double?, paused: Boolean): Boolean {
+internal fun cropClockJump(
+  deltaSeconds: Double,
+  elapsedMs: Long,
+  speed: Double?,
+  paused: Boolean,
+): Boolean {
   val rate = speed?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
   val expected = if (paused) 0.0 else elapsedMs.coerceAtLeast(0L) * rate / 1000.0
   return deltaSeconds < -0.1 || deltaSeconds > expected + 0.5
@@ -560,12 +566,19 @@ internal class CropPlaybackClock {
   private var lastUpdate = 0L
   private var paused = false
 
-  fun onPauseChanged(value: Boolean, now: Long) {
+  fun onPauseChanged(
+    value: Boolean,
+    now: Long,
+  ) {
     if (paused && !value) lastUpdate = now
     paused = value
   }
 
-  fun advanced(seconds: Double, now: Long, speed: Double?): Boolean {
+  fun advanced(
+    seconds: Double,
+    now: Long,
+    speed: Double?,
+  ): Boolean {
     val delta = seconds - (lastTime ?: seconds)
     val jump = cropClockJump(delta, now - lastUpdate, speed, paused)
     lastUpdate = now
@@ -590,11 +603,12 @@ internal class CropConfirmation {
   fun needsAnother(inset: Int?): Boolean {
     if (remaining <= 0 || streak >= 3) return false
     // A paused seek can still return the old buffer on the first read.
-    streak = when {
-      inset == null -> 0
-      inset == lastInset -> streak + 1
-      else -> 1
-    }
+    streak =
+      when {
+        inset == null -> 0
+        inset == lastInset -> streak + 1
+        else -> 1
+      }
     lastInset = inset
     remaining--
     return remaining > 0 && streak < 3
@@ -628,7 +642,10 @@ internal class CropReadSchedule(
     failures = 0
   }
 
-  fun failed(now: Long, allowRetry: Boolean) {
+  fun failed(
+    now: Long,
+    allowRetry: Boolean,
+  ) {
     deadline = now + (64L shl failures).coerceAtMost(1000L)
     failures = (failures + 1).coerceAtMost(4)
     if (!allowRetry) return
@@ -658,18 +675,21 @@ internal class SurfaceCropController(
   }
   private val detector = LetterboxDetector()
   private var tracker = LetterboxTracker()
+
   @Volatile private var sampleEpoch = 0L
   private val confirmation = CropConfirmation()
-  private val reads = CropReadSchedule(
-    eligible,
-    postAt = { deadline, retry -> main.postAtTime({ retry() }, deadline) },
-    retry = { requestSample(allowRetry = false) },
-  )
+  private val reads =
+    CropReadSchedule(
+      eligible,
+      postAt = { deadline, retry -> main.postAtTime({ retry() }, deadline) },
+      retry = { requestSample(allowRetry = false) },
+    )
   private val pixels by lazy { IntArray(LetterboxDetector.WIDTH * LetterboxDetector.HEIGHT) }
   private val bitmap by lazy {
     Bitmap.createBitmap(LetterboxDetector.WIDTH, LetterboxDetector.HEIGHT, Bitmap.Config.ARGB_8888)
   }
   private var view: View? = null
+
   // mpv renders its own side bars into the output buffer. The direct decoder
   // already has the source aspect, and is centered by its parent.
   private var fittedAspect: Double? = null
@@ -678,14 +698,15 @@ internal class SurfaceCropController(
   private var pending = false
   private var scale = 1f
   private var released = false
-  private val layout = View.OnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
-    if (r - l != oldR - oldL || b - t != oldB - oldT) {
-      // Layout is not evidence that the video switched aspect ratio.
-      resize()
-      onSeek()
-      sample()
+  private val layout =
+    View.OnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+      if (r - l != oldR - oldL || b - t != oldB - oldT) {
+        // Layout is not evidence that the video switched aspect ratio.
+        resize()
+        onSeek()
+        sample()
+      }
     }
-  }
 
   private fun pictureWidth(output: MpvSurfaceHost): Int =
     fittedAspect?.let { fittedVideoWidth(output.width, output.height, it) } ?: output.width
@@ -698,7 +719,10 @@ internal class SurfaceCropController(
     }
   }
 
-  fun attachMpv(output: MpvSurfaceHost, displayAspect: Double) {
+  fun attachMpv(
+    output: MpvSurfaceHost,
+    displayAspect: Double,
+  ) {
     if (released) return
     detach()
     tracker = LetterboxTracker(directNative = output.directVideoSurface)
@@ -756,20 +780,26 @@ internal class SurfaceCropController(
     if (w <= 0 || h <= 0 || maxWidth <= w || !source.isValid) return false
     // PixelCopy reads the original buffer, independently of the applied View scale.
     // Avoid feeding either the pillarboxes or the previous zoom back to detection.
-    val rect = if (!direct) {
-      val frame = output.cropBufferFrame
-      val bufferWidth = frame?.width() ?: output.width
-      val bufferHeight = frame?.height() ?: output.height
-      if (bufferWidth <= 0 || bufferHeight <= 0) return false
-      val side = ((output.width - w).toLong() * bufferWidth / (2L * output.width)).toInt()
-      Rect(side, 0, bufferWidth - side, bufferHeight)
-    } else null
+    val rect =
+      if (!direct) {
+        val frame = output.cropBufferFrame
+        val bufferWidth = frame?.width() ?: output.width
+        val bufferHeight = frame?.height() ?: output.height
+        if (bufferWidth <= 0 || bufferHeight <= 0) return false
+        val side = ((output.width - w).toLong() * bufferWidth / (2L * output.width)).toInt()
+        Rect(side, 0, bufferWidth - side, bufferHeight)
+      } else {
+        null
+      }
     val token = generation
     val epoch = sampleEpoch
     pending = true
     reads.started(now)
     worker.post {
-      fun finish(result: LetterboxDetector.Evidence?, failed: Boolean = false) {
+      fun finish(
+        result: LetterboxDetector.Evidence?,
+        failed: Boolean = false,
+      ) {
         main.post {
           pending = false
           if (token != generation || epoch != sampleEpoch || source !== output.renderSurface ||
@@ -782,8 +812,11 @@ internal class SurfaceCropController(
             // A pinch may also have started while PixelCopy was in flight.
             val pausedRead = paused()
             val confirm = pausedRead && confirmation.needsAnother(result?.inset)
-            if (failed) reads.failed(SystemClock.uptimeMillis(), allowRetry && (!pausedRead || confirm))
-            else reads.succeeded()
+            if (failed) {
+              reads.failed(SystemClock.uptimeMillis(), allowRetry && (!pausedRead || confirm))
+            } else {
+              reads.succeeded()
+            }
             tracker.observe(result, failed = failed)
             resize()
             if (confirm && !failed) {

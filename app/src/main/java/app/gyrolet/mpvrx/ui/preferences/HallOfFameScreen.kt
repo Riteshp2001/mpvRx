@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.preferences
 
 import androidx.annotation.StringRes
@@ -156,14 +165,25 @@ object HallOfFameScreen : ScrollableSettingsScreen {
     }
 
     val loading = contributors.loading || active.loading || community.loading || refreshingCommunity
-    val locale = androidx.core.os.ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
-    val communityDate = remember(communityAsOf, locale) {
-      communityAsOf?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(it)) }
-    }
-    val communitySubtitle = communityDate?.let {
-      stringResource(R.string.hall_of_fame_feedback_summary) + "\n" +
-        stringResource(R.string.hall_of_fame_feedback_as_of, it)
-    }
+    val locale =
+      androidx.core.os.ConfigurationCompat
+        .getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+    val communityDate =
+      remember(communityAsOf, locale) {
+        communityAsOf?.let {
+          DateFormat
+            .getDateTimeInstance(
+              DateFormat.MEDIUM,
+              DateFormat.SHORT,
+              locale,
+            ).format(Date(it))
+        }
+      }
+    val communitySubtitle =
+      communityDate?.let {
+        stringResource(R.string.hall_of_fame_feedback_summary) + "\n" +
+          stringResource(R.string.hall_of_fame_feedback_as_of, it)
+      }
     val colors = MaterialTheme.colorScheme
     val remainingActive =
       active.copy(

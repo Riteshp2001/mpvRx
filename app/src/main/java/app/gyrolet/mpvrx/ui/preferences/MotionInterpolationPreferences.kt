@@ -94,8 +94,8 @@ internal fun MotionInterpolationPreferences(
                     R.string.motion_use_gpu_next_vulkan
                   } else {
                     R.string.motion_use_gpu_next
-                  }
-                )
+                  },
+                ),
               )
             }
           }

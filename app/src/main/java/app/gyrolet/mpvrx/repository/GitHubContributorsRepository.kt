@@ -69,16 +69,20 @@ internal class GitHubContributorsRepository(
   private val communityRefreshMutex = Mutex()
   private val bundledCommunity by lazy {
     runCatching {
-      applicationContext.assets.open(COMMUNITY_ASSET).bufferedReader().use {
-        json.decodeFromString(GitHubCommunitySnapshot.serializer(), it.readText())
-      }.takeIf(::isValidCommunitySnapshot)
+      applicationContext.assets
+        .open(COMMUNITY_ASSET)
+        .bufferedReader()
+        .use {
+          json.decodeFromString(GitHubCommunitySnapshot.serializer(), it.readText())
+        }.takeIf(::isValidCommunitySnapshot)
     }.getOrNull()
   }
 
   suspend fun contributors(forceRefresh: Boolean = false): Result<List<GitHubContributor>> =
     cachedCredits("contributors", GitHubContributor.serializer(), forceRefresh) {
       fetchPages("contributors", GitHubContributorResponse.serializer(), mapOf("anon" to "1"))
-        .entries.filterNot {
+        .entries
+        .filterNot {
           it.type.equals("Bot", ignoreCase = true) ||
             it.login?.endsWith("[bot]", ignoreCase = true) == true ||
             it.name?.endsWith("[bot]", ignoreCase = true) == true
@@ -111,8 +115,8 @@ internal class GitHubContributorsRepository(
         GitHubCommitResponse.serializer(),
         mapOf("since" to since),
         maxPages = CREDIT_PAGE_LIMIT,
-      )
-        .entries.distinctBy { it.sha }
+      ).entries
+        .distinctBy { it.sha }
         .mapNotNull { it.author?.takeIf(GitHubUserResponse::isPerson) }
         .groupBy { it.login.lowercase(Locale.ROOT) }
         .values
@@ -142,8 +146,10 @@ internal class GitHubContributorsRepository(
         val now = System.currentTimeMillis()
         val lastAttempt = preferences.getLong(COMMUNITY_LAST_ATTEMPT, 0L)
         if (!forceRefresh && fallback != null &&
-          (now - fallback.asOfEpochMs < COMMUNITY_REFRESH_INTERVAL_MS ||
-            now - lastAttempt in 0L until COMMUNITY_RETRY_INTERVAL_MS)
+          (
+            now - fallback.asOfEpochMs < COMMUNITY_REFRESH_INTERVAL_MS ||
+              now - lastAttempt in 0L until COMMUNITY_RETRY_INTERVAL_MS
+          )
         ) {
           return@withLock Result.success(fallback)
         }
@@ -152,11 +158,12 @@ internal class GitHubContributorsRepository(
         // Check the reported core budget up front and protect other in-app requests.
         preferences.edit().putLong(COMMUNITY_LAST_ATTEMPT, now).apply()
         try {
-          val budget = CommunityCreditRequestBudget(
-            remainingFromGitHub = readCoreRateLimit(),
-            maxRequests = COMMUNITY_REQUEST_LIMIT,
-            reserve = COMMUNITY_RATE_RESERVE,
-          )
+          val budget =
+            CommunityCreditRequestBudget(
+              remainingFromGitHub = readCoreRateLimit(),
+              maxRequests = COMMUNITY_REQUEST_LIMIT,
+              reserve = COMMUNITY_RATE_RESERVE,
+            )
           val estimatedPages = fallback?.let { it.issuePages + it.commentPages } ?: COMMUNITY_REQUEST_LIMIT
           check(budget.canCover(estimatedPages)) { "Not enough GitHub API quota for a complete credits refresh" }
 
@@ -165,22 +172,24 @@ internal class GitHubContributorsRepository(
           val startedAt = Instant.now()
           val (issues, comments) =
             coroutineScope {
-              val issuesDeferred = async {
-                fetchPages(
-                  "issues",
-                  GitHubIssueResponse.serializer(),
-                  mapOf("state" to "all", "sort" to "created", "direction" to "asc"),
-                  budget = budget,
-                )
-              }
-              val commentsDeferred = async {
-                fetchPages(
-                  "issues/comments",
-                  GitHubCommentResponse.serializer(),
-                  mapOf("sort" to "created", "direction" to "asc"),
-                  budget = budget,
-                )
-              }
+              val issuesDeferred =
+                async {
+                  fetchPages(
+                    "issues",
+                    GitHubIssueResponse.serializer(),
+                    mapOf("state" to "all", "sort" to "created", "direction" to "asc"),
+                    budget = budget,
+                  )
+                }
+              val commentsDeferred =
+                async {
+                  fetchPages(
+                    "issues/comments",
+                    GitHubCommentResponse.serializer(),
+                    mapOf("sort" to "created", "direction" to "asc"),
+                    budget = budget,
+                  )
+                }
               issuesDeferred.await() to commentsDeferred.await()
             }
           val credits = CommunityCreditCounter()
@@ -191,7 +200,11 @@ internal class GitHubContributorsRepository(
           }
           comments.entries.forEach { comment ->
             if (!Instant.parse(comment.createdAt).isAfter(startedAt)) {
-              credits.recordComment(comment.id, comment.issueUrl.substringAfterLast('/').toIntOrNull(), comment.user?.toCreditActor())
+              credits.recordComment(
+                comment.id,
+                comment.issueUrl.substringAfterLast('/').toIntOrNull(),
+                comment.user?.toCreditActor(),
+              )
             }
           }
           val snapshot =
@@ -199,22 +212,24 @@ internal class GitHubContributorsRepository(
               asOfEpochMs = startedAt.toEpochMilli(),
               issuePages = issues.pages,
               commentPages = comments.pages,
-              entries = credits.topMembers(COMMUNITY_LIMIT).map { member ->
-                GitHubCommunityMember(
-                  login = member.actor.login,
-                  avatarUrl = avatarThumbnail(member.actor.avatarUrl),
-                  profileUrl = "https://github.com/${member.actor.login}",
-                  issuesReported = member.issuesReported,
-                  feedbackComments = member.feedbackComments,
-                )
-              },
+              entries =
+                credits.topMembers(COMMUNITY_LIMIT).map { member ->
+                  GitHubCommunityMember(
+                    login = member.actor.login,
+                    avatarUrl = avatarThumbnail(member.actor.avatarUrl),
+                    profileUrl = "https://github.com/${member.actor.login}",
+                    issuesReported = member.issuesReported,
+                    feedbackComments = member.feedbackComments,
+                  )
+                },
             )
           check(isValidCommunitySnapshot(snapshot)) { "Invalid complete community ranking" }
           // A clock adjustment must not replace a newer known snapshot with an older one.
           if (fallback != null && snapshot.asOfEpochMs < fallback.asOfEpochMs) {
             return@withLock Result.success(fallback)
           }
-          preferences.edit()
+          preferences
+            .edit()
             .putString(COMMUNITY_CACHE_KEY, json.encodeToString(GitHubCommunitySnapshot.serializer(), snapshot))
             .apply()
           Result.success(snapshot)
@@ -229,10 +244,12 @@ internal class GitHubContributorsRepository(
     }
 
   private fun latestCommunitySnapshot(): GitHubCommunitySnapshot? {
-    val cached = preferences.getString(COMMUNITY_CACHE_KEY, null)?.let { encoded ->
-      runCatching { json.decodeFromString(GitHubCommunitySnapshot.serializer(), encoded) }
-        .getOrNull()?.takeIf(::isValidCommunitySnapshot)
-    }
+    val cached =
+      preferences.getString(COMMUNITY_CACHE_KEY, null)?.let { encoded ->
+        runCatching { json.decodeFromString(GitHubCommunitySnapshot.serializer(), encoded) }
+          .getOrNull()
+          ?.takeIf(::isValidCommunitySnapshot)
+      }
     return listOfNotNull(cached, bundledCommunity).maxByOrNull { it.asOfEpochMs }
   }
 
@@ -248,7 +265,8 @@ internal class GitHubContributorsRepository(
           (it.issuesReported > 0 || it.feedbackComments > 0) &&
           it.profileUrl == "https://github.com/${it.login}"
       } &&
-      entries == entries.sortedWith(
+      entries ==
+      entries.sortedWith(
         compareByDescending<GitHubCommunityMember> { it.issuesReported }
           .thenByDescending { it.feedbackComments }
           .thenBy { it.login.lowercase(Locale.ROOT) },
@@ -256,19 +274,22 @@ internal class GitHubContributorsRepository(
   }
 
   private suspend fun readCoreRateLimit(): Int =
-    client.newCall(
-      Request.Builder()
-        .url("https://api.github.com/rate_limit")
-        .header("Cache-Control", "no-cache")
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .header("User-Agent", "mpvRx-Android")
-        .build(),
-    ).awaitResponse().use { response ->
-      check(response.isSuccessful) { "Could not read GitHub API quota" }
-      response.header("X-RateLimit-Remaining")?.toIntOrNull()
-        ?: error("GitHub API quota is unknown")
-    }
+    client
+      .newCall(
+        Request
+          .Builder()
+          .url("https://api.github.com/rate_limit")
+          .header("Cache-Control", "no-cache")
+          .header("Accept", "application/vnd.github+json")
+          .header("X-GitHub-Api-Version", "2022-11-28")
+          .header("User-Agent", "mpvRx-Android")
+          .build(),
+      ).awaitResponse()
+      .use { response ->
+        check(response.isSuccessful) { "Could not read GitHub API quota" }
+        response.header("X-RateLimit-Remaining")?.toIntOrNull()
+          ?: error("GitHub API quota is unknown")
+      }
 
   private fun avatarThumbnail(url: String?): String? =
     url
@@ -313,7 +334,10 @@ internal class GitHubContributorsRepository(
       }
     }
 
-  private data class PagedCredits<T>(val entries: List<T>, val pages: Int)
+  private data class PagedCredits<T>(
+    val entries: List<T>,
+    val pages: Int,
+  )
 
   private suspend fun <T> fetchPages(
     endpoint: String,
@@ -362,9 +386,11 @@ internal class GitHubContributorsRepository(
               check(budget == null || nextLink == null) { "Unexpected empty GitHub credits page" }
               null
             }
-            nextLink != null -> nextLink.toHttpUrlOrNull()
-              ?.takeIf { it.isHttps && it.host == "api.github.com" }
-              ?: error("Invalid GitHub credits pagination link")
+            nextLink != null ->
+              nextLink
+                .toHttpUrlOrNull()
+                ?.takeIf { it.isHttps && it.host == "api.github.com" }
+                ?: error("Invalid GitHub credits pagination link")
             linkHeader == null && pageEntries.size == PAGE_SIZE ->
               initialUrl.setQueryParameter("page", (pageNumber + 1).toString()).build()
             else -> null
@@ -397,7 +423,8 @@ internal class GitHubContributorsRepository(
     val type: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
   ) {
-    fun isPerson(): Boolean = login.isNotBlank() && !type.equals("Bot", true) && !login.endsWith("[bot]", ignoreCase = true)
+    fun isPerson(): Boolean =
+      login.isNotBlank() && !type.equals("Bot", true) && !login.endsWith("[bot]", ignoreCase = true)
 
     fun toCreditActor(): CommunityCreditActor? =
       if (isCommunityCreditPerson(login, type)) CommunityCreditActor(login, avatarUrl) else null

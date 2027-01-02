@@ -165,8 +165,7 @@ object AboutScreen : ScrollableSettingsScreen {
                         ),
                     )
                   }
-                }
-                .padding(16.dp),
+                }.padding(16.dp),
           ) {
             Column {
               Row(verticalAlignment = Alignment.CenterVertically) {

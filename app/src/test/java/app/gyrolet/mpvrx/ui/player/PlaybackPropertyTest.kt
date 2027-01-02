@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-or-later */
+// SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.player
 
 import app.gyrolet.mpvrx.preferences.SubtitleJustification
@@ -18,26 +18,34 @@ class PlaybackPropertyTest {
     val caller = Executors.newSingleThreadExecutor()
     val completed = CountDownLatch(1)
     val queued = CountDownLatch(1)
-    val property = PlaybackProperty(
-      format = 5,
-      reader = { 42 },
-      subscribe = { _, _, seed ->
-        dispatchPropertyRegistration(
-          onMain = true,
-          ownsNativeLock = false,
-          enqueue = { register ->
-            worker.execute { register() }
-            queued.countDown()
-          },
-          register = { lock.withLock { seed(); completed.countDown() } },
-        )
-      },
-    )
+    val property =
+      PlaybackProperty(
+        format = 5,
+        reader = { 42 },
+        subscribe = { _, _, seed ->
+          dispatchPropertyRegistration(
+            onMain = true,
+            ownsNativeLock = false,
+            enqueue = { register ->
+              worker.execute { register() }
+              queued.countDown()
+            },
+            register = {
+              lock.withLock {
+                seed()
+                completed.countDown()
+              }
+            },
+          )
+        },
+      )
     try {
       lock.lock()
       try {
-        val flow = caller.submit<kotlinx.coroutines.flow.StateFlow<Int?>> { property["playtime-remaining"] }
-          .get(2, TimeUnit.SECONDS)
+        val flow =
+          caller
+            .submit<kotlinx.coroutines.flow.StateFlow<Int?>> { property["playtime-remaining"] }
+            .get(2, TimeUnit.SECONDS)
         assertTrue(queued.await(1, TimeUnit.SECONDS))
         assertNull(flow.value)
         assertSame(flow, property["playtime-remaining"])
@@ -147,6 +155,7 @@ class PlaybackPropertyTest {
       assertEquals(expected || phase == PlaybackPhase.LOADING, canRestoreSuspendedVideoTrack(phase, true))
     }
   }
+
   @Test
   fun launchTitleOnlyAppliesToItsOwnPlaylistEntry() {
     val first = "content://media/external/video/media/1"
@@ -155,5 +164,4 @@ class PlaybackPropertyTest {
     assertEquals("first.mp4", intentTitleForPlaybackSource(first, first, "fd://122", "first.mp4"))
     assertNull(intentTitleForPlaybackSource(first, next, "Opening clip", "first.mp4"))
   }
-
 }

@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.preferences.preference
 
 // Removed clipboard prompt state must never be restored or transferred as a setting.
 internal const val LEGACY_CLIPBOARD_LINK_KEY = "last_offered_clipboard_link"
+
 internal fun isRetiredPreference(key: String?): Boolean = key == LEGACY_CLIPBOARD_LINK_KEY
 
 interface PreferenceStore {

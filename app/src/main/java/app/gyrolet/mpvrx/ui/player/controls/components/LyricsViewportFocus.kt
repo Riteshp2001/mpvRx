@@ -10,11 +10,12 @@ internal fun lyricsViewportFocusIndex(
   lineCount: Int,
 ): Int {
   if (lineCount <= 0) return -1
-  val index = when {
-    following -> activeIndex
-    manualIndex >= 0 -> manualIndex
-    lastLayoutIndex >= 0 -> lastLayoutIndex
-    else -> activeIndex
-  }
+  val index =
+    when {
+      following -> activeIndex
+      manualIndex >= 0 -> manualIndex
+      lastLayoutIndex >= 0 -> lastLayoutIndex
+      else -> activeIndex
+    }
   return index.coerceIn(0, lineCount - 1)
 }

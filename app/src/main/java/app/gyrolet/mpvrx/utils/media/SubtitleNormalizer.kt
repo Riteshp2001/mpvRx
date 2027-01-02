@@ -81,7 +81,10 @@ object SubtitleNormalizer {
    * Reads [uri], repairs its cue numbering when needed, and returns the cached copy. Null when
    * the file does not need (or cannot safely receive) a repair.
    */
-  suspend fun normalizeToCache(context: Context, uri: Uri): File? =
+  suspend fun normalizeToCache(
+    context: Context,
+    uri: Uri,
+  ): File? =
     withContext(Dispatchers.IO) {
       normalizeToCache(context, uri.toString()) {
         when (uri.scheme) {
@@ -93,12 +96,19 @@ object SubtitleNormalizer {
     }
 
   /** [normalizeToCache] for a local subtitle file. */
-  suspend fun normalizeToCache(context: Context, source: File): File? =
+  suspend fun normalizeToCache(
+    context: Context,
+    source: File,
+  ): File? =
     withContext(Dispatchers.IO) {
       normalizeToCache(context, source.absolutePath) { FileInputStream(source) }
     }
 
-  private fun normalizeToCache(context: Context, sourceKey: String, open: () -> InputStream?): File? {
+  private fun normalizeToCache(
+    context: Context,
+    sourceKey: String,
+    open: () -> InputStream?,
+  ): File? {
     val text = runCatching { open()?.use(::readBounded) }.getOrNull()?.let(::decodeUtf8) ?: return null
     val normalized = normalize(text) ?: return null
     val directory = File(context.cacheDir, CACHE_DIR)

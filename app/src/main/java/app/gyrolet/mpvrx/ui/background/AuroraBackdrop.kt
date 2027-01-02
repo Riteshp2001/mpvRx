@@ -1,11 +1,20 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.background
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
@@ -29,14 +38,15 @@ internal fun DrawScope.drawAurora(
     val amplitude = h * (0.055f + 0.018f * sin(phase * 0.7f))
     val height = h * (0.24f + 0.035f * cos(phase))
     val tint = lerp(p.accent(ribbon), Color(0xFF65EDBC), if (ribbon == 1) 0.15f else 0.62f)
-    val brush = Brush.verticalGradient(
-      0f to tint.copy(alpha = 0f),
-      0.55f to tint.copy(alpha = 0.055f),
-      0.88f to tint.copy(alpha = 0.18f),
-      1f to tint.copy(alpha = 0.04f),
-      startY = centerY - height,
-      endY = centerY + amplitude,
-    )
+    val brush =
+      Brush.verticalGradient(
+        0f to tint.copy(alpha = 0f),
+        0.55f to tint.copy(alpha = 0.055f),
+        0.88f to tint.copy(alpha = 0.18f),
+        1f to tint.copy(alpha = 0.04f),
+        startY = centerY - height,
+        endY = centerY + amplitude,
+      )
     path.rewind()
     val steps = 64
     for (step in 0..steps) {

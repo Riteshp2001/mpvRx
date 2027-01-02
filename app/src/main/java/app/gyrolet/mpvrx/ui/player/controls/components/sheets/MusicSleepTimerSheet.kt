@@ -75,12 +75,14 @@ internal fun MusicSleepTimerSheet(onDismissRequest: () -> Unit) {
             }
           },
           label = {
-            Text(when {
-              minutes == 60 -> stringResource(R.string.timer_one_hour_short)
-              minutes != null -> stringResource(R.string.generic_minutes_short, minutes)
-              custom -> stringResource(R.string.timer_custom)
-              else -> stringResource(R.string.timer_end_of_song)
-            })
+            Text(
+              when {
+                minutes == 60 -> stringResource(R.string.timer_one_hour_short)
+                minutes != null -> stringResource(R.string.generic_minutes_short, minutes)
+                custom -> stringResource(R.string.timer_custom)
+                else -> stringResource(R.string.timer_end_of_song)
+              },
+            )
           },
         )
       }

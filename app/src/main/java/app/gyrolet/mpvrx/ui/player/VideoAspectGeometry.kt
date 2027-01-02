@@ -112,8 +112,13 @@ internal object VideoAspectGeometry {
 
 // Dynamic crop by Nikitendo, Mpv-infinity PR #238 (ea76c343), adapted for mpvRx with permission.
 // https://github.com/ZHINFINITY/Mpv-infinity/pull/238
+
 /** Width of the picture within an mpv Fit surface, using its display aspect including SAR. */
-internal fun fittedVideoWidth(width: Int, height: Int, displayAspect: Double): Int {
+internal fun fittedVideoWidth(
+  width: Int,
+  height: Int,
+  displayAspect: Double,
+): Int {
   if (width <= 0 || height <= 0 || displayAspect <= 0.0 || !displayAspect.isFinite()) return 0
   return (height * displayAspect).roundToInt().coerceIn(1, width)
 }
@@ -130,7 +135,11 @@ internal class LetterboxDetector {
     private const val OUTER_QUARTERS = 0xf00f // Four of the 16 sections on each side.
   }
 
-  data class Evidence(val inset: Int, val strong: Boolean, val clearEdges: Boolean = strong)
+  data class Evidence(
+    val inset: Int,
+    val strong: Boolean,
+    val clearEdges: Boolean = strong,
+  )
 
   private val sections = IntArray(HEIGHT)
   private val faint = IntArray(HEIGHT)
@@ -139,8 +148,7 @@ internal class LetterboxDetector {
   private val right = IntArray(HEIGHT)
   private val bright = IntArray(HEIGHT)
 
-  private fun luminance(c: Int): Int =
-    54 * (c shr 16 and 255) + 183 * (c shr 8 and 255) + 19 * (c and 255)
+  private fun luminance(c: Int): Int = 54 * (c shr 16 and 255) + 183 * (c shr 8 and 255) + 19 * (c and 255)
 
   fun measure(argb: IntArray): Evidence? {
     for (row in 0 until HEIGHT) {
@@ -196,7 +204,9 @@ internal class LetterboxDetector {
     }
     if (broad < 18 || total < 800 || highlights < 96 || min(l, r) < 100 ||
       Integer.bitCount(wings) < 6
-    ) return null
+    ) {
+      return null
+    }
     val clear = min(upper, lower) == 2
     return Evidence(inset, clear && broad >= 24 && highlights >= 256, clear)
   }
@@ -249,8 +259,13 @@ internal class LetterboxDetector {
     if (min(upper, lower) < 3 || maxOf(upper, lower) < 5) return null
     // A non-black pedestal can fill the faint mask even in the bars.
     // Require detail above the normal threshold at both outside edges.
-    if (inset == 0 && (min(upper, lower) < 5 ||
-        !fullEdge(0, 1) || !fullEdge(HEIGHT - 1, -1))) return null
+    if (inset == 0 && (
+        min(upper, lower) < 5 ||
+          !fullEdge(0, 1) || !fullEdge(HEIGHT - 1, -1)
+      )
+    ) {
+      return null
+    }
     var broad = 0
     var detail = 0
     var highlights = 0
@@ -277,11 +292,17 @@ internal class LetterboxDetector {
       if (rowsRight * 4 >= end - start) occupied++
     }
     if (occupied < 6 || min(l, r) * 4 < 9 * visible || broad * 16 < 9 * visible ||
-      detail < 10 * visible || highlights < 2 * visible) return null
+      detail < 10 * visible || highlights < 2 * visible
+    ) {
+      return null
+    }
     return Evidence(inset, strong = false, clearEdges = inset == 0)
   }
 
-  private fun dimEdge(start: Int, step: Int): Int {
+  private fun dimEdge(
+    start: Int,
+    step: Int,
+  ): Int {
     var stray = 0
     for (i in 0 until 72) {
       val y = start + step * i
@@ -292,7 +313,11 @@ internal class LetterboxDetector {
     return -1
   }
 
-  private fun hasMiddleDetail(argb: IntArray, start: Int, step: Int): Boolean {
+  private fun hasMiddleDetail(
+    argb: IntArray,
+    start: Int,
+    step: Int,
+  ): Boolean {
     for (i in 0 until 10) {
       val row = start + i * step
       var mask = 0
@@ -304,7 +329,10 @@ internal class LetterboxDetector {
     return supportedSections(start, step) != 0
   }
 
-  private fun dimSections(start: Int, step: Int): Int {
+  private fun dimSections(
+    start: Int,
+    step: Int,
+  ): Int {
     var normal = 0
     for (i in 0 until 10) normal += lit[start + i * step]
     if (normal < 6) return 0
@@ -313,7 +341,10 @@ internal class LetterboxDetector {
   }
 
   // Six of ten adjacent rows must contain detail in the same section.
-  private fun supportedSections(start: Int, step: Int): Int {
+  private fun supportedSections(
+    start: Int,
+    step: Int,
+  ): Int {
     var supported = 0
     for (section in 0 until 16) {
       val bit = 1 shl section
@@ -324,7 +355,10 @@ internal class LetterboxDetector {
     return supported
   }
 
-  private fun fullEdge(start: Int, step: Int): Boolean {
+  private fun fullEdge(
+    start: Int,
+    step: Int,
+  ): Boolean {
     var content = 0
     for (i in 0 until 10) content += lit[start + i * step]
     return content >= 36
@@ -346,7 +380,10 @@ internal class LetterboxDetector {
       boundaryStrength(HEIGHT - 1 - inset, -1) == 2
   }
 
-  private fun edge(start: Int, direction: Int): Int {
+  private fun edge(
+    start: Int,
+    direction: Int,
+  ): Int {
     for (i in 0 until 72) {
       val row = start + i * direction
       if (lit[row] >= 4 || bright[row] >= 2) return i
@@ -356,7 +393,10 @@ internal class LetterboxDetector {
 
   // Require sustained content on both sides just inside the boundary. Lifted
   // black levels, isolated stars and a subtitle in a bar do not prove expansion.
-  private fun boundaryStrength(start: Int, direction: Int): Int {
+  private fun boundaryStrength(
+    start: Int,
+    direction: Int,
+  ): Int {
     var total = 0
     var highlights = 0
     var l = 0
@@ -377,7 +417,9 @@ internal class LetterboxDetector {
 }
 
 /** Main-thread state for a single video. Store source insets, independent of screen size. */
-internal class LetterboxTracker(private val directNative: Boolean = false) {
+internal class LetterboxTracker(
+  private val directNative: Boolean = false,
+) {
   private val known = IntArray(4)
   private var active = 0
   private var candidate = 0
@@ -397,7 +439,10 @@ internal class LetterboxTracker(private val directNative: Boolean = false) {
     justSwitched = false
   }
 
-  fun observe(sample: LetterboxDetector.Evidence?, failed: Boolean = false) {
+  fun observe(
+    sample: LetterboxDetector.Evidence?,
+    failed: Boolean = false,
+  ) {
     if (sample == null) {
       count = 0
       // Only successful reads can age the reversal guard in the dark.
@@ -420,14 +465,16 @@ internal class LetterboxTracker(private val directNative: Boolean = false) {
     val familiar = target == 0 || match >= 0
     // Direct Native can reopen on clear edges or return to an already
     // confirmed bar height in a dim scene. Keep the one-frame reversal guard.
-    val decisive = (familiar && sample.strong) ||
-      (directNative && target < active && sample.clearEdges) ||
-      (directNative && target > active && match >= 0)
-    val required = when {
-      decisive && !justSwitched -> 1
-      familiar || target < active -> 2
-      else -> 3
-    }
+    val decisive =
+      (familiar && sample.strong) ||
+        (directNative && target < active && sample.clearEdges) ||
+        (directNative && target > active && match >= 0)
+    val required =
+      when {
+        decisive && !justSwitched -> 1
+        familiar || target < active -> 2
+        else -> 3
+      }
     if (count == 0 || abs(candidate - target) > 2) {
       candidate = target
       count = 1
@@ -445,7 +492,10 @@ internal class LetterboxTracker(private val directNative: Boolean = false) {
     justSwitched = required == 1
   }
 
-  fun scale(availableWidth: Int, surfaceWidth: Int): Float {
+  fun scale(
+    availableWidth: Int,
+    surfaceWidth: Int,
+  ): Float {
     if (surfaceWidth <= 0 || availableWidth <= surfaceWidth) return 1f
     val height = LetterboxDetector.HEIGHT
     return min(height.toFloat() / (height - 2 * active), availableWidth.toFloat() / surfaceWidth)

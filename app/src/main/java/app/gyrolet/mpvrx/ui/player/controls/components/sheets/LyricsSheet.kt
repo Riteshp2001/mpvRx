@@ -39,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
+import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -86,9 +86,10 @@ fun LyricsSheet(
   // A manual swipe or lyric seek keeps the reader's place, even when the active line
   // comes back into view. Only the jump chip resumes following for this timeline.
   val playbackState by PlaybackSession.state.collectAsState()
-  val lyricsJumpKey = remember(playbackState.currentItem?.stableId, state.lyrics?.synced) {
-    playbackState.currentItem?.stableId to state.lyrics?.synced?.map { it.time }
-  }
+  val lyricsJumpKey =
+    remember(playbackState.currentItem?.stableId, state.lyrics?.synced) {
+      playbackState.currentItem?.stableId to state.lyrics?.synced?.map { it.time }
+    }
   var followingActiveLine by remember(lyricsJumpKey) { mutableStateOf(true) }
   LaunchedEffect(listState, lyricsJumpKey) {
     listState.interactionSource.interactions.collect { interaction ->
@@ -164,7 +165,10 @@ fun LyricsSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      val speechEnabled by org.koin.compose.koinInject<app.gyrolet.mpvrx.preferences.AiPreferences>().globalEnabled.collectAsState()
+      val speechEnabled by org.koin.compose
+        .koinInject<app.gyrolet.mpvrx.preferences.AiPreferences>()
+        .globalEnabled
+        .collectAsState()
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
@@ -176,7 +180,8 @@ fun LyricsSheet(
         FilterChip(
           shape = TrackShape,
           selected =
-            state.selectedSource == LyricsSourceType.EMBEDDED || (state.selectedSource == LyricsSourceType.LOCAL && state.originalLyrics?.generatedOffline != true),
+            state.selectedSource == LyricsSourceType.EMBEDDED ||
+              (state.selectedSource == LyricsSourceType.LOCAL && state.originalLyrics?.generatedOffline != true),
           onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) },
           label = {
             Text(

@@ -1,11 +1,16 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.icons
 
 import androidx.annotation.DrawableRes
 import com.composables.icons.materialsymbols.MaterialSymbols
-import com.composables.icons.materialsymbols.roundedfilled.Devices
-import com.composables.icons.materialsymbols.roundedfilled.Smartphone
-import com.composables.icons.materialsymbols.roundedfilled.Sync
-import com.composables.icons.materialsymbols.roundedfilled.Upload
 import com.composables.icons.materialsymbols.roundedfilled.`24fps_select`
 import com.composables.icons.materialsymbols.roundedfilled.`30fps_select`
 import com.composables.icons.materialsymbols.roundedfilled.`60fps_select`
@@ -56,6 +61,7 @@ import com.composables.icons.materialsymbols.roundedfilled.Crown
 import com.composables.icons.materialsymbols.roundedfilled.Delete
 import com.composables.icons.materialsymbols.roundedfilled.Description
 import com.composables.icons.materialsymbols.roundedfilled.Developer_board
+import com.composables.icons.materialsymbols.roundedfilled.Devices
 import com.composables.icons.materialsymbols.roundedfilled.Do_not_disturb_on
 import com.composables.icons.materialsymbols.roundedfilled.Download
 import com.composables.icons.materialsymbols.roundedfilled.Drag_handle
@@ -84,8 +90,6 @@ import com.composables.icons.materialsymbols.roundedfilled.Folder
 import com.composables.icons.materialsymbols.roundedfilled.Folder_off
 import com.composables.icons.materialsymbols.roundedfilled.Folder_open
 import com.composables.icons.materialsymbols.roundedfilled.Folder_zip
-import com.composables.icons.materialsymbols.roundedfilled.Fullscreen
-import com.composables.icons.materialsymbols.roundedfilled.Fullscreen_exit
 import com.composables.icons.materialsymbols.roundedfilled.Format_align_center
 import com.composables.icons.materialsymbols.roundedfilled.Format_align_justify
 import com.composables.icons.materialsymbols.roundedfilled.Format_align_left
@@ -96,6 +100,8 @@ import com.composables.icons.materialsymbols.roundedfilled.Format_color_reset
 import com.composables.icons.materialsymbols.roundedfilled.Format_color_text
 import com.composables.icons.materialsymbols.roundedfilled.Format_italic
 import com.composables.icons.materialsymbols.roundedfilled.Format_size
+import com.composables.icons.materialsymbols.roundedfilled.Fullscreen
+import com.composables.icons.materialsymbols.roundedfilled.Fullscreen_exit
 import com.composables.icons.materialsymbols.roundedfilled.Gesture
 import com.composables.icons.materialsymbols.roundedfilled.Gradient
 import com.composables.icons.materialsymbols.roundedfilled.Grain
@@ -170,12 +176,14 @@ import com.composables.icons.materialsymbols.roundedfilled.Skip_next
 import com.composables.icons.materialsymbols.roundedfilled.Skip_previous
 import com.composables.icons.materialsymbols.roundedfilled.Slideshow
 import com.composables.icons.materialsymbols.roundedfilled.Smart_display
+import com.composables.icons.materialsymbols.roundedfilled.Smartphone
 import com.composables.icons.materialsymbols.roundedfilled.Sort_by_alpha
 import com.composables.icons.materialsymbols.roundedfilled.Speed
 import com.composables.icons.materialsymbols.roundedfilled.Star
 import com.composables.icons.materialsymbols.roundedfilled.Subscriptions
 import com.composables.icons.materialsymbols.roundedfilled.Subtitles
 import com.composables.icons.materialsymbols.roundedfilled.Swap_vert
+import com.composables.icons.materialsymbols.roundedfilled.Sync
 import com.composables.icons.materialsymbols.roundedfilled.System_update
 import com.composables.icons.materialsymbols.roundedfilled.Thermostat
 import com.composables.icons.materialsymbols.roundedfilled.Timer
@@ -186,6 +194,7 @@ import com.composables.icons.materialsymbols.roundedfilled.Tune
 import com.composables.icons.materialsymbols.roundedfilled.Tv
 import com.composables.icons.materialsymbols.roundedfilled.Undo
 import com.composables.icons.materialsymbols.roundedfilled.Update
+import com.composables.icons.materialsymbols.roundedfilled.Upload
 import com.composables.icons.materialsymbols.roundedfilled.Usb
 import com.composables.icons.materialsymbols.roundedfilled.Verified
 import com.composables.icons.materialsymbols.roundedfilled.Video_library

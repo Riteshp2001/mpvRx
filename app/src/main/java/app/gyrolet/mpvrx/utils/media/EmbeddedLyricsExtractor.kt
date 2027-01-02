@@ -304,7 +304,10 @@ object EmbeddedLyricsExtractor {
    * use, everything else through the LRC/plain reader. A TTML blob in an `USLT` tag used
    * to render as raw XML lines; now it renders as synced lyrics like any sidecar.
    */
-  private fun parseLyricsText(content: String, sourceType: LyricsSourceType): Lyrics? {
+  private fun parseLyricsText(
+    content: String,
+    sourceType: LyricsSourceType,
+  ): Lyrics? {
     if (TtmlLyrics.looksLike(content)) {
       val lines = TtmlLyrics.parse(content) ?: return null
       val songwriters = TtmlLyrics.parseSongwriters(content).takeIf { it.isNotEmpty() }
@@ -339,13 +342,12 @@ object EmbeddedLyricsExtractor {
               file.length() in 1..MAX_LOCAL_LYRICS_BYTES &&
               file.extension.lowercase() in LOCAL_LYRICS_EXTENSION_PRIORITY &&
               file.nameWithoutExtension.matchesLyricsBase(nameWithoutExt)
-          }
-          .sortedWith(
+          }.sortedWith(
             compareBy<File>(
               { !it.nameWithoutExtension.equals(nameWithoutExt, ignoreCase = true) },
               { LOCAL_LYRICS_EXTENSION_PRIORITY.indexOf(it.extension.lowercase()) },
               { it.name.lowercase() },
-            )
+            ),
           )
       if (candidates.isEmpty()) return null
 

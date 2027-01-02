@@ -134,7 +134,6 @@ enum class SubtitleJustification(
 
   companion object {
     /** The first asynchronous observation can be null; unrecognized native values select no override. */
-    fun fromMpvValue(value: String?): SubtitleJustification =
-      entries.firstOrNull { it.value == value } ?: Auto
+    fun fromMpvValue(value: String?): SubtitleJustification = entries.firstOrNull { it.value == value } ?: Auto
   }
 }

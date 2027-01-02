@@ -58,13 +58,13 @@ import app.gyrolet.mpvrx.ui.player.scopes.AudioScanAccumulator.Companion.SPECTRU
 import app.gyrolet.mpvrx.ui.player.scopes.analyzeAudioFile
 import app.gyrolet.mpvrx.ui.player.scopes.encodingLabel
 import app.gyrolet.mpvrx.utils.logging.Log
-import java.io.IOException
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import kotlin.math.abs
 
 private const val TAG = "AudioInfoAnalysis"
 

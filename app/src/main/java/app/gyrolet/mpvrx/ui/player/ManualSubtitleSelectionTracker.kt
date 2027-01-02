@@ -51,8 +51,7 @@ internal object ManualSubtitleSelectionTracker {
   }
 
   @Synchronized
-  fun markedPair(identifier: String): Pair<Int, Int>? =
-    marks[identifier]?.let { it.primaryId to it.secondaryId }
+  fun markedPair(identifier: String): Pair<Int, Int>? = marks[identifier]?.let { it.primaryId to it.secondaryId }
 
   /**
    * True only when a pick for [identifier] was made during load [generation] itself.

@@ -236,7 +236,9 @@ private fun linearHdrSettings(algorithm: LinearToneMap): List<Pair<String, Strin
     toneMapping = algorithm.option,
   )
 
-internal enum class LinearToneMap(val option: String) {
+internal enum class LinearToneMap(
+  val option: String,
+) {
   Clip("clip"),
   Auto("auto"),
   Spline("spline"),
@@ -268,11 +270,12 @@ internal fun applyHdrScreenOutputProperties(
   val requestedOptions =
     hdrScreenOutputSettings(mode, displayPeakNits, boostSdrToHdr, preview.algorithm)
       .map { (property, value) ->
-        property to when {
-          property == "target-peak" && preview.peakNits != null ->
-            preview.peakNits.coerceIn(100, 1000).toString()
-          else -> value
-        }
+        property to
+          when {
+            property == "target-peak" && preview.peakNits != null ->
+              preview.peakNits.coerceIn(100, 1000).toString()
+            else -> value
+          }
       }
   PlaybackSession.applyHdrOutputOptions(requestedOptions)
 }

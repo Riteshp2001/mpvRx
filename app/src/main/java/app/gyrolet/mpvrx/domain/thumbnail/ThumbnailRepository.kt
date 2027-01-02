@@ -57,10 +57,10 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.koin.java.KoinJavaComponent
-import java.nio.file.Files
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantReadWriteLock
@@ -127,8 +127,18 @@ class ThumbnailRepository(
 
   // A thumbnail request builds memory and disk keys, then may check sidecar art or decode.
   // All those steps used to re-query MediaStore for the same indexed URI.
-  private data class PathVersion(val uri: Uri, val path: String, val size: Long, val modified: Long)
-  private data class ResolvedPath(val path: String, val resolvedAt: Long)
+  private data class PathVersion(
+    val uri: Uri,
+    val path: String,
+    val size: Long,
+    val modified: Long,
+  )
+
+  private data class ResolvedPath(
+    val path: String,
+    val resolvedAt: Long,
+  )
+
   private val resolvedContentPaths = LruCache<PathVersion, ResolvedPath>(2048)
   private val pathResolutionLocks = Array(64) { Any() }
 
@@ -138,8 +148,18 @@ class ThumbnailRepository(
     val duration: Long,
   )
 
-  private data class MetadataVersion(val source: String, val size: Long, val modified: Long, val duration: Long)
-  private data class CachedMetadata(val metadata: ResolvedMetadata, val resolvedAt: Long)
+  private data class MetadataVersion(
+    val source: String,
+    val size: Long,
+    val modified: Long,
+    val duration: Long,
+  )
+
+  private data class CachedMetadata(
+    val metadata: ResolvedMetadata,
+    val resolvedAt: Long,
+  )
+
   private val localMetadataCache = LruCache<MetadataVersion, CachedMetadata>(2048)
   private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val maxConcurrentFolders = 3

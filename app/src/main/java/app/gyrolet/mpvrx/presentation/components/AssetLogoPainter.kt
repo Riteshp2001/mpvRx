@@ -31,14 +31,19 @@ import kotlin.math.ceil
 import kotlin.math.pow
 
 // Media badges and folder emblems share this cache; recorded pictures are small.
-private data class LogoArtwork(val picture: Picture, val luminanceHistogram: IntArray, val inkCoverage: Float)
+private data class LogoArtwork(
+  val picture: Picture,
+  val luminanceHistogram: IntArray,
+  val inkCoverage: Float,
+)
 
 private val logoPictures = LruCache<String, LogoArtwork>(192)
 private const val LUMINANCE_BINS = 32
-private val linearRgb = FloatArray(256) { component ->
-  val s = component / 255f
-  if (s <= 0.04045f) s / 12.92f else ((s + 0.055f) / 1.055f).pow(2.4f)
-}
+private val linearRgb =
+  FloatArray(256) { component ->
+    val s = component / 255f
+    if (s <= 0.04045f) s / 12.92f else ((s + 0.055f) / 1.055f).pow(2.4f)
+  }
 internal val GrayscaleLogoFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 internal val MediaBadgeLogoHeight = 20.dp
 
@@ -123,12 +128,13 @@ private fun renderLogo(svg: SVG): LogoArtwork {
     }
     require(right >= left && bottom >= top) { "Logo has no visible artwork" }
     // Measure ink, not transparent SVG margins; keep the cropped result as vector drawing commands.
-    val cropped = Picture().apply {
-      val canvas = beginRecording(right - left + 1, bottom - top + 1)
-      canvas.translate(-left.toFloat(), -top.toFloat())
-      canvas.drawPicture(picture)
-      endRecording()
-    }
+    val cropped =
+      Picture().apply {
+        val canvas = beginRecording(right - left + 1, bottom - top + 1)
+        canvas.translate(-left.toFloat(), -top.toFloat())
+        canvas.drawPicture(picture)
+        endRecording()
+      }
     val inkCoverage = inkPixels.toFloat() / (cropped.width * cropped.height)
     return LogoArtwork(cropped, luminanceHistogram, inkCoverage)
   } finally {
@@ -154,10 +160,11 @@ internal class LogoPainter(
   fun contrastingInkFraction(backgroundLuminance: Float): Float {
     val total = luminanceHistogram.sum()
     if (total == 0) return 0f
-    val contrasting = luminanceHistogram.indices.sumOf { index ->
-      val luminance = index.toFloat() / (LUMINANCE_BINS - 1)
-      if (badgeContrastRatio(luminance, backgroundLuminance) >= 3f) luminanceHistogram[index] else 0
-    }
+    val contrasting =
+      luminanceHistogram.indices.sumOf { index ->
+        val luminance = index.toFloat() / (LUMINANCE_BINS - 1)
+        if (badgeContrastRatio(luminance, backgroundLuminance) >= 3f) luminanceHistogram[index] else 0
+      }
     return contrasting.toFloat() / total
   }
 

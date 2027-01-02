@@ -619,106 +619,106 @@ fun MediaLibraryContent(forceAudio: Boolean = false) {
     )
 
     val isFabShouldBeVisible =
-        filteredVideosWithInfo.isNotEmpty() &&
-          showQuickPlayFab &&
-          !selectionManager.isInSelectionMode &&
-          isFabVisible.value &&
-          !MainScreen.getPermissionDeniedState()
-      val menuVisible = isFabExpanded.value && !quickPlayFabDirect
+      filteredVideosWithInfo.isNotEmpty() &&
+        showQuickPlayFab &&
+        !selectionManager.isInSelectionMode &&
+        isFabVisible.value &&
+        !MainScreen.getPermissionDeniedState()
+    val menuVisible = isFabExpanded.value && !quickPlayFabDirect
 
-      FloatingActionButtonMenu(
-        modifier =
-          Modifier
-            .align(Alignment.BottomEnd)
-            .then(FabPlacement.overlayMenu()),
-        expanded = menuVisible,
-        button = {
-          TooltipBox(
-            positionProvider =
-              TooltipDefaults.rememberTooltipPositionProvider(
-                if (menuVisible) TooltipAnchorPosition.Start else TooltipAnchorPosition.Above,
-              ),
-            tooltip = {
-              PlainTooltip {
-                Text(
-                  androidx.compose.ui.res
-                    .stringResource(app.gyrolet.mpvrx.R.string.ui_toggle_menu),
-                )
-              }
-            },
-            state = rememberTooltipState(),
-          ) {
-            AppToggleFab(
-              modifier =
-                Modifier
-                  .animateFloatingActionButton(
-                    visible = isFabShouldBeVisible,
-                    alignment = Alignment.BottomEnd,
-                  ).focusableWhen(isFabShouldBeVisible),
-              checked = menuVisible,
-              onCheckedChange = {
-                if (quickPlayFabDirect) {
-                  coroutineScope.launch {
-                    val videos = filteredVideosWithInfo.map { it.video }
-                    playFromMediaLibrary(RecentlyPlayedOps.lastPlayedOf(videos) ?: videos.first())
-                  }
-                } else {
-                  isFabExpanded.value = !isFabExpanded.value
-                }
-              },
-            ) { checkedProgress ->
-              val showClose = checkedProgress > 0.5f && !quickPlayFabDirect
-              AppToggleFabIcon(
-                imageVector = if (showClose) Icons.RoundedFilled.Close else Icons.RoundedFilled.PlayArrow,
-                checkedProgress = checkedProgress,
-                enabled = !quickPlayFabDirect,
+    FloatingActionButtonMenu(
+      modifier =
+        Modifier
+          .align(Alignment.BottomEnd)
+          .then(FabPlacement.overlayMenu()),
+      expanded = menuVisible,
+      button = {
+        TooltipBox(
+          positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+              if (menuVisible) TooltipAnchorPosition.Start else TooltipAnchorPosition.Above,
+            ),
+          tooltip = {
+            PlainTooltip {
+              Text(
+                androidx.compose.ui.res
+                  .stringResource(app.gyrolet.mpvrx.R.string.ui_toggle_menu),
               )
             }
-          }
-        },
-      ) {
-        if (!quickPlayFabDirect) {
-          AppFabMenuItem(
-            onClick = {
-              isFabExpanded.value = false
-              filePicker.launch(
-                if (mediaType == MediaLibraryType.Audio) arrayOf("audio/*") else FileTypeUtils.videoPickerMimeTypes(),
-              )
-            },
-            icon = { Icon(Icons.RoundedFilled.FileOpen, contentDescription = null) },
-            text = {
-              Text(
-                text =
-                  androidx.compose.ui.res
-                    .stringResource(app.gyrolet.mpvrx.R.string.ui_open_file),
-              )
-            },
-          )
-
-          AppFabMenuItem(
-            onClick = {
-              isFabExpanded.value = false
-              coroutineScope.launch {
-                val videos = filteredVideosWithInfo.map { it.video }
-                playFromMediaLibrary(RecentlyPlayedOps.lastPlayedOf(videos) ?: videos.first())
+          },
+          state = rememberTooltipState(),
+        ) {
+          AppToggleFab(
+            modifier =
+              Modifier
+                .animateFloatingActionButton(
+                  visible = isFabShouldBeVisible,
+                  alignment = Alignment.BottomEnd,
+                ).focusableWhen(isFabShouldBeVisible),
+            checked = menuVisible,
+            onCheckedChange = {
+              if (quickPlayFabDirect) {
+                coroutineScope.launch {
+                  val videos = filteredVideosWithInfo.map { it.video }
+                  playFromMediaLibrary(RecentlyPlayedOps.lastPlayedOf(videos) ?: videos.first())
+                }
+              } else {
+                isFabExpanded.value = !isFabExpanded.value
               }
             },
-            icon = { Icon(Icons.RoundedFilled.PlayArrow, contentDescription = null) },
-            text = {
-              Text(
-                text =
-                  if (mediaType == MediaLibraryType.Audio) {
-                    androidx.compose.ui.res
-                      .stringResource(app.gyrolet.mpvrx.R.string.ui_play_recent_or_first_audio)
-                  } else {
-                    androidx.compose.ui.res
-                      .stringResource(app.gyrolet.mpvrx.R.string.ui_play_recent_or_first_video)
-                  },
-              )
-            },
-          )
+          ) { checkedProgress ->
+            val showClose = checkedProgress > 0.5f && !quickPlayFabDirect
+            AppToggleFabIcon(
+              imageVector = if (showClose) Icons.RoundedFilled.Close else Icons.RoundedFilled.PlayArrow,
+              checkedProgress = checkedProgress,
+              enabled = !quickPlayFabDirect,
+            )
+          }
         }
+      },
+    ) {
+      if (!quickPlayFabDirect) {
+        AppFabMenuItem(
+          onClick = {
+            isFabExpanded.value = false
+            filePicker.launch(
+              if (mediaType == MediaLibraryType.Audio) arrayOf("audio/*") else FileTypeUtils.videoPickerMimeTypes(),
+            )
+          },
+          icon = { Icon(Icons.RoundedFilled.FileOpen, contentDescription = null) },
+          text = {
+            Text(
+              text =
+                androidx.compose.ui.res
+                  .stringResource(app.gyrolet.mpvrx.R.string.ui_open_file),
+            )
+          },
+        )
+
+        AppFabMenuItem(
+          onClick = {
+            isFabExpanded.value = false
+            coroutineScope.launch {
+              val videos = filteredVideosWithInfo.map { it.video }
+              playFromMediaLibrary(RecentlyPlayedOps.lastPlayedOf(videos) ?: videos.first())
+            }
+          },
+          icon = { Icon(Icons.RoundedFilled.PlayArrow, contentDescription = null) },
+          text = {
+            Text(
+              text =
+                if (mediaType == MediaLibraryType.Audio) {
+                  androidx.compose.ui.res
+                    .stringResource(app.gyrolet.mpvrx.R.string.ui_play_recent_or_first_audio)
+                } else {
+                  androidx.compose.ui.res
+                    .stringResource(app.gyrolet.mpvrx.R.string.ui_play_recent_or_first_video)
+                },
+            )
+          },
+        )
       }
+    }
 
     AnimatedVisibility(
       visible = showFloatingBottomBar,

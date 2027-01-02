@@ -23,16 +23,18 @@ internal object MediaUriResolutionCache {
 
   private val entries =
     object : LinkedHashMap<String, ResolvedUriMetadata>(1024, 0.75f, true) {
-      override fun removeEldestEntry(
-        eldest: MutableMap.MutableEntry<String, ResolvedUriMetadata>,
-      ): Boolean = size > MAX_ENTRIES
+      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResolvedUriMetadata>): Boolean =
+        size > MAX_ENTRIES
     }
 
   @Synchronized
   fun get(uri: String): ResolvedUriMetadata? = entries[uri]
 
   @Synchronized
-  fun put(uri: String, metadata: ResolvedUriMetadata) {
+  fun put(
+    uri: String,
+    metadata: ResolvedUriMetadata,
+  ) {
     if (metadata.localPath.isNullOrBlank() && metadata.title.isNullOrBlank()) return
     entries[uri] = metadata
   }

@@ -11,10 +11,15 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.roundToLong
 
 /** TinyASR emits one JSON array per completed piece. Times are relative to the input stream. */
-internal fun parseTinyCaptions(pieces: String, onWord: ((TimedWord) -> Unit)? = null, send: (Long, Long, String) -> Unit) {
+internal fun parseTinyCaptions(
+  pieces: String,
+  onWord: ((TimedWord) -> Unit)? = null,
+  send: (Long, Long, String) -> Unit,
+) {
   val caption = StringBuilder()
   var start = 0L
   var end = 0L
+
   fun emit() {
     if (caption.isEmpty()) return
     send(start, maxOf(start + 1, end), caption.toString())
@@ -23,7 +28,11 @@ internal fun parseTinyCaptions(pieces: String, onWord: ((TimedWord) -> Unit)? = 
   for (line in pieces.lineSequence().filter(String::isNotBlank)) {
     for (element in Json.parseToJsonElement(line).jsonArray) {
       val word = element.jsonObject
-      val token = word.getValue("text").jsonPrimitive.content.trim()
+      val token =
+        word
+          .getValue("text")
+          .jsonPrimitive.content
+          .trim()
       if (token.isEmpty()) {
         emit()
         continue
@@ -31,7 +40,11 @@ internal fun parseTinyCaptions(pieces: String, onWord: ((TimedWord) -> Unit)? = 
       val time = (word.getValue("start").jsonPrimitive.double * 100).roundToLong().coerceAtLeast(0)
       val join = word["join"]?.jsonPrimitive?.booleanOrNull == true
       if (time - end > 65 || time - start >= 450 || caption.length + token.length > 64) emit()
-      if (caption.isEmpty()) start = time else if (!join) caption.append(' ')
+      if (caption.isEmpty()) {
+        start = time
+      } else if (!join) {
+        caption.append(' ')
+      }
       caption.append(token)
       end = (word.getValue("end").jsonPrimitive.double * 100).roundToLong()
       onWord?.invoke(TimedWord(time * 10, maxOf(time + 1, end) * 10, token, join))

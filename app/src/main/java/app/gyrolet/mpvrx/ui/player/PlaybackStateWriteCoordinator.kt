@@ -33,10 +33,11 @@ internal class PlaybackStateWriteCoordinator(
     // Reject it even when the newer write has already completed.
     if (previous != null && snapshot.captureOrder <= previous.captureOrder) return previous.pending
 
-    val job = scope.launch(start = CoroutineStart.LAZY) {
-      previous?.pending?.join()
-      write()
-    }
+    val job =
+      scope.launch(start = CoroutineStart.LAZY) {
+        previous?.pending?.join()
+        write()
+      }
     entries[identifier] = Entry(snapshot.captureOrder, job)
     job.invokeOnCompletion {
       synchronized(this) {

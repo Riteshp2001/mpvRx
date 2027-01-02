@@ -688,7 +688,11 @@ object MediaFileRepository : KoinComponent {
         // LIKE group per word and AND them. A blank query falls back to a single empty
         // word, matching everything as before.
         val tokens =
-          query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.ifEmpty { listOf("") }
+          query
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .ifEmpty { listOf("") }
         val perWordSelection =
           "${MediaStore.Audio.Media.TITLE} LIKE ? OR " +
             "${MediaStore.Audio.Media.ARTIST} LIKE ? OR " +

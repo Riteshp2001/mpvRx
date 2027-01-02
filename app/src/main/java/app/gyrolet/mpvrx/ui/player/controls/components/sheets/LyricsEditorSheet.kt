@@ -70,12 +70,12 @@ import app.gyrolet.mpvrx.domain.lyrics.LyricsDraft
 import app.gyrolet.mpvrx.domain.lyrics.LyricsDraftError
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
-import app.gyrolet.mpvrx.presentation.components.rememberTextFieldStateForValue
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
 import app.gyrolet.mpvrx.presentation.components.ConfirmDialog
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
+import app.gyrolet.mpvrx.presentation.components.rememberTextFieldStateForValue
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
@@ -97,8 +97,8 @@ import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.utils.media.LyricsExporter
 import app.gyrolet.mpvrx.utils.media.LyricsUtils
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
@@ -328,10 +328,11 @@ fun LyricsEditorSheet(
   }
   LaunchedEffect(selected, draft.lines.size) {
     val layout = listState.layoutInfo
-    val alreadyVisible = layout.visibleItemsInfo.any {
-      it.index == selected && it.offset >= layout.viewportStartOffset &&
-        it.offset + it.size <= layout.viewportEndOffset
-    }
+    val alreadyVisible =
+      layout.visibleItemsInfo.any {
+        it.index == selected && it.offset >= layout.viewportStartOffset &&
+          it.offset + it.size <= layout.viewportEndOffset
+      }
     if (selected in draft.lines.indices && !alreadyVisible) {
       if (reducedMotion) listState.scrollToItem(selected) else listState.animateScrollToItem(selected)
     }
@@ -594,23 +595,24 @@ fun LyricsEditorSheet(
                     .padding(horizontal = 8.dp, vertical = 12.dp)
                     .onFocusChanged { if (it.isFocused) selected = index }
                     .semantics { contentDescription = lineLabel },
-                decorator = TextFieldDecorator { field ->
-                  Box {
-                    if (line.text.isEmpty()) {
-                      Text(
-                        lineLabel,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color =
-                          if (selected == index) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                          } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                          },
-                      )
+                decorator =
+                  TextFieldDecorator { field ->
+                    Box {
+                      if (line.text.isEmpty()) {
+                        Text(
+                          lineLabel,
+                          style = MaterialTheme.typography.bodyLarge,
+                          color =
+                            if (selected == index) {
+                              MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                              MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                      }
+                      field()
                     }
-                    field()
-                  }
-                },
+                  },
               )
               Box {
                 IconButton(

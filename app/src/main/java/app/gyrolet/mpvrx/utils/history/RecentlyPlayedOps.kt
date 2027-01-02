@@ -94,7 +94,9 @@ object RecentlyPlayedOps {
   ) {
     withContext(Dispatchers.IO) {
       val newest = kotlin.runCatching { repository.getRecentlyPlayed(1).firstOrNull() }.getOrNull()
-      if (newest != null && historyIdentityKeys(newest.filePath).intersect(historyIdentityKeys(filePath)).isNotEmpty()) {
+      if (newest != null &&
+        historyIdentityKeys(newest.filePath).intersect(historyIdentityKeys(filePath)).isNotEmpty()
+      ) {
         return@withContext
       }
       addRecentlyPlayed(
@@ -184,7 +186,13 @@ object RecentlyPlayedOps {
     return withContext(Dispatchers.IO) {
       // The whole history is walked lazily, so a long run of the other type cannot hide an older
       // entry of this section.
-      val history = kotlin.runCatching { repository.getRecentlyPlayed(limit = HISTORY_SCAN_LIMIT) }.getOrDefault(emptyList())
+      val history =
+        kotlin
+          .runCatching {
+            repository.getRecentlyPlayed(
+              limit = HISTORY_SCAN_LIMIT,
+            )
+          }.getOrDefault(emptyList())
       for (entity in history) {
         if (audio != null && isAudioEntity(entity) != audio) continue
         val path = entity.filePath
@@ -268,7 +276,11 @@ object RecentlyPlayedOps {
     includeAudio: Flow<Boolean>,
     audioOnly: Boolean,
   ): Flow<String?> =
-    combine(folders, includeAudio, repository.observeRecentlyPlayed(LISTING_HISTORY_LIMIT)) { listing, allowAudio, history ->
+    combine(
+      folders,
+      includeAudio,
+      repository.observeRecentlyPlayed(LISTING_HISTORY_LIMIT),
+    ) { listing, allowAudio, history ->
       val folderKeys =
         listing.mapNotNullTo(hashSetOf()) { folder ->
           storagePathKey(ScopedHiddenFolderScanner.localPathOf(Uri.parse(folder.path)) ?: folder.path)

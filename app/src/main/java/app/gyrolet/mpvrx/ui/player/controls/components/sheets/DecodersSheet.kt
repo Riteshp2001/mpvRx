@@ -56,8 +56,9 @@ fun DecodersSheet(
       usesVulkan = isVulkanActive,
       buildSupportsMediaCodecVulkan = BuildConfig.MPV_SUPPORTS_MEDIACODEC_VULKAN,
     )
-  val liveOutput = FongMiMpv.isBuildSupported &&
-    listOf("vo", "gpu-api", "gpu-context", "hwdec").none { MpvConfigOverridePolicy.isOwnedByMpvConf(it) }
+  val liveOutput =
+    FongMiMpv.isBuildSupported &&
+      listOf("vo", "gpu-api", "gpu-context", "hwdec").none { MpvConfigOverridePolicy.isOwnedByMpvConf(it) }
   val output = if (liveOutput) PlaybackSession.propString["current-vo"].collectAsState().value else null
   val currentOutput = output?.takeIf { it.isNotBlank() } ?: PlaybackSession.videoOutput
   val mediaCodecEmbed = currentOutput == MediaCodecEmbed.VO
@@ -73,18 +74,20 @@ fun DecodersSheet(
       AudioTrackRow(
         modifier = if (useTrackSheet) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier,
         shape = connectedShape(index, outputs.size, ConnectedLayout.Vertical),
-        title = when (vo) {
-          "gpu" -> "GPU"
-          "gpu-next" -> "GPU Next"
-          else -> "MediaCodec Embed"
-        },
-        details = stringResource(
+        title =
           when (vo) {
-            "gpu" -> R.string.decoder_gpu_detail
-            "gpu-next" -> R.string.decoder_gpu_next_detail
-            else -> R.string.pref_decoder_mediacodec_embed_summary
+            "gpu" -> "GPU"
+            "gpu-next" -> "GPU Next"
+            else -> "MediaCodec Embed"
           },
-        ),
+        details =
+          stringResource(
+            when (vo) {
+              "gpu" -> R.string.decoder_gpu_detail
+              "gpu-next" -> R.string.decoder_gpu_next_detail
+              else -> R.string.pref_decoder_mediacodec_embed_summary
+            },
+          ),
         isSelected = currentOutput == vo,
         onClick = {
           if (vo != MediaCodecEmbed.VO) preferences.gpuNext.set(vo == "gpu-next")
@@ -101,14 +104,15 @@ fun DecodersSheet(
         modifier = if (useTrackSheet) Modifier.padding(horizontal = 8.dp, vertical = 2.dp) else Modifier,
         shape = connectedShape(index, decoders.size, ConnectedLayout.Vertical),
         title = decoder.title,
-        details = stringResource(
-          when (decoder) {
-            Decoder.SW -> R.string.decoder_software_detail
-            Decoder.HW -> R.string.decoder_hw_copy_detail
-            Decoder.HWPlus -> R.string.decoder_hw_direct_detail
-            else -> R.string.decoder_auto_detail
-          },
-        ),
+        details =
+          stringResource(
+            when (decoder) {
+              Decoder.SW -> R.string.decoder_software_detail
+              Decoder.HW -> R.string.decoder_hw_copy_detail
+              Decoder.HWPlus -> R.string.decoder_hw_direct_detail
+              else -> R.string.decoder_auto_detail
+            },
+          ),
         isSelected = if (mediaCodecEmbed) decoder == Decoder.HWPlus else selectedDecoder == decoder,
         // HW+ stays tappable when unavailable so the tap can explain why (below)
         // instead of the row silently doing nothing.
@@ -146,8 +150,18 @@ fun DecodersSheet(
         val spacing = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)
         if (showOutput && maxWidth >= 536.dp) {
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LazyColumn(Modifier.weight(1f), contentPadding = padding, verticalArrangement = spacing, content = outputRows)
-            LazyColumn(Modifier.weight(1f), contentPadding = padding, verticalArrangement = spacing, content = decoderRows)
+            LazyColumn(
+              Modifier.weight(1f),
+              contentPadding = padding,
+              verticalArrangement = spacing,
+              content = outputRows,
+            )
+            LazyColumn(
+              Modifier.weight(1f),
+              contentPadding = padding,
+              verticalArrangement = spacing,
+              content = decoderRows,
+            )
           }
         } else {
           LazyColumn(contentPadding = padding, verticalArrangement = spacing) {

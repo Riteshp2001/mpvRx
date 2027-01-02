@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.background
 
 import androidx.compose.ui.geometry.CornerRadius
@@ -159,7 +168,11 @@ internal fun DrawScope.drawGrid(
   val rows = (h / gap).toInt() + 2
   val ox = tilt.x * 10.dp.toPx() - gap * 0.5f
   val oy = tilt.y * 10.dp.toPx() - gap * 0.5f
-  val c1 = Offset(w * (0.5f + 0.35f * sin(t * 0.11f + 0.24f * driftAt(t * 0.11f, 29))), h * (0.35f + 0.2f * cos(t * 0.09f)))
+  val c1 =
+    Offset(
+      w * (0.5f + 0.35f * sin(t * 0.11f + 0.24f * driftAt(t * 0.11f, 29))),
+      h * (0.35f + 0.2f * cos(t * 0.09f)),
+    )
   val c2 = Offset(w * (0.5f + 0.4f * cos(t * 0.07f + 2f)), h * (0.7f + 0.15f * sin(t * 0.13f)))
   val wavelength = gap * 9f
   for (r in 0 until rows) {

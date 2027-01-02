@@ -465,14 +465,15 @@ internal fun AmllLyricsList(
     lastReflowMode = reflowMode
 
     val prev = lastFocusIndex
-    val focus = if (isFollowing) {
-      if (jumpChanged) flingJob?.cancel()
-      manualFocusIndex = -1
-      userScrollOffsetPx = 0f
-      layoutFocusIndex
-    } else {
-      holdManualViewport()
-    }
+    val focus =
+      if (isFollowing) {
+        if (jumpChanged) flingJob?.cancel()
+        manualFocusIndex = -1
+        userScrollOffsetPx = 0f
+        layoutFocusIndex
+      } else {
+        holdManualViewport()
+      }
     // Only snap on initial mount or invalid indices. Explicit Jump taps and seeks
     // while following always spring smoothly to the anchor instead of hard-jumping
     // when more than 3 lines away.
@@ -618,8 +619,10 @@ internal fun AmllLyricsList(
     }
 
     if (footerContent != null &&
-      ((restFooterTop + footerHeightPx >= cullTop && restFooterTop <= cullBottom) ||
-        (footerCurrentY + footerHeightPx >= cullTop && footerCurrentY <= cullBottom))
+      (
+        (restFooterTop + footerHeightPx >= cullTop && restFooterTop <= cullBottom) ||
+          (footerCurrentY + footerHeightPx >= cullTop && footerCurrentY <= cullBottom)
+      )
     ) {
       Box(
         modifier =

@@ -74,8 +74,7 @@ private fun JsonObject.strMap(key: String): Map<String, String> =
     ?.mapNotNull { (k, v) ->
       val value = (v as? JsonPrimitive)?.contentOrNull
       if (value != null) k to value else null
-    }
-    ?.toMap()
+    }?.toMap()
     ?: emptyMap()
 
 private fun String.toIsoDatePrefix(): String? {
@@ -127,8 +126,11 @@ suspend fun JellyfinClient.getEditableItem(
                   .get()
                   .build()
               httpClient.newCall(req).awaitResponse().use { resp ->
-                if (!resp.isSuccessful) null
-                else json.parseToJsonElement(resp.body.string()).jsonObject
+                if (!resp.isSuccessful) {
+                  null
+                } else {
+                  json.parseToJsonElement(resp.body.string()).jsonObject
+                }
               }
             }
           itemDeferred.await() to editorDeferred.await()
@@ -146,8 +148,7 @@ suspend fun JellyfinClient.getEditableItem(
             val name = obj.str("Name") ?: return@mapNotNull null
             val key = obj.str("Key") ?: return@mapNotNull null
             JellyfinExternalIdProvider(name = name, key = key, type = obj.str("Type"))
-          }
-          ?.distinctBy { it.key }
+          }?.distinctBy { it.key }
           .orEmpty()
 
       val people =
@@ -176,11 +177,12 @@ suspend fun JellyfinClient.getEditableItem(
               role = pObj.str("Role"),
               imageUrl = imgUrl,
             )
-          }
-          .orEmpty()
+          }.orEmpty()
 
       val albumArtists =
-        itemObj.namePairList("AlbumArtists").ifEmpty { itemObj.strList("AlbumArtist").ifEmpty { listOfNotNull(itemObj.str("AlbumArtist")) } }
+        itemObj.namePairList("AlbumArtists").ifEmpty {
+          itemObj.strList("AlbumArtist").ifEmpty { listOfNotNull(itemObj.str("AlbumArtist")) }
+        }
       val artists = itemObj.strList("Artists").ifEmpty { itemObj.namePairList("ArtistItems") }
       val primaryTag = (itemObj["ImageTags"] as? JsonObject)?.str("Primary")
       val primaryImageUrl =
@@ -422,12 +424,15 @@ suspend fun JellyfinClient.getExternalIdProviders(
       val list =
         httpClient.newCall(req).awaitResponse().use { resp ->
           if (!resp.isSuccessful) throw IOException("Failed to load external IDs: HTTP ${resp.code}")
-          json.parseToJsonElement(resp.body.string()).jsonArray.mapNotNull { el ->
-            val obj = el as? JsonObject ?: return@mapNotNull null
-            val name = obj.str("Name") ?: return@mapNotNull null
-            val key = obj.str("Key") ?: return@mapNotNull null
-            JellyfinExternalIdProvider(name = name, key = key, type = obj.str("Type"))
-          }.distinctBy { it.key }
+          json
+            .parseToJsonElement(resp.body.string())
+            .jsonArray
+            .mapNotNull { el ->
+              val obj = el as? JsonObject ?: return@mapNotNull null
+              val name = obj.str("Name") ?: return@mapNotNull null
+              val key = obj.str("Key") ?: return@mapNotNull null
+              JellyfinExternalIdProvider(name = name, key = key, type = obj.str("Type"))
+            }.distinctBy { it.key }
         }
       Result.success(list)
     } catch (e: CancellationException) {
@@ -637,10 +642,13 @@ suspend fun JellyfinClient.getSupportedImageTypes(
       val types =
         httpClient.newCall(req).awaitResponse().use { resp ->
           if (!resp.isSuccessful) throw IOException("Failed to load image providers: HTTP ${resp.code}")
-          json.parseToJsonElement(resp.body.string()).jsonArray.flatMap { el ->
-            val obj = el as? JsonObject ?: return@flatMap emptyList()
-            obj.strList("SupportedImages")
-          }.distinct()
+          json
+            .parseToJsonElement(resp.body.string())
+            .jsonArray
+            .flatMap { el ->
+              val obj = el as? JsonObject ?: return@flatMap emptyList()
+              obj.strList("SupportedImages")
+            }.distinct()
         }
       Result.success(types)
     } catch (e: CancellationException) {
@@ -670,27 +678,28 @@ suspend fun JellyfinClient.getRemoteImages(
         httpClient.newCall(req).awaitResponse().use { resp ->
           if (!resp.isSuccessful) throw IOException("Failed to load remote images: HTTP ${resp.code}")
           val root = json.parseToJsonElement(resp.body.string()).jsonObject
-          (root["Images"] as? JsonArray)?.mapNotNull { el ->
-            val obj = el as? JsonObject ?: return@mapNotNull null
-            val imageType = obj.str("Type") ?: return@mapNotNull null
-            val remoteUrl = obj.str("Url")
-            val thumbUrl = obj.str("ThumbnailUrl") ?: remoteUrl
-            JellyfinItemImage(
-              imageType = imageType,
-              imageIndex = null,
-              url = thumbUrl,
-              providerName = obj.str("ProviderName"),
-              width = (obj["Width"] as? JsonPrimitive)?.intOrNull ?: 0,
-              height = (obj["Height"] as? JsonPrimitive)?.intOrNull ?: 0,
-              communityRating = (obj["CommunityRating"] as? JsonPrimitive)?.doubleOrNull,
-              voteCount = (obj["VoteCount"] as? JsonPrimitive)?.intOrNull,
-              language = obj.str("Language"),
-              isServerImage = false,
-              remoteUrl = remoteUrl,
-              previewUrl = remoteUrl,
-              ratingIsLikes = obj.str("RatingType").equals("Likes", ignoreCase = true),
-            )
-          }.orEmpty()
+          (root["Images"] as? JsonArray)
+            ?.mapNotNull { el ->
+              val obj = el as? JsonObject ?: return@mapNotNull null
+              val imageType = obj.str("Type") ?: return@mapNotNull null
+              val remoteUrl = obj.str("Url")
+              val thumbUrl = obj.str("ThumbnailUrl") ?: remoteUrl
+              JellyfinItemImage(
+                imageType = imageType,
+                imageIndex = null,
+                url = thumbUrl,
+                providerName = obj.str("ProviderName"),
+                width = (obj["Width"] as? JsonPrimitive)?.intOrNull ?: 0,
+                height = (obj["Height"] as? JsonPrimitive)?.intOrNull ?: 0,
+                communityRating = (obj["CommunityRating"] as? JsonPrimitive)?.doubleOrNull,
+                voteCount = (obj["VoteCount"] as? JsonPrimitive)?.intOrNull,
+                language = obj.str("Language"),
+                isServerImage = false,
+                remoteUrl = remoteUrl,
+                previewUrl = remoteUrl,
+                ratingIsLikes = obj.str("RatingType").equals("Likes", ignoreCase = true),
+              )
+            }.orEmpty()
         }
       Result.success(images)
     } catch (e: CancellationException) {

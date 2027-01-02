@@ -50,11 +50,11 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.Asset
 import app.gyrolet.mpvrx.domain.update.Release
 import app.gyrolet.mpvrx.ui.browser.components.browserHeaderColor
-import app.gyrolet.mpvrx.ui.icons.Icon as AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.utils.storage.VideoScanUtils
+import app.gyrolet.mpvrx.ui.icons.Icon as AppIcon
 
 /**
  * Hosts the Nuvio-style update banner at the top of the window. It expands from the top,
@@ -94,7 +94,17 @@ fun UpdateBannerHost(
   // Fade the fill with the banner on exit, while keeping the inset allocated.
   val fillVisibility by animateFloatAsState(
     targetValue = if (visibilityState.targetState) 1f else 0f,
-    animationSpec = tween(durationMillis = if (reducedMotion) 0 else if (visibilityState.targetState) 180 else 150),
+    animationSpec =
+      tween(
+        durationMillis =
+          if (reducedMotion) {
+            0
+          } else if (visibilityState.targetState) {
+            180
+          } else {
+            150
+          },
+      ),
     label = "updateBannerFillVisibility",
   )
 
@@ -117,8 +127,7 @@ fun UpdateBannerHost(
                 size = Size(width = size.width * progress, height = size.height),
               )
             }
-          }
-          .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+          }.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
       } else {
         Modifier
       },

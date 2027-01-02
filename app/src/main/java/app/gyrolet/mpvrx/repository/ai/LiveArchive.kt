@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.repository.ai
 
-import java.io.File
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 
 /** Append-only cache. Only a continuous run from zero is eligible for full-file resume. */
-internal class LiveArchive(private val output: File, private val duration: Long) {
+internal class LiveArchive(
+  private val output: File,
+  private val duration: Long,
+) {
   private val file = output.companionFile("live")
   private val header = "v1 $duration"
   private val windows = sortedMapOf<Long, SpeechTranscript>()
@@ -20,7 +23,12 @@ internal class LiveArchive(private val output: File, private val duration: Long)
           reader.forEachLine { line ->
             val start = line.substringBefore('\t').toLongOrNull()
             if (start != null && start in 0 until duration) {
-              val speech = runCatching { Json.decodeFromString<SpeechTranscript>(line.substringAfter('\t')) }.getOrNull()
+              val speech =
+                runCatching {
+                  Json.decodeFromString<SpeechTranscript>(
+                    line.substringAfter('\t'),
+                  )
+                }.getOrNull()
               if (speech != null) windows[start] = speech
             }
           }
@@ -31,7 +39,10 @@ internal class LiveArchive(private val output: File, private val duration: Long)
 
   fun get(start: Long) = windows[start]
 
-  fun put(start: Long, speech: SpeechTranscript) {
+  fun put(
+    start: Long,
+    speech: SpeechTranscript,
+  ) {
     if (!initialized) {
       Tiny.store(file, header + "\n")
       initialized = true
@@ -67,12 +78,25 @@ internal class LiveArchive(private val output: File, private val duration: Long)
         val last = rows.lastOrNull()
         if (last != null && start < last.endMs) {
           if (last.text.equals(segment.text, true) || start <= last.startMs) continue
-          rows[rows.lastIndex] = last.copy(endMs = start, words = last.words.filter { it.startMs < start }
-            .map { it.copy(endMs = minOf(start, it.endMs)) })
+          rows[rows.lastIndex] =
+            last.copy(
+              endMs = start,
+              words =
+                last.words
+                  .filter { it.startMs < start }
+                  .map { it.copy(endMs = minOf(start, it.endMs)) },
+            )
         }
-        rows.add(Dialogue(start, end, segment.text, segment.words.map {
-          it.copy(startMs = it.startMs + offset, endMs = it.endMs + offset)
-        }))
+        rows.add(
+          Dialogue(
+            start,
+            end,
+            segment.text,
+            segment.words.map {
+              it.copy(startMs = it.startMs + offset, endMs = it.endMs + offset)
+            },
+          ),
+        )
       }
     }
     return rows

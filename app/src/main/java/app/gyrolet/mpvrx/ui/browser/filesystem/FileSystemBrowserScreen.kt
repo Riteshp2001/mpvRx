@@ -113,8 +113,8 @@ import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
 import app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper
-import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.browser.selection.SelectionManager
+import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.browser.sheets.PlayLinkSheet
 import app.gyrolet.mpvrx.ui.browser.states.EmptyState
 import app.gyrolet.mpvrx.ui.browser.states.LoadingState
@@ -122,7 +122,6 @@ import app.gyrolet.mpvrx.ui.browser.states.PermissionDeniedState
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.securefolder.SecureFolderGateScreen
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.tv.focusableWhen
@@ -155,6 +154,7 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import java.io.File
 import kotlin.coroutines.coroutineContext
+import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
 
 /**
@@ -404,13 +404,15 @@ fun FileSystemBrowserScreen(path: String? = null) {
   if (confirmSecureMove) {
     app.gyrolet.mpvrx.ui.securefolder.SecureConfirmDialog(
       isOpen = true,
-      title = stringResource(
-        if (selectedVideos.isEmpty()) R.string.secure_folder_move_folders_title else R.string.secure_folder_move_items_title,
-        selectedCount,
-      ),
-      subtitle = stringResource(
-        if (selectedVideos.isEmpty()) R.string.secure_folder_move_folders_subtitle else R.string.secure_folder_move_items_subtitle,
-      ),
+      title =
+        stringResource(
+          if (selectedVideos.isEmpty()) R.string.secure_folder_move_folders_title else R.string.secure_folder_move_items_title,
+          selectedCount,
+        ),
+      subtitle =
+        stringResource(
+          if (selectedVideos.isEmpty()) R.string.secure_folder_move_folders_subtitle else R.string.secure_folder_move_items_subtitle,
+        ),
       dontAskAgain = securePreferences.dontAskBeforeMove,
       onConfirm = {
         confirmSecureMove = false
@@ -952,133 +954,133 @@ fun FileSystemBrowserScreen(path: String? = null) {
 
     if (isAppRoot) {
       val isFabShouldBeVisible =
-          showQuickPlayFab &&
-            !isInSelectionMode &&
-            isFabVisible.value &&
-            !app.gyrolet.mpvrx.ui.browser.MainScreen
-              .getPermissionDeniedState()
-        val menuVisible = isFabExpanded.value && !quickPlayFabDirect
+        showQuickPlayFab &&
+          !isInSelectionMode &&
+          isFabVisible.value &&
+          !app.gyrolet.mpvrx.ui.browser.MainScreen
+            .getPermissionDeniedState()
+      val menuVisible = isFabExpanded.value && !quickPlayFabDirect
 
-        FloatingActionButtonMenu(
-          modifier =
-            Modifier
-              .align(Alignment.BottomEnd)
-              .then(FabPlacement.overlayMenu()),
-          expanded = menuVisible,
-          button = {
-            TooltipBox(
-              positionProvider =
-                TooltipDefaults.rememberTooltipPositionProvider(
-                  if (menuVisible) TooltipAnchorPosition.Start else TooltipAnchorPosition.Above,
-                ),
-              tooltip = {
-                PlainTooltip {
-                  Text(
-                    androidx.compose.ui.res
-                      .stringResource(app.gyrolet.mpvrx.R.string.ui_toggle_menu),
-                  )
-                }
-              },
-              state = rememberTooltipState(),
-            ) {
-              AppToggleFab(
-                modifier =
-                  Modifier
-                    .animateFloatingActionButton(
-                      visible = isFabShouldBeVisible,
-                      alignment = Alignment.BottomEnd,
-                    ).focusableWhen(isFabShouldBeVisible),
-                checked = menuVisible,
-                onCheckedChange = {
-                  if (quickPlayFabDirect) {
-                    coroutineScope.launch {
-                      val lastPlayed =
-                        app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
-                          .getLastPlayedEntity(audio = false)
-                      if (lastPlayed != null) {
-                        MediaUtils.playFile(
-                          source = lastPlayed.filePath,
-                          context = context,
-                          launchSource = "quick_play_fab",
-                          title =
-                            lastPlayed.videoTitle?.takeIf { it.isNotBlank() }
-                              ?: lastPlayed.fileName.takeIf { it.isNotBlank() },
-                        )
-                      } else {
-                        RecentlyPlayedOps.showNothingToResume(audio = false)
-                      }
-                    }
-                  } else {
-                    isFabExpanded.value = !isFabExpanded.value
-                  }
-                },
-              ) { checkedProgress ->
-                val showClose = checkedProgress > 0.5f && !quickPlayFabDirect
-                AppToggleFabIcon(
-                  imageVector = if (showClose) Icons.RoundedFilled.Close else Icons.RoundedFilled.PlayArrow,
-                  checkedProgress = checkedProgress,
-                  enabled = !quickPlayFabDirect,
+      FloatingActionButtonMenu(
+        modifier =
+          Modifier
+            .align(Alignment.BottomEnd)
+            .then(FabPlacement.overlayMenu()),
+        expanded = menuVisible,
+        button = {
+          TooltipBox(
+            positionProvider =
+              TooltipDefaults.rememberTooltipPositionProvider(
+                if (menuVisible) TooltipAnchorPosition.Start else TooltipAnchorPosition.Above,
+              ),
+            tooltip = {
+              PlainTooltip {
+                Text(
+                  androidx.compose.ui.res
+                    .stringResource(app.gyrolet.mpvrx.R.string.ui_toggle_menu),
                 )
               }
-            }
-          },
-        ) {
-          if (!quickPlayFabDirect) {
-            AppFabMenuItem(
-              onClick = {
-                isFabExpanded.value = false
-                filePicker.launch(FileTypeUtils.videoPickerMimeTypes())
-              },
-              icon = { Icon(Icons.RoundedFilled.FileOpen, contentDescription = null) },
-              text = {
-                Text(
-                  text =
-                    androidx.compose.ui.res
-                      .stringResource(app.gyrolet.mpvrx.R.string.ui_open_file),
-                )
-              },
-            )
-
-            AppFabMenuItem(
-              onClick = {
-                isFabExpanded.value = false
-                coroutineScope.launch {
-                  val lastPlayed =
-                    app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
-                      .getLastPlayedEntity(audio = false)
-                  if (lastPlayed != null) {
-                    MediaUtils.playFile(lastPlayed.filePath, context, "recently_played_button")
-                  } else {
-                    RecentlyPlayedOps.showNothingToResume(audio = false)
+            },
+            state = rememberTooltipState(),
+          ) {
+            AppToggleFab(
+              modifier =
+                Modifier
+                  .animateFloatingActionButton(
+                    visible = isFabShouldBeVisible,
+                    alignment = Alignment.BottomEnd,
+                  ).focusableWhen(isFabShouldBeVisible),
+              checked = menuVisible,
+              onCheckedChange = {
+                if (quickPlayFabDirect) {
+                  coroutineScope.launch {
+                    val lastPlayed =
+                      app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
+                        .getLastPlayedEntity(audio = false)
+                    if (lastPlayed != null) {
+                      MediaUtils.playFile(
+                        source = lastPlayed.filePath,
+                        context = context,
+                        launchSource = "quick_play_fab",
+                        title =
+                          lastPlayed.videoTitle?.takeIf { it.isNotBlank() }
+                            ?: lastPlayed.fileName.takeIf { it.isNotBlank() },
+                      )
+                    } else {
+                      RecentlyPlayedOps.showNothingToResume(audio = false)
+                    }
                   }
+                } else {
+                  isFabExpanded.value = !isFabExpanded.value
                 }
               },
-              icon = { Icon(Icons.RoundedFilled.History, contentDescription = null) },
-              text = {
-                Text(
-                  text =
-                    androidx.compose.ui.res.stringResource(
-                      app.gyrolet.mpvrx.R.string.pref_advanced_enable_recently_played_title,
-                    ),
-                )
-              },
-            )
-
-            AppFabMenuItem(
-              onClick = {
-                isFabExpanded.value = false
-                showLinkDialog.value = true
-              },
-              icon = { Icon(Icons.RoundedFilled.Link, contentDescription = null) },
-              text = {
-                Text(
-                  text =
-                    androidx.compose.ui.res
-                      .stringResource(app.gyrolet.mpvrx.R.string.ui_open_link),
-                )
-              },
-            )
+            ) { checkedProgress ->
+              val showClose = checkedProgress > 0.5f && !quickPlayFabDirect
+              AppToggleFabIcon(
+                imageVector = if (showClose) Icons.RoundedFilled.Close else Icons.RoundedFilled.PlayArrow,
+                checkedProgress = checkedProgress,
+                enabled = !quickPlayFabDirect,
+              )
+            }
           }
+        },
+      ) {
+        if (!quickPlayFabDirect) {
+          AppFabMenuItem(
+            onClick = {
+              isFabExpanded.value = false
+              filePicker.launch(FileTypeUtils.videoPickerMimeTypes())
+            },
+            icon = { Icon(Icons.RoundedFilled.FileOpen, contentDescription = null) },
+            text = {
+              Text(
+                text =
+                  androidx.compose.ui.res
+                    .stringResource(app.gyrolet.mpvrx.R.string.ui_open_file),
+              )
+            },
+          )
+
+          AppFabMenuItem(
+            onClick = {
+              isFabExpanded.value = false
+              coroutineScope.launch {
+                val lastPlayed =
+                  app.gyrolet.mpvrx.utils.history.RecentlyPlayedOps
+                    .getLastPlayedEntity(audio = false)
+                if (lastPlayed != null) {
+                  MediaUtils.playFile(lastPlayed.filePath, context, "recently_played_button")
+                } else {
+                  RecentlyPlayedOps.showNothingToResume(audio = false)
+                }
+              }
+            },
+            icon = { Icon(Icons.RoundedFilled.History, contentDescription = null) },
+            text = {
+              Text(
+                text =
+                  androidx.compose.ui.res.stringResource(
+                    app.gyrolet.mpvrx.R.string.pref_advanced_enable_recently_played_title,
+                  ),
+              )
+            },
+          )
+
+          AppFabMenuItem(
+            onClick = {
+              isFabExpanded.value = false
+              showLinkDialog.value = true
+            },
+            icon = { Icon(Icons.RoundedFilled.Link, contentDescription = null) },
+            text = {
+              Text(
+                text =
+                  androidx.compose.ui.res
+                    .stringResource(app.gyrolet.mpvrx.R.string.ui_open_link),
+              )
+            },
+          )
+        }
       }
     }
 
@@ -2402,7 +2404,16 @@ private fun FileSystemSearchContent(
                     isRecentlyPlayed = RecentlyPlayedOps.matchesVideoPath(recentlyPlayedFilePath, videoFile.video),
                     isSelected = selectionManager.isSelected(videoFile),
                     onClick = { onVideoClick(videoFile) },
-                    onLongClick = if (ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) null else ({ onVideoLongClick(videoFile) }),
+                    onLongClick =
+                      if (ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
+                        null
+                      } else {
+                        (
+                          {
+                            onVideoLongClick(videoFile)
+                          }
+                        )
+                      },
                     onThumbClick =
                       if (tapThumbnailToSelect && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
                         { selectionManager.toggleFromUser(videoFile) }
@@ -2502,7 +2513,16 @@ private fun FileSystemSearchContent(
                   isRecentlyPlayed = RecentlyPlayedOps.matchesVideoPath(recentlyPlayedFilePath, videoFile.video),
                   isSelected = selectionManager.isSelected(videoFile),
                   onClick = { onVideoClick(videoFile) },
-                  onLongClick = if (ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) null else ({ onVideoLongClick(videoFile) }),
+                  onLongClick =
+                    if (ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
+                      null
+                    } else {
+                      (
+                        {
+                          onVideoLongClick(videoFile)
+                        }
+                      )
+                    },
                   onThumbClick =
                     if (tapThumbnailToSelect && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
                       { selectionManager.toggleFromUser(videoFile) }

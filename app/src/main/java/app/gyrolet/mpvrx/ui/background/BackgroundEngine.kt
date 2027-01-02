@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.background
 
 import android.content.Context
@@ -142,7 +151,9 @@ internal fun rememberBackdropClock(running: Boolean = true): State<Float> {
 
 // Sensor callbacks run on the main thread. Sample their latest value on the next animation
 // tick so a sensor event never schedules a second full-screen draw between ticks.
-private class TiltSample(var value: Offset = Offset.Zero)
+private class TiltSample(
+  var value: Offset = Offset.Zero,
+)
 
 /**
  * Device tilt as a value in -1..1 on both axes (x: right-down positive, y: top-toward-you
@@ -256,7 +267,12 @@ internal class BackdropDrawingState {
 
 internal const val CONSTELLATION_STARS = 34
 
-internal fun DrawScope.drawLight(brush: Brush, center: Offset, radius: Float, alpha: Float) {
+internal fun DrawScope.drawLight(
+  brush: Brush,
+  center: Offset,
+  radius: Float,
+  alpha: Float,
+) {
   if (alpha <= 0.001f || radius <= 0f) return
   translate(center.x, center.y) {
     scale(radius, radius, pivot = Offset.Zero) {
@@ -316,7 +332,10 @@ internal fun DrawScope.backdropCount(
 }
 
 /** Continuous, seeded drift between gusts. Both velocity and acceleration match at seams. */
-internal fun driftAt(time: Float, seed: Int): Float {
+internal fun driftAt(
+  time: Float,
+  seed: Int,
+): Float {
   val index = floor(time).toInt()
   val u = time - index
   val weight = u * u * u * (u * (6f * u - 15f) + 10f)

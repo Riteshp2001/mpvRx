@@ -69,7 +69,10 @@ object ClipboardLinkDetector {
   internal class PromptSession {
     private var lastFingerprint: ByteArray? = null
 
-    fun offer(enabled: Boolean, readClipboard: () -> String?): String? {
+    fun offer(
+      enabled: Boolean,
+      readClipboard: () -> String?,
+    ): String? {
       if (!enabled) return null // Do not touch the clipboard without opt-in.
       val candidate = detect(readClipboard()) ?: return null
       val fingerprint = MessageDigest.getInstance("SHA-256").digest(candidate.toByteArray(Charsets.UTF_8))

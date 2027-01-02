@@ -393,7 +393,11 @@ private fun SettingsPanelHome(
       // stay single-column because their title + pin-button rows need the width.
       val wideCategories = maxWidth >= 560.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
       LazyColumn(
-        state = androidx.compose.runtime.key(query) { androidx.compose.foundation.lazy.rememberLazyListState() },
+        state =
+          androidx.compose.runtime.key(query) {
+            androidx.compose.foundation.lazy
+              .rememberLazyListState()
+          },
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),

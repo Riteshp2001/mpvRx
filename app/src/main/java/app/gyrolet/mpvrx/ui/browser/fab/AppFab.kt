@@ -65,4 +65,3 @@ internal fun FloatingActionButtonMenuScope.AppFabMenuItem(
     modifier = modifier,
   )
 }
-

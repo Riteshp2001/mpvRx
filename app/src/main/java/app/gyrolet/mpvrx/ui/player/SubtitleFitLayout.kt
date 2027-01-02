@@ -33,10 +33,17 @@ internal class SubtitleFitLayout {
 
   fun reset() = originals.clear()
 
-  data class Request(val matchSizeWithVideo: Boolean, val insideVideo: Boolean)
+  data class Request(
+    val matchSizeWithVideo: Boolean,
+    val insideVideo: Boolean,
+  )
 
   companion object {
-    fun request(portrait: Boolean, inPip: Boolean, matchSize: Boolean, insideVideo: Boolean): Request =
-      Request(portrait && !inPip && matchSize, !inPip && insideVideo)
+    fun request(
+      portrait: Boolean,
+      inPip: Boolean,
+      matchSize: Boolean,
+      insideVideo: Boolean,
+    ): Request = Request(portrait && !inPip && matchSize, !inPip && insideVideo)
   }
 }

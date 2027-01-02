@@ -149,6 +149,7 @@ class BrowserPreferences(
   val networkSortType = preferenceStore.getEnum("network_sort_type", NetworkSortType.Title)
   val networkSortOrder = preferenceStore.getEnum("network_sort_order", SortOrder.Ascending)
   val networkLayoutMode = preferenceStore.getEnum("network_layout_mode", MediaLayoutMode.LIST)
+
   // A local Room row ID, not a portable setting or credential.
   val jellyfinLastServerId = preferenceStore.getLong(JELLYFIN_LAST_SERVER_ID_KEY, 0L)
   val jellyfinLayoutMode = preferenceStore.getEnum("jellyfin_layout_mode", MediaLayoutMode.GRID)

@@ -184,13 +184,15 @@ class RealtimeSubtitleService(
       val chunk = transcribeChunk(request, nextChunkStart)
       if (preference == "Adaptive") {
         val cost = android.os.SystemClock.elapsedRealtime() - before
-        val hot = android.os.Build.VERSION.SDK_INT >= 29 &&
-          (power?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_MODERATE
-        lookAhead = when {
-          hot || power?.isPowerSaveMode == true -> 10_000L
-          cost < CHUNK_STEP_MS / 3 -> 60_000L
-          else -> 30_000L
-        }
+        val hot =
+          android.os.Build.VERSION.SDK_INT >= 29 &&
+            (power?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_MODERATE
+        lookAhead =
+          when {
+            hot || power?.isPowerSaveMode == true -> 10_000L
+            cost < CHUNK_STEP_MS / 3 -> 60_000L
+            else -> 30_000L
+          }
       }
       currentCoroutineContext().ensureActive()
       var candidates =

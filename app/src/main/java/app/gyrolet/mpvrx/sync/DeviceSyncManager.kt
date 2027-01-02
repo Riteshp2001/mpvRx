@@ -5,13 +5,13 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import app.gyrolet.mpvrx.remote.HandshakeFailure
 import app.gyrolet.mpvrx.remote.HandshakeResult
+import app.gyrolet.mpvrx.remote.REMOTE_SYNC_SERVICE_TYPE
 import app.gyrolet.mpvrx.remote.RemoteChannel
 import app.gyrolet.mpvrx.remote.RemoteClientHandshake
 import app.gyrolet.mpvrx.remote.RemoteControlStore
 import app.gyrolet.mpvrx.remote.RemoteMessage
 import app.gyrolet.mpvrx.remote.RemoteMessageType
 import app.gyrolet.mpvrx.remote.RemoteReason
-import app.gyrolet.mpvrx.remote.REMOTE_SYNC_SERVICE_TYPE
 import app.gyrolet.mpvrx.remote.RemoteService
 import app.gyrolet.mpvrx.remote.TvRemoteServer
 import app.gyrolet.mpvrx.remote.discoverRemoteServices

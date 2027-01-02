@@ -196,37 +196,39 @@ private suspend fun captureThemeFrame(view: View): Bitmap? {
   val source = Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
   var received: Bitmap? = null
   try {
-    val completed = withTimeoutOrNull(THEME_CAPTURE_TIMEOUT_MS) {
-      received = suspendCancellableCoroutine<Bitmap?> { continuation ->
-        val bitmap =
-          try {
-            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-          } catch (_: OutOfMemoryError) {
-            continuation.resume(null)
-            return@suspendCancellableCoroutine
-          }
-        try {
-          PixelCopy.request(
-            window,
-            source,
-            bitmap,
-            { result ->
-              if (result == PixelCopy.SUCCESS) {
-                continuation.resume(bitmap) { _, undelivered, _ -> undelivered.recycle() }
-              } else {
-                bitmap.recycle()
+    val completed =
+      withTimeoutOrNull(THEME_CAPTURE_TIMEOUT_MS) {
+        received =
+          suspendCancellableCoroutine<Bitmap?> { continuation ->
+            val bitmap =
+              try {
+                Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+              } catch (_: OutOfMemoryError) {
                 continuation.resume(null)
+                return@suspendCancellableCoroutine
               }
-            },
-            Handler(Looper.getMainLooper()),
-          )
-        } catch (_: IllegalArgumentException) {
-          bitmap.recycle()
-          continuation.resume(null)
-        }
-      }
-      true
-    } == true
+            try {
+              PixelCopy.request(
+                window,
+                source,
+                bitmap,
+                { result ->
+                  if (result == PixelCopy.SUCCESS) {
+                    continuation.resume(bitmap) { _, undelivered, _ -> undelivered.recycle() }
+                  } else {
+                    bitmap.recycle()
+                    continuation.resume(null)
+                  }
+                },
+                Handler(Looper.getMainLooper()),
+              )
+            } catch (_: IllegalArgumentException) {
+              bitmap.recycle()
+              continuation.resume(null)
+            }
+          }
+        true
+      } == true
     // Timeout can win even after a successful resume, so release any received
     // bitmap unless the caller has actually taken ownership of it.
     return if (completed) received.also { received = null } else null
@@ -446,9 +448,10 @@ fun MpvrxTheme(
       DarkMode.Light -> false
       DarkMode.System -> darkTheme
     }
-  val wallpaperTheme = remember(customTheme, selectedCustomThemeName) {
-    resolveSelectedWallpaperTheme(customTheme, selectedCustomThemeName)
-  }
+  val wallpaperTheme =
+    remember(customTheme, selectedCustomThemeName) {
+      resolveSelectedWallpaperTheme(customTheme, selectedCustomThemeName)
+    }
 
   val darkColorScheme =
     resolveAppColorScheme(

@@ -319,7 +319,10 @@ object MotionInterpolation {
    * becomes the clock itself; Auto and the FongMi core (which takes its target as an
    * option) use the display's current refresh rate.
    */
-  fun displayFpsOverride(config: MotionConfig, context: Context): String? =
+  fun displayFpsOverride(
+    config: MotionConfig,
+    context: Context,
+  ): String? =
     if (backend == MotionBackend.UPSTREAM_LIBPLACEBO && config.mode == MotionTargetMode.FIXED) {
       String.format(Locale.US, "%.3f", config.targetFps.toFloat())
     } else {

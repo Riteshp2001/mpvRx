@@ -55,9 +55,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Immutable
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlaybackSwitchRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,9 +90,10 @@ import app.gyrolet.mpvrx.ui.player.Panels
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
+import app.gyrolet.mpvrx.ui.player.controls.components.panels.PanelControl
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanel
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.PlaybackPanelHeader
-import app.gyrolet.mpvrx.ui.player.controls.components.panels.PanelControl
+import app.gyrolet.mpvrx.ui.player.controls.components.sheets.PlaybackSwitchRow
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.MpvrxTheme

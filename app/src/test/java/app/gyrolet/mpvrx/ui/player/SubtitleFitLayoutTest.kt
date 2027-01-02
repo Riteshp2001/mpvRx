@@ -19,8 +19,14 @@ class SubtitleFitLayoutTest {
     val fit = SubtitleFitLayout()
     var value = "yes"
     var writes = 0
-    fun apply(enabled: Boolean, owned: Boolean = false) =
-      fit.apply("sub-use-margins", enabled, owned, { value }, { value = it; writes++ })
+
+    fun apply(
+      enabled: Boolean,
+      owned: Boolean = false,
+    ) = fit.apply("sub-use-margins", enabled, owned, { value }, {
+      value = it
+      writes++
+    })
     apply(true, true)
     assertEquals(0, writes)
     apply(true)
@@ -41,14 +47,32 @@ class SubtitleFitLayoutTest {
         val fit = SubtitleFitLayout()
         var current = "yes"
         var ambientOriginal: String? = null
-        fun ambientOn() { ambientOriginal = current; current = "no" }
-        fun ambientOff() { current = ambientOriginal!!; ambientOriginal = null }
-        fun fitOn(enabled: Boolean) = fit.apply(
-          "sub-use-margins", enabled, false,
-          { ambientOriginal ?: current },
-          { if (ambientOriginal != null) ambientOriginal = it else current = it },
-        )
-        if (ambientFirst) { ambientOn(); fitOn(true) } else { fitOn(true); ambientOn() }
+
+        fun ambientOn() {
+          ambientOriginal = current
+          current = "no"
+        }
+
+        fun ambientOff() {
+          current = ambientOriginal!!
+          ambientOriginal = null
+        }
+
+        fun fitOn(enabled: Boolean) =
+          fit.apply(
+            "sub-use-margins",
+            enabled,
+            false,
+            { ambientOriginal ?: current },
+            { if (ambientOriginal != null) ambientOriginal = it else current = it },
+          )
+        if (ambientFirst) {
+          ambientOn()
+          fitOn(true)
+        } else {
+          fitOn(true)
+          ambientOn()
+        }
         assertEquals("no", current)
         if (ambientExitsFirst) {
           ambientOff()
@@ -68,6 +92,7 @@ class SubtitleFitLayoutTest {
   fun coreResetDoesNotRestoreStaleNativeValues() {
     val fit = SubtitleFitLayout()
     var value = "yes"
+
     fun apply(enabled: Boolean) = fit.apply("sub-use-margins", enabled, false, { value }, { value = it })
     apply(true)
     fit.reset()

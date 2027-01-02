@@ -6,7 +6,10 @@ import kotlin.math.min
 
 internal enum class BadgeOpticalStyle { Wordmark, Framed, Stacked }
 
-internal data class BadgeOpticalSize(val width: Float, val height: Float)
+internal data class BadgeOpticalSize(
+  val width: Float,
+  val height: Float,
+)
 
 /**
  * Size the visible ink, not the SVG's original canvas. A tall emblem can use most of the
@@ -42,21 +45,26 @@ internal fun badgeOpticalStyle(path: String): BadgeOpticalStyle =
   when {
     path.startsWith("resolution/") || path.startsWith("channels/") ||
       (path.startsWith("video/") && path.endsWith("-bit.svg")) -> BadgeOpticalStyle.Framed
-    path in setOf(
-      "symbols/dolby-vision.svg",
-      "symbols/dolby-atmos.svg",
-      "audio/dolby-digital.svg",
-      "audio/dolby-digital-wordmark.svg",
-      "audio/dolby-digital-plus.svg",
-      "audio/dolby-truehd.svg",
-      "audio/dts-hd-master-audio.svg",
-      "audio/dts-hd-master-audio-dark.svg",
-      "symbols/av1-official.svg",
-      "symbols/av1-official-dark.svg",
-    ) -> BadgeOpticalStyle.Stacked
+    path in
+      setOf(
+        "symbols/dolby-vision.svg",
+        "symbols/dolby-atmos.svg",
+        "audio/dolby-digital.svg",
+        "audio/dolby-digital-wordmark.svg",
+        "audio/dolby-digital-plus.svg",
+        "audio/dolby-truehd.svg",
+        "audio/dts-hd-master-audio.svg",
+        "audio/dts-hd-master-audio-dark.svg",
+        "symbols/av1-official.svg",
+        "symbols/av1-official-dark.svg",
+      )
+    -> BadgeOpticalStyle.Stacked
     else -> BadgeOpticalStyle.Wordmark
   }
 
-internal fun badgeContrastRatio(firstLuminance: Float, secondLuminance: Float): Float =
+internal fun badgeContrastRatio(
+  firstLuminance: Float,
+  secondLuminance: Float,
+): Float =
   (maxOf(firstLuminance, secondLuminance) + 0.05f) /
     (minOf(firstLuminance, secondLuminance) + 0.05f)

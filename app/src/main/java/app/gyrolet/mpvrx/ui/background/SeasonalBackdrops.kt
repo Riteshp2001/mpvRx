@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.background
 
 import androidx.compose.ui.geometry.Offset
@@ -247,9 +256,10 @@ internal fun DrawScope.drawFireworks(
 // ---------------------------------------------------------------- Winter -----------------
 
 private val BulbColors = listOf(Color(0xFFFF4D4D), Color(0xFFFFC83D), Color(0xFF4DD2FF), Color(0xFF7CFF6B))
-private val bulbHalos = BulbColors.map { color ->
-  Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center = Offset.Zero, radius = 1f)
-}
+private val bulbHalos =
+  BulbColors.map { color ->
+    Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center = Offset.Zero, radius = 1f)
+  }
 
 /** Snowfall under a string of blinking festive lights, with a cold glow rising from the bottom. */
 internal fun DrawScope.drawWinter(

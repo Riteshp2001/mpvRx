@@ -371,7 +371,8 @@ class UpdateViewModel(
           UpdateStage.INSTALLING,
           UpdateStage.APPROVAL,
           UpdateStage.PERMISSION,
-          UpdateStage.FAILED ->
+          UpdateStage.FAILED,
+          ->
             true
           else -> current.bannerVisible && dismissedBannerTag != release.tagName
         }

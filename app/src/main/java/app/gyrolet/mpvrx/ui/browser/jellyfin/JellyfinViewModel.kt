@@ -2774,7 +2774,8 @@ class JellyfinViewModel(
           }
         _uiState.update { it.copy(isAuthenticating = false, authError = null) }
         val updatedServers = jellyfinRepository.allServers.firstOrNull().orEmpty()
-        val selected = resolveJellyfinServer(updatedServers, savedServer.id, browserPreferences.jellyfinLastServerId.get())
+        val selected =
+          resolveJellyfinServer(updatedServers, savedServer.id, browserPreferences.jellyfinLastServerId.get())
         activateServer(selected, updatedServers)
         if (!appearancePreferences.showJellyfinTab.get()) {
           appearancePreferences.showJellyfinTab.set(true)

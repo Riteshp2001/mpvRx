@@ -13,19 +13,27 @@ import dev.vivvvek.seeker.Segment
 import java.util.Locale
 
 // Keep provider stops out of mpv's source chapters, which also feed skip detection.
-internal fun buildProviderChapters(markers: List<SkipSegment>, duration: Double): List<Segment> {
+internal fun buildProviderChapters(
+  markers: List<SkipSegment>,
+  duration: Double,
+): List<Segment> {
   if (!duration.isFinite() || duration <= 0) return emptyList()
   val stops = sortedMapOf<Float, String>()
   var coveredUntil = 0f
   for (marker in markers.sortedBy { it.startSeconds }) {
     if (!marker.isValid || marker.startSeconds < 0 || marker.startSeconds >= duration ||
       !marker.endSeconds.isFinite()
-    ) continue
+    ) {
+      continue
+    }
     val start = marker.startSeconds.toFloat()
     val end = marker.endSeconds.toFloat()
     if (start >= end || start >= duration.toFloat()) continue
     if (stops.isEmpty() && start > 0f) stops[0f] = "Start"
-    stops[start] = marker.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercaseChar() }
+    stops[start] =
+      marker.type.name
+        .lowercase(Locale.ROOT)
+        .replaceFirstChar { it.uppercaseChar() }
     if (start < coveredUntil && end > coveredUntil) stops.remove(coveredUntil)
     if (end > coveredUntil) {
       coveredUntil = end

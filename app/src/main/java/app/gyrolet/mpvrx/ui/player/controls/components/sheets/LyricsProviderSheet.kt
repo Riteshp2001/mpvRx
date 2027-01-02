@@ -34,10 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.repository.ai.asrLanguage
-import app.gyrolet.mpvrx.repository.ai.asrModel
-import app.gyrolet.mpvrx.ui.preferences.speechLanguageLabel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,9 +51,12 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.lyrics.LyricsProvider
 import app.gyrolet.mpvrx.domain.lyrics.LyricsTiming
+import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
+import app.gyrolet.mpvrx.repository.ai.asrLanguage
+import app.gyrolet.mpvrx.repository.ai.asrModel
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -65,6 +64,7 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerViewModel
 import app.gyrolet.mpvrx.ui.player.Sheets
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.preferences.speechLanguageLabel
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
@@ -96,12 +96,16 @@ fun LyricsProviderSheet(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
 
-  val speech by org.koin.compose.koinInject<app.gyrolet.mpvrx.preferences.AiPreferences>().globalEnabled.collectAsState()
+  val speech by org.koin.compose
+    .koinInject<app.gyrolet.mpvrx.preferences.AiPreferences>()
+    .globalEnabled
+    .collectAsState()
   val generated = speech && state.originalLyrics?.generatedOffline == true
   val offset = if (speech) 1 else 0
   var manage by remember { mutableStateOf(false) }
   if (manage && speech) {
-    app.gyrolet.mpvrx.ui.player.LyricsGenerationSheet(viewModel) { manage = false }
+    app.gyrolet.mpvrx.ui.player
+      .LyricsGenerationSheet(viewModel) { manage = false }
     return
   }
 
@@ -219,14 +223,18 @@ fun LyricsProviderSheet(
           val language = remember(context, progress) { asrLanguage(context) }
           val installed = asrModel(context, language).isFile
           val running = progress != null
-          val status = when {
-            running -> ProviderStatus.FETCHING
-            generated -> ProviderStatus.CURRENT
-            else -> ProviderStatus.UNFETCHED
-          }
+          val status =
+            when {
+              running -> ProviderStatus.FETCHING
+              generated -> ProviderStatus.CURRENT
+              else -> ProviderStatus.UNFETCHED
+            }
           val generate: () -> Unit = {
-            if (running || installed) viewModel.toggleOfflineGeneration(true)
-            else manage = true
+            if (running || installed) {
+              viewModel.toggleOfflineGeneration(true)
+            } else {
+              manage = true
+            }
           }
           ProviderRow(
             title = "TinyASR",
@@ -245,7 +253,10 @@ fun LyricsProviderSheet(
                   Text(stringResource(R.string.speech_detect_only))
                 }
               }
-              androidx.compose.material3.TextButton(onClick = generate, contentPadding = PaddingValues(horizontal = 6.dp)) {
+              androidx.compose.material3.TextButton(
+                onClick = generate,
+                contentPadding = PaddingValues(horizontal = 6.dp),
+              ) {
                 Text(stringResource(if (running) R.string.tiny_cancel else R.string.tiny_start))
               }
             },
@@ -253,7 +264,16 @@ fun LyricsProviderSheet(
         }
       }
       itemsIndexed(LyricsProvider.available, key = { _, provider -> provider.name }) { index, provider ->
-        val status = providerStatus(provider, state).let { if (generated && it == ProviderStatus.CURRENT) ProviderStatus.FOUND else it }
+        val status =
+          providerStatus(provider, state).let {
+            if (generated &&
+              it == ProviderStatus.CURRENT
+            ) {
+              ProviderStatus.FOUND
+            } else {
+              it
+            }
+          }
         ProviderRow(
           title = provider.label,
           subtitle = statusText(status, state.providerTimings[provider]),

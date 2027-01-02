@@ -148,5 +148,4 @@ class SubtitleGenerationService(
     val millis = ms % 1000
     return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
   }
-
 }

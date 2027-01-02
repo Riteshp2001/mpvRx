@@ -121,7 +121,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.domain.torrent.TorrentStreamingState
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AiPreferences
@@ -137,6 +136,7 @@ import app.gyrolet.mpvrx.preferences.allPlayerButtons
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.preferences.preference.minusAssign
 import app.gyrolet.mpvrx.preferences.preference.plusAssign
+import app.gyrolet.mpvrx.presentation.components.LocalPlaybackSheets
 import app.gyrolet.mpvrx.ui.components.SwipeDismissibleToast
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -158,7 +158,6 @@ import app.gyrolet.mpvrx.ui.player.MediaPlaybackService
 import app.gyrolet.mpvrx.ui.player.Panels
 import app.gyrolet.mpvrx.ui.player.PlaybackPhase
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
-import app.gyrolet.mpvrx.ui.player.customMediaTitleFormat
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PlayerControlsMotion
 import app.gyrolet.mpvrx.ui.player.PlayerUpdates
@@ -192,6 +191,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusReq
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
+import app.gyrolet.mpvrx.ui.player.customMediaTitleFormat
 import app.gyrolet.mpvrx.ui.player.declaredMediaKind
 import app.gyrolet.mpvrx.ui.player.isNativeHdrSource
 import app.gyrolet.mpvrx.ui.player.shouldUseTextureRendering
@@ -977,7 +977,8 @@ fun PlayerControls(
       LocalPlaybackSheets provides true,
       LocalKyantPlayerBackdrop provides playerKyantBackdrop,
       LocalPlayerLiquidGlassActive provides enableLiquidGlass,
-      LocalLiquidGlassPlayerKind provides (if (defaultAudioPlayer) LiquidGlassPlayerKind.Audio else LiquidGlassPlayerKind.Video),
+      LocalLiquidGlassPlayerKind provides
+        (if (defaultAudioPlayer) LiquidGlassPlayerKind.Audio else LiquidGlassPlayerKind.Video),
       LocalForceDarkPlayerButtonsBackground provides forceDarkButtonBackground,
     ) {
       PlayerControlsContentTheme {
@@ -1135,7 +1136,8 @@ fun PlayerControls(
     LocalPlayerHdrOutputEnabled provides isHdrOutputEnabled,
     LocalPlaybackSheets provides true,
     LocalPlayerLiquidGlassActive provides enableLiquidGlass,
-    LocalLiquidGlassPlayerKind provides (if (defaultAudioPlayer) LiquidGlassPlayerKind.Audio else LiquidGlassPlayerKind.Video),
+    LocalLiquidGlassPlayerKind provides
+      (if (defaultAudioPlayer) LiquidGlassPlayerKind.Audio else LiquidGlassPlayerKind.Video),
     LocalForceDarkPlayerButtonsBackground provides forceDarkButtonBackground,
     LocalPlayerButtonsOpacity provides playerButtonsBackgroundOpacity.coerceIn(0f, 1f),
   ) {

@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.preferences
 
 import android.app.Application
@@ -65,33 +74,60 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Stable
-internal class OfflineTinyASRViewModel(private val app: Application) : AndroidViewModel(app) {
+internal class OfflineTinyASRViewModel(
+  private val app: Application,
+) : AndroidViewModel(app) {
   var language by mutableStateOf(asrLanguage(app))
     private set
-  private val catalog = org.json.JSONObject(app.assets.open("tinyasr-models.json").bufferedReader().use { it.readText() })
+  private val catalog =
+    org.json.JSONObject(
+      app.assets
+        .open("tinyasr-models.json")
+        .bufferedReader()
+        .use { it.readText() },
+    )
   var fraction by mutableStateOf<Float?>(null)
     private set
   var storage by mutableStateOf(0L)
     private set
   val downloadBytes get() = bytesFor(language)
-  fun bytesFor(code: String) = listOf(vad, asrModel(app, code)).filterNot { it.isFile }.sumOf { catalog.getJSONObject(it.name).getLong("size") }
+
+  fun bytesFor(code: String) =
+    listOf(vad, asrModel(app, code))
+      .filterNot {
+        it.isFile
+      }.sumOf { catalog.getJSONObject(it.name).getLong("size") }
+
   val detectorBytes
-    get() = listOf(vad, File(model.parentFile, "tinylid.bin")).filterNot { it.isFile }
-      .sumOf { catalog.getJSONObject(it.name).getLong("size") }
+    get() =
+      listOf(vad, File(model.parentFile, "tinylid.bin"))
+        .filterNot { it.isFile }
+        .sumOf { catalog.getJSONObject(it.name).getLong("size") }
+
   private fun refresh() {
     installed = model.isFile && vad.isFile
-    storage = model.parentFile?.listFiles()?.filter { catalog.has(it.name) }?.sumOf { it.length() } ?: 0L
+    storage = model.parentFile
+      ?.listFiles()
+      ?.filter { catalog.has(it.name) }
+      ?.sumOf { it.length() } ?: 0L
     fraction = null
   }
+
   private val model get() = asrModel(app, language)
   private val vad get() = File(model.parentFile, "silero_vad.onnx")
+
   fun select(code: String) {
     if (busy) return
     language = code
-    app.getSharedPreferences("tinyasr", 0).edit().putString("language", code).apply()
+    app
+      .getSharedPreferences("tinyasr", 0)
+      .edit()
+      .putString("language", code)
+      .apply()
     refresh()
     status = ""
   }
+
   private var job: Job? = null
   var installed by mutableStateOf(model.isFile && vad.isFile)
     private set
@@ -104,50 +140,66 @@ internal class OfflineTinyASRViewModel(private val app: Application) : AndroidVi
   var lyrics by mutableStateOf(false)
     private set
 
-  private fun runTask(label: String, action: suspend () -> Unit) {
+  private fun runTask(
+    label: String,
+    action: suspend () -> Unit,
+  ) {
     if (busy) return
     busy = true
     status = label
-    job = viewModelScope.launch {
-      try {
-        withContext(Dispatchers.IO) { action() }
-      } catch (e: CancellationException) {
-        status = app.getString(R.string.tiny_cancelled)
-        throw e
-      } catch (e: Exception) {
-        status = e.message ?: app.getString(R.string.tiny_operation_failed)
-      } catch (e: LinkageError) {
-        status = app.getString(R.string.tiny_unavailable_on_this_device)
-      } finally {
-        refresh()
-        busy = false
+    job =
+      viewModelScope.launch {
+        try {
+          withContext(Dispatchers.IO) { action() }
+        } catch (e: CancellationException) {
+          status = app.getString(R.string.tiny_cancelled)
+          throw e
+        } catch (e: Exception) {
+          status = e.message ?: app.getString(R.string.tiny_operation_failed)
+        } catch (e: LinkageError) {
+          status = app.getString(R.string.tiny_unavailable_on_this_device)
+        } finally {
+          refresh()
+          busy = false
+        }
       }
-    }
   }
 
-  init { refresh() }
+  init {
+    refresh()
+  }
 
   fun cancel() {
     status = app.getString(R.string.speech_cancelling)
     job?.cancel()
   }
 
-  fun remove(detector: Boolean = false) = runTask(app.getString(R.string.tiny_removing)) {
-    val target = if (detector) File(model.parentFile, "tinylid.bin") else model
-    check(target.delete()) { app.getString(R.string.tiny_could_not_remove_model) }
-    if (model.parentFile?.listFiles()?.none { it.extension == "tzf" || it.name == "tinylid.bin" } == true) vad.delete()
-    status = app.getString(R.string.tiny_model_removed)
-  }
+  fun remove(detector: Boolean = false) =
+    runTask(app.getString(R.string.tiny_removing)) {
+      val target = if (detector) File(model.parentFile, "tinylid.bin") else model
+      check(target.delete()) { app.getString(R.string.tiny_could_not_remove_model) }
+      if (model.parentFile?.listFiles()?.none { it.extension == "tzf" || it.name == "tinylid.bin" } ==
+        true
+      ) {
+        vad.delete()
+      }
+      status = app.getString(R.string.tiny_model_removed)
+    }
 
-  fun download() = runTask(app.getString(R.string.tiny_downloading_tinyasr)) {
-    installSpeechModel(app, language, false, { true }, { fraction = it }, { status = it })
-  }
+  fun download() =
+    runTask(app.getString(R.string.tiny_downloading_tinyasr)) {
+      installSpeechModel(app, language, false, { true }, { fraction = it }, { status = it })
+    }
 
-  fun downloadDetector() = runTask(app.getString(R.string.speech_packs_downloading)) {
-    installSpeechModel(app, language, true, { true }, { fraction = it }, { status = it })
-  }
+  fun downloadDetector() =
+    runTask(app.getString(R.string.speech_packs_downloading)) {
+      installSpeechModel(app, language, true, { true }, { fraction = it }, { status = it })
+    }
 
-  fun generate(uri: Uri, song: Boolean) = runTask(app.getString(R.string.tiny_transcribing_on_device)) {
+  fun generate(
+    uri: Uri,
+    song: Boolean,
+  ) = runTask(app.getString(R.string.tiny_transcribing_on_device)) {
     val text = Tiny.generate(app, uri, model, song, language) { status = app.getString(R.string.tiny_processed, it) }
     currentCoroutineContext().ensureActive()
     lyrics = song
@@ -155,35 +207,50 @@ internal class OfflineTinyASRViewModel(private val app: Application) : AndroidVi
     status = app.getString(R.string.tiny_ready_to_save)
   }
 
-  fun downloadPacks(codes: List<String>) = runTask(app.getString(R.string.speech_packs_downloading)) {
-    val unique = codes.distinctBy { packs[it] }
-    for ((index, code) in unique.withIndex()) {
-      currentCoroutineContext().ensureActive()
-      status = "${index + 1}/${unique.size} · ${speechLanguageLabel(code)}"
-      installSpeechModel(app, code, false, { true }, { fraction = (index + it) / unique.size }, {})
+  fun downloadPacks(codes: List<String>) =
+    runTask(app.getString(R.string.speech_packs_downloading)) {
+      val unique = codes.distinctBy { packs[it] }
+      for ((index, code) in unique.withIndex()) {
+        currentCoroutineContext().ensureActive()
+        status = "${index + 1}/${unique.size} · ${speechLanguageLabel(code)}"
+        installSpeechModel(app, code, false, { true }, { fraction = (index + it) / unique.size }, {})
+      }
+      status = app.getString(R.string.speech_packs_downloaded, unique.size)
     }
-    status = app.getString(R.string.speech_packs_downloaded, unique.size)
-  }
 
-  fun paragraph(remove: Boolean) = runTask("TinyPar") {
-    if (remove) {
-      check(File(model.parentFile, "tinypar.tpar").delete())
-      status = app.getString(R.string.speech_tinypar_removed)
-    } else installSpeechModel(app, language, false, { true }, { fraction = it }, { status = it }, paragraph = true)
-  }
+  fun paragraph(remove: Boolean) =
+    runTask("TinyPar") {
+      if (remove) {
+        check(File(model.parentFile, "tinypar.tpar").delete())
+        status = app.getString(R.string.speech_tinypar_removed)
+      } else {
+        installSpeechModel(app, language, false, { true }, { fraction = it }, { status = it }, paragraph = true)
+      }
+    }
 
-  fun batch(files: List<Uri>, folder: Uri) = runTask(app.getString(R.string.speech_batch_preparing)) {
-    val directory = requireNotNull(androidx.documentfile.provider.DocumentFile.fromTreeUri(app, folder))
+  fun batch(
+    files: List<Uri>,
+    folder: Uri,
+  ) = runTask(app.getString(R.string.speech_batch_preparing)) {
+    val directory =
+      requireNotNull(
+        androidx.documentfile.provider.DocumentFile
+          .fromTreeUri(app, folder),
+      )
     var failed = 0
     for ((index, source) in files.withIndex()) {
       try {
         currentCoroutineContext().ensureActive()
-        val name = androidx.documentfile.provider.DocumentFile.fromSingleUri(app, source)
-          ?.name?.substringBeforeLast('.') ?: "video-" + (index + 1)
-        val text = Tiny.generate(app, source, model, false, language) { seconds ->
-          status = "${index + 1}/${files.size} · $name · ${seconds}s"
-          fraction = index.toFloat() / files.size
-        }
+        val name =
+          androidx.documentfile.provider.DocumentFile
+            .fromSingleUri(app, source)
+            ?.name
+            ?.substringBeforeLast('.') ?: "video-" + (index + 1)
+        val text =
+          Tiny.generate(app, source, model, false, language) { seconds ->
+            status = "${index + 1}/${files.size} · $name · ${seconds}s"
+            fraction = index.toFloat() / files.size
+          }
         currentCoroutineContext().ensureActive()
         val target = requireNotNull(directory.createFile("application/x-subrip", "$name.srt"))
         try {
@@ -201,11 +268,12 @@ internal class OfflineTinyASRViewModel(private val app: Application) : AndroidVi
     status = app.getString(R.string.speech_batch_done, files.size - failed, failed)
   }
 
-  fun save(uri: Uri) = runTask(app.getString(R.string.tiny_saving)) {
-    requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(result) }
-    result = ""
-    status = app.getString(R.string.tiny_saved)
-  }
+  fun save(uri: Uri) =
+    runTask(app.getString(R.string.tiny_saving)) {
+      requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(result) }
+      result = ""
+      status = app.getString(R.string.tiny_saved)
+    }
 }
 
 internal fun speechLanguageLabel(code: String): String =

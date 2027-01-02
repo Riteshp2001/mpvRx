@@ -52,11 +52,18 @@ internal class RealtimeAudioChunkExtractor(
       var codec: MediaCodec? = null
       try {
         if (input.audioTrackIndex == null) {
-          Tiny.window(context, Uri.parse(input.source), input.audioTrackOrdinal, input.expectedTracks,
-            startMs, (endMs - startMs).toInt())?.let { samples ->
-            writeWav(outputFile, samples)
-            return@withContext outputFile
-          }
+          Tiny
+            .window(
+              context,
+              Uri.parse(input.source),
+              input.audioTrackOrdinal,
+              input.expectedTracks,
+              startMs,
+              (endMs - startMs).toInt(),
+            )?.let { samples ->
+              writeWav(outputFile, samples)
+              return@withContext outputFile
+            }
         }
         setDataSource(extractor, input)
         val extractorTrack = resolveTrackIndex(extractor, input)

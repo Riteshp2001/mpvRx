@@ -54,7 +54,10 @@ fun SubtitleSettingsPanel(
         modifier = Modifier.fillMaxWidth(),
         shape = connectedShape(1, 3, ConnectedLayout.Vertical),
       )
-      SubtitlesMiscellaneousCard(modifier = Modifier.fillMaxWidth(), shape = connectedShape(2, 3, ConnectedLayout.Vertical))
+      SubtitlesMiscellaneousCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = connectedShape(2, 3, ConnectedLayout.Vertical),
+      )
     }
   }
 }

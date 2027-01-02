@@ -9,13 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import app.gyrolet.mpvrx.presentation.components.PlaybackOverlayTheme
-import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
-import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
-import app.gyrolet.mpvrx.ui.liquidglass.playerGlassSurface
-import app.gyrolet.mpvrx.presentation.components.TrackShape
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -60,6 +53,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -77,11 +72,16 @@ import app.gyrolet.mpvrx.domain.framecapture.FrameCaptureRepository
 import app.gyrolet.mpvrx.domain.framecapture.SnapshotImageLoader
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.PlaybackOverlayTheme
+import app.gyrolet.mpvrx.presentation.components.TrackShape
 import app.gyrolet.mpvrx.ui.framecapture.SnapshotFolderRow
 import app.gyrolet.mpvrx.ui.framecapture.dialogs.SnapshotFolderNameDialog
 import app.gyrolet.mpvrx.ui.framecapture.dialogs.SnapshotMoveTargetDialog
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
+import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
+import app.gyrolet.mpvrx.ui.liquidglass.playerGlassSurface
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.screenshot.FrameCaptureUnavailableException
@@ -528,16 +528,18 @@ private fun FrameReviewOverlay(
   BackHandler(onBack = onDismissRequest)
 
   Box(
-    modifier = modifier.fillMaxSize().drawWithCache {
-      // Keep the middle of the video unobscured for frame inspection.
-      val shade = Brush.verticalGradient(
-        0f to Color.Black.copy(alpha = 0.72f),
-        0.3f to Color.Transparent,
-        0.55f to Color.Transparent,
-        1f to Color.Black.copy(alpha = 0.9f),
-      )
-      onDrawBehind { drawRect(shade) }
-    },
+    modifier =
+      modifier.fillMaxSize().drawWithCache {
+        // Keep the middle of the video unobscured for frame inspection.
+        val shade =
+          Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.72f),
+            0.3f to Color.Transparent,
+            0.55f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.9f),
+          )
+        onDrawBehind { drawRect(shade) }
+      },
   ) {
     Box(
       modifier =
@@ -638,9 +640,13 @@ private fun FrameReviewOverlay(
       ) {
         val glass = LocalPlayerGlassSurfaceActive.current
         Surface(
-          modifier = Modifier.fillMaxWidth().playerGlassSurface(
-            LocalKyantPlayerBackdrop.current, TrackShape, MaterialTheme.colorScheme.surface, enabled = glass,
-          ),
+          modifier =
+            Modifier.fillMaxWidth().playerGlassSurface(
+              LocalKyantPlayerBackdrop.current,
+              TrackShape,
+              MaterialTheme.colorScheme.surface,
+              enabled = glass,
+            ),
           shape = TrackShape,
           color = if (glass) Color.Transparent else Color.Black.copy(alpha = 0.52f),
           contentColor = MaterialTheme.colorScheme.onSurface,

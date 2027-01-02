@@ -97,14 +97,16 @@ fun MoreSheet(
   val equalizerActive by audioPreferences.equalizerEnabled.collectAsState()
   val debanding by decoderPreferences.debanding.collectAsState()
   // Observe every filter, even when another is already active, so reset/preset changes update tint.
-  val adjustedFilters = VideoFilters.entries.map { filter ->
-    val value by filter.preference(decoderPreferences).collectAsState()
-    value != 0 && filter.mpvProperty !in configOwnedOptions
-  }
-  val filtersHighlighted = filtersEnabled && (
-    adjustedFilters.any { it } ||
-      (debanding != Debanding.None && "deband" !in configOwnedOptions && "vf" !in configOwnedOptions)
-  )
+  val adjustedFilters =
+    VideoFilters.entries.map { filter ->
+      val value by filter.preference(decoderPreferences).collectAsState()
+      value != 0 && filter.mpvProperty !in configOwnedOptions
+    }
+  val filtersHighlighted =
+    filtersEnabled && (
+      adjustedFilters.any { it } ||
+        (debanding != Debanding.None && "deband" !in configOwnedOptions && "vf" !in configOwnedOptions)
+    )
   val equalizerHighlighted = equalizerEnabled && equalizerActive
   val statisticsPage by advancedPreferences.enabledStatisticsPage.collectAsState()
   val enableLuaScripts by advancedPreferences.enableLuaScripts.collectAsState()
@@ -131,47 +133,47 @@ fun MoreSheet(
     customMaxWidth = if (useOverlayLayout) 760.dp else null,
     actions = {
       if (!useOverlayLayout) {
-      MoreHeaderAction(
-        Icons.RoundedFilled.Timer,
-        timerLabel,
-        showActionLabels,
-        onOpenSleepTimerSheet,
-        highlighted = remainingTime > 0,
-      )
-      if (onEnterEqualizerSheet != null) {
         MoreHeaderAction(
-          Icons.RoundedFilled.Equalizer,
-          stringResource(R.string.btn_label_equalizer),
+          Icons.RoundedFilled.Timer,
+          timerLabel,
           showActionLabels,
-          onEnterEqualizerSheet,
-          enabled = equalizerEnabled,
-          highlighted = equalizerHighlighted,
+          onOpenSleepTimerSheet,
+          highlighted = remainingTime > 0,
         )
-      }
-      MoreHeaderAction(
-        Icons.RoundedFilled.Tune,
-        stringResource(R.string.player_sheets_filters_title),
-        showActionLabels,
-        onEnterFiltersPanel,
-        enabled = filtersEnabled,
-        highlighted = filtersHighlighted,
-      )
-      MoreHeaderAction(
-        Icons.RoundedFilled.Code,
-        if (selectedLuaScripts.isEmpty()) "Scripts" else "Scripts (${selectedLuaScripts.size})",
-        showActionLabels,
-        onEnterLuaScriptsPanel,
-        enabled = mpvConfStorageLocation.isNotBlank(),
-        highlighted = enableLuaScripts && selectedLuaScripts.isNotEmpty(),
-      )
-      if (onEnterSettingsPanel != null) {
+        if (onEnterEqualizerSheet != null) {
+          MoreHeaderAction(
+            Icons.RoundedFilled.Equalizer,
+            stringResource(R.string.btn_label_equalizer),
+            showActionLabels,
+            onEnterEqualizerSheet,
+            enabled = equalizerEnabled,
+            highlighted = equalizerHighlighted,
+          )
+        }
         MoreHeaderAction(
-          Icons.RoundedFilled.Settings,
-          stringResource(R.string.ui_settings),
+          Icons.RoundedFilled.Tune,
+          stringResource(R.string.player_sheets_filters_title),
           showActionLabels,
-          onEnterSettingsPanel,
+          onEnterFiltersPanel,
+          enabled = filtersEnabled,
+          highlighted = filtersHighlighted,
         )
-      }
+        MoreHeaderAction(
+          Icons.RoundedFilled.Code,
+          if (selectedLuaScripts.isEmpty()) "Scripts" else "Scripts (${selectedLuaScripts.size})",
+          showActionLabels,
+          onEnterLuaScriptsPanel,
+          enabled = mpvConfStorageLocation.isNotBlank(),
+          highlighted = enableLuaScripts && selectedLuaScripts.isNotEmpty(),
+        )
+        if (onEnterSettingsPanel != null) {
+          MoreHeaderAction(
+            Icons.RoundedFilled.Settings,
+            stringResource(R.string.ui_settings),
+            showActionLabels,
+            onEnterSettingsPanel,
+          )
+        }
       }
     },
   ) {
@@ -201,88 +203,95 @@ fun MoreSheet(
         },
       )
     } else {
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      if (showStatistics) {
-        Text(
-          text = stringResource(R.string.player_sheets_stats_page_title),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-        ) {
-          items(9, key = { it }) { page ->
-            FilterChip(
-              shape = connectedShape(page, 9, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
-              label = {
-                Text(
-                  when (page) {
-                    0 -> stringResource(R.string.player_sheets_tracks_off)
-                    8 -> stringResource(R.string.player_sheets_stats_page_console)
-                    else -> stringResource(R.string.player_sheets_stats_page_chip, page)
-                  },
-                )
-              },
-              selected = statisticsPage == page,
-              border = playbackFilterChipBorder(statisticsPage == page),
-              onClick = {
-                // One coordinator owns the chips, the preference and mpv's stats.lua state; it
-                // closes the console itself and keeps the overlay from being blind-toggled.
-                PlaybackSession.setStatisticsPage(page)
-              },
-              colors = playbackChipColors(),
-            )
-          }
-        }
-      }
-
-      // Standard Anime4K needs legacy gpu or gpu-next with Vulkan.
-      if (anime4KUiState.isAvailable) {
-        Text(
-          text = stringResource(R.string.anime4k_mode_title),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        if (anime4KUiState.isHighResolution && !anime4KUiState.enableIn4k) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        if (showStatistics) {
           Text(
-            text =
-              androidx.compose.ui.res.stringResource(
-                app.gyrolet.mpvrx.R.string.ui_not_available_for_4k_8k_video,
-              ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(bottom = 4.dp),
+            text = stringResource(R.string.player_sheets_stats_page_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
+          LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
+          ) {
+            items(9, key = { it }) { page ->
+              FilterChip(
+                shape = connectedShape(page, 9, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
+                label = {
+                  Text(
+                    when (page) {
+                      0 -> stringResource(R.string.player_sheets_tracks_off)
+                      8 -> stringResource(R.string.player_sheets_stats_page_console)
+                      else -> stringResource(R.string.player_sheets_stats_page_chip, page)
+                    },
+                  )
+                },
+                selected = statisticsPage == page,
+                border = playbackFilterChipBorder(statisticsPage == page),
+                onClick = {
+                  // One coordinator owns the chips, the preference and mpv's stats.lua state; it
+                  // closes the console itself and keeps the overlay from being blind-toggled.
+                  PlaybackSession.setStatisticsPage(page)
+                },
+                colors = playbackChipColors(),
+              )
+            }
+          }
         }
 
-        LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
-        ) {
-          itemsIndexed(Anime4KManager.Mode.entries, key = { _, mode -> mode.name }) { index, mode ->
-            FilterChip(
-              shape = connectedShape(index, Anime4KManager.Mode.entries.size, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
-              label = { Text(stringResource(mode.titleRes)) },
-              selected = anime4KUiState.selectedMode == mode.name,
-              border = playbackFilterChipBorder(
-                selected = anime4KUiState.selectedMode == mode.name,
-                enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
-              ),
-              enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
-              colors = playbackChipColors(),
-              onClick = { onAnime4KModeSelected(mode) },
+        // Standard Anime4K needs legacy gpu or gpu-next with Vulkan.
+        if (anime4KUiState.isAvailable) {
+          Text(
+            text = stringResource(R.string.anime4k_mode_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+
+          if (anime4KUiState.isHighResolution && !anime4KUiState.enableIn4k) {
+            Text(
+              text =
+                androidx.compose.ui.res.stringResource(
+                  app.gyrolet.mpvrx.R.string.ui_not_available_for_4k_8k_video,
+                ),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.error,
+              modifier = Modifier.padding(bottom = 4.dp),
             )
+          }
+
+          LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
+          ) {
+            itemsIndexed(Anime4KManager.Mode.entries, key = { _, mode -> mode.name }) { index, mode ->
+              FilterChip(
+                shape =
+                  connectedShape(
+                    index,
+                    Anime4KManager.Mode.entries.size,
+                    ConnectedLayout.Horizontal,
+                    tokens = AppConnectedControlShapeTokens,
+                  ),
+                label = { Text(stringResource(mode.titleRes)) },
+                selected = anime4KUiState.selectedMode == mode.name,
+                border =
+                  playbackFilterChipBorder(
+                    selected = anime4KUiState.selectedMode == mode.name,
+                    enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
+                  ),
+                enabled = anime4KEnabled && (anime4KUiState.allowHighRes || mode == Anime4KManager.Mode.OFF),
+                colors = playbackChipColors(),
+                onClick = { onAnime4KModeSelected(mode) },
+              )
+            }
           }
         }
       }
-    }
     }
   }
 }
@@ -403,7 +412,10 @@ private fun MoreOverlayBody(
   }
 
   @Composable
-  fun optionsColumn(scrollable: Boolean, optionColumns: Int) {
+  fun optionsColumn(
+    scrollable: Boolean,
+    optionColumns: Int,
+  ) {
     Column(
       modifier =
         Modifier
@@ -562,12 +574,24 @@ fun SleepTimerSheet(
             shape = shape,
             selected = preset == null && endOfCurrentVideo,
             onClick = {
-              if (preset == null) onEndOfCurrentVideo() else {
+              if (preset == null) {
+                onEndOfCurrentVideo()
+              } else {
                 minutes = preset
                 startTimer(preset)
               }
             },
-            label = { Text(if (preset == null) stringResource(R.string.timer_end_of_video) else stringResource(R.string.generic_minutes_short, preset)) },
+            label = {
+              Text(
+                if (preset ==
+                  null
+                ) {
+                  stringResource(R.string.timer_end_of_video)
+                } else {
+                  stringResource(R.string.generic_minutes_short, preset)
+                },
+              )
+            },
           )
         }
       }

@@ -79,7 +79,10 @@ class SubtitleGenerationManager(
   private var automaticTrack: Pair<String, Int>? = null
 
   @Synchronized
-  internal fun stopStaleAutomatic(media: String?, track: Int) {
+  internal fun stopStaleAutomatic(
+    media: String?,
+    track: Int,
+  ) {
     val current = automaticTrack ?: return
     if (current.first != media || current.second != track) job?.cancel()
   }
@@ -118,7 +121,7 @@ class SubtitleGenerationManager(
     job = newJob
     inBackground =
       preferences.backgroundSubtitleGeneration.get() &&
-        SubtitleGenerationBackgroundService.start(context, request.mediaInput.source)
+      SubtitleGenerationBackgroundService.start(context, request.mediaInput.source)
     newJob.start()
     return true
   }
@@ -136,12 +139,21 @@ class SubtitleGenerationManager(
 
   private suspend fun run(request: SubtitleGenerationRequest) {
     try {
-      val journal = if (!request.english && request.engine == FullSubtitleEngine.TINY_ASR)
-        TranscriptJournal(request.output, request.videoDurationMs) else null
+      val journal =
+        if (!request.english && request.engine == FullSubtitleEngine.TINY_ASR) {
+          TranscriptJournal(request.output, request.videoDurationMs)
+        } else {
+          null
+        }
       val transcript = transcribe(request, journal)
       val text =
         if (request.english) {
-          _state.update { it.copy(progress = 0.95f, stage = context.getString(R.string.subtitle_generation_translating)) }
+          _state.update {
+            it.copy(
+              progress = 0.95f,
+              stage = context.getString(R.string.subtitle_generation_translating),
+            )
+          }
           aiService.translateSubtitle(transcript, "English", "srt").getOrThrow()
         } else {
           transcript
@@ -161,7 +173,10 @@ class SubtitleGenerationManager(
     }
   }
 
-  private suspend fun transcribe(request: SubtitleGenerationRequest, journal: TranscriptJournal?): String {
+  private suspend fun transcribe(
+    request: SubtitleGenerationRequest,
+    journal: TranscriptJournal?,
+  ): String {
     if (request.engine == FullSubtitleEngine.GEMINI) {
       return gemini.generateSubtitles(request.mediaInput, request.videoDurationMs) { fraction ->
         _state.update { it.copy(progress = fraction * 0.9f) }
@@ -185,12 +200,23 @@ class SubtitleGenerationManager(
       _state.update {
         val elapsedMs = android.os.SystemClock.elapsedRealtime() - startedAt
         val rate = (seconds - initialSeconds) * 1000.0 / elapsedMs.coerceAtLeast(1)
-        val estimate = if (rate > 0 && elapsedMs >= 2000) {
-          val remaining = ((request.videoDurationMs / 1000 - seconds).coerceAtLeast(0) / rate).toLong()
-          java.lang.String.format(java.util.Locale.getDefault(), " · %.1f× · ~%d:%02d", rate, remaining / 60, remaining % 60)
-        } else ""
-        it.copy(progress = fraction * (if (request.english) 0.9f else 1f),
-          stage = this.context.getString(R.string.tiny_processed, seconds) + estimate)
+        val estimate =
+          if (rate > 0 && elapsedMs >= 2000) {
+            val remaining = ((request.videoDurationMs / 1000 - seconds).coerceAtLeast(0) / rate).toLong()
+            java.lang.String.format(
+              java.util.Locale.getDefault(),
+              " · %.1f× · ~%d:%02d",
+              rate,
+              remaining / 60,
+              remaining % 60,
+            )
+          } else {
+            ""
+          }
+        it.copy(
+          progress = fraction * (if (request.english) 0.9f else 1f),
+          stage = this.context.getString(R.string.tiny_processed, seconds) + estimate,
+        )
       }
     }
   }

@@ -32,9 +32,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -95,6 +95,7 @@ import app.gyrolet.mpvrx.ui.browser.components.MiniPlayer
 import app.gyrolet.mpvrx.ui.browser.recentlyplayed.RecentlyPlayedScreen
 import app.gyrolet.mpvrx.ui.browser.rememberMiniPlayerShape
 import app.gyrolet.mpvrx.ui.browser.states.PlayStoreWelcomeDialog
+import app.gyrolet.mpvrx.ui.components.ClipboardLinkPromptHost
 import app.gyrolet.mpvrx.ui.player.InAppMusicPlayerSheet
 import app.gyrolet.mpvrx.ui.player.LocalInAppMusicSheet
 import app.gyrolet.mpvrx.ui.player.PlayerSheetDestination
@@ -105,9 +106,9 @@ import app.gyrolet.mpvrx.ui.player.inAppMusicSheetMiniSource
 import app.gyrolet.mpvrx.ui.player.playerSheetBackdrop
 import app.gyrolet.mpvrx.ui.player.playerSheetMiniPlacement
 import app.gyrolet.mpvrx.ui.player.rememberInAppMusicSheetState
+import app.gyrolet.mpvrx.ui.preferences.NetworkConfigurationPreferencesScreen
 import app.gyrolet.mpvrx.ui.remote.RemotePairingPrompt
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.utils.enableEdgeToEdgeCompat
 import app.gyrolet.mpvrx.ui.theme.AppWallpaperHost
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
@@ -121,15 +122,14 @@ import app.gyrolet.mpvrx.ui.update.UpdateViewModel
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.LocalRootBackStack
 import app.gyrolet.mpvrx.ui.utils.ScreenNavDisplay
+import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import app.gyrolet.mpvrx.utils.device.VulkanCapabilities
 import app.gyrolet.mpvrx.utils.device.appUiScaleOverrideConfiguration
+import app.gyrolet.mpvrx.utils.enableEdgeToEdgeCompat
 import app.gyrolet.mpvrx.utils.logging.Log
 import app.gyrolet.mpvrx.utils.permission.PermissionRecovery
-import app.gyrolet.mpvrx.ui.components.ClipboardLinkPromptHost
-import app.gyrolet.mpvrx.ui.preferences.NetworkConfigurationPreferencesScreen
-import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.utils.permission.PermissionUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -237,9 +237,10 @@ open class MainActivity : AppCompatActivity() {
       var deviceSupportsVulkan by remember { mutableStateOf<Boolean?>(null) }
       LaunchedEffect(showRendererBuildNotice) {
         if (showRendererBuildNotice && deviceSupportsVulkan == null) {
-          deviceSupportsVulkan = kotlinx.coroutines.withContext(Dispatchers.IO) {
-            VulkanCapabilities.isDeviceSupported(applicationContext)
-          }
+          deviceSupportsVulkan =
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+              VulkanCapabilities.isDeviceSupported(applicationContext)
+            }
         }
       }
 
@@ -549,7 +550,7 @@ open class MainActivity : AppCompatActivity() {
                   browserRootLeft =
                     it.positionInRoot().x
                 },
-            ) {
+          ) {
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
             val safeInsets =
@@ -597,7 +598,10 @@ open class MainActivity : AppCompatActivity() {
                 maxWidth - dockLeft - NavigationBarState.navbarWidth
               }
             val targetBesideStartSpacing = spacing + NavigationBarState.navbarWidth + spacing
-            val currentBesideStartSpacing = (navigationStart + NavigationBarState.navbarWidth + spacing).coerceAtLeast(spacing)
+            val currentBesideStartSpacing =
+              (navigationStart + NavigationBarState.navbarWidth + spacing).coerceAtLeast(
+                spacing,
+              )
             val besideSlideOffset =
               if (canPlaceBeside) {
                 (currentBesideStartSpacing - targetBesideStartSpacing).coerceAtLeast(0.dp)

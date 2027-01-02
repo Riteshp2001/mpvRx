@@ -136,7 +136,19 @@ fun MotionInterpolationSheet(
               shape = shape,
               selected = state.engine == engine,
               onClick = { preferences.motionEngine.set(engine) },
-              label = { Text(stringResource(if (index == 0) R.string.motion_engine_fongmi else R.string.motion_engine_upstream)) },
+              label = {
+                Text(
+                  stringResource(
+                    if (index ==
+                      0
+                    ) {
+                      R.string.motion_engine_fongmi
+                    } else {
+                      R.string.motion_engine_upstream
+                    },
+                  ),
+                )
+              },
             )
           }
         }
@@ -144,39 +156,44 @@ fun MotionInterpolationSheet(
         Divider()
 
         SectionLabel(stringResource(R.string.motion_target_title))
-        val tiles = listOf(
+        val tiles =
+          listOf(
             FpsTile(60, Icons.RoundedFilled.Fps60),
             FpsTile(30, Icons.RoundedFilled.Fps30),
             FpsTile(null, Icons.RoundedFilled.FpsAuto),
             FpsTile(24, Icons.RoundedFilled.Fps24),
           )
-        PlayerConnectedGrid(count = tiles.size, minCellWidth = 76.dp, modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium)) { index, shape ->
-            val tile = tiles[index]
-            val selected =
+        PlayerConnectedGrid(
+          count = tiles.size,
+          minCellWidth = 76.dp,
+          modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium),
+        ) { index, shape ->
+          val tile = tiles[index]
+          val selected =
+            if (tile.fps == null) {
+              config.mode == MotionTargetMode.AUTO
+            } else {
+              config.mode == MotionTargetMode.FIXED && config.targetFps == tile.fps
+            }
+          FpsTileButton(
+            icon = tile.icon,
+            label =
               if (tile.fps == null) {
-                config.mode == MotionTargetMode.AUTO
+                stringResource(R.string.motion_target_auto)
               } else {
-                config.mode == MotionTargetMode.FIXED && config.targetFps == tile.fps
-              }
-            FpsTileButton(
-              icon = tile.icon,
-              label =
-                if (tile.fps == null) {
-                  stringResource(R.string.motion_target_auto)
-                } else {
-                  stringResource(R.string.motion_fps_value, tile.fps)
-                },
-              selected = selected,
-              onClick = {
-                if (tile.fps == null) {
-                  controller.selectTarget(MotionTargetMode.AUTO)
-                } else {
-                  controller.selectTarget(MotionTargetMode.FIXED, tile.fps)
-                }
+                stringResource(R.string.motion_fps_value, tile.fps)
               },
-              shape = shape,
-              modifier = Modifier.fillMaxWidth().fillMaxHeight(),
-            )
+            selected = selected,
+            onClick = {
+              if (tile.fps == null) {
+                controller.selectTarget(MotionTargetMode.AUTO)
+              } else {
+                controller.selectTarget(MotionTargetMode.FIXED, tile.fps)
+              }
+            },
+            shape = shape,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+          )
         }
 
         Text(
@@ -262,8 +279,8 @@ private fun BarrierCard(
                 R.string.motion_use_gpu_next_vulkan
               } else {
                 R.string.motion_use_gpu_next
-              }
-            )
+              },
+            ),
           )
         }
       }

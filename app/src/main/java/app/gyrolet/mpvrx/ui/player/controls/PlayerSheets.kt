@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.collectAsState as composeCollectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +45,6 @@ import app.gyrolet.mpvrx.presentation.components.PlaybackSlide
 import app.gyrolet.mpvrx.presentation.crash.UiDiagnostics
 import app.gyrolet.mpvrx.repository.subtitle.OnlineSubtitleSearchMode
 import app.gyrolet.mpvrx.ui.browser.dialogs.subtitlePickerExtensions
-import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.mediainfo.PlaybackMediaInfoSheet
 import app.gyrolet.mpvrx.ui.player.Decoder
 import app.gyrolet.mpvrx.ui.player.MediaCodecEmbed
@@ -82,14 +80,16 @@ import app.gyrolet.mpvrx.ui.tv.TvDocumentUris
 import app.gyrolet.mpvrx.ui.tv.TvPickerActivity
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import dev.vivvvek.seeker.Segment
-import java.io.File
-import java.io.IOException
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+import java.io.File
+import java.io.IOException
+import androidx.compose.runtime.collectAsState as composeCollectAsState
+import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
 @Composable
 fun PlayerSheets(
@@ -143,8 +143,11 @@ fun PlayerSheets(
       // The overlay has no anchors, so give it a dedicated upward entrance.
       val enter =
         if (targetState == Sheets.Playlist && viewModel.playlistOpenedBySwipe) {
-          if (slideFromEnd) AppMotion.Sheet.playlistSwipe(reducedMotion)
-          else androidx.compose.animation.EnterTransition.None
+          if (slideFromEnd) {
+            AppMotion.Sheet.playlistSwipe(reducedMotion)
+          } else {
+            androidx.compose.animation.EnterTransition.None
+          }
         } else {
           AppMotion.Sheet.enter(slideFromEnd, reducedMotion)
         }
@@ -226,8 +229,13 @@ private fun PlayerSheetContent(
   val isTelevision = DeviceFormFactor.isTelevision(context)
   val networkSource =
     if (sheetShown == Sheets.AudioTracks || sheetShown == Sheets.SubtitleTracks) {
-      PlaybackSession.queue.composeCollectAsState().value.currentItem?.networkSource
-    } else null
+      PlaybackSession.queue
+        .composeCollectAsState()
+        .value.currentItem
+        ?.networkSource
+    } else {
+      null
+    }
   val advancedPreferences = koinInject<AdvancedPreferences>()
   val storedConfigOverrides by advancedPreferences.mpvConfOverrides.collectAsState()
   val configOwnedOptions =
@@ -350,7 +358,10 @@ private fun PlayerSheetContent(
 
       SubtitlesSheet(
         showGeneration = master,
-        captionPanel = { close -> app.gyrolet.mpvrx.ui.player.OfflinePanel(viewModel, false, close) },
+        captionPanel = { close ->
+          app.gyrolet.mpvrx.ui.player
+            .OfflinePanel(viewModel, false, close)
+        },
         captionRunning = isRealtimeSubsActive || offlineProgress != null,
         tracks = subtitles.toImmutableList(),
         onToggleSubtitle = { id ->
@@ -655,8 +666,9 @@ private fun PlayerSheetContent(
         onEnterEqualizerSheet = { onShowSheet(Sheets.Equalizer) },
         anime4KUiState = anime4KUiState,
         onAnime4KModeSelected = viewModel::selectAnime4KMode,
-        filtersEnabled = !MediaCodecEmbed.isActiveForControls() &&
-          MpvConfigOverride.VIDEO_FILTERS.optionNames.any { it !in configOwnedOptions },
+        filtersEnabled =
+          !MediaCodecEmbed.isActiveForControls() &&
+            MpvConfigOverride.VIDEO_FILTERS.optionNames.any { it !in configOwnedOptions },
         equalizerEnabled = "af" !in configOwnedOptions,
         anime4KEnabled = MpvConfigControlledFeatures.ANIME4K.none(configOwnedOptions::contains),
         showStatistics = statisticsAvailable,
@@ -812,7 +824,10 @@ private fun PlayerSheetContent(
             playlist = playlistImmutable,
             onDismissRequest = onDismissRequest,
             onItemClick = { item ->
-              if (PlaybackSession.queue.value.items.getOrNull(item.index)?.queueEntryId == item.queueEntryId) {
+              if (PlaybackSession.queue.value.items
+                  .getOrNull(item.index)
+                  ?.queueEntryId == item.queueEntryId
+              ) {
                 viewModel.playPlaylistItem(item.index)
               } else {
                 viewModel.refreshPlaylistItems()

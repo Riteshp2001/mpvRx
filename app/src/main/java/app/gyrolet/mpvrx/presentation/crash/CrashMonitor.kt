@@ -352,8 +352,8 @@ internal object CrashMonitor {
           buffer.toByteArray()
         } ?: return@runCatching null
       if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
-        NativeTombstoneSummary.parse(bytes) ?:
-          ("Native crash details (readable text from the tombstone):\n" + readableText(bytes))
+        NativeTombstoneSummary.parse(bytes)
+          ?: ("Native crash details (readable text from the tombstone):\n" + readableText(bytes))
       } else {
         bytes.toString(Charsets.UTF_8)
       }

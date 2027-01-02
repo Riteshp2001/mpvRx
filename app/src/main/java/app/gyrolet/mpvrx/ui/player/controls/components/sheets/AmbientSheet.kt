@@ -341,7 +341,13 @@ fun AmbientSheet(
             SegmentedButton(
               selected = ambientStyle == style,
               onClick = { viewModel.setAmbientStyle(style) },
-              shape = connectedShape(index, AmbientStyle.entries.size, ConnectedLayout.Horizontal, tokens = AppConnectedControlShapeTokens),
+              shape =
+                connectedShape(
+                  index,
+                  AmbientStyle.entries.size,
+                  ConnectedLayout.Horizontal,
+                  tokens = AppConnectedControlShapeTokens,
+                ),
               colors = playbackSegmentColors(),
             ) {
               Text(text = stringResource(style.titleRes))

@@ -332,7 +332,13 @@ fun JellyfinHeroBanner(
         if (isTelevision) {
           FilledTonalIconButton(
             modifier = Modifier.size(40.dp).tvFocusHighlight(CircleShape),
-            onClick = { scope.launch { carouselState.animateScrollToItem((currentItem - 1 + items.size) % items.size) } },
+            onClick = {
+              scope.launch {
+                carouselState.animateScrollToItem(
+                  (currentItem - 1 + items.size) % items.size,
+                )
+              }
+            },
           ) {
             Icon(
               if (isRtl) Icons.RoundedFilled.ChevronRight else Icons.RoundedFilled.ChevronLeft,
@@ -710,8 +716,12 @@ private fun CarouselItemScope.JellyfinHeroSlide(
               Modifier
                 .weight(1f)
                 .heightIn(min = 52.dp)
-                .appPressFeedback(playInteractionSource, enabled = isCurrent, pressedScale = 0.96f, reduceMotion = reduceMotion)
-                .tvFocusHighlight(CircleShape),
+                .appPressFeedback(
+                  playInteractionSource,
+                  enabled = isCurrent,
+                  pressedScale = 0.96f,
+                  reduceMotion = reduceMotion,
+                ).tvFocusHighlight(CircleShape),
             shape = CircleShape,
             colors =
               ButtonDefaults.buttonColors(
@@ -757,8 +767,12 @@ private fun CarouselItemScope.JellyfinHeroSlide(
               modifier =
                 Modifier
                   .size(52.dp)
-                  .appPressFeedback(detailsInteractionSource, enabled = isCurrent, pressedScale = 0.94f, reduceMotion = reduceMotion)
-                  .tvFocusHighlight(detailsButtonShape),
+                  .appPressFeedback(
+                    detailsInteractionSource,
+                    enabled = isCurrent,
+                    pressedScale = 0.94f,
+                    reduceMotion = reduceMotion,
+                  ).tvFocusHighlight(detailsButtonShape),
               shape = detailsButtonShape,
               colors =
                 IconButtonDefaults.filledTonalIconButtonColors(
@@ -805,8 +819,12 @@ private fun CarouselItemScope.JellyfinHeroSlide(
               modifier =
                 Modifier
                   .size(52.dp)
-                  .appPressFeedback(trailerInteractionSource, enabled = isCurrent, pressedScale = 0.94f, reduceMotion = reduceMotion)
-                  .tvFocusHighlight(trailerButtonShape),
+                  .appPressFeedback(
+                    trailerInteractionSource,
+                    enabled = isCurrent,
+                    pressedScale = 0.94f,
+                    reduceMotion = reduceMotion,
+                  ).tvFocusHighlight(trailerButtonShape),
               colors =
                 IconButtonDefaults.filledTonalIconButtonColors(
                   containerColor = actionContainerColor,
@@ -826,15 +844,21 @@ private fun CarouselItemScope.JellyfinHeroSlide(
   }
 }
 
-private fun visibleDotCount(pageCount: Int, requestedDots: Int): Int =
+private fun visibleDotCount(
+  pageCount: Int,
+  requestedDots: Int,
+): Int =
   when {
     requestedDots >= pageCount -> pageCount
     requestedDots % 2 == 0 -> requestedDots - 1
     else -> requestedDots
   }
 
-private fun dotWindowStart(pageFraction: Float, pageCount: Int, visibleDots: Int): Float =
-  (pageFraction - visibleDots / 2).coerceIn(0f, (pageCount - visibleDots).toFloat())
+private fun dotWindowStart(
+  pageFraction: Float,
+  pageCount: Int,
+  visibleDots: Int,
+): Float = (pageFraction - visibleDots / 2).coerceIn(0f, (pageCount - visibleDots).toFloat())
 
 private fun dotScale(
   index: Int,
@@ -878,11 +902,12 @@ private fun SlidingWormDotsIndicator(
 ) {
   if (pageCount <= 1) return
 
-  val fractionState = animateFloatAsState(
-    targetValue = selectedItem.coerceIn(0, pageCount - 1).toFloat(),
-    animationSpec = if (reduceMotion) AppMotion.ReducedAlpha else AppMotion.Spatial.ExpressiveFast,
-    label = "jellyfin_carousel_indicator",
-  )
+  val fractionState =
+    animateFloatAsState(
+      targetValue = selectedItem.coerceIn(0, pageCount - 1).toFloat(),
+      animationSpec = if (reduceMotion) AppMotion.ReducedAlpha else AppMotion.Spatial.ExpressiveFast,
+      label = "jellyfin_carousel_indicator",
+    )
 
   val activeColor = MaterialTheme.colorScheme.primary
   val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
@@ -895,8 +920,7 @@ private fun SlidingWormDotsIndicator(
         .size(
           width = dotWidth * dots + extraWidth + spacing * (dots - 1),
           height = activeDotHeight,
-        )
-        .drawWithCache {
+        ).drawWithCache {
           val dotWPx = dotWidth.toPx()
           val dotHPx = dotHeight.toPx()
           val activeHPx = activeDotHeight.toPx()

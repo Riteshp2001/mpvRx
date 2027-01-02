@@ -74,9 +74,8 @@ class DecoderPreferences(
   internal val dolbyVisionPolicy =
     preferenceStore.getEnum("dolby_vision_policy", initialDolbyVisionPolicy)
 
-  internal fun dolbyVisionOptions(
-    policy: DolbyVisionOutputPolicy = dolbyVisionPolicy.get(),
-  ): DolbyVisionOptions = policy.options
+  internal fun dolbyVisionOptions(policy: DolbyVisionOutputPolicy = dolbyVisionPolicy.get()): DolbyVisionOptions =
+    policy.options
 
   /** Boost SDR content into the HDR range when using the Linear HDR pipeline. */
   val boostSdrToHdr = preferenceStore.getBoolean("boost_sdr_to_hdr", true)

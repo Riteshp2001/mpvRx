@@ -126,7 +126,10 @@ interface MpvShaderRuntime {
  * Only remove bundled paths (including old versions under the bundled config directory), not a
  * similarly named shader elsewhere or other Anime4K/Ambient/user programs in the same list.
  */
-internal fun clearActiveHdrToysShaders(runtime: MpvShaderRuntime, shaderRoot: String) {
+internal fun clearActiveHdrToysShaders(
+  runtime: MpvShaderRuntime,
+  shaderRoot: String,
+) {
   val active =
     (runtime.getPropertyString("glsl-shaders") ?: runtime.getPropertyString("options/glsl-shaders"))
       ?.takeIf { it.isNotBlank() } ?: return

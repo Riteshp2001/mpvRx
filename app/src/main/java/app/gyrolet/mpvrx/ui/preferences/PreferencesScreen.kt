@@ -9,9 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
-import androidx.compose.runtime.Immutable
-import app.gyrolet.mpvrx.ui.theme.AppShapeScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +39,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +55,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -79,6 +78,7 @@ import app.gyrolet.mpvrx.ui.remote.RemoteControlScreen
 import app.gyrolet.mpvrx.ui.securefolder.SecureFolderSettingsScreen
 import app.gyrolet.mpvrx.ui.sync.DeviceSyncScreen
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.LocalEmphasizedTypography
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
@@ -452,7 +452,10 @@ object PreferencesScreen : ScrollableSettingsScreen {
           listOf(
             SettingsDestination(
               title = stringResource(R.string.pref_section_ai_title),
-              summary = stringResource(if (app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD) R.string.tiny_offline_subtitles_lyrics else R.string.pref_section_ai_summary),
+              summary =
+                stringResource(
+                  if (app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD) R.string.tiny_offline_subtitles_lyrics else R.string.pref_section_ai_summary,
+                ),
               icon = Icons.RoundedFilled.AutoAwesome,
               screen = AiIntegrationScreen,
             ),

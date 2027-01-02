@@ -59,7 +59,6 @@ enum class ThemeColorRole(
   TertiaryFixedDim("tertiary_fixed_dim"),
   OnTertiaryFixed("on_tertiary_fixed"),
   OnTertiaryFixedVariant("on_tertiary_fixed_variant"),
-  ;
 }
 
 internal fun ColorScheme.withOverrides(overrides: Map<ThemeColorRole, Color>): ColorScheme =
@@ -179,6 +178,7 @@ internal fun parseUnrecognizedOverrides(serialized: String): List<String> =
 internal fun serializePaletteOverrides(
   overrides: Map<ThemeColorRole, Color>,
   unrecognized: List<String>,
-): String = (listOf(serializeOverrides(overrides)) + unrecognized)
-  .filter(String::isNotEmpty)
-  .joinToString(";")
+): String =
+  (listOf(serializeOverrides(overrides)) + unrecognized)
+    .filter(String::isNotEmpty)
+    .joinToString(";")

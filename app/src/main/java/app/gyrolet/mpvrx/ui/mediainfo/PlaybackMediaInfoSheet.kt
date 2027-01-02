@@ -250,7 +250,8 @@ private fun PlaybackSession.PropertyReader.playbackDetails(
                 ?.toString()
                 .orEmpty(),
             channelLayout =
-              track.channelLayoutLabel(if (selected) decodedAudio["channels"]?.asString() else null)
+              track
+                .channelLayoutLabel(if (selected) decodedAudio["channels"]?.asString() else null)
                 .orEmpty(),
             samplingRate = track.demuxSampleRate?.let { "$it Hz" }.orEmpty(),
             bitRate = track.effectiveBitrate.bitRateLabel(),

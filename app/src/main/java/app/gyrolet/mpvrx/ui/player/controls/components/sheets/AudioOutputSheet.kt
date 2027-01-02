@@ -139,7 +139,12 @@ internal fun AudioOutputSheet(
       } else {
         Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
           routes.forEachIndexed { index, device ->
-            Surface(shape = connectedShape(index, routes.size, ConnectedLayout.Vertical), color = playerSheetSelectionColor(true), border = playerSheetBorder(true), contentColor = trackInk(true)) {
+            Surface(
+              shape = connectedShape(index, routes.size, ConnectedLayout.Vertical),
+              color = playerSheetSelectionColor(true),
+              border = playerSheetBorder(true),
+              contentColor = trackInk(true),
+            ) {
               OutputRow(
                 title = device.label(),
                 subtitle = stringResource(R.string.audio_output_current_device),

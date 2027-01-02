@@ -164,7 +164,12 @@ internal object SmbShareDiscovery {
     transact: (ByteArray, ByteArray) -> Int,
     read: (ByteArray) -> Int,
   ): List<ShareEntry> {
-    val normalizedHost = serverHost.trim().removePrefix("[").removeSuffix("]").trimStart('\\')
+    val normalizedHost =
+      serverHost
+        .trim()
+        .removePrefix("[")
+        .removeSuffix("]")
+        .trimStart('\\')
     if (normalizedHost.isEmpty()) throw originalError
     val serverName = "\\\\$normalizedHost"
     var nextCallId = 100
@@ -386,7 +391,14 @@ internal object SmbShareDiscovery {
       for (i in 0 until actualCount) {
         chars[i] = (buf.short.toInt() and 0xFFFF).toChar()
       }
-      val lengthWithoutNull = if (actualCount > 0 && chars[actualCount - 1] == '\u0000') actualCount - 1 else actualCount
+      val lengthWithoutNull =
+        if (actualCount > 0 &&
+          chars[actualCount - 1] == '\u0000'
+        ) {
+          actualCount - 1
+        } else {
+          actualCount
+        }
       return String(chars, 0, lengthWithoutNull)
     }
 

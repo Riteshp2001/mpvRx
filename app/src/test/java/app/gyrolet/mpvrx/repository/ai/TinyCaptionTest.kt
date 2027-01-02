@@ -22,11 +22,12 @@ class TinyCaptionTest {
   fun punctuationAndSilencePreserveBothFormats() {
     val srt = TimedText(false)
     val lrc = TimedText(true)
-    val pieces = """
+    val pieces =
+      """
       []
       [{"text":"Good","start":0.12,"end":0.3},{"text":"morning","start":0.31,"end":0.82},
       {"text":"!","join":true,"start":0.82,"end":0.84},{"text":"Later","start":2.13,"end":2.6}]
-    """.trimIndent().replace(",\n", ",")
+      """.trimIndent().replace(",\n", ",")
     parseTinyCaptions(pieces) { start, end, text ->
       for (out in listOf(srt, lrc)) out.append("$start\t$end\t$text", 360000L, 250L)
     }
@@ -40,10 +41,20 @@ class TinyCaptionTest {
   @Test
   fun afterSeekWindowsUseMediaTimeAndDoNotStack() {
     val timeline = RealtimeSubtitleTimeline()
-    val first = timeline.absoluteCandidates(600000, 5000, listOf(SpeechSegment(startMs = 3900, endMs = 5400, text = "first")))
+    val first =
+      timeline.absoluteCandidates(
+        600000,
+        5000,
+        listOf(SpeechSegment(startMs = 3900, endMs = 5400, text = "first")),
+      )
     assertEquals(605000L, first.single().endMs)
     timeline.merge(first)
-    val second = timeline.absoluteCandidates(604000, 5000, listOf(SpeechSegment(startMs = 600, endMs = 2200, text = "second")))
+    val second =
+      timeline.absoluteCandidates(
+        604000,
+        5000,
+        listOf(SpeechSegment(startMs = 600, endMs = 2200, text = "second")),
+      )
     val merged = timeline.merge(second)
     assertEquals(listOf(603900L, 604600L), merged.map { it.startMs })
     assertEquals(listOf(604600L, 606200L), merged.map { it.endMs })

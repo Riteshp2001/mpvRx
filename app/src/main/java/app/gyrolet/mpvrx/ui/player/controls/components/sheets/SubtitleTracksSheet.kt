@@ -111,9 +111,18 @@ fun SubtitlesSheet(
   modifier: Modifier = Modifier,
 ) {
   val initialFocusRequester = rememberTvInitialFocusRequester()
-  val languages = remember(tracks) {
-    tracks.mapNotNull { it.effectiveLang?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty) }.distinct().sorted()
-  }
+  val languages =
+    remember(tracks) {
+      tracks
+        .mapNotNull {
+          it.effectiveLang
+            ?.trim()
+            ?.lowercase(
+              Locale.ROOT,
+            )?.takeIf(String::isNotEmpty)
+        }.distinct()
+        .sorted()
+    }
   var filter by remember(languages) { mutableStateOf<String?>(null) }
   val items =
     remember(tracks, filter) {
@@ -307,7 +316,7 @@ fun SubtitlesSheet(
                 Modifier
                   .fillMaxWidth()
                   .clickable {
-                      showLanguagePicker?.let { track -> onTranslateSubtitle(track, lang) }
+                    showLanguagePicker?.let { track -> onTranslateSubtitle(track, lang) }
                     showLanguagePicker = null
                     langSearch = ""
                   }.padding(MaterialTheme.spacing.medium),
@@ -328,10 +337,17 @@ fun SubtitlesSheet(
     }
   }
 
-  var showCaptions by remember(showGeneration) { androidx.compose.runtime.mutableStateOf(showGeneration && captionRunning) }
+  var showCaptions by remember(showGeneration) {
+    androidx.compose.runtime.mutableStateOf(showGeneration && captionRunning)
+  }
   TrackSheet(
     onDismissRequest = onDismissRequest,
-    detail = if (showCaptions) {{ captionPanel { showCaptions = false } }} else null,
+    detail =
+      if (showCaptions) {
+        { captionPanel { showCaptions = false } }
+      } else {
+        null
+      },
     title = stringResource(R.string.btn_label_subtitles),
     modifier = modifier,
     adjustmentsFirst = true,
@@ -341,21 +357,28 @@ fun SubtitlesSheet(
       itemsIndexed(listOf<String?>(null) + languages, key = { _, code -> "lang:" + code.orEmpty() }) { index, code ->
         val shape = connectedShape(index, languages.size + 1, layout)
         val active = code == filter
-        val label = if (code == null) stringResource(R.string.track_all_languages) else {
-          remember(code, Locale.getDefault()) {
-            Locale.forLanguageTag(code).displayLanguage.takeIf { it.isNotBlank() } ?: code
+        val label =
+          if (code == null) {
+            stringResource(R.string.track_all_languages)
+          } else {
+            remember(code, Locale.getDefault()) {
+              Locale.forLanguageTag(code).displayLanguage.takeIf { it.isNotBlank() } ?: code
+            }
           }
-        }
         Text(
           text = label,
           color = trackInk(active),
           style = MaterialTheme.typography.titleMedium,
-          modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
-            .tvFocusHighlight(shape).clip(shape)
-            .background(trackSurface(active))
-            .playerSheetOutline(shape, active)
-            .selectable(selected = active, role = Role.RadioButton) { filter = code }
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .padding(vertical = 2.dp)
+              .tvFocusHighlight(shape)
+              .clip(shape)
+              .background(trackSurface(active))
+              .playerSheetOutline(shape, active)
+              .selectable(selected = active, role = Role.RadioButton) { filter = code }
+              .padding(horizontal = 12.dp, vertical = 12.dp),
         )
       }
     },
@@ -455,7 +478,10 @@ fun SubtitlesSheet(
     },
     adjustments = {
       item(key = "subtitle_actions") {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+        Column(
+          Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+          verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+        ) {
           val actionCount = if (showGeneration) 4 else 3
           PlaybackActionRow(
             Icons.RoundedFilled.Search,
@@ -463,14 +489,21 @@ fun SubtitlesSheet(
             onOpenOnlineSearch,
             shape = connectedShape(0, actionCount, ConnectedLayout.Vertical),
           )
-          PlaybackActionRow(Icons.RoundedFilled.Add, stringResource(R.string.player_sheets_add_ext_sub), onAddSubtitle, shape = connectedShape(1, actionCount, ConnectedLayout.Vertical))
-          if (showGeneration) PlaybackActionRow(
-            Icons.RoundedFilled.Subtitles,
-            stringResource(R.string.tiny_captions),
-            { showCaptions = !showCaptions },
-            highlighted = showCaptions,
-            shape = connectedShape(2, actionCount, ConnectedLayout.Vertical),
+          PlaybackActionRow(
+            Icons.RoundedFilled.Add,
+            stringResource(R.string.player_sheets_add_ext_sub),
+            onAddSubtitle,
+            shape = connectedShape(1, actionCount, ConnectedLayout.Vertical),
           )
+          if (showGeneration) {
+            PlaybackActionRow(
+              Icons.RoundedFilled.Subtitles,
+              stringResource(R.string.tiny_captions),
+              { showCaptions = !showCaptions },
+              highlighted = showCaptions,
+              shape = connectedShape(2, actionCount, ConnectedLayout.Vertical),
+            )
+          }
           PlaybackActionRow(
             Icons.RoundedFilled.Palette,
             stringResource(R.string.player_sheets_subtitles_settings_title),
@@ -516,7 +549,6 @@ fun SubtitlesSheet(
           }
         }
       }
-
     },
   )
 }
@@ -576,7 +608,8 @@ fun SubtitleTrackRow(
           Modifier
             .weight(1f)
             .then(if (isExternal) toggleModifier else Modifier)
-            .heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {

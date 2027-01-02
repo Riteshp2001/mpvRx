@@ -46,6 +46,7 @@ import app.gyrolet.mpvrx.ui.player.PlayerOrientation
 import app.gyrolet.mpvrx.ui.player.ResumePlaybackMode
 import app.gyrolet.mpvrx.ui.player.controls.TV_SEEK_DURATION_RANGE
 import app.gyrolet.mpvrx.ui.player.screenshot.ScreenshotFormat
+import app.gyrolet.mpvrx.ui.preferences.components.PreferenceAction
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
@@ -62,7 +63,6 @@ import app.gyrolet.mpvrx.ui.preferences.components.AppListPreference as ListPref
 import app.gyrolet.mpvrx.ui.preferences.components.AppPreference as Preference
 import app.gyrolet.mpvrx.ui.preferences.components.AppSliderPreference as SliderPreference
 import app.gyrolet.mpvrx.ui.preferences.components.AppTextFieldPreference as TextFieldPreference
-import app.gyrolet.mpvrx.ui.preferences.components.PreferenceAction
 
 @Serializable
 object PlayerPreferencesScreen : ScrollableSettingsScreen {

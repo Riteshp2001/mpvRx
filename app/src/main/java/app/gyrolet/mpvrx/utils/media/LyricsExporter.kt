@@ -22,7 +22,10 @@ object LyricsExporter {
     val hasRealWords =
       lyrics.synced.orEmpty().any { line ->
         line.words.orEmpty().any { !it.estimated && it.word.isNotBlank() } ||
-          line.background?.words.orEmpty().any { !it.estimated && it.word.isNotBlank() }
+          line.background
+            ?.words
+            .orEmpty()
+            .any { !it.estimated && it.word.isNotBlank() }
       }
     return if (hasRealWords) "ttml" else "lrc"
   }
@@ -86,12 +89,18 @@ object LyricsExporter {
             val bgWords = bg.words.orEmpty().filter { it.word.isNotBlank() }
             if (bgWords.isNotEmpty()) {
               append(""" <span ttm:role="x-bg">""")
-              appendWordsAsSpans(bgWords, bg.endTime ?: line.endTime ?: (bgWords.last().time + 600), wrapBrackets = true)
+              appendWordsAsSpans(
+                bgWords,
+                bg.endTime ?: line.endTime ?: (bgWords.last().time + 600),
+                wrapBrackets = true,
+              )
               append("</span>")
             } else if (bg.line.isNotBlank()) {
               val bgBegin = formatTtmlTime(bg.time)
               val bgEnd = formatTtmlTime(bg.endTime ?: line.endTime ?: (bg.time + 1_500))
-              append(""" <span ttm:role="x-bg"><span begin="$bgBegin" end="$bgEnd">(${escapeXml(bg.line)})</span></span>""")
+              append(
+                """ <span ttm:role="x-bg"><span begin="$bgBegin" end="$bgEnd">(${escapeXml(bg.line)})</span></span>""",
+              )
             }
           }
           line.translation?.takeIf { it.isNotBlank() }?.let { trans ->
@@ -162,8 +171,9 @@ object LyricsExporter {
     withContext(Dispatchers.IO) {
       runCatching {
         val rawPath = mediaPath?.takeIf { it.isNotBlank() } ?: error("No local audio file path")
-        val localPath = resolveLocalPath(context, rawPath)
-          ?: error("Only local audio files support saving sidecar lyrics")
+        val localPath =
+          resolveLocalPath(context, rawPath)
+            ?: error("Only local audio files support saving sidecar lyrics")
         val audioFile = File(localPath)
         val parentDir = audioFile.parentFile ?: error("Song folder not accessible")
         val ext = preferredExtension(lyrics)

@@ -164,7 +164,9 @@ object DownloadsScreen : BottomOverlayAwareScreen {
             search.isEmpty() ||
               it.displayTitle.contains(search, true) ||
               it.entity.fileName.contains(search, true) ||
-              it.entity.jellyfinSeriesName.orEmpty().contains(search, true)
+              it.entity.jellyfinSeriesName
+                .orEmpty()
+                .contains(search, true)
           )
       }
     val matchingYtdlp =

@@ -132,7 +132,11 @@ data class WallpaperEditorScreen(
       minOf(screenConfig.screenWidthDp, screenConfig.screenHeightDp).toFloat() /
         maxOf(screenConfig.screenWidthDp, screenConfig.screenHeightDp).toFloat()
     BackHandler(enabled = isSaving) { }
-    val isEditingCurrent = remember(sourceUri) { sourceUri.isBlank() || sourceUri == preferences.customWallpaperUri.get() }
+    val isEditingCurrent =
+      remember(sourceUri) {
+        sourceUri.isBlank() ||
+          sourceUri == preferences.customWallpaperUri.get()
+      }
     var zoom by rememberSaveable(sourceUri) {
       mutableStateOf(if (isEditingCurrent) preferences.customWallpaperZoom.get() else 1f)
     }

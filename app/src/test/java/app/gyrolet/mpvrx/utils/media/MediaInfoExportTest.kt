@@ -81,6 +81,9 @@ class MediaInfoExportTest {
     val a = export("a|5|0|0|98304|ttf|666f6e742e747466")
     val b = export("a|6|0|0|98304|ttf|666f6e742e747466")
     assertNull(MediaInfoExportPolicy.matchAttachmentExport(listOf(a, b), listOf("font.ttf"), 0, "font.ttf"))
-    assertEquals(b, MediaInfoExportPolicy.matchAttachmentExport(listOf(a, b), listOf("font.ttf", "font.ttf"), 1, "font.ttf"))
+    assertEquals(
+      b,
+      MediaInfoExportPolicy.matchAttachmentExport(listOf(a, b), listOf("font.ttf", "font.ttf"), 1, "font.ttf"),
+    )
   }
 }

@@ -515,12 +515,15 @@ fun PlaylistSheet(
                       dragStartIndex != dragEndIndex
                     ) {
                       val desiredOrder = displayPlaylist.map { it.queueEntryId }
-                      val originalOrder = desiredOrder.toMutableList().apply {
-                        add(dragStartIndex, removeAt(dragEndIndex))
-                      }
+                      val originalOrder =
+                        desiredOrder.toMutableList().apply {
+                          add(dragStartIndex, removeAt(dragEndIndex))
+                        }
                       // A script can remove rows while the drag preview is frozen. Do not
                       // apply old positional indexes to the changed native app queue.
-                      if (PlaybackSession.queue.value.items.map { it.queueEntryId } == originalOrder) {
+                      if (PlaybackSession.queue.value.items
+                          .map { it.queueEntryId } == originalOrder
+                      ) {
                         pendingOrder = desiredOrder
                         onReorder.invoke(dragStartIndex, dragEndIndex)
                       } else {
@@ -545,7 +548,10 @@ fun PlaylistSheet(
                   displayPosition = index,
                   shape = rowShape,
                   onRemove = {
-                    if (PlaybackSession.queue.value.items.getOrNull(index)?.queueEntryId == item.queueEntryId) {
+                    if (PlaybackSession.queue.value.items
+                        .getOrNull(index)
+                        ?.queueEntryId == item.queueEntryId
+                    ) {
                       onRemove?.invoke(index)
                     }
                   },
@@ -571,7 +577,10 @@ fun PlaylistSheet(
                 displayPosition = index,
                 shape = rowShape,
                 onRemove = {
-                  if (PlaybackSession.queue.value.items.getOrNull(index)?.queueEntryId == item.queueEntryId) {
+                  if (PlaybackSession.queue.value.items
+                      .getOrNull(index)
+                      ?.queueEntryId == item.queueEntryId
+                  ) {
                     onRemove?.invoke(index)
                   }
                 },
@@ -746,38 +755,44 @@ fun PlaylistTrackListItem(
       // masking its actual outline so translucent rows don't pick up a solid tint.
       // Limiting it to the exposed side also keeps the opposite inset unchanged.
       Box(
-        modifier = Modifier.matchParentSize().drawWithContent {
-          val rowWidth = (size.width - 2f * rowHorizontalInsetPx).coerceAtLeast(0f)
-          val rowLeft = rowHorizontalInsetPx + swipeOffset
-          val rowMiddle = (rowLeft + rowWidth / 2f).coerceIn(0f, size.width)
-          val rowPath = Path().apply {
-            addOutline(shape.createOutline(Size(rowWidth, size.height), layoutDirection, this@drawWithContent))
-            translate(Offset(rowLeft, 0f))
-          }
-          clipRect(
-            left = if (swipeOffset < 0f) rowMiddle else 0f,
-            right = if (swipeOffset > 0f) rowMiddle else size.width,
-          ) {
-            clipPath(rowPath, ClipOp.Difference) { this@drawWithContent.drawContent() }
-          }
-        }.background(MaterialTheme.colorScheme.primaryContainer, shape),
+        modifier =
+          Modifier
+            .matchParentSize()
+            .drawWithContent {
+              val rowWidth = (size.width - 2f * rowHorizontalInsetPx).coerceAtLeast(0f)
+              val rowLeft = rowHorizontalInsetPx + swipeOffset
+              val rowMiddle = (rowLeft + rowWidth / 2f).coerceIn(0f, size.width)
+              val rowPath =
+                Path().apply {
+                  addOutline(shape.createOutline(Size(rowWidth, size.height), layoutDirection, this@drawWithContent))
+                  translate(Offset(rowLeft, 0f))
+                }
+              clipRect(
+                left = if (swipeOffset < 0f) rowMiddle else 0f,
+                right = if (swipeOffset > 0f) rowMiddle else size.width,
+              ) {
+                clipPath(rowPath, ClipOp.Difference) { this@drawWithContent.drawContent() }
+              }
+            }.background(MaterialTheme.colorScheme.primaryContainer, shape),
       ) {
         Box(
-          modifier = Modifier
-            .align(if (swipeOffset > 0f) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-            .absolutePadding(
-              left = if (swipeOffset > 0f) rowHorizontalInset else 0.dp,
-              right = if (swipeOffset < 0f) rowHorizontalInset else 0.dp,
-            ).width(with(density) { abs(swipeOffset).toDp() }),
+          modifier =
+            Modifier
+              .align(if (swipeOffset > 0f) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+              .absolutePadding(
+                left = if (swipeOffset > 0f) rowHorizontalInset else 0.dp,
+                right = if (swipeOffset < 0f) rowHorizontalInset else 0.dp,
+              ).width(with(density) { abs(swipeOffset).toDp() }),
           contentAlignment = Alignment.Center,
         ) {
           Icon(
             Icons.RoundedFilled.Delete,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(24.dp).graphicsLayer {
-              alpha = (abs(swipeOffset) / swipeThresholdPx).coerceIn(0f, 1f)
-            },
+            modifier =
+              Modifier.size(24.dp).graphicsLayer {
+                alpha = (abs(swipeOffset) / swipeThresholdPx).coerceIn(0f, 1f)
+              },
           )
         }
       }
@@ -892,7 +907,6 @@ fun PlaylistTrackListItem(
               contentScale = ContentScale.Crop,
             )
           }
-
         }
 
         // Track number in its own column between artwork and title (kept off the artwork).

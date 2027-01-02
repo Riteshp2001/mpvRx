@@ -173,20 +173,24 @@ internal fun NetworkTrackPickerSheet(
           modifier = Modifier.padding(16.dp),
         )
       }
-      LazyColumn(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+      LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+      ) {
         itemsIndexed(entries, key = { _, entry -> entry.path }) { index, entry ->
           val shape = connectedShape(index, entries.size, ConnectedLayout.Vertical)
           Surface(
             shape = shape,
             color = playerSheetSelectionColor(false),
             border = playerSheetBorder(false),
-            modifier = Modifier.fillMaxWidth().clip(shape).clickable {
-              if (entry.isDirectory) {
-                currentPath = entry.path
-              } else {
-                onFileSelected(entry, connectionId)
-              }
-            },
+            modifier =
+              Modifier.fillMaxWidth().clip(shape).clickable {
+                if (entry.isDirectory) {
+                  currentPath = entry.path
+                } else {
+                  onFileSelected(entry, connectionId)
+                }
+              },
           ) {
             Row(
               modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

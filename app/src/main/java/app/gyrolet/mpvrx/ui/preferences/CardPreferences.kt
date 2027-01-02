@@ -128,8 +128,7 @@ fun PreferenceCard(
         .padding(
           horizontal = if (playerPanel) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin,
           vertical = if (playerPanel) 0.dp else SettingsLayout.cardVerticalPadding,
-        )
-        .then(if (lowEnd || reduceMotion) Modifier else Modifier.animateContentSize(AppMotion.IntSizeSpring)),
+        ).then(if (lowEnd || reduceMotion) Modifier else Modifier.animateContentSize(AppMotion.IntSizeSpring)),
   ) {
     val columnScope = this
     Layout(

@@ -4,12 +4,12 @@
 
 package app.gyrolet.mpvrx.utils.media
 
+import app.gyrolet.mpvrx.data.lyrics.providers.TtmlLyrics
+import app.gyrolet.mpvrx.data.lyrics.providers.withBackgroundVocals
 import app.gyrolet.mpvrx.domain.lyrics.Lyrics
 import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
 import app.gyrolet.mpvrx.domain.lyrics.SyncedLine
 import app.gyrolet.mpvrx.domain.lyrics.SyncedWord
-import app.gyrolet.mpvrx.data.lyrics.providers.TtmlLyrics
-import app.gyrolet.mpvrx.data.lyrics.providers.withBackgroundVocals
 import java.util.regex.Pattern
 
 object LyricsUtils {

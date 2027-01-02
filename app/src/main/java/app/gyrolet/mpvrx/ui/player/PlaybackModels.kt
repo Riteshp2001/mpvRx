@@ -119,7 +119,10 @@ internal fun intentTitleForPlaybackSource(
   return sequenceOf(title, filename).firstOrNull { !HttpUtils.isLikelyJunkTitle(it) }
 }
 
-internal fun playbackLoadTitle(queuedTitle: String?, resolvedTitle: String?): String? =
+internal fun playbackLoadTitle(
+  queuedTitle: String?,
+  resolvedTitle: String?,
+): String? =
   sequenceOf(queuedTitle, resolvedTitle)
     .filterNotNull()
     .firstOrNull { it.isNotBlank() && !it.startsWith("fd://", ignoreCase = true) }
@@ -138,8 +141,10 @@ internal fun descriptorLoadTitle(
   }
 
 /** Wait for both asynchronous option values: the stock format is not a custom title. */
-internal fun customMediaTitleFormat(format: String?, defaultFormat: String?): String? =
-  format?.takeIf { defaultFormat != null && it != defaultFormat && it.isNotBlank() }
+internal fun customMediaTitleFormat(
+  format: String?,
+  defaultFormat: String?,
+): String? = format?.takeIf { defaultFormat != null && it != defaultFormat && it.isNotBlank() }
 
 internal enum class DeclaredPlaybackMediaKind {
   AUDIO,
@@ -333,11 +338,14 @@ internal object PlaybackQueueReducer {
     val items = previous.items.toMutableList()
     items.removeAt(index)
     val newCurrentIndex =
-      if (items.isEmpty()) -1
-      else when {
-        index == previous.currentIndex -> previous.currentIndex.coerceIn(0, items.lastIndex)
-        index < previous.currentIndex -> previous.currentIndex - 1
-        else -> previous.currentIndex
+      if (items.isEmpty()) {
+        -1
+      } else {
+        when {
+          index == previous.currentIndex -> previous.currentIndex.coerceIn(0, items.lastIndex)
+          index < previous.currentIndex -> previous.currentIndex - 1
+          else -> previous.currentIndex
+        }
       }
     return previous.copy(
       items = items.toList(),
@@ -514,7 +522,6 @@ internal object PlaybackQueueReducer {
   }
 }
 
-
 /**
  * The script bridge controls only mpvRx's temporary playback queue, not mpv's native playlist
  * or database playlists. A revision describes row identities/order and the selected row,
@@ -525,7 +532,10 @@ internal object ScriptQueueCommands {
   private const val DEFAULT_PAGE_SIZE = 100
   private const val MAX_PAGE_SIZE = 500
 
-  data class Outcome(val response: String, val updatedQueue: PlaybackQueueState? = null)
+  data class Outcome(
+    val response: String,
+    val updatedQueue: PlaybackQueueState? = null,
+  )
 
   fun execute(
     raw: String,
@@ -538,6 +548,7 @@ internal object ScriptQueueCommands {
     val action = request?.string("action")
     val revision = revision(queue)
     val restriction = restriction(queue, loadedEntryId)
+
     fun rejected(error: String) = Outcome(errorResponse(id, error))
 
     if (request == null || id == null || action == null) return rejected("invalid_request")
@@ -546,7 +557,10 @@ internal object ScriptQueueCommands {
     val limit = request.int("limit", DEFAULT_PAGE_SIZE) ?: return rejected("invalid_page")
     if (offset < 0 || limit !in 1..MAX_PAGE_SIZE) return rejected("invalid_page")
 
-    fun success(next: PlaybackQueueState, changed: Boolean): Outcome =
+    fun success(
+      next: PlaybackQueueState,
+      changed: Boolean,
+    ): Outcome =
       Outcome(
         buildJsonObject {
           put("id", id)
@@ -571,8 +585,9 @@ internal object ScriptQueueCommands {
       if (action == "remove") {
         when {
           request.containsKey("entryId") && !request.containsKey("index") -> {
-            val rowId = request.string("entryId")?.toLongOrNull()?.takeIf { it > 0L }
-              ?: return rejected("invalid_target")
+            val rowId =
+              request.string("entryId")?.toLongOrNull()?.takeIf { it > 0L }
+                ?: return rejected("invalid_target")
             val matches = queue.items.indices.filter { queue.items[it].queueEntryId == rowId }
             matches.singleOrNull() ?: return rejected("invalid_target")
           }
@@ -607,26 +622,33 @@ internal object ScriptQueueCommands {
       } else {
         emptyList()
       }
-    val next = queue.copy(
-      items = remaining,
-      currentIndex = currentIndex,
-      shuffleOrder = shuffleOrder,
-      shufflePosition = shuffleOrder.indexOf(currentIndex),
-    )
+    val next =
+      queue.copy(
+        items = remaining,
+        currentIndex = currentIndex,
+        shuffleOrder = shuffleOrder,
+        shufflePosition = shuffleOrder.indexOf(currentIndex),
+      )
     return success(next, changed = true)
   }
 
   fun busyResponse(raw: String): String =
     errorResponse(parse(raw)?.string("id")?.takeIf { it.isNotBlank() && it.length <= 128 }, "busy")
 
-  fun matchesRequest(left: String?, right: String): Boolean {
+  fun matchesRequest(
+    left: String?,
+    right: String,
+  ): Boolean {
     if (left == null) return false
     if (left == right) return true
     val parsed = parse(left) ?: return false
     return parsed == parse(right)
   }
 
-  private fun restriction(queue: PlaybackQueueState, loadedEntryId: Long?): String? =
+  private fun restriction(
+    queue: PlaybackQueueState,
+    loadedEntryId: Long?,
+  ): String? =
     when {
       queue.isM3u || queue.items.any { it.audiobook != null } -> "protected_queue"
       !queue.isExplicitQueue || queue.currentItem == null -> "no_playlist"
@@ -653,27 +675,35 @@ internal object ScriptQueueCommands {
       put("count", queue.items.size)
       put("currentIndex", queue.currentIndex)
       put("offset", start)
-      put("entries", buildJsonArray {
-        for (index in start until end) {
-          val item = queue.items[index]
-          add(buildJsonObject {
-            put("entryId", item.queueEntryId.toString())
-            put("index", index)
-            put("current", index == queue.currentIndex)
-            // No original/playable URI, headers, metadata credentials, or connection details.
-            item.title?.takeIf {
-              it != item.originalUri && it != item.playableUri &&
-                !it.contains("://") && !it.contains('?') &&
-                !it.startsWith("/") && !it.contains('\\')
-            }?.take(256)?.let { put("title", it) }
-          })
-        }
-      })
+      put(
+        "entries",
+        buildJsonArray {
+          for (index in start until end) {
+            val item = queue.items[index]
+            add(
+              buildJsonObject {
+                put("entryId", item.queueEntryId.toString())
+                put("index", index)
+                put("current", index == queue.currentIndex)
+                // No original/playable URI, headers, metadata credentials, or connection details.
+                item.title
+                  ?.takeIf {
+                    it != item.originalUri && it != item.playableUri &&
+                      !it.contains("://") && !it.contains('?') &&
+                      !it.startsWith("/") && !it.contains('\\')
+                  }?.take(256)
+                  ?.let { put("title", it) }
+              },
+            )
+          }
+        },
+      )
     }
   }
 
   private fun revision(queue: PlaybackQueueState): String =
-    MessageDigest.getInstance("SHA-256")
+    MessageDigest
+      .getInstance("SHA-256")
       .digest(
         buildString {
           append(queue.currentIndex).append(':')
@@ -684,6 +714,7 @@ internal object ScriptQueueCommands {
 
   private fun parse(raw: String): JsonObject? {
     if (raw.length > MAX_REQUEST_LENGTH) return null
+
     fun decode(value: String) = runCatching { Json.parseToJsonElement(value) }.getOrNull()
     var current = raw.trim()
     repeat(3) {
@@ -704,13 +735,17 @@ internal object ScriptQueueCommands {
     return null
   }
 
-  private fun JsonObject.string(key: String): String? =
-    (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
+  private fun JsonObject.string(key: String): String? = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-  private fun JsonObject.int(key: String, default: Int): Int? =
-    if (key !in this) default else (get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+  private fun JsonObject.int(
+    key: String,
+    default: Int,
+  ): Int? = if (key !in this) default else (get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
 
-  private fun errorResponse(id: String?, error: String): String =
+  private fun errorResponse(
+    id: String?,
+    error: String,
+  ): String =
     buildJsonObject {
       put("id", id.orEmpty())
       put("ok", false)

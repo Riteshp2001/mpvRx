@@ -103,7 +103,10 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     val themeTransition = LocalThemeTransitionState.current
     val reduceThemeMotion = AppMotion.shouldReduceMotion()
 
-    fun changeTheme(position: androidx.compose.ui.geometry.Offset, change: () -> Unit) {
+    fun changeTheme(
+      position: androidx.compose.ui.geometry.Offset,
+      change: () -> Unit,
+    ) {
       scope.launch {
         if (themeTransition != null) {
           themeTransition.startTransition(position, reduceThemeMotion, change)
@@ -136,9 +139,10 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     val thumbnailCacheClearedMessage = stringResource(R.string.pref_thumbnail_cache_cleared)
 
     val thumbnailMode = storedThumbnailMode
-    val wallpaperTheme = remember(customTheme, selectedCustomThemeName) {
-      resolveSelectedWallpaperTheme(customTheme, selectedCustomThemeName)
-    }
+    val wallpaperTheme =
+      remember(customTheme, selectedCustomThemeName) {
+        resolveSelectedWallpaperTheme(customTheme, selectedCustomThemeName)
+      }
     val selectedThemeLabel =
       if (wallpaperTheme != null) {
         stringResource(R.string.pref_appearance_custom_wallpaper_title)

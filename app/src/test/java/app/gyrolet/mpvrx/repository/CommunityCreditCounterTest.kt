@@ -2,9 +2,9 @@
 package app.gyrolet.mpvrx.repository
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class CommunityCreditCounterTest {
@@ -46,9 +46,15 @@ class CommunityCreditCounterTest {
   @Test
   fun preservesGitHubsCursorAndStopsAtLastPage() {
     val url = "https://api.github.com/repositories/42/issues?page=2&after=abc%3D"
-    assertEquals(url, nextGitHubCreditPage("<$url>; rel=\"next\", <https://api.github.com/repositories/42/issues?page=9>; rel=\"last\""))
+    assertEquals(
+      url,
+      nextGitHubCreditPage(
+        "<$url>; rel=\"next\", <https://api.github.com/repositories/42/issues?page=9>; rel=\"last\"",
+      ),
+    )
     assertNull(nextGitHubCreditPage("<$url>; rel=\"prev\""))
   }
+
   @Test
   fun topFiftyExcludesLeadsBeforeTakingLimit() {
     val counter = CommunityCreditCounter()
@@ -103,5 +109,4 @@ class CommunityCreditCounterTest {
     assertFalse(budget.canCover(45))
     assertTrue(budget.canCover(29))
   }
-
 }

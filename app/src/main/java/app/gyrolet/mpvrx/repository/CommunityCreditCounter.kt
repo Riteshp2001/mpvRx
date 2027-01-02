@@ -6,11 +6,17 @@ import java.util.Locale
 /** Lead cards are displayed separately from the community's top 50. */
 internal val hallOfFameLeadLogins = setOf("marlboro-advance", "riteshp2001")
 
-internal fun isCommunityCreditPerson(login: String, type: String?): Boolean =
+internal fun isCommunityCreditPerson(
+  login: String,
+  type: String?,
+): Boolean =
   login.isNotBlank() && !login.equals("ghost", ignoreCase = true) &&
     !type.equals("Bot", ignoreCase = true) && !login.endsWith("[bot]", ignoreCase = true)
 
-internal data class CommunityCreditActor(val login: String, val avatarUrl: String?)
+internal data class CommunityCreditActor(
+  val login: String,
+  val avatarUrl: String?,
+)
 
 internal data class CommunityCredit(
   val actor: CommunityCreditActor,
@@ -24,28 +30,43 @@ internal class CommunityCreditCounter {
   private val commentIds = mutableSetOf<Long>()
   private val members = linkedMapOf<String, CommunityCredit>()
 
-  fun recordIssue(number: Int, actor: CommunityCreditActor?) {
+  fun recordIssue(
+    number: Int,
+    actor: CommunityCreditActor?,
+  ) {
     // A bot/ghost-authored issue still has real community feedback.
     if (issueNumbers.add(number)) credit(actor, issue = true)
   }
 
-  fun recordComment(id: Long, issueNumber: Int?, actor: CommunityCreditActor?) {
+  fun recordComment(
+    id: Long,
+    issueNumber: Int?,
+    actor: CommunityCreditActor?,
+  ) {
     if (issueNumber in issueNumbers && commentIds.add(id)) credit(actor, issue = false)
   }
 
-  private fun credit(actor: CommunityCreditActor?, issue: Boolean) {
+  private fun credit(
+    actor: CommunityCreditActor?,
+    issue: Boolean,
+  ) {
     if (actor == null) return
     val key = actor.login.lowercase(Locale.ROOT)
     val current = members[key] ?: CommunityCredit(actor)
-    members[key] = if (issue) current.copy(issuesReported = current.issuesReported + 1)
-    else current.copy(feedbackComments = current.feedbackComments + 1)
+    members[key] =
+      if (issue) {
+        current.copy(issuesReported = current.issuesReported + 1)
+      } else {
+        current.copy(feedbackComments = current.feedbackComments + 1)
+      }
   }
 
-  fun members(): List<CommunityCredit> = members.values.sortedWith(
-    compareByDescending<CommunityCredit> { it.issuesReported }
-      .thenByDescending { it.feedbackComments }
-      .thenBy { it.actor.login.lowercase(Locale.ROOT) },
-  )
+  fun members(): List<CommunityCredit> =
+    members.values.sortedWith(
+      compareByDescending<CommunityCredit> { it.issuesReported }
+        .thenByDescending { it.feedbackComments }
+        .thenBy { it.actor.login.lowercase(Locale.ROOT) },
+    )
 
   fun topMembers(limit: Int): List<CommunityCredit> =
     members()

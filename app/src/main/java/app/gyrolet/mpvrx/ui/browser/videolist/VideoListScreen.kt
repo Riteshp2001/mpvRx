@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -240,7 +240,12 @@ data class VideoListScreen(
     val playingSource =
       if (isAudio) {
         val sourceFlow = remember { PlaybackSession.state.map { it.currentItem?.originalUri } }
-        sourceFlow.collectAsStateWithLifecycle(initialValue = PlaybackSession.state.value.currentItem?.originalUri).value
+        sourceFlow
+          .collectAsStateWithLifecycle(
+            initialValue =
+              PlaybackSession.state.value.currentItem
+                ?.originalUri,
+          ).value
       } else {
         null
       }
@@ -254,10 +259,11 @@ data class VideoListScreen(
     LaunchedEffect(pendingSongLocation, isLoading, sortedVideos) {
       val source = pendingSongLocation ?: return@LaunchedEffect
       if (isLoading) return@LaunchedEffect
-      val video = withContext(Dispatchers.IO) {
-        val localPath = RecentlyPlayedOps.localPathForKey(source)
-        sortedVideos.firstOrNull { RecentlyPlayedOps.matchesVideoPath(source, it) || it.path == localPath }
-      }
+      val video =
+        withContext(Dispatchers.IO) {
+          val localPath = RecentlyPlayedOps.localPathForKey(source)
+          sortedVideos.firstOrNull { RecentlyPlayedOps.matchesVideoPath(source, it) || it.path == localPath }
+        }
       if (video == null) {
         Toast.makeText(context, R.string.music_now_playing_not_in_folder, Toast.LENGTH_SHORT).show()
       } else {
@@ -277,7 +283,11 @@ data class VideoListScreen(
         BrowserTopBarActionButton(
           icon = Icons.RoundedFilled.Audiotrack,
           contentDescription = stringResource(R.string.music_locate_now_playing),
-          onClick = { pendingSongLocation = PlaybackSession.state.value.currentItem?.originalUri },
+          onClick = {
+            pendingSongLocation =
+              PlaybackSession.state.value.currentItem
+                ?.originalUri
+          },
         )
       }
     }

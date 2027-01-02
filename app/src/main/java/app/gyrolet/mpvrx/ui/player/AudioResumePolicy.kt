@@ -71,6 +71,5 @@ internal object AudioResumePolicy {
   fun savedSongPositionSecondsBlocking(
     item: PlaybackItem,
     forceResume: Boolean = false,
-  ): Double? =
-    runBlocking { withContext(Dispatchers.IO) { savedSongPositionSeconds(item, forceResume) } }
+  ): Double? = runBlocking { withContext(Dispatchers.IO) { savedSongPositionSeconds(item, forceResume) } }
 }

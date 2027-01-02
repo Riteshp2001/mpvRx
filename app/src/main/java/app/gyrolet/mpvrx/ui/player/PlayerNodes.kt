@@ -87,14 +87,22 @@ data class TrackNode(
   // Before a stream is selected mpv can supply a count-only map such as "unknown6".
   // Prefer a real speaker map and never borrow the active decoder's layout for another track.
   val effectiveChannelCount: Long?
-    get() = demuxChannelCount?.takeIf { it > 0 }
-      ?: audioChannels?.takeIf { it > 0 }
-      ?: demuxChannels?.trim()?.lowercase()?.removePrefix("unknown")?.trim()?.toLongOrNull()?.takeIf { it > 0 }
+    get() =
+      demuxChannelCount?.takeIf { it > 0 }
+        ?: audioChannels?.takeIf { it > 0 }
+        ?: demuxChannels
+          ?.trim()
+          ?.lowercase()
+          ?.removePrefix("unknown")
+          ?.trim()
+          ?.toLongOrNull()
+          ?.takeIf { it > 0 }
 
   fun channelLayoutLabel(decoded: String? = null): String? {
-    fun known(value: String?) = value?.trim()?.takeUnless {
-      it.isBlank() || it.startsWith("unknown", ignoreCase = true) || it.all(Char::isDigit)
-    }
+    fun known(value: String?) =
+      value?.trim()?.takeUnless {
+        it.isBlank() || it.startsWith("unknown", ignoreCase = true) || it.all(Char::isDigit)
+      }
     known(demuxChannels)?.let { return it }
     known(decoded)?.let { return it }
     val count = effectiveChannelCount ?: return null

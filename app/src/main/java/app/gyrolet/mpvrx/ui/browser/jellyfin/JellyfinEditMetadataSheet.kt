@@ -113,31 +113,35 @@ private val LOCKABLE_FIELDS =
 
 // Normalize input before the state-based field accepts it, rather than relying on an
 // onValueChange callback to put rejected characters back into the text buffer.
-internal val JellyfinYearInputTransformation = InputTransformation {
-  val raw = asCharSequence().toString()
-  val digits = normalizeJellyfinYear(raw)
-  if (raw != digits) replace(0, length, digits)
-}
-
-private val JellyfinIndexInputTransformation = InputTransformation {
-  val raw = asCharSequence().toString()
-  val normalized = normalizeJellyfinIndex(raw)
-  if (raw != normalized) replace(0, length, normalized)
-}
-
-private val JellyfinRatingInputTransformation = InputTransformation {
-  val raw = asCharSequence().toString()
-  val normalized = normalizeJellyfinRating(raw)
-  if (normalized == null) {
-    revertAllChanges()
-  } else if (raw != normalized) {
-    replace(0, length, normalized)
+internal val JellyfinYearInputTransformation =
+  InputTransformation {
+    val raw = asCharSequence().toString()
+    val digits = normalizeJellyfinYear(raw)
+    if (raw != digits) replace(0, length, digits)
   }
-}
 
-private val JellyfinOptionalTextInputTransformation = InputTransformation {
-  if (length > 0 && asCharSequence().isBlank()) replace(0, length, "")
-}
+private val JellyfinIndexInputTransformation =
+  InputTransformation {
+    val raw = asCharSequence().toString()
+    val normalized = normalizeJellyfinIndex(raw)
+    if (raw != normalized) replace(0, length, normalized)
+  }
+
+private val JellyfinRatingInputTransformation =
+  InputTransformation {
+    val raw = asCharSequence().toString()
+    val normalized = normalizeJellyfinRating(raw)
+    if (normalized == null) {
+      revertAllChanges()
+    } else if (raw != normalized) {
+      replace(0, length, normalized)
+    }
+  }
+
+private val JellyfinOptionalTextInputTransformation =
+  InputTransformation {
+    if (length > 0 && asCharSequence().isBlank()) replace(0, length, "")
+  }
 
 // Commit edits to the draft immediately, including the last keystroke before Save. External
 // replacements (such as a parental-rating pick) update the buffer without editing the draft.
@@ -147,10 +151,11 @@ private fun rememberJellyfinMetadataField(
   onValueChange: (String) -> Unit,
 ): TextFieldState {
   var syncing by remember { mutableStateOf(false) }
-  val state = rememberTextFieldState(
-    initialText = value,
-    onTextChanged = { text -> if (!syncing) onValueChange(text.toString()) },
-  )
+  val state =
+    rememberTextFieldState(
+      initialText = value,
+      onTextChanged = { text -> if (!syncing) onValueChange(text.toString()) },
+    )
   SideEffect {
     if (state.text.toString() != value) {
       syncing = true
@@ -226,13 +231,13 @@ fun JellyfinEditMetadataSheet(
           edited = loaded
           yearText = loaded.productionYear?.toString().orEmpty()
           ratingText =
-            loaded.communityRating?.let {
-              if (it % 1.0 == 0.0) it.toInt().toString() else String.format(Locale.US, "%.1f", it)
-            }.orEmpty()
+            loaded.communityRating
+              ?.let {
+                if (it % 1.0 == 0.0) it.toInt().toString() else String.format(Locale.US, "%.1f", it)
+              }.orEmpty()
           pendingChips.values.forEach { it.setTextAndPlaceCursorAtEnd("") }
           isLoading = false
-        }
-        .onFailure { err ->
+        }.onFailure { err ->
           loadError = err.message ?: "Failed to load metadata"
           isLoading = false
         }
@@ -260,7 +265,12 @@ fun JellyfinEditMetadataSheet(
   }
 
   fun commitChip(field: MetadataChipField) {
-    val text = pendingChips.getValue(field).text.toString().trim()
+    val text =
+      pendingChips
+        .getValue(field)
+        .text
+        .toString()
+        .trim()
     val current = edited ?: return
     if (text.isEmpty()) {
       pendingChips.getValue(field).setTextAndPlaceCursorAtEnd("")
@@ -293,7 +303,12 @@ fun JellyfinEditMetadataSheet(
 
     // Commit any pending chip text before saving
     MetadataChipField.entries.forEach { field ->
-      val pending = pendingChips.getValue(field).text.toString().trim()
+      val pending =
+        pendingChips
+          .getValue(field)
+          .text
+          .toString()
+          .trim()
       if (pending.isNotEmpty()) {
         val list =
           when (field) {
@@ -324,14 +339,14 @@ fun JellyfinEditMetadataSheet(
           AppToast.makeText(context, "Metadata saved", AppToast.LENGTH_SHORT).show()
           onSaved()
           onDismiss()
-        }
-        .onFailure { err ->
+        }.onFailure { err ->
           isSaving = false
-          AppToast.makeText(
-            context,
-            err.message ?: "Failed to save metadata",
-            AppToast.LENGTH_LONG,
-          ).show()
+          AppToast
+            .makeText(
+              context,
+              err.message ?: "Failed to save metadata",
+              AppToast.LENGTH_LONG,
+            ).show()
         }
     }
   }
@@ -548,15 +563,18 @@ fun JellyfinEditMetadataSheet(
               verticalAlignment = Alignment.Top,
             ) {
               OutlinedTextField(
-                state = rememberJellyfinMetadataField(current.name) {
-                  edited = edited?.copy(name = it)
-                },
+                state =
+                  rememberJellyfinMetadataField(current.name) {
+                    edited = edited?.copy(name = it)
+                  },
                 label = { Text("Title *") },
                 isError = current.name.isBlank(),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.weight(1f),
               )
-              if (onOpenIdentify != null && current.type in setOf("Movie", "Series", "BoxSet", "MusicAlbum", "Person")) {
+              if (onOpenIdentify != null &&
+                current.type in setOf("Movie", "Series", "BoxSet", "MusicAlbum", "Person")
+              ) {
                 FilledTonalIconButton(
                   onClick = { onOpenIdentify(current.id, current.type, current.name) },
                   shape = RoundedCornerShape(12.dp),
@@ -575,27 +593,30 @@ fun JellyfinEditMetadataSheet(
             }
             OutlinedTextField(
               inputTransformation = JellyfinOptionalTextInputTransformation,
-              state = rememberJellyfinMetadataField(current.originalTitle.orEmpty()) {
-                edited = edited?.copy(originalTitle = it.ifBlank { null })
-              },
+              state =
+                rememberJellyfinMetadataField(current.originalTitle.orEmpty()) {
+                  edited = edited?.copy(originalTitle = it.ifBlank { null })
+                },
               label = { Text("Original title") },
               lineLimits = TextFieldLineLimits.SingleLine,
               modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
               inputTransformation = JellyfinOptionalTextInputTransformation,
-              state = rememberJellyfinMetadataField(current.forcedSortName.orEmpty()) {
-                edited = edited?.copy(forcedSortName = it.ifBlank { null })
-              },
+              state =
+                rememberJellyfinMetadataField(current.forcedSortName.orEmpty()) {
+                  edited = edited?.copy(forcedSortName = it.ifBlank { null })
+                },
               label = { Text("Sort title") },
               lineLimits = TextFieldLineLimits.SingleLine,
               modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
               inputTransformation = JellyfinOptionalTextInputTransformation,
-              state = rememberJellyfinMetadataField(current.overview.orEmpty()) {
-                edited = edited?.copy(overview = it.ifBlank { null })
-              },
+              state =
+                rememberJellyfinMetadataField(current.overview.orEmpty()) {
+                  edited = edited?.copy(overview = it.ifBlank { null })
+                },
               label = { Text("Overview") },
               lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8),
               modifier = Modifier.fillMaxWidth(),
@@ -607,11 +628,12 @@ fun JellyfinEditMetadataSheet(
             ) {
               OutlinedTextField(
                 inputTransformation = JellyfinYearInputTransformation,
-                state = rememberJellyfinMetadataField(yearText) { input ->
-                  val digits = normalizeJellyfinYear(input)
-                  yearText = digits
-                  edited = edited?.copy(productionYear = digits.toIntOrNull())
-                },
+                state =
+                  rememberJellyfinMetadataField(yearText) { input ->
+                    val digits = normalizeJellyfinYear(input)
+                    yearText = digits
+                    edited = edited?.copy(productionYear = digits.toIntOrNull())
+                  },
                 label = { Text("Year") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 lineLimits = TextFieldLineLimits.SingleLine,
@@ -619,9 +641,10 @@ fun JellyfinEditMetadataSheet(
               )
               OutlinedTextField(
                 inputTransformation = JellyfinOptionalTextInputTransformation,
-                state = rememberJellyfinMetadataField(current.premiereDate.orEmpty()) {
-                  edited = edited?.copy(premiereDate = it.ifBlank { null })
-                },
+                state =
+                  rememberJellyfinMetadataField(current.premiereDate.orEmpty()) {
+                    edited = edited?.copy(premiereDate = it.ifBlank { null })
+                  },
                 label = { Text("Release date (YYYY-MM-DD)") },
                 placeholder = { Text("2024-05-15") },
                 lineLimits = TextFieldLineLimits.SingleLine,
@@ -636,9 +659,10 @@ fun JellyfinEditMetadataSheet(
               ) {
                 OutlinedTextField(
                   inputTransformation = JellyfinOptionalTextInputTransformation,
-                  state = rememberJellyfinMetadataField(current.endDate.orEmpty()) {
-                    edited = edited?.copy(endDate = it.ifBlank { null })
-                  },
+                  state =
+                    rememberJellyfinMetadataField(current.endDate.orEmpty()) {
+                      edited = edited?.copy(endDate = it.ifBlank { null })
+                    },
                   label = { Text("End date (YYYY-MM-DD)") },
                   lineLimits = TextFieldLineLimits.SingleLine,
                   modifier = Modifier.weight(1f),
@@ -654,9 +678,10 @@ fun JellyfinEditMetadataSheet(
             if (current.type == "Audio" || current.type == "MusicVideo") {
               OutlinedTextField(
                 inputTransformation = JellyfinOptionalTextInputTransformation,
-                state = rememberJellyfinMetadataField(current.album.orEmpty()) {
-                  edited = edited?.copy(album = it.ifBlank { null })
-                },
+                state =
+                  rememberJellyfinMetadataField(current.album.orEmpty()) {
+                    edited = edited?.copy(album = it.ifBlank { null })
+                  },
                 label = { Text("Album") },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
@@ -668,9 +693,10 @@ fun JellyfinEditMetadataSheet(
                 ) {
                   OutlinedTextField(
                     inputTransformation = JellyfinIndexInputTransformation,
-                    state = rememberJellyfinMetadataField(current.indexNumber?.toString().orEmpty()) {
-                      edited = edited?.copy(indexNumber = it.toIntOrNull())
-                    },
+                    state =
+                      rememberJellyfinMetadataField(current.indexNumber?.toString().orEmpty()) {
+                        edited = edited?.copy(indexNumber = it.toIntOrNull())
+                      },
                     label = { Text("Track #") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     lineLimits = TextFieldLineLimits.SingleLine,
@@ -678,9 +704,10 @@ fun JellyfinEditMetadataSheet(
                   )
                   OutlinedTextField(
                     inputTransformation = JellyfinIndexInputTransformation,
-                    state = rememberJellyfinMetadataField(current.parentIndexNumber?.toString().orEmpty()) {
-                      edited = edited?.copy(parentIndexNumber = it.toIntOrNull())
-                    },
+                    state =
+                      rememberJellyfinMetadataField(current.parentIndexNumber?.toString().orEmpty()) {
+                        edited = edited?.copy(parentIndexNumber = it.toIntOrNull())
+                      },
                     label = { Text("Disc #") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     lineLimits = TextFieldLineLimits.SingleLine,
@@ -693,9 +720,10 @@ fun JellyfinEditMetadataSheet(
             if (current.type == "Person") {
               OutlinedTextField(
                 inputTransformation = JellyfinOptionalTextInputTransformation,
-                state = rememberJellyfinMetadataField(current.productionLocations.firstOrNull().orEmpty()) { loc ->
-                  edited = edited?.copy(productionLocations = if (loc.isBlank()) emptyList() else listOf(loc))
-                },
+                state =
+                  rememberJellyfinMetadataField(current.productionLocations.firstOrNull().orEmpty()) { loc ->
+                    edited = edited?.copy(productionLocations = if (loc.isBlank()) emptyList() else listOf(loc))
+                  },
                 label = { Text("Place of birth") },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
@@ -716,9 +744,10 @@ fun JellyfinEditMetadataSheet(
               )
               OutlinedTextField(
                 inputTransformation = JellyfinOptionalTextInputTransformation,
-                state = rememberJellyfinMetadataField(current.customRating.orEmpty()) {
-                  edited = edited?.copy(customRating = it.ifBlank { null })
-                },
+                state =
+                  rememberJellyfinMetadataField(current.customRating.orEmpty()) {
+                    edited = edited?.copy(customRating = it.ifBlank { null })
+                  },
                 label = { Text("Custom rating") },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.weight(1f),
@@ -726,12 +755,13 @@ fun JellyfinEditMetadataSheet(
             }
             OutlinedTextField(
               inputTransformation = JellyfinRatingInputTransformation,
-              state = rememberJellyfinMetadataField(ratingText) { raw ->
-                normalizeJellyfinRating(raw)?.let { text ->
-                  ratingText = text
-                  edited = edited?.copy(communityRating = text.toDoubleOrNull())
-                }
-              },
+              state =
+                rememberJellyfinMetadataField(ratingText) { raw ->
+                  normalizeJellyfinRating(raw)?.let { text ->
+                    ratingText = text
+                    edited = edited?.copy(communityRating = text.toDoubleOrNull())
+                  }
+                },
               label = { Text("Community rating (0–10)") },
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
               lineLimits = TextFieldLineLimits.SingleLine,
@@ -817,7 +847,11 @@ fun JellyfinEditMetadataSheet(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                           )
-                          val sub = listOfNotNull(person.type, person.role?.takeIf { it.isNotBlank() }).joinToString(" • ")
+                          val sub =
+                            listOfNotNull(
+                              person.type,
+                              person.role?.takeIf { it.isNotBlank() },
+                            ).joinToString(" • ")
                           Text(
                             text = sub,
                             style = MaterialTheme.typography.bodySmall,
@@ -830,7 +864,11 @@ fun JellyfinEditMetadataSheet(
                           },
                           modifier = Modifier.size(32.dp),
                         ) {
-                          Icon(Icons.RoundedFilled.Close, contentDescription = "Remove", modifier = Modifier.size(16.dp))
+                          Icon(
+                            Icons.RoundedFilled.Close,
+                            contentDescription = "Remove",
+                            modifier = Modifier.size(16.dp),
+                          )
                         }
                       }
                     }
@@ -850,13 +888,20 @@ fun JellyfinEditMetadataSheet(
                 key(providerKey) {
                   OutlinedTextField(
                     inputTransformation = JellyfinOptionalTextInputTransformation,
-                    state = rememberJellyfinMetadataField(current.providerIds[providerKey].orEmpty()) { value ->
-                      edited = edited?.let { latest ->
-                        val nextMap =
-                          if (value.isBlank()) latest.providerIds - providerKey else latest.providerIds + (providerKey to value)
-                        latest.copy(providerIds = nextMap)
-                      }
-                    },
+                    state =
+                      rememberJellyfinMetadataField(current.providerIds[providerKey].orEmpty()) { value ->
+                        edited =
+                          edited?.let { latest ->
+                            val nextMap =
+                              if (value.isBlank()) {
+                                latest.providerIds - providerKey
+                              } else {
+                                latest.providerIds +
+                                  (providerKey to value)
+                              }
+                            latest.copy(providerIds = nextMap)
+                          }
+                      },
                     label = { Text(label) },
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
@@ -1198,7 +1243,11 @@ private fun PersonEditDialog(
                 id = initial?.id,
                 name = name.text.toString().trim(),
                 type = PERSON_TYPES[typeIndex],
-                role = role.text.toString().trim().ifEmpty { null },
+                role =
+                  role.text
+                    .toString()
+                    .trim()
+                    .ifEmpty { null },
                 imageUrl = initial?.imageUrl,
               ),
             )

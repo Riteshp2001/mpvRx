@@ -67,8 +67,10 @@ fun PlayerPanels(
     transitionSpec = {
       // Panels are the same right-rail presentation as playback sheets, so they share
       // the sheet motion instead of a fade-only variant.
-      (AppMotion.Sheet.enter(slideFromEnd = true, reducedMotion = reducedMotion) togetherWith
-        AppMotion.Sheet.exit(slideFromEnd = true, reducedMotion = reducedMotion)).using(SizeTransform(clip = false))
+      (
+        AppMotion.Sheet.enter(slideFromEnd = true, reducedMotion = reducedMotion) togetherWith
+          AppMotion.Sheet.exit(slideFromEnd = true, reducedMotion = reducedMotion)
+      ).using(SizeTransform(clip = false))
     },
     modifier = modifier,
   ) { currentPanel ->

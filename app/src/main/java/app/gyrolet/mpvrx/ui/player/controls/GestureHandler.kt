@@ -800,7 +800,8 @@ fun GestureHandler(
             }
           var heldSecondaryScale =
             if (secondaryTrackId > 0) {
-              PlaybackSession.getCachedPropertyFloat("secondary-sub-scale") ?: subtitlesPreferences.secondarySubScale.get()
+              PlaybackSession.getCachedPropertyFloat("secondary-sub-scale")
+                ?: subtitlesPreferences.secondarySubScale.get()
             } else {
               1f
             }
@@ -1081,7 +1082,8 @@ fun GestureHandler(
                         }
                         "speed_control" -> {
                           dynamicSpeedStartX = currentPosition.x
-                          dynamicSpeedStartValue = PlaybackSession.getCachedPropertyFloat("speed") ?: multipleSpeedGesture
+                          dynamicSpeedStartValue =
+                            PlaybackSession.getCachedPropertyFloat("speed") ?: multipleSpeedGesture
                         }
                         "vertical" -> {
                           if ((brightnessGesture || volumeGesture) && !isLongPressing) {
@@ -1391,11 +1393,15 @@ fun GestureHandler(
             if (PlaybackSession.state.value.generation == subtitleGestureGeneration) {
               val selected = selectedSubtitle
               lastDraggedPosition?.let { position ->
-                if (selected != null && getCachedTrackSelectionId(selected.target.selectionProperty) == selected.trackId) {
+                if (selected != null &&
+                  getCachedTrackSelectionId(selected.target.selectionProperty) == selected.trackId
+                ) {
                   viewModel.persistSubtitleGesturePosition(selected.target, position)
                 }
               }
-              if (selected != null && getCachedTrackSelectionId(selected.target.selectionProperty) == selected.trackId) {
+              if (selected != null &&
+                getCachedTrackSelectionId(selected.target.selectionProperty) == selected.trackId
+              ) {
                 if (heldScaleChanged &&
                   !MpvConfigOverridePolicy.isOwnedByMpvConf("${selected.target.prefix}-scale")
                 ) {

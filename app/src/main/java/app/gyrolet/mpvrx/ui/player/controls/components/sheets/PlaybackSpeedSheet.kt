@@ -227,7 +227,6 @@ fun PlaybackSpeedSheet(
         label = stringResource(R.string.pref_audio_pitch_correction_title),
         summary = stringResource(R.string.pref_audio_pitch_correction_summary),
       )
-
     }
   }
 }

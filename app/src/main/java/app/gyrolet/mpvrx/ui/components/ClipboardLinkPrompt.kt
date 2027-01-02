@@ -88,9 +88,10 @@ fun ClipboardLinkPromptHost(
     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       if (clipboardChecked.value) return@repeatOnLifecycle
       clipboardChecked.value = true
-      offeredUrl = ClipboardLinkDetector.promptSession.offer(enabled = suggestClipboardLinks) {
-        readPrimaryClipText(context)
-      }
+      offeredUrl =
+        ClipboardLinkDetector.promptSession.offer(enabled = suggestClipboardLinks) {
+          readPrimaryClipText(context)
+        }
     }
   }
 

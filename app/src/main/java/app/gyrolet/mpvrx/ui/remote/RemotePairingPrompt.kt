@@ -31,7 +31,12 @@ fun RemotePairingPrompt() {
     title = { Text(stringResource(if (pending.sync) R.string.sync_pair_title else R.string.remote_pair_title)) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(if (pending.sync) R.string.sync_pair_message else R.string.remote_pair_message, pending.deviceName))
+        Text(
+          stringResource(
+            if (pending.sync) R.string.sync_pair_message else R.string.remote_pair_message,
+            pending.deviceName,
+          ),
+        )
         Text(
           pending.code.chunked(3).joinToString(" "),
           style = MaterialTheme.typography.displaySmall,

@@ -98,5 +98,8 @@ internal fun PlaybackPanelHeader(
     }
     if (showClose) PlayerSheetAction(Icons.RoundedFilled.Close, stringResource(R.string.ui_close), onDismissRequest)
   }
-  HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+  HorizontalDivider(
+    Modifier.padding(horizontal = 8.dp),
+    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+  )
 }

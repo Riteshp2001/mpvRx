@@ -179,7 +179,8 @@ object MusicLibraryScanner {
               val effectiveSize = if (diskSize > 0L) diskSize else size
               val cachedTags =
                 if (!forceRefresh && needsTagProbe) {
-                  val tagKey = fileTagCacheKey(contentUri, indexedArtist, indexedAlbum, effectiveModified, effectiveSize)
+                  val tagKey =
+                    fileTagCacheKey(contentUri, indexedArtist, indexedAlbum, effectiveModified, effectiveSize)
                   usedTagKeys.add(tagKey)
                   fileTagCache[tagKey]
                 } else {

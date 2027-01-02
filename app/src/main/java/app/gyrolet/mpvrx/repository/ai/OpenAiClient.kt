@@ -211,7 +211,11 @@ class OpenAiClient(
   }
 }
 
-internal fun compatibleEndpoint(baseUrl: String, providerName: String, path: String): HttpUrl {
+internal fun compatibleEndpoint(
+  baseUrl: String,
+  providerName: String,
+  path: String,
+): HttpUrl {
   val url = baseUrl.trim().trimEnd('/').toHttpUrlOrNull()
   requireNotNull(url) { "$providerName base URL must be an absolute HTTP or HTTPS URL" }
   require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null) {

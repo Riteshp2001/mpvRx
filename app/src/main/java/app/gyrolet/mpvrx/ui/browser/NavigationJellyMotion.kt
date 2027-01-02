@@ -1,6 +1,13 @@
-package app.gyrolet.mpvrx.ui.browser
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
 
-import app.gyrolet.mpvrx.ui.theme.NavigationTokens
+package app.gyrolet.mpvrx.ui.browser
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -15,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.ui.theme.NavigationTokens
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp

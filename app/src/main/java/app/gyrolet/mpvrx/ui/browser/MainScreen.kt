@@ -9,8 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.browser
 
-import app.gyrolet.mpvrx.ui.theme.NavigationTokens
-
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -149,6 +147,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAppBackgroundBackdrop
+import app.gyrolet.mpvrx.ui.theme.NavigationTokens
 import app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor
 import app.gyrolet.mpvrx.ui.tv.RegisterTvContentFocus
 import app.gyrolet.mpvrx.ui.tv.TvEdgeToEdgeScreen
@@ -1050,7 +1049,15 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                       } else {
                         NavigationBarState.navigationPillMaxMargin - 30.dp * NavigationBarState.navLabelVisibility
                       },
-                    animationSpec = if (reduceMotion) snap() else tween(NavigationTokens.LabelTransitionMillis, easing = NavigationBarEasing),
+                    animationSpec =
+                      if (reduceMotion) {
+                        snap()
+                      } else {
+                        tween(
+                          NavigationTokens.LabelTransitionMillis,
+                          easing = NavigationBarEasing,
+                        )
+                      },
                     label = "navigation_margin",
                   )
                   val centerFraction =
@@ -1182,7 +1189,15 @@ internal fun ExpressivePillNavigationBar(
   val glowEnabled by appearancePreferences.navigationBarGlow.collectAsState()
   val glowStrength by animateFloatAsState(
     targetValue = if (glowEnabled) 1f else 0f,
-    animationSpec = if (reducedMotion) snap() else tween(NavigationTokens.GlowTransitionMillis, easing = NavigationBarEasing),
+    animationSpec =
+      if (reducedMotion) {
+        snap()
+      } else {
+        tween(
+          NavigationTokens.GlowTransitionMillis,
+          easing = NavigationBarEasing,
+        )
+      },
     label = "navigation_glow",
   )
   val compactIcons = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -1194,7 +1209,15 @@ internal fun ExpressivePillNavigationBar(
   val labelHeight = with(density) { labelStyle.lineHeight.toDp() } * labelLineCount
   val labelFraction by animateFloatAsState(
     targetValue = NavigationBarState.navLabelVisibility,
-    animationSpec = if (reducedMotion) snap() else tween(NavigationTokens.LabelTransitionMillis, easing = NavigationBarEasing),
+    animationSpec =
+      if (reducedMotion) {
+        snap()
+      } else {
+        tween(
+          NavigationTokens.LabelTransitionMillis,
+          easing = NavigationBarEasing,
+        )
+      },
     label = "navigation_labels",
   )
   val dockProgress = NavigationBarState.dockProgress

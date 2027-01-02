@@ -47,17 +47,27 @@ fun VideoSettingsPanel(
       // Also protect the long-press shortcut and script-triggered panel, not just the More row.
       if (MediaCodecEmbed.isActiveForControls()) {
         Text(
-          text = stringResource(
-            R.string.player_mediacodec_embed_unsupported,
-            stringResource(R.string.player_sheets_filters_title),
-          ),
+          text =
+            stringResource(
+              R.string.player_mediacodec_embed_unsupported,
+              stringResource(R.string.player_sheets_filters_title),
+            ),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       } else {
-        VideoSettingsFilterPresetsCard(modifier = Modifier.fillMaxWidth(), shape = connectedShape(0, 3, ConnectedLayout.Vertical))
-        VideoSettingsFiltersCard(modifier = Modifier.fillMaxWidth(), shape = connectedShape(1, 3, ConnectedLayout.Vertical))
-        VideoSettingsDebandCard(modifier = Modifier.fillMaxWidth(), shape = connectedShape(2, 3, ConnectedLayout.Vertical))
+        VideoSettingsFilterPresetsCard(
+          modifier = Modifier.fillMaxWidth(),
+          shape = connectedShape(0, 3, ConnectedLayout.Vertical),
+        )
+        VideoSettingsFiltersCard(
+          modifier = Modifier.fillMaxWidth(),
+          shape = connectedShape(1, 3, ConnectedLayout.Vertical),
+        )
+        VideoSettingsDebandCard(
+          modifier = Modifier.fillMaxWidth(),
+          shape = connectedShape(2, 3, ConnectedLayout.Vertical),
+        )
       }
     }
   }
