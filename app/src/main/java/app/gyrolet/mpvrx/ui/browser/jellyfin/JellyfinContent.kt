@@ -105,9 +105,11 @@ import app.gyrolet.mpvrx.domain.jellyfin.JellyfinSearchCategory
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinServer
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.BrowserPreferences
+import app.gyrolet.mpvrx.preferences.JellyfinHomeRow
 import app.gyrolet.mpvrx.preferences.MediaLayoutMode
 import app.gyrolet.mpvrx.preferences.MediaServerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.preferences.visibleProfileItems
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
@@ -167,6 +169,12 @@ fun JellyfinContent(
   val layoutMode by browserPreferences.jellyfinLayoutMode.collectAsState()
   val showQuickPlayFab by appearancePreferences.showQuickPlayFab.collectAsState()
   val quickPlayFabDirect by appearancePreferences.quickPlayFabDirect.collectAsState()
+  val jellyfinHomeRowOrder by appearancePreferences.jellyfinHomeRowOrder.collectAsState()
+  val jellyfinHomeHiddenRows by appearancePreferences.jellyfinHomeHiddenRows.collectAsState()
+  val visibleHomeRows =
+    remember(jellyfinHomeRowOrder, jellyfinHomeHiddenRows) {
+      visibleProfileItems(JellyfinHomeRow.entries, jellyfinHomeRowOrder, jellyfinHomeHiddenRows)
+    }
 
   val allDownloads by viewModel.downloads.collectAsState()
   val activeSnapshot by viewModel.activeSnapshot.collectAsState(initial = null)
@@ -282,9 +290,21 @@ fun JellyfinContent(
 
   val homeListState = rememberLazyListState()
   val libraryListState =
-    remember(uiState.openLibrary, uiState.sortBy, uiState.sortOrder, uiState.isUnplayedOnly) { LazyListState() }
+    remember(
+      uiState.openLibrary,
+      uiState.sortBy,
+      uiState.sortOrder,
+      uiState.isUnplayedOnly,
+      uiState.isFavoritesOnly,
+    ) { LazyListState() }
   val libraryGridState =
-    remember(uiState.openLibrary, uiState.sortBy, uiState.sortOrder, uiState.isUnplayedOnly) { LazyGridState() }
+    remember(
+      uiState.openLibrary,
+      uiState.sortBy,
+      uiState.sortOrder,
+      uiState.isUnplayedOnly,
+      uiState.isFavoritesOnly,
+    ) { LazyGridState() }
 
   if (uiState.openLibrary == null) {
     FabScrollHelper.trackScrollForFabVisibility(
@@ -593,7 +613,6 @@ fun JellyfinContent(
                       }
                     }
 
-                    // 2. Libraries Section (above Continue Watching)
                     val homeLibraries =
                       uiState.libraries.filter { library ->
                         library.collectionType?.equals("playlists", ignoreCase = true) != true &&
@@ -601,245 +620,313 @@ fun JellyfinContent(
                           library.type != "PlaylistsFolder" &&
                           !JellyfinViewModel.isBookLibrary(library)
                       }
-                    if (homeLibraries.isNotEmpty()) {
-                      item(key = "libraries_section", contentType = "libraries_section") {
-                        Column(
-                          modifier = Modifier.fillMaxWidth(),
-                          verticalArrangement = Arrangement.spacedBy(JellyfinSpacing.HeaderGap),
-                        ) {
-                          JellyfinSectionHeader(
-                            title = stringResource(R.string.jellyfin_libraries),
-                          )
 
-                          JellyfinLibrariesCarousel(
-                            libraries = homeLibraries,
-                            server = server,
-                            onOpen = { library -> viewModel.navigateToItem(library) },
-                          )
-                        }
-                      }
-                    }
+                    visibleHomeRows.forEach { homeRow ->
+                      when (homeRow) {
+                        JellyfinHomeRow.LIBRARIES -> {
+                          if (homeLibraries.isNotEmpty()) {
+                            item(key = "libraries_section", contentType = "libraries_section") {
+                              Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(JellyfinSpacing.HeaderGap),
+                              ) {
+                                JellyfinSectionHeader(
+                                  title = stringResource(R.string.jellyfin_libraries),
+                                )
 
-                    // 3. Continue Watching Section
-                    if (uiState.resumeItems.isNotEmpty()) {
-                      item(key = "continue_watching", contentType = "continue_watching") {
-                        JellyfinHorizontalSection(
-                          title = stringResource(R.string.jellyfin_continue_watching),
-                          items = uiState.resumeItems,
-                          server = server,
-                          isContinueWatching = true,
-                          onItemClick = { item -> viewModel.playItem(context, item) },
-                          onItemLongClick = { item -> viewModel.openDetail(item) },
-                        )
-                      }
-                    }
-
-                    // 4. Per-Library Latest Sections (e.g. Latest Movies, Latest Shows, etc.)
-                    if (uiState.librarySections.isNotEmpty()) {
-                      items(
-                        uiState.librarySections,
-                        key = { "lib_section_${it.library.id}" },
-                        contentType = { "lib_section" },
-                      ) { section ->
-                        JellyfinHorizontalSection(
-                          title = section.title,
-                          subtitle = section.subtitle,
-                          items = section.items,
-                          server = server,
-                          onItemClick = { item -> viewModel.openDetail(item) },
-                          onItemLongClick = { item -> viewModel.playItem(context, item) },
-                          onSeeAll = {
-                            viewModel.navigateToItem(section.library)
-                          },
-                        )
-                      }
-                    } else {
-                      // Fallback: Legacy Latest Movies Section
-                      if (uiState.latestMovies.isNotEmpty()) {
-                        item(key = "latest_movies", contentType = "legacy_section") {
-                          JellyfinHorizontalSection(
-                            title = stringResource(R.string.jellyfin_latest_movies),
-                            subtitle = stringResource(R.string.seerr_recently_added),
-                            items = uiState.latestMovies,
-                            server = server,
-                            onItemClick = { item -> viewModel.openDetail(item) },
-                            onItemLongClick = { item -> viewModel.playItem(context, item) },
-                            onSeeAll = {
-                              val movieLib =
-                                uiState.libraries.find {
-                                  it.collectionType?.equals("movies", ignoreCase = true) ==
-                                    true
-                                }
-                              if (movieLib != null) viewModel.navigateToItem(movieLib)
-                            },
-                          )
-                        }
-                      }
-
-                      // Fallback: Legacy Latest TV Shows Section
-                      if (uiState.latestShows.isNotEmpty()) {
-                        item(key = "latest_shows", contentType = "legacy_section") {
-                          JellyfinHorizontalSection(
-                            title = stringResource(R.string.jellyfin_latest_series),
-                            items = uiState.latestShows,
-                            server = server,
-                            onItemClick = { item -> viewModel.openDetail(item) },
-                            onItemLongClick = { item -> viewModel.playItem(context, item) },
-                            onSeeAll = {
-                              val tvLib =
-                                uiState.libraries.find {
-                                  it.collectionType?.equals("tvshows", ignoreCase = true) ==
-                                    true
-                                }
-                              if (tvLib != null) viewModel.navigateToItem(tvLib)
-                            },
-                          )
-                        }
-                      }
-                    }
-
-                    // 5. Critics' Choice Section
-                    if (uiState.criticsChoice.isNotEmpty()) {
-                      item(key = "critics_choice", contentType = "critics_choice") {
-                        JellyfinHorizontalSection(
-                          title = stringResource(R.string.home_critics_choice),
-                          subtitle = stringResource(R.string.home_critics_choice_subtitle),
-                          items = uiState.criticsChoice,
-                          server = server,
-                          showRankBadges = true,
-                          onItemClick = { item -> viewModel.openDetail(item) },
-                          onItemLongClick = { item -> viewModel.playItem(context, item) },
-                        )
-                      }
-                    }
-
-                    // 6. Popular Studios Section (placed under Critics' Choice)
-                    if (uiState.popularStudios.isNotEmpty()) {
-                      item(key = "popular_studios", contentType = "popular_studios") {
-                        JellyfinPopularStudiosSection(
-                          studios = uiState.popularStudios,
-                          server = server,
-                          onStudioClick = { viewModel.openStudio(it) },
-                        )
-                      }
-                    }
-
-                    // 7. Dynamic Discovery Sections (AFinity-style)
-                    if (uiState.dynamicSections.isNotEmpty()) {
-                      items(
-                        uiState.dynamicSections,
-                        key = { "dyn_sec_${it.key}" },
-                        contentType = { if (it.isSpotlight) "dyn_spotlight" else "dyn_horizontal" },
-                      ) { section ->
-                        when (section) {
-                          is JellyfinDynamicSection.Pending -> {
-                            DisposableEffect(section.key) {
-                              viewModel.onDynamicSectionVisible(section.key)
-                              onDispose { }
+                                JellyfinLibrariesCarousel(
+                                  libraries = homeLibraries,
+                                  server = server,
+                                  onOpen = { library -> viewModel.navigateToItem(library) },
+                                )
+                              }
                             }
-                            JellyfinRowSkeleton(
-                              title = section.title,
-                              subtitle = section.subtitle,
-                              isSpotlight = section.isSpotlight,
-                            )
                           }
+                        }
 
-                          is JellyfinDynamicSection.Loaded -> {
-                            if (section.isSpotlight) {
-                              JellyfinSpotlightSection(
-                                title = section.title,
-                                subtitle = section.subtitle,
-                                items = section.items,
+                        JellyfinHomeRow.CONTINUE_WATCHING -> {
+                          if (uiState.resumeItems.isNotEmpty()) {
+                            item(key = "continue_watching", contentType = "continue_watching") {
+                              JellyfinHorizontalSection(
+                                title = stringResource(R.string.jellyfin_continue_watching),
+                                items = uiState.resumeItems,
+                                server = server,
+                                isContinueWatching = true,
+                                onItemClick = { item -> viewModel.playItem(context, item) },
+                                onItemLongClick = { item -> viewModel.openDetail(item) },
+                              )
+                            }
+                          }
+                        }
+
+                        JellyfinHomeRow.NEXT_UP -> {
+                          if (uiState.nextUpItems.isNotEmpty()) {
+                            item(key = "next_up", contentType = "next_up") {
+                              JellyfinHorizontalSection(
+                                title = stringResource(R.string.jellyfin_next_up),
+                                items = uiState.nextUpItems,
+                                server = server,
+                                isContinueWatching = true,
+                                onItemClick = { item -> viewModel.playItem(context, item) },
+                                onItemLongClick = { item -> viewModel.openDetail(item) },
+                              )
+                            }
+                          }
+                        }
+
+                        JellyfinHomeRow.RECENTLY_WATCHED -> {
+                          if (uiState.recentlyWatchedItems.isNotEmpty()) {
+                            item(key = "recently_watched", contentType = "recently_watched") {
+                              JellyfinHorizontalSection(
+                                title = stringResource(R.string.jellyfin_recently_watched),
+                                items = uiState.recentlyWatchedItems,
+                                server = server,
+                                isContinueWatching = true,
+                                onItemClick = { item ->
+                                  if (item.type == "Episode") {
+                                    viewModel.playItem(context, item)
+                                  } else {
+                                    viewModel.openDetail(item)
+                                  }
+                                },
+                                onItemLongClick = { item ->
+                                  if (item.type == "Episode") {
+                                    viewModel.openDetail(item)
+                                  } else {
+                                    viewModel.playItem(context, item)
+                                  }
+                                },
+                              )
+                            }
+                          }
+                        }
+
+                        JellyfinHomeRow.FAVORITES -> {
+                          if (uiState.favoriteItems.isNotEmpty()) {
+                            item(key = "favorites", contentType = "favorites") {
+                              JellyfinHorizontalSection(
+                                title = stringResource(R.string.jellyfin_favorites),
+                                items = uiState.favoriteItems,
                                 server = server,
                                 onItemClick = { item -> viewModel.openDetail(item) },
                                 onItemLongClick = { item -> viewModel.playItem(context, item) },
                               )
-                            } else {
+                            }
+                          }
+                        }
+
+                        JellyfinHomeRow.LIBRARY_SECTIONS -> {
+                          if (uiState.librarySections.isNotEmpty()) {
+                            items(
+                              uiState.librarySections,
+                              key = { "lib_section_${it.library.id}" },
+                              contentType = { "lib_section" },
+                            ) { section ->
                               JellyfinHorizontalSection(
                                 title = section.title,
                                 subtitle = section.subtitle,
                                 items = section.items,
                                 server = server,
-                                showRankBadges = section.isRanked,
-                                personAvatar = section.person,
+                                onItemClick = { item -> viewModel.openDetail(item) },
+                                onItemLongClick = { item -> viewModel.playItem(context, item) },
+                                onSeeAll = {
+                                  viewModel.navigateToItem(section.library)
+                                },
+                              )
+                            }
+                          } else {
+                            if (uiState.latestMovies.isNotEmpty()) {
+                              item(key = "latest_movies", contentType = "legacy_section") {
+                                JellyfinHorizontalSection(
+                                  title = stringResource(R.string.jellyfin_latest_movies),
+                                  subtitle = stringResource(R.string.seerr_recently_added),
+                                  items = uiState.latestMovies,
+                                  server = server,
+                                  onItemClick = { item -> viewModel.openDetail(item) },
+                                  onItemLongClick = { item -> viewModel.playItem(context, item) },
+                                  onSeeAll = {
+                                    val movieLib =
+                                      uiState.libraries.find {
+                                        it.collectionType?.equals("movies", ignoreCase = true) ==
+                                          true
+                                      }
+                                    if (movieLib != null) viewModel.navigateToItem(movieLib)
+                                  },
+                                )
+                              }
+                            }
+
+                            if (uiState.latestShows.isNotEmpty()) {
+                              item(key = "latest_shows", contentType = "legacy_section") {
+                                JellyfinHorizontalSection(
+                                  title = stringResource(R.string.jellyfin_latest_series),
+                                  items = uiState.latestShows,
+                                  server = server,
+                                  onItemClick = { item -> viewModel.openDetail(item) },
+                                  onItemLongClick = { item -> viewModel.playItem(context, item) },
+                                  onSeeAll = {
+                                    val tvLib =
+                                      uiState.libraries.find {
+                                        it.collectionType?.equals("tvshows", ignoreCase = true) ==
+                                          true
+                                      }
+                                    if (tvLib != null) viewModel.navigateToItem(tvLib)
+                                  },
+                                )
+                              }
+                            }
+                          }
+                        }
+
+                        JellyfinHomeRow.CRITICS_CHOICE -> {
+                          if (uiState.criticsChoice.isNotEmpty()) {
+                            item(key = "critics_choice", contentType = "critics_choice") {
+                              JellyfinHorizontalSection(
+                                title = stringResource(R.string.home_critics_choice),
+                                subtitle = stringResource(R.string.home_critics_choice_subtitle),
+                                items = uiState.criticsChoice,
+                                server = server,
+                                showRankBadges = true,
                                 onItemClick = { item -> viewModel.openDetail(item) },
                                 onItemLongClick = { item -> viewModel.playItem(context, item) },
                               )
                             }
                           }
                         }
-                      }
-                    }
 
-                    // 8. Recommended For You Section
-                    if (uiState.recommendations.isNotEmpty()) {
-                      item(key = "recommendations", contentType = "recommendations") {
-                        JellyfinHorizontalSection(
-                          title = stringResource(R.string.jellyfin_top_picks),
-                          subtitle = stringResource(R.string.jellyfin_top_picks_subtitle),
-                          items = uiState.recommendations,
-                          server = server,
-                          onItemClick = { item -> viewModel.openDetail(item) },
-                          onItemLongClick = { item -> viewModel.playItem(context, item) },
-                        )
-                      }
-                    }
-
-                    // 9. Music Section
-                    if (uiState.latestMusic.isNotEmpty()) {
-                      item(key = "music_section", contentType = "music_section") {
-                        Column(
-                          modifier = Modifier.fillMaxWidth(),
-                          verticalArrangement = Arrangement.spacedBy(JellyfinSpacing.HeaderGap),
-                        ) {
-                          JellyfinSectionHeader(
-                            title = stringResource(R.string.ui_music),
-                            subtitle = stringResource(R.string.jellyfin_music_subtitle),
-                            onSeeAll = {
-                              val musicLib =
-                                uiState.libraries.find {
-                                  it.collectionType?.equals("music", ignoreCase = true) ==
-                                    true
-                                }
-                              if (musicLib != null) viewModel.navigateToItem(musicLib)
-                            },
-                          )
-
-                          LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(JellyfinSpacing.RowItemGap),
-                            contentPadding = PaddingValues(horizontal = gutter, vertical = 4.dp),
-                          ) {
-                            items(uiState.latestMusic, key = { it.id }) { item ->
-                              JellyfinMusicCard(
-                                item = item,
+                        JellyfinHomeRow.POPULAR_STUDIOS -> {
+                          if (uiState.popularStudios.isNotEmpty()) {
+                            item(key = "popular_studios", contentType = "popular_studios") {
+                              JellyfinPopularStudiosSection(
+                                studios = uiState.popularStudios,
                                 server = server,
-                                onClick = {
-                                  if (item.type == "MusicArtist" ||
-                                    item.type == "Artist" ||
-                                    item.type == "AlbumArtist" ||
-                                    item.type == "MusicAlbum" ||
-                                    item.type == "Album" ||
-                                    item.type == "Playlist"
-                                  ) {
-                                    viewModel.openDetail(item)
-                                  } else {
-                                    viewModel.playItem(context, item)
-                                  }
-                                },
-                                onLongClick = {
-                                  if (item.type == "MusicArtist" ||
-                                    item.type == "Artist" ||
-                                    item.type == "AlbumArtist" ||
-                                    item.type == "MusicAlbum" ||
-                                    item.type == "Album" ||
-                                    item.type == "Playlist"
-                                  ) {
-                                    viewModel.playItem(context, item)
-                                  } else {
-                                    viewModel.openDetail(item)
-                                  }
-                                },
+                                onStudioClick = { viewModel.openStudio(it) },
                               )
+                            }
+                          }
+                        }
+
+                        JellyfinHomeRow.DYNAMIC_SECTIONS -> {
+                          if (uiState.dynamicSections.isNotEmpty()) {
+                            items(
+                              uiState.dynamicSections,
+                              key = { "dyn_sec_${it.key}" },
+                              contentType = { if (it.isSpotlight) "dyn_spotlight" else "dyn_horizontal" },
+                            ) { section ->
+                              when (section) {
+                                is JellyfinDynamicSection.Pending -> {
+                                  DisposableEffect(section.key) {
+                                    viewModel.onDynamicSectionVisible(section.key)
+                                    onDispose { }
+                                  }
+                                  JellyfinRowSkeleton(
+                                    title = section.title,
+                                    subtitle = section.subtitle,
+                                    isSpotlight = section.isSpotlight,
+                                  )
+                                }
+
+                                is JellyfinDynamicSection.Loaded -> {
+                                  if (section.isSpotlight) {
+                                    JellyfinSpotlightSection(
+                                      title = section.title,
+                                      subtitle = section.subtitle,
+                                      items = section.items,
+                                      server = server,
+                                      onItemClick = { item -> viewModel.openDetail(item) },
+                                      onItemLongClick = { item -> viewModel.playItem(context, item) },
+                                    )
+                                  } else {
+                                    JellyfinHorizontalSection(
+                                      title = section.title,
+                                      subtitle = section.subtitle,
+                                      items = section.items,
+                                      server = server,
+                                      showRankBadges = section.isRanked,
+                                      personAvatar = section.person,
+                                      onItemClick = { item -> viewModel.openDetail(item) },
+                                      onItemLongClick = { item -> viewModel.playItem(context, item) },
+                                    )
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+
+                        JellyfinHomeRow.RECOMMENDATIONS -> {
+                          if (uiState.recommendations.isNotEmpty()) {
+                            item(key = "recommendations", contentType = "recommendations") {
+                              JellyfinHorizontalSection(
+                                title = stringResource(R.string.jellyfin_top_picks),
+                                subtitle = stringResource(R.string.jellyfin_top_picks_subtitle),
+                                items = uiState.recommendations,
+                                server = server,
+                                onItemClick = { item -> viewModel.openDetail(item) },
+                                onItemLongClick = { item -> viewModel.playItem(context, item) },
+                              )
+                            }
+                          }
+                        }
+
+                        JellyfinHomeRow.MUSIC -> {
+                          if (uiState.latestMusic.isNotEmpty()) {
+                            item(key = "music_section", contentType = "music_section") {
+                              Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(JellyfinSpacing.HeaderGap),
+                              ) {
+                                JellyfinSectionHeader(
+                                  title = stringResource(R.string.ui_music),
+                                  subtitle = stringResource(R.string.jellyfin_music_subtitle),
+                                  onSeeAll = {
+                                    val musicLib =
+                                      uiState.libraries.find {
+                                        it.collectionType?.equals("music", ignoreCase = true) ==
+                                          true
+                                      }
+                                    if (musicLib != null) viewModel.navigateToItem(musicLib)
+                                  },
+                                )
+
+                                LazyRow(
+                                  horizontalArrangement = Arrangement.spacedBy(JellyfinSpacing.RowItemGap),
+                                  contentPadding = PaddingValues(horizontal = gutter, vertical = 4.dp),
+                                ) {
+                                  items(uiState.latestMusic, key = { it.id }) { item ->
+                                    JellyfinMusicCard(
+                                      item = item,
+                                      server = server,
+                                      onClick = {
+                                        if (item.type == "MusicArtist" ||
+                                          item.type == "Artist" ||
+                                          item.type == "AlbumArtist" ||
+                                          item.type == "MusicAlbum" ||
+                                          item.type == "Album" ||
+                                          item.type == "Playlist"
+                                        ) {
+                                          viewModel.openDetail(item)
+                                        } else {
+                                          viewModel.playItem(context, item)
+                                        }
+                                      },
+                                      onLongClick = {
+                                        if (item.type == "MusicArtist" ||
+                                          item.type == "Artist" ||
+                                          item.type == "AlbumArtist" ||
+                                          item.type == "MusicAlbum" ||
+                                          item.type == "Album" ||
+                                          item.type == "Playlist"
+                                        ) {
+                                          viewModel.playItem(context, item)
+                                        } else {
+                                          viewModel.openDetail(item)
+                                        }
+                                      },
+                                    )
+                                  }
+                                }
+                              }
                             }
                           }
                         }
@@ -1740,6 +1827,10 @@ fun JellyfinContent(
       isUnplayedOnly = uiState.isUnplayedOnly,
       onUnplayedOnlyChange = {
         viewModel.toggleUnplayedOnly()
+      },
+      isFavoritesOnly = uiState.isFavoritesOnly,
+      onFavoritesOnlyChange = {
+        viewModel.toggleFavoritesOnly()
       },
       layoutMode = layoutMode,
       onLayoutModeChange = { newMode ->
