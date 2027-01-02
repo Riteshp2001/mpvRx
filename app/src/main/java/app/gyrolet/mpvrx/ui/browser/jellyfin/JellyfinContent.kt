@@ -290,9 +290,21 @@ fun JellyfinContent(
 
   val homeListState = rememberLazyListState()
   val libraryListState =
-    remember(uiState.openLibrary, uiState.sortBy, uiState.sortOrder, uiState.isUnplayedOnly) { LazyListState() }
+    remember(
+      uiState.openLibrary,
+      uiState.sortBy,
+      uiState.sortOrder,
+      uiState.isUnplayedOnly,
+      uiState.isFavoritesOnly,
+    ) { LazyListState() }
   val libraryGridState =
-    remember(uiState.openLibrary, uiState.sortBy, uiState.sortOrder, uiState.isUnplayedOnly) { LazyGridState() }
+    remember(
+      uiState.openLibrary,
+      uiState.sortBy,
+      uiState.sortOrder,
+      uiState.isUnplayedOnly,
+      uiState.isFavoritesOnly,
+    ) { LazyGridState() }
 
   if (uiState.openLibrary == null) {
     FabScrollHelper.trackScrollForFabVisibility(
@@ -669,6 +681,7 @@ fun JellyfinContent(
                                 title = stringResource(R.string.jellyfin_recently_watched),
                                 items = uiState.recentlyWatchedItems,
                                 server = server,
+                                isContinueWatching = true,
                                 onItemClick = { item ->
                                   if (item.type == "Episode") {
                                     viewModel.playItem(context, item)
@@ -1814,6 +1827,10 @@ fun JellyfinContent(
       isUnplayedOnly = uiState.isUnplayedOnly,
       onUnplayedOnlyChange = {
         viewModel.toggleUnplayedOnly()
+      },
+      isFavoritesOnly = uiState.isFavoritesOnly,
+      onFavoritesOnlyChange = {
+        viewModel.toggleFavoritesOnly()
       },
       layoutMode = layoutMode,
       onLayoutModeChange = { newMode ->

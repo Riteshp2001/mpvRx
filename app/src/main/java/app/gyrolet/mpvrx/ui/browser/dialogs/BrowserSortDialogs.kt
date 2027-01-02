@@ -1921,6 +1921,8 @@ fun JellyfinSortDialog(
   onSortOrderChange: (app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortOrder) -> Unit,
   isUnplayedOnly: Boolean,
   onUnplayedOnlyChange: (Boolean) -> Unit,
+  isFavoritesOnly: Boolean = false,
+  onFavoritesOnlyChange: (Boolean) -> Unit = {},
   layoutMode: MediaLayoutMode = MediaLayoutMode.GRID,
   onLayoutModeChange: (MediaLayoutMode) -> Unit = {},
 ) {
@@ -1948,6 +1950,7 @@ fun JellyfinSortDialog(
       listOf(
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.NAME.displayName,
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.DATE_ADDED.displayName,
+        app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.DATE_PLAYED.displayName,
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.PREMIERE_DATE.displayName,
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.RATING.displayName,
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.RUNTIME.displayName,
@@ -1956,6 +1959,7 @@ fun JellyfinSortDialog(
       listOf(
         Icons.RoundedFilled.Title,
         Icons.RoundedFilled.CalendarToday,
+        Icons.RoundedFilled.History,
         Icons.RoundedFilled.Movie,
         Icons.RoundedFilled.SwapVert,
         Icons.RoundedFilled.AccessTime,
@@ -1964,6 +1968,7 @@ fun JellyfinSortDialog(
       when (type) {
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.NAME.displayName -> Pair("A-Z", "Z-A")
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.DATE_ADDED.displayName -> Pair("Oldest", "Newest")
+        app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.DATE_PLAYED.displayName -> Pair("Oldest", "Newest")
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.PREMIERE_DATE.displayName -> Pair("Oldest", "Newest")
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.RATING.displayName -> Pair("Lowest", "Highest")
         app.gyrolet.mpvrx.domain.jellyfin.JellyfinSortBy.RUNTIME.displayName -> Pair("Shortest", "Longest")
@@ -1976,6 +1981,11 @@ fun JellyfinSortDialog(
           label = "Unplayed Only",
           checked = isUnplayedOnly,
           onCheckedChange = onUnplayedOnlyChange,
+        ),
+        VisibilityToggle(
+          label = "Favorites Only",
+          checked = isFavoritesOnly,
+          onCheckedChange = onFavoritesOnlyChange,
         ),
       ),
     layoutModeSelector =

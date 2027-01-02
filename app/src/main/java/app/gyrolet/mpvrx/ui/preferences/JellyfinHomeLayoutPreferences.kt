@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.gyrolet.mpvrx.R
@@ -14,11 +20,33 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 internal fun JellyfinHomeLayoutPreferences(preferences: AppearancePreferences) {
   val order by preferences.jellyfinHomeRowOrder.collectAsState()
   val hidden by preferences.jellyfinHomeHiddenRows.collectAsState()
-  PreferenceSectionHeader(
-    position = PreferenceSectionPosition.Middle,
-    title = stringResource(R.string.jellyfin_home_layout_title),
-    modifier = Modifier.settingsSearchTarget(R.string.jellyfin_home_layout_title),
-  )
+  val defaults = JellyfinHomeRow.entries.map { it.name }
+  val isCustomized = order != defaults || hidden.isNotEmpty()
+
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    PreferenceSectionHeader(
+      position = PreferenceSectionPosition.Middle,
+      title = stringResource(R.string.jellyfin_home_layout_title),
+      modifier =
+        Modifier
+          .weight(1f)
+          .settingsSearchTarget(R.string.jellyfin_home_layout_title),
+    )
+    if (isCustomized) {
+      TextButton(
+        onClick = {
+          preferences.jellyfinHomeRowOrder.set(defaults)
+          preferences.jellyfinHomeHiddenRows.set(emptySet())
+        },
+      ) {
+        Text(text = stringResource(R.string.generic_reset))
+      }
+    }
+  }
   ExpressivePreferenceGroup {
     ReorderableTabPreferences(
       tabs =

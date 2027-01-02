@@ -416,7 +416,7 @@ class JellyfinClient(
         val base = normalizeUrl(serverUrl)
         val fetchLimit = (limit * 2).coerceAtLeast(limit)
         val endpoint =
-          "$base/Users/$userId/Items/Resume?Limit=$fetchLimit&MediaTypes=Video&Fields=Overview,PrimaryImageAspectRatio,UserData,SeriesName,SeriesId,SeriesPrimaryImageTag,SeasonName,IndexNumber,ParentIndexNumber,MediaSources,MediaStreams,Genres,OfficialRating,CommunityRating,CriticRating,ProductionYear,Taglines,PremiereDate,Status,People"
+          "$base/Users/$userId/Items/Resume?Limit=$fetchLimit&MediaTypes=Video&Fields=PrimaryImageAspectRatio,UserData,SeriesName,SeriesId,SeriesPrimaryImageTag,SeasonName,IndexNumber,ParentIndexNumber,Genres,OfficialRating,CommunityRating,CriticRating,ProductionYear,PremiereDate,Status"
         val request =
           Request
             .Builder()
@@ -447,7 +447,7 @@ class JellyfinClient(
       runCatching {
         val base = normalizeUrl(serverUrl)
         val endpoint =
-          "$base/Shows/NextUp?UserId=$userId&Limit=$limit&Fields=Overview,PrimaryImageAspectRatio,UserData,SeriesName,SeriesId,SeriesPrimaryImageTag,SeasonName,IndexNumber,ParentIndexNumber,MediaSources,MediaStreams,Genres,OfficialRating,CommunityRating,CriticRating,ProductionYear,Taglines,PremiereDate,Status,People"
+          "$base/Shows/NextUp?UserId=$userId&Limit=$limit&EnableResumable=false&EnableRewatching=false&Fields=PrimaryImageAspectRatio,UserData,SeriesName,SeriesId,SeriesPrimaryImageTag,SeasonName,IndexNumber,ParentIndexNumber,Genres,OfficialRating,CommunityRating,CriticRating,ProductionYear,PremiereDate,Status"
         val request =
           Request
             .Builder()

@@ -303,6 +303,7 @@ private val settingsSearchListAnchors: Map<Screen, List<SettingsSearchListAnchor
       listOf(
         SettingsSearchListAnchor(titleRes = R.string.pref_media_servers_title, itemIndex = 0),
         SettingsSearchListAnchor(titleRes = R.string.pref_jellyfin_server_management, itemIndex = 1),
+        SettingsSearchListAnchor(titleRes = R.string.jellyfin_home_layout_title, itemIndex = 2),
         SettingsSearchListAnchor(titleRes = R.string.pref_seerr_server_management, itemIndex = 3),
         SettingsSearchListAnchor(titleRes = R.string.pref_navidrome_title, itemIndex = 5),
         SettingsSearchListAnchor(titleRes = R.string.pref_audiobookshelf_title, itemIndex = 7),

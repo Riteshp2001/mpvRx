@@ -2465,6 +2465,10 @@ object SearchablePreferences {
           R.string.pref_jellyfin_server_management,
           listOf("jellyfin", "server", "remote", "streaming", "account"),
         ),
+        SearchEntrySpec(
+          R.string.jellyfin_home_layout_title,
+          listOf("jellyfin", "home", "rows", "order", "reorder", "hide", "next up", "favorites", "recently watched"),
+        ),
       )
       addSearchEntries(
         category = "Media Servers",
